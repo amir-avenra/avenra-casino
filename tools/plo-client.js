@@ -300,24 +300,29 @@
         // Actions
         var showActions = !!(t.myAction && t.stage !== 'showdown');
         $("pokerActions").classList.toggle('hidden', !showActions);
+        // The bottom status always shows the live player count at the table.
+        var seatedN = t.seats.filter(function(s){ return !s.empty; }).length;
+        var countTxt = ' · ' + faNum(seatedN) + ' بازیکن سر میز';
         if (showActions) {
           var toCall = t.myAction.toCall;
           $("pkCall").textContent = toCall > 0 ? 'کال ' + faNum(Math.min(toCall, t.myAction.stack)) : 'چک';
           var pr = t.myAction.potRaiseTo;
           $("pkPot").textContent = pr > t.currentBet ? 'پات (ریز تا ' + faNum(pr) + ')' : 'پات';
           $("pkPot").disabled = pr <= t.currentBet;
-          pkStatus('نوبت توست. ' + (toCall > 0 ? 'برای ماندن باید ' + faNum(toCall) + ' چیپ کال کنی.' : 'می‌توانی چک کنی یا پات‌ریز بدهی.'));
+          pkStatus('نوبت توست. ' + (toCall > 0 ? 'برای ماندن باید ' + faNum(toCall) + ' چیپ کال کنی.' : 'می‌توانی چک کنی یا پات‌ریز بدهی.') + countTxt + '.');
         } else if (t.stage !== 'idle') {
           pkStatus('مرحله: ' + (PLO_STAGE_FA[t.stage] || t.stage) +
-            (t.turn >= 0 && t.seats[t.turn] && !t.seats[t.turn].empty ? ' · نوبت ' + (t.seats[t.turn].seat === mySeat ? 'تو' : t.seats[t.turn].name) : '') + '.');
+            (t.turn >= 0 && t.seats[t.turn] && !t.seats[t.turn].empty ? ' · نوبت ' + (t.seats[t.turn].seat === mySeat ? 'تو' : t.seats[t.turn].name) : '') + countTxt + '.');
         }
         if (t.lastResult) {
           $("pokerResult").textContent = t.lastResult.text;
         } else if (t.stage === 'idle') {
           $("pokerResult").textContent = '';
-          pkStatus(t.seats.filter(function(s){ return !s.empty; }).length >= 2
-            ? 'دست بعد چند ثانیه دیگر شروع می‌شود.'
-            : 'منتظر بازیکن دوم… با نشستن ۲ بازیکن دست شروع می‌شود.');
+          pkStatus(seatedN >= 2
+            ? 'دست بعد چند ثانیه دیگر شروع می‌شود.' + countTxt + '.'
+            : (seatedN === 1
+              ? '۱ بازیکن سر میز است — با نشستن ۱ نفر دیگر دست شروع می‌شود.'
+              : 'میز خالی است — برای شروع بازی بنشین.'));
         }
         // Win celebration: gold glow + confetti, only on a fresh showdown win.
         var tbl = document.getElementById('ploTable');
