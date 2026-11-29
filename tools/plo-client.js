@@ -341,6 +341,12 @@
             if (w.hand) w.hand.forEach(function(c){ winCardSet[c.s + '-' + c.r] = true; });
           });
         }
+        // At showdown, the hand each revealed player made (so everyone can
+        // see why each hand won or lost, not just the winner's cards).
+        var revealedHand = {};
+        if (t.stage === 'showdown' && t.lastResult && t.lastResult.revealed) {
+          t.lastResult.revealed.forEach(function(r){ revealedHand[r.seat] = r.handFa; });
+        }
         // Sounds + visuals driven by what actually changed since the last state.
         if (prev.tableId === t.tableId) {
           if (boardLen > prev.boardLen) PLO_SND.deal();
@@ -441,6 +447,12 @@
               (seat.folded ? ' · فولد' : '') +
               (seat.turn ? ' · نوبت' : '');
             el.appendChild(info);
+            if (t.stage === 'showdown' && revealedHand[seat.seat] && seat.seat !== mySeat) {
+              var sh = document.createElement('div');
+              sh.className = 'showdown-hand';
+              sh.textContent = revealedHand[seat.seat];
+              el.appendChild(sh);
+            }
             if (seat.dealer) {
               var d = document.createElement('span');
               d.className = 'dealer'; d.textContent = 'D';
