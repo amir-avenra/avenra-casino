@@ -63,19 +63,19 @@ async function main() {
     assert.strictEqual(r.status, 403, 'non-admin must be 403, got ' + r.status);
     console.log('ok (2) non-admin -> 403');
 
-    // 3. Admin lookup: new user starts with 1000 coins, not banned.
+    // 3. Admin lookup: new user starts with 200 cents ($2.00), not banned.
     r = await api('/api/admin/user?tgId=' + USER_ID, adminInit);
     assert.strictEqual(r.status, 200, 'admin lookup failed: ' + JSON.stringify(r.json));
-    assert.strictEqual(r.json.coins, 1000);
+    assert.strictEqual(r.json.coins, 200);
     assert.strictEqual(r.json.banned, false);
-    console.log('ok (3) admin lookup: coins=1000, banned=false');
+    console.log('ok (3) admin lookup: coins=200, banned=false');
 
-    // 4. Admin adds 500 coins, then subtracts 200.
+    // 4. Admin adds 500 cents ($5), then subtracts 200.
     r = await api('/api/admin/coins', adminInit, 'POST', { tgId: USER_ID, amount: 500 });
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.json.coins, 1500);
+    assert.strictEqual(r.json.coins, 700);
     r = await api('/api/admin/coins', adminInit, 'POST', { tgId: USER_ID, amount: -200 });
-    assert.strictEqual(r.json.coins, 1300);
+    assert.strictEqual(r.json.coins, 500);
     console.log('ok (4) add +500 then -200 -> 1300');
 
     // 5. Cannot drive a balance below zero.
