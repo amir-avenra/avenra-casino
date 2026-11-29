@@ -162,3 +162,28 @@
       @media (prefers-reduced-motion: reduce){
         .plo-table, .plo-table.win, .oseat.turn .oinfo, .oseat.turn::before, .plo-table .pcard.dealt, .plo-pot.hot b, .oseat .oinfo .bet.pop{ animation:none !important; }
       }
+      /* Custom raise (bet slider) */
+      .raise-row{ display:flex; gap:10px; align-items:center; margin-top:10px; padding:0 2px; }
+      .raise-row.hidden{ display:none !important; }
+      .raise-label{ font-size:13px; color:rgba(255,255,255,.75); white-space:nowrap; }
+      .raise-row input[type=range]{ flex:1; min-width:0; accent-color:#e9bd45; height:32px; }
+      .raise-row .btn{ min-height:44px; font-weight:800; white-space:nowrap; }
+      .action-row .btn:disabled, .raise-row .btn:disabled{ opacity:.38; filter:saturate(.4); }
+      /* Showdown overlay: the winner, their hand and the winning cards */
+      .showdown-ov{ position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55); padding:16px; }
+      .showdown-ov.hidden{ display:none !important; }
+      .showdown-card{ width:100%; max-width:420px; background:linear-gradient(160deg, #14291c, #0a140e 60%); border:2px solid #e9bd45; border-radius:18px; padding:18px 16px 16px; text-align:center; box-shadow:0 0 0 4px rgba(233,189,69,.12), 0 18px 60px rgba(0,0,0,.7), 0 0 44px rgba(233,189,69,.35); animation:ploShowPop .45s cubic-bezier(.2,1.4,.4,1); }
+      @keyframes ploShowPop{ 0%{ transform:scale(.7) translateY(18px); opacity:0; } 100%{ transform:scale(1) translateY(0); opacity:1; } }
+      .sd-title{ font-size:22px; font-weight:900; color:#f6d878; text-shadow:0 2px 12px rgba(233,189,69,.6); margin-bottom:8px; }
+      .sd-winner{ padding:8px 0 4px; }
+      .sd-winner + .sd-winner{ border-top:1px solid rgba(233,189,69,.25); margin-top:6px; }
+      .sd-name{ font-size:17px; font-weight:800; color:#fff; }
+      .sd-hand{ font-size:15px; font-weight:700; color:#e9bd45; margin-top:2px; }
+      .sd-cards{ display:flex; justify-content:center; gap:4px; margin-top:10px; }
+      .sd-cards .pcard{ width:44px; height:60px; }
+      .sd-cards .pcard .big{ font-size:22px; }
+      .showdown-card .btn{ margin-top:14px; min-width:120px; min-height:44px; font-weight:800; }
+      /* Winner crown on the winning seat */
+      .oseat .crown{ position:absolute; top:-16px; left:50%; transform:translateX(-50%); font-size:22px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); z-index:3; animation:ploCrown .8s ease-in-out infinite alternate; }
+      @keyframes ploCrown{ 0%{ transform:translateX(-50%) translateY(0) rotate(-6deg); } 100%{ transform:translateX(-50%) translateY(-3px) rotate(6deg); } }
+      .oseat.winner .oinfo{ box-shadow:0 0 0 2px #e9bd45, 0 0 18px rgba(233,189,69,.85); }
