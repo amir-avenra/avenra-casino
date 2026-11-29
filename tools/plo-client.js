@@ -507,14 +507,20 @@
       function pkUpdateRaise(t){
         var wrap = $("pkRaiseWrap"), range = $("pkRaiseRange"), btn = $("pkRaiseBtn");
         if (!wrap || !range || !btn) return;
-        var a = t.myAction; if (!a) { wrap.classList.add('hidden'); btn.disabled = true; return; }
+        var a = t.myAction; if (!a) { wrap.classList.add('hidden'); btn.disabled = true; btn.textContent = 'شرط'; return; }
         var minTo = (a.minRaiseTo != null ? a.minRaiseTo : a.potRaiseTo);
         var maxTo = (a.maxBet != null ? a.maxBet : a.potRaiseTo);
-        if (!maxTo || maxTo <= t.currentBet) { wrap.classList.add('hidden'); btn.disabled = true; return; }
+        if (!maxTo || maxTo <= t.currentBet) { wrap.classList.add('hidden'); btn.disabled = true; btn.textContent = 'شرط'; return; }
         wrap.classList.remove('hidden');
         range.min = minTo; range.max = maxTo; range.step = 1;
+        // A new decision point (new turn, new street, or a new bet to face)
+        // starts at the minimum raise, so a leftover all-in from the last
+        // turn can never be bet by a stray tap. While the same decision is
+        // open, the slider keeps the player's own value.
+        var key = t.tableId + ':' + t.turn + ':' + t.stage + ':' + t.currentBet + ':' + t.pot;
         var v = parseInt(range.value, 10);
-        if (!v || v < minTo || v > maxTo) { v = minTo; range.value = v; }
+        if (PKO._raiseKey !== key) { PKO._raiseKey = key; v = minTo; range.value = v; }
+        else if (!v || v < minTo || v > maxTo) { v = minTo; range.value = v; }
         btn.textContent = (a.toCall > 0 ? 'ریز تا ' : 'شرط ') + fmtUsd(v);
         btn.disabled = v <= t.currentBet;
       }
