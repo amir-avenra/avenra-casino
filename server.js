@@ -58,6 +58,8 @@ app.get('/health', (req, res) => {
     game: 'PLO5 online',
     tables: tables.map((t) => t.lobbyInfo()),
     guestMode: ALLOW_GUEST,
+    // Does the server have any admin Telegram IDs configured? (boolean only — never the IDs.)
+    adminConfigured: (process.env.TELEGRAM_ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean).length > 0,
     uptime_seconds: Math.floor(process.uptime()),
     time: new Date().toISOString(),
   });
@@ -250,7 +252,7 @@ wss.on('connection', (ws) => {
       }
       case 'action': {
         if (!table) return send(ws, { type: 'error', error: 'سر میز نیستی' });
-        const r = table.action(me.userId, msg.action);
+        const r = table.action(me.userId, msg.action, msg.amount);
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
         return;
       }
