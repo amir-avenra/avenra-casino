@@ -562,7 +562,7 @@
       body.plo-full .pk-top{ display:none; }
       body.plo-full .pk-under{ margin-top:4px; }
       /* Stage around the table: room for the seats that sit ON the rim. */
-      .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:48px 4px 56px; }
+      .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:64px 4px 96px; }
       .plo-table{
         position:relative; flex:1 1 auto; width:100%; max-width:560px; margin:0; aspect-ratio:auto; border-radius:50%;
         background:
@@ -574,9 +574,10 @@
         box-shadow:0 0 34px rgba(90,255,160,.35), 0 0 90px rgba(233,189,69,.14), inset 0 0 70px rgba(0,0,0,.5), inset 0 0 0 10px rgba(0,0,0,.18);
         animation:ploRimGlow 3.2s ease-in-out infinite;
       }
-      /* One slim status line + small buttons under the table. */
-      .pk-under{ text-align:center; margin-top:8px; }
-      .pk-under .status-line{ font-size:12.5px; color:var(--muted); }
+      /* One slim status line + small buttons under the table: the status is
+         its own dark pill so it can never sit behind a seat. */
+      .pk-under{ text-align:center; margin-top:10px; }
+      .pk-under .status-line{ display:inline-block; max-width:100%; font-size:12.5px; color:var(--muted); background:rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.09); border-radius:999px; padding:5px 12px; line-height:1.6; }
       .pk-under-btns{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
       .pk-under-btns .btn{ min-height:2.2rem; padding:3px 14px; font-size:12.5px; }
       /* Buy-in bottom-sheet modal: opens only after tapping SIT (or + شارژ چیپ). */
@@ -595,7 +596,7 @@
       .plo-help .stack-line{ margin-top:6px; }
       .plo-table.win{
         animation:ploWinGlow 1.1s ease-in-out 3, ploRimGlow 3.2s ease-in-out infinite;
-        border-color:var(--gold);
+        border-color:#00d9ff;
       }
       .plo-center{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:76%; text-align:center; }
       .plo-label{ font-size:12px; letter-spacing:2px; font-weight:800; margin-bottom:6px;
@@ -644,7 +645,7 @@
       .action-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; justify-content:center; }
       .action-row .btn{ flex:1 1 30%; min-height:52px; font-weight:800; font-size:16px; }
       @media (max-width:480px){
-        .pk-stage{ padding:40px 4px 56px; }
+        .pk-stage{ padding:56px 4px 96px; }
         .oseat{ width:84px; }
         .oseat .oinfo{ font-size:10.5px; max-width:84px; }
         .oseat .cards .pcard{ width:30px; height:42px; margin-inline-start:-10px; }
@@ -694,8 +695,8 @@
         100%{ transform:scale(1); }
       }
       @keyframes ploWinGlow{
-        0%,100%{ box-shadow:0 0 30px rgba(233,189,69,.35), 0 0 90px rgba(233,189,69,.15), inset 0 0 70px rgba(0,0,0,.5); }
-        50%{ box-shadow:0 0 60px rgba(233,189,69,.95), 0 0 150px rgba(233,189,69,.45), inset 0 0 70px rgba(0,0,0,.5); }
+        0%,100%{ box-shadow:0 0 30px rgba(0,217,255,.35), 0 0 90px rgba(0,217,255,.15), inset 0 0 70px rgba(0,0,0,.5); }
+        50%{ box-shadow:0 0 60px rgba(0,217,255,.95), 0 0 150px rgba(0,217,255,.45), inset 0 0 70px rgba(0,0,0,.5); }
       }
       @keyframes ploConfettiFall{
         0%{ transform:translateY(-10px) rotate(0deg); opacity:1; }
@@ -712,12 +713,12 @@
       .raise-row .btn{ min-height:44px; font-weight:800; white-space:nowrap; }
       .action-row .btn:disabled, .raise-row .btn:disabled{ opacity:.38; filter:saturate(.4); }
       /* Winning cards at showdown: the cards that made the hand glow gold */
-      .pcard.win-card{ box-shadow:0 0 0 2px #ffd94d, 0 0 16px rgba(255,217,77,.95) !important; animation:ploWinCard 1.2s ease-in-out infinite; }
-      @keyframes ploWinCard{ 0%,100%{ box-shadow:0 0 0 2px #ffd94d, 0 0 10px rgba(255,217,77,.7); } 50%{ box-shadow:0 0 0 2px #ffd94d, 0 0 22px rgba(255,217,77,1); } }
+      .pcard.win-card{ box-shadow:0 0 0 2px #7ef3ff, 0 0 16px rgba(0,217,255,.95) !important; animation:ploWinCard 1.2s ease-in-out infinite; }
+      @keyframes ploWinCard{ 0%,100%{ box-shadow:0 0 0 2px #7ef3ff, 0 0 10px rgba(0,217,255,.7); } 50%{ box-shadow:0 0 0 2px #7ef3ff, 0 0 22px rgba(0,217,255,1); } }
       /* Winner crown on the winning seat */
       .oseat .crown{ position:absolute; top:-16px; left:50%; transform:translateX(-50%); font-size:22px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); z-index:3; animation:ploCrown .8s ease-in-out infinite alternate; }
       @keyframes ploCrown{ 0%{ transform:translateX(-50%) translateY(0) rotate(-6deg); } 100%{ transform:translateX(-50%) translateY(-3px) rotate(6deg); } }
-      .oseat.winner .oinfo{ box-shadow:0 0 0 2px #e9bd45, 0 0 18px rgba(233,189,69,.85); }
+      .oseat.winner .oinfo{ box-shadow:0 0 0 2px #00d9ff, 0 0 18px rgba(0,217,255,.85); }
       /* ---------- backgammon ---------- */
       .nardi-board{
         margin-top:12px; background:linear-gradient(180deg,#6d4a26,#573a1d);
@@ -1485,7 +1486,7 @@
             <div class="pk-stage">
               <div class="plo-table" id="ploTable">
                 <div class="plo-center">
-                  <div class="plo-label">PLO5 · 10/20 · 6MAX</div>
+                  <div class="plo-label" id="pokerStakesLabel">PLO5 · $0.01/$0.02 · 6MAX</div>
                   <div class="board-row" id="pokerBoard"></div>
                   <div class="plo-pot">پات: <b id="pokerPot">$0.00</b></div>
                 </div>
@@ -3096,6 +3097,8 @@
           myTurn: !!t.myAction, myHole: myHole,
           bets: t.seats.map(function(s){ return s.bet || 0; }) };
         $("pokerPot").textContent = fmtUsd(t.pot);
+        var stLbl = $("pokerStakesLabel");
+        if (stLbl) stLbl.textContent = 'PLO5 · ' + t.stakes + ' · 6MAX';
         var potEl = document.querySelector('.plo-pot');
         if (potEl) potEl.classList.toggle('hot', prev.tableId === t.tableId && t.pot > prev.pot);
         // Board
