@@ -27,7 +27,7 @@
           if (!r.ok) { $('adminStatus').textContent = 'خطا در گرفتن آمار: ' + (r.json.error || r.status); return; }
           $('admStatUsers').textContent = faNum(r.json.totalUsers);
           $('admStatOnline').textContent = faNum(r.json.onlineNow);
-          $('admStatCoins').textContent = faNum(r.json.coinsInCirculation);
+          $('admStatCoins').textContent = fmtUsd(r.json.coinsInCirculation);
           $('admStatBanned').textContent = faNum(r.json.bannedCount);
         });
       }
@@ -55,11 +55,11 @@
         });
       }
       function admTgId(){ return $('admTgId').value.trim(); }
-      function admAmount(){ return Number($('admAmount').value); }
+      function admAmount(){ return Math.round(Number($('admAmount').value) * 100); } // the admin types dollars; the server stores cents
       function admRenderUser(j){
         $('admUserCard').classList.remove('hidden');
         $('admUId').textContent = j.tgId + ' (' + j.userId + ')';
-        $('admUCoins').textContent = faNum(j.coins);
+        $('admUCoins').textContent = fmtUsd(j.coins);
         $('admUStatus').textContent = j.banned ? 'بن‌شده' + (j.ban && j.ban.reason ? ' · ' + j.ban.reason : '') : 'فعال';
         $('admUSeat').textContent = (j.seated && j.seated.length)
           ? j.seated.map(function(s){ return s.table + ' · صندلی ' + faNum(s.seat + 1) + ' · ' + faNum(s.stack) + ' چیپ'; }).join('، ')
@@ -76,16 +76,16 @@
       $('admAddBtn').addEventListener('click', function(){
         admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: admAmount() }).then(function(r){
           if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
-          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' $.';
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + fmtUsd(r.json.coins) + '.';
           admLoadStats(); admLoadLog(); admRenderUser({ tgId: r.json.tgId, userId: r.json.userId, coins: r.json.coins, banned: false, seated: [] });
         });
       });
       $('admSubBtn').addEventListener('click', function(){
         var amt = admAmount();
-        if (!confirm('مطمئن هستی ' + faNum(amt) + ' $ از کاربر ' + admTgId() + ' کم شود؟')) return;
+        if (!confirm('مطمئن هستی ' + fmtUsd(amt) + ' از کاربر ' + admTgId() + ' کم شود؟')) return;
         admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: -amt }).then(function(r){
           if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
-          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' $.';
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + fmtUsd(r.json.coins) + '.';
           admLoadStats(); admLoadLog();
         });
       });
