@@ -1,0 +1,452 @@
+// Server-authoritative PLO5 table (6-max, pot-limit, blinds 10/20).
+// No bots: every seat is a real connected player.
+// The table never leaks hole cards: stateFor(viewerId) only includes the
+// viewer's own hole cards (and, at showdown, the revealed cards of players
+// who reached showdown).
+const { evalBestPLO, cmpScore, newDeck } = require('./plo');
+
+const SB = 10;
+const BB = 20;
+const MIN_BUYIN = 200;
+const MAX_BUYIN = 1000;
+const MAX_SEATS = 6;
+
+function nextSeat(seats, from, pred) {
+  for (let i = 1; i <= MAX_SEATS; i++) {
+    const s = (from + i) % MAX_SEATS;
+    if (seats[s] && (!pred || pred(seats[s], s))) return s;
+  }
+  return -1;
+}
+
+class Table {
+  constructor(id, name, opts = {}) {
+    this.id = id;
+    this.name = name;
+    this.turnSeconds = opts.turnSeconds || Number(process.env.TURN_SECONDS || 30);
+    this.startDelayMs = opts.startDelayMs || 4000;
+    this.seats = Array(MAX_SEATS).fill(null);
+    this.stage = 'idle'; // idle | preflop | flop | turn | river | showdown
+    this.board = [];
+    this.deck = null;
+    this.pot = 0;
+    this.currentBet = 0;
+    this.dealer = -1;
+    this.turn = -1;
+    this.lastResult = null;
+    this.handNo = 0;
+    this.handPlayers = []; // seat indexes dealt into the current hand
+    this.handContrib = Array(MAX_SEATS).fill(0); // chips put in per seat (kept even if the seat leaves mid-hand)
+    this.onState = null; // set by server: () => broadcast()
+    this._turnTimer = null;
+    this._startTimer = null;
+  }
+
+  seatOf(userId) {
+    return this.seats.findIndex((s) => s && s.userId === userId);
+  }
+
+  players() {
+    return this.seats.filter(Boolean);
+  }
+
+  // Players dealt into the current/next hand: seated, in the hand, stack > 0.
+  eligible() {
+    return this.seats
+      .map((s, i) => ({ s, i }))
+      .filter(({ s }) => s && s.stack >= BB && !s.sittingOut)
+      .map(({ i }) => i);
+  }
+
+  emit() { if (this.onState) this.onState(); }
+
+  lobbyInfo() {
+    return {
+      id: this.id,
+      name: this.name,
+      game: 'PLO5',
+      stakes: `${SB}/${BB}`,
+      seats: this.players().length,
+      maxSeats: MAX_SEATS,
+      stage: this.stage,
+      pot: this.pot,
+    };
+  }
+
+  join() { return { ok: true }; }
+
+  sit(userId, name, seatIdx, buyin, coins) {
+    if (seatIdx < 0 || seatIdx >= MAX_SEATS) return { ok: false, error: 'صندلی نامعتبر است' };
+    if (this.seats[seatIdx]) return { ok: false, error: 'این صندلی پر است' };
+    if (this.seatOf(userId) >= 0) return { ok: false, error: 'قبلاً سر این میز نشسته‌ای' };
+    if (!Number.isFinite(buyin) || buyin < MIN_BUYIN || buyin > MAX_BUYIN) {
+      return { ok: false, error: `ورودی باید بین ${MIN_BUYIN} تا ${MAX_BUYIN} چیپ باشد` };
+    }
+    if (coins < buyin) return { ok: false, error: 'سکه کافی نداری' };
+    this.seats[seatIdx] = {
+      userId, name, stack: buyin, bet: 0, folded: false,
+      hole: [], contrib: 0, acted: false, disconnected: false, sittingOut: false,
+    };
+    this.lastResult = null;
+    this.maybeStart();
+    this.emit();
+    return { ok: true, buyin };
+  }
+
+  topup(userId, amount, coins) {
+    const i = this.seatOf(userId);
+    if (i < 0) return { ok: false, error: 'سر میز نیستی' };
+    const seat = this.seats[i];
+    if (this.stage !== 'idle' && seat.inHand) {
+      return { ok: false, error: 'وسط دست نمی‌شود چیپ اضافه کرد' };
+    }
+    if (!Number.isFinite(amount) || amount < 1 || seat.stack + amount > MAX_BUYIN) {
+      return { ok: false, error: `استک هر بازیکن حداکثر ${MAX_BUYIN} چیپ است` };
+    }
+    if (coins < amount) return { ok: false, error: 'سکه کافی نداری' };
+    seat.stack += amount;
+    this.emit();
+    return { ok: true, amount };
+  }
+
+  // Leave: fold if in a hand, return stack as coins.
+  leave(userId) {
+    const i = this.seatOf(userId);
+    if (i < 0) return { ok: false, error: 'سر میز نیستی' };
+    const seat = this.seats[i];
+    if (seat.inHand && !seat.folded) this.foldSeat(i, true);
+    const back = seat.stack;
+    this.seats[i] = null;
+    this.emit();
+    return { ok: true, back };
+  }
+
+  playerDisconnected(userId) {
+    const i = this.seatOf(userId);
+    if (i < 0) return;
+    const seat = this.seats[i];
+    seat.disconnected = true;
+    if (this.stage === 'idle' || !seat.inHand) {
+      // Not in a hand: stand up at once, chips back.
+      const back = seat.stack;
+      this.seats[i] = null;
+      if (this._onStand) this._onStand(userId, back);
+    }
+    this.emit();
+  }
+
+  maybeStart() {
+    if (this.stage !== 'idle' || this._startTimer) return;
+    if (this.eligible().length >= 2) {
+      this._startTimer = setTimeout(() => {
+        this._startTimer = null;
+        if (this.stage === 'idle' && this.eligible().length >= 2) this.startHand();
+      }, this.startDelayMs);
+    }
+  }
+
+  startHand() {
+    const dealt = this.eligible();
+    if (dealt.length < 2) return;
+    this.handNo += 1;
+    this.handPlayers = dealt.slice();
+    this.handContrib = Array(MAX_SEATS).fill(0);
+    this.deck = newDeck();
+    this.board = [];
+    this.pot = 0;
+    this.currentBet = 0;
+    this.stage = 'preflop';
+    this.lastResult = null;
+    // Dealer moves to the next eligible seat.
+    this.dealer = this.dealer < 0
+      ? dealt[0]
+      : nextSeat(this.seats, this.dealer, (s) => s.stack >= BB && !s.sittingOut);
+    if (this.dealer < 0) this.dealer = dealt[0];
+    this.seats.forEach((s) => {
+      if (!s) return;
+      s.inHand = dealt.includes(this.seats.indexOf(s));
+      s.folded = false;
+      s.bet = 0;
+      s.contrib = 0;
+      s.acted = false;
+      s.hole = s.inHand ? [this.deck.pop(), this.deck.pop(), this.deck.pop(), this.deck.pop(), this.deck.pop()] : [];
+    });
+    const sbSeat = nextSeat(this.seats, this.dealer, (s) => s.inHand);
+    const bbSeat = nextSeat(this.seats, sbSeat, (s) => s.inHand);
+    this.bet(sbSeat, SB);
+    this.bet(bbSeat, BB);
+    this.currentBet = BB;
+    // First to act preflop: after the big blind (heads-up: the dealer).
+    this.turn = dealt.length === 2 ? this.dealer : nextSeat(this.seats, bbSeat, (s) => s.inHand);
+    this.emit();
+    this.armTurnTimer();
+  }
+
+  bet(seatIdx, amount) {
+    const seat = this.seats[seatIdx];
+    const amt = Math.min(amount, seat.stack);
+    seat.stack -= amt;
+    seat.bet += amt;
+    seat.contrib += amt;
+    this.handContrib[seatIdx] += amt;
+    this.pot += amt;
+    if (seat.bet > this.currentBet) this.currentBet = seat.bet;
+    return amt;
+  }
+
+  needsAction(i) {
+    const s = this.seats[i];
+    if (!s || !s.inHand || s.folded || s.stack === 0) return false;
+    return !s.acted || s.bet < this.currentBet;
+  }
+
+  toCall(i) {
+    const s = this.seats[i];
+    return Math.max(0, this.currentBet - s.bet);
+  }
+
+  // Pot-limit max total bet for seat i (after calling).
+  potRaiseTo(i) {
+    const s = this.seats[i];
+    const call = this.toCall(i);
+    const maxTotal = s.bet + this.pot + 2 * call;
+    return Math.min(maxTotal, s.bet + s.stack);
+  }
+
+  armTurnTimer() {
+    this.clearTurnTimer();
+    if (this.turn < 0 || this.stage === 'idle' || this.stage === 'showdown') return;
+    const seat = this.seats[this.turn];
+    if (!seat || seat.disconnected) {
+      // Disconnected player: give a short grace, then auto-fold/check.
+      this._turnTimer = setTimeout(() => this.timeoutTurn(), 5000);
+      return;
+    }
+    this._turnTimer = setTimeout(() => this.timeoutTurn(), this.turnSeconds * 1000);
+  }
+
+  clearTurnTimer() {
+    if (this._turnTimer) { clearTimeout(this._turnTimer); this._turnTimer = null; }
+  }
+
+  timeoutTurn() {
+    if (this.turn < 0) return;
+    const i = this.turn;
+    if (this.toCall(i) === 0) this.doAction(i, 'call');
+    else this.doAction(i, 'fold');
+  }
+
+  action(userId, action) {
+    const i = this.seatOf(userId);
+    if (i < 0) return { ok: false, error: 'سر میز نیستی' };
+    if (this.turn !== i) return { ok: false, error: 'نوبت تو نیست' };
+    if (!['fold', 'call', 'pot'].includes(action)) return { ok: false, error: 'حرکت نامعتبر' };
+    if (action === 'pot' && this.potRaiseTo(i) <= this.currentBet) {
+      return { ok: false, error: 'پات‌ریز ممکن نیست؛ کال کن' };
+    }
+    this.doAction(i, action);
+    return { ok: true };
+  }
+
+  doAction(i, action) {
+    const seat = this.seats[i];
+    if (!seat || !seat.inHand) return;
+    this.clearTurnTimer();
+    seat.acted = true;
+    if (action === 'fold') {
+      seat.folded = true;
+    } else if (action === 'call') {
+      this.bet(i, this.toCall(i));
+    } else if (action === 'pot') {
+      const target = this.potRaiseTo(i);
+      this.bet(i, target - seat.bet);
+      // A raise reopens action for everyone else who can still act.
+      this.seats.forEach((s, j) => {
+        if (s && j !== i && s.inHand && !s.folded && s.stack > 0) {
+          s.acted = s.bet >= this.currentBet;
+        }
+      });
+      seat.acted = true;
+    }
+    this.emit();
+    this.advance();
+  }
+
+  foldSeat(i, silent) {
+    const seat = this.seats[i];
+    if (!seat) return;
+    seat.folded = true;
+    seat.acted = true;
+    if (this.turn === i) {
+      this.clearTurnTimer();
+      this.emit();
+      this.advance();
+    }
+  }
+
+  advance() {
+    if (this.stage === 'idle' || this.stage === 'showdown') return;
+    const alive = this.seats.map((s, i) => ({ s, i })).filter(({ s }) => s && s.inHand && !s.folded);
+    if (alive.length === 1) {
+      this.endByFold(alive[0].i);
+      return;
+    }
+    let nxt = -1;
+    for (let k = 1; k <= MAX_SEATS; k++) {
+      const p = (this.turn + k) % MAX_SEATS;
+      if (this.needsAction(p)) { nxt = p; break; }
+    }
+    if (nxt === -1) { this.nextStreet(); return; }
+    this.turn = nxt;
+    this.emit();
+    this.armTurnTimer();
+  }
+
+  nextStreet() {
+    this.seats.forEach((s) => { if (s) { s.bet = 0; s.acted = false; } });
+    this.currentBet = 0;
+    if (this.stage === 'preflop') {
+      this.stage = 'flop';
+      this.board.push(this.deck.pop(), this.deck.pop(), this.deck.pop());
+    } else if (this.stage === 'flop') {
+      this.stage = 'turn';
+      this.board.push(this.deck.pop());
+    } else if (this.stage === 'turn') {
+      this.stage = 'river';
+      this.board.push(this.deck.pop());
+    } else if (this.stage === 'river') {
+      this.showdown();
+      return;
+    }
+    // First to act postflop: first active player after the dealer.
+    this.turn = nextSeat(this.seats, this.dealer, (s) => s.inHand && !s.folded && s.stack > 0);
+    if (this.turn < 0) { this.showdown(); return; }
+    this.emit();
+    this.armTurnTimer();
+  }
+
+  endByFold(winnerIdx) {
+    const winner = this.seats[winnerIdx];
+    winner.stack += this.pot;
+    this.lastResult = {
+      text: `${winner.name} پات ${this.pot} چیپ را برد (بقیه فولد کردند).`,
+      winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: '' }],
+    };
+    this.pot = 0;
+    this.finishHand();
+  }
+
+  showdown() {
+    this.clearTurnTimer();
+    this.stage = 'showdown';
+    const alive = this.seats.map((s, i) => ({ s, i })).filter(({ s }) => s && s.inHand && !s.folded);
+    const scored = alive.map(({ s, i }) => ({ i, s, ev: evalBestPLO(s.hole, this.board) }));
+    // Side pots from contribution tiers (folded / left players' chips are
+    // in play; handContrib survives a seat leaving mid-hand).
+    const levels = [...new Set(this.handPlayers.map((i) => this.handContrib[i]))].sort((a, b) => a - b);
+    const payouts = new Map();
+    let prev = 0;
+    for (const level of levels) {
+      let tier = 0;
+      this.handPlayers.forEach((i) => {
+        tier += Math.min(this.handContrib[i], level) - Math.min(this.handContrib[i], prev);
+      });
+      prev = level;
+      if (tier <= 0) continue;
+      const eligible = scored.filter(({ i }) => this.handContrib[i] >= level);
+      let best = eligible[0];
+      eligible.forEach((e) => { if (cmpScore(e.ev.score, best.ev.score) > 0) best = e; });
+      const winners = eligible.filter((e) => cmpScore(e.ev.score, best.ev.score) === 0);
+      const share = Math.floor(tier / winners.length);
+      let rest = tier - share * winners.length;
+      winners.forEach((w, k) => {
+        const amt = share + (k === 0 ? rest : 0);
+        payouts.set(w.i, (payouts.get(w.i) || 0) + amt);
+      });
+    }
+    const winners = [];
+    payouts.forEach((amount, i) => {
+      const s = this.seats[i];
+      s.stack += amount;
+      const ev = scored.find((x) => x.i === i).ev;
+      winners.push({ seat: i, name: s.name, amount, handFa: ev.nameFa });
+    });
+    this.lastResult = {
+      text: winners.map((w) => `${w.name} با ${w.handFa} ${w.amount} چیپ`).join(' و ') + ' برد.',
+      winners,
+      revealed: scored.map(({ i, s, ev }) => ({ seat: i, name: s.name, hole: s.hole, handFa: ev.nameFa })),
+    };
+    this.pot = 0;
+    this.finishHand();
+  }
+
+  finishHand() {
+    this.stage = 'showdown';
+    this.turn = -1;
+    this.emit();
+    // Return chips of disconnected players, then schedule the next hand.
+    this.seats.forEach((s, i) => {
+      if (s && s.disconnected) {
+        const back = s.stack;
+        this.seats[i] = null;
+        if (this._onStand) this._onStand(s.userId, back);
+      }
+    });
+    setTimeout(() => {
+      if (this.stage !== 'showdown') return;
+      this.stage = 'idle';
+      this.board = [];
+      this.seats.forEach((s) => { if (s) { s.hole = []; s.inHand = false; s.folded = false; s.bet = 0; s.contrib = 0; s.acted = false; } });
+      this.lastResult = null;
+      this.emit();
+      this.maybeStart();
+    }, 6000);
+  }
+
+  // Per-viewer state. Hole cards are only ever sent to their owner
+  // (or, at showdown, the revealed hands of players who got there).
+  stateFor(viewerId) {
+    const mySeat = this.seatOf(viewerId);
+    const revealed = this.stage === 'showdown' && this.lastResult && this.lastResult.revealed
+      ? new Map(this.lastResult.revealed.map((r) => [r.seat, r.hole]))
+      : new Map();
+    return {
+      tableId: this.id,
+      name: this.name,
+      game: 'PLO5',
+      stakes: `${SB}/${BB}`,
+      stage: this.stage,
+      board: this.board,
+      pot: this.pot,
+      currentBet: this.currentBet,
+      dealer: this.dealer,
+      turn: this.turn,
+      turnSeconds: this.turnSeconds,
+      mySeat,
+      lastResult: this.lastResult,
+      seats: this.seats.map((s, i) => {
+        if (!s) return { seat: i, empty: true };
+        const isMe = i === mySeat;
+        return {
+          seat: i,
+          userId: s.userId,
+          name: s.name,
+          stack: s.stack,
+          bet: s.bet,
+          folded: s.folded,
+          inHand: !!s.inHand,
+          holeCount: s.hole.length,
+          hole: isMe ? s.hole : (revealed.get(i) || null),
+          dealer: this.dealer === i,
+          turn: this.turn === i,
+          disconnected: !!s.disconnected,
+        };
+      }),
+      myAction: mySeat >= 0 && this.turn === mySeat
+        ? { toCall: this.toCall(mySeat), potRaiseTo: this.potRaiseTo(mySeat), stack: this.seats[mySeat].stack }
+        : null,
+    };
+  }
+}
+
+module.exports = { Table, SB, BB, MIN_BUYIN, MAX_BUYIN, MAX_SEATS };
