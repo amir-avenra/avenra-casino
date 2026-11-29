@@ -87,7 +87,7 @@ for i, l in enumerate(lines):
     if 'یک چرخش رایگان؛ جایزه‌ات سکه است و مستقیم به موجودی اضافه می‌شود.' in l:
         lines[i] = l.replace(
             'یک چرخش رایگان؛ جایزه‌ات سکه است و مستقیم به موجودی اضافه می‌شود.',
-            'یک چرخش در روز؛ معمولاً پوچ است، گاهی ۲۵ یا ۵۰ سکه می‌بری.')
+            'یک چرخش در روز؛ معمولاً پوچ است، گاهی $0.03 یا $0.05 می‌بری.')
 # (d) Remove the claimBonus flow + its flag.
 lines = [l for l in lines if 'bonusClaimed' not in l]
 cb_start = find(lambda l: '/* ---------- daily bonus ---------- */' in l)
