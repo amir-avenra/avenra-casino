@@ -46,10 +46,10 @@
               wheelSpunToday = true;
               $("spinBtn").disabled = true;
               $("spinNote").textContent = j.prize > 0
-                ? "چرخش امروز را انجام داده‌ای؛ جایزه‌ات " + faNum(j.prize) + " سکه بود. فردا دوباره بیا."
+                ? "چرخش امروز را انجام داده‌ای؛ جایزه‌ات " + faNum(j.prize) + " $ بود. فردا دوباره بیا."
                 : "چرخش امروز را انجام داده‌ای؛ این بار پوچ بود. فردا دوباره بیا.";
             } else {
-              $("spinNote").textContent = "یک چرخش در روز؛ معمولاً پوچ است، گاهی ۲۵ یا ۵۰ سکه می‌بری.";
+              $("spinNote").textContent = "یک چرخش در روز؛ معمولاً پوچ است، گاهی ۲۵ یا ۵۰ $ می‌بری.";
             }
           })
           .catch(function(){ $("spinNote").textContent = "گردونه فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن."; });
@@ -88,8 +88,8 @@
               if (prize > 0) {
                 balance = j.coins;
                 renderBalance();
-                $("spinNote").textContent = "آفرین! " + faNum(prize) + " سکه از گردونه بردی و به موجودی‌ات اضافه شد.";
-                toast("گردونه: +" + faNum(prize) + " سکه");
+                $("spinNote").textContent = "آفرین! " + faNum(prize) + " $ از گردونه بردی و به موجودی‌ات اضافه شد.";
+                toast("گردونه: +" + faNum(prize) + " $");
               } else {
                 $("spinNote").textContent = "پوچ! این بار چیزی نبردی؛ فردا دوباره شانس داری.";
                 toast("گردونه: پوچ");
