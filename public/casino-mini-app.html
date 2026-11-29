@@ -617,9 +617,12 @@
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
       .oseat .cards .pcard .big{ font-size:17px; }
       .oseat .cards .pcard .tl, .oseat .cards .pcard .br{ font-size:11px; }
-      /* My own hole cards are the biggest on the table so the ranks read clearly. */
+      /* My own hole cards are the biggest on the table so the ranks read clearly.
+         They must sit side by side with a real gap — never overlapping, or the
+         bottom corner of one card visually merges into the next card. */
       .oseat.me .cards{ min-height:64px; }
-      .oseat.me .cards .pcard{ width:46px; height:64px; margin-inline-start:-16px; }
+      .oseat.me .cards .pcard{ width:46px; height:64px; margin-inline-start:4px; }
+      .oseat.me .cards .pcard:first-child{ margin-inline-start:0; }
       .oseat.me .cards .pcard .big{ font-size:24px; }
       .oseat.me .cards .pcard .tl, .oseat.me .cards .pcard .br{ font-size:13px; }
       .oseat .oinfo{ background:rgba(5,12,8,.82); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:3px 7px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; }
@@ -641,7 +644,8 @@
         .oseat .oinfo{ font-size:10.5px; max-width:84px; }
         .oseat .cards .pcard{ width:30px; height:42px; margin-inline-start:-10px; }
         .oseat .cards .pcard .big{ font-size:15px; }
-        .oseat.me .cards .pcard{ width:42px; height:58px; margin-inline-start:-14px; }
+        .oseat.me .cards .pcard{ width:42px; height:58px; margin-inline-start:3px; }
+        .oseat.me .cards .pcard:first-child{ margin-inline-start:0; }
         .oseat.me .cards .pcard .big{ font-size:22px; }
         .plo-table .board-row .pcard{ width:42px; height:58px; }
         .plo-table .board-row .pcard .big{ font-size:22px; }
@@ -1266,6 +1270,7 @@
               <p>بازیکن مهمان · نسخه پایه</p>
             </div>
           </div>
+          <button class="btn gold hidden" type="button" id="adminEntryBtn" style="width:100%; margin-top:12px;">🛠 پنل مدیریت</button>
           <div class="stats-grid">
             <div class="stat-box"><div class="v" id="stBalance">۱٬۰۰۰</div><div class="k">موجودی ($)</div></div>
             <div class="stat-box"><div class="v" id="stHands">۰</div><div class="k">بازی‌های تمام‌شده</div></div>
@@ -1924,10 +1929,10 @@
         d.className = "pcard" + ((card.s === "h" || card.s === "d") ? " red" : "") + (opts.small ? " small" : "");
         if (opts.button) d.type = "button";
         var tl = document.createElement("span"); tl.className = "tl";
-        tl.innerHTML = rankTxt(card.r) + '<span class="s">' + SUIT_SYM[card.s] + "</span>";
+        tl.textContent = rankTxt(card.r);
         var big = document.createElement("span"); big.className = "big"; big.textContent = SUIT_SYM[card.s];
         var br = document.createElement("span"); br.className = "br";
-        br.innerHTML = rankTxt(card.r) + '<span class="s">' + SUIT_SYM[card.s] + "</span>";
+        br.textContent = rankTxt(card.r);
         d.appendChild(tl); d.appendChild(big); d.appendChild(br);
         return d;
       }
