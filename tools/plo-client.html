@@ -48,6 +48,18 @@
               <button class="btn" type="button" id="pkCall">چک</button>
               <button class="btn green" type="button" id="pkPot">پات</button>
             </div>
+            <div class="raise-row hidden" id="pkRaiseWrap">
+              <span class="raise-label">شرط دلخواه:</span>
+              <input type="range" id="pkRaiseRange" min="20" max="100" step="10" value="20" aria-label="مبلغ شرط">
+              <button class="btn gold" type="button" id="pkRaiseBtn">ریز تا ۲۰</button>
+            </div>
+            <div class="showdown-ov hidden" id="showdownOv">
+              <div class="showdown-card" id="showdownCard">
+                <div class="sd-title" id="sdTitle">🏆 برنده</div>
+                <div class="sd-winners" id="sdWinners"></div>
+                <button class="btn gold" type="button" id="sdCloseBtn">ادامه</button>
+              </div>
+            </div>
             <p class="stack-line" id="pokerResult"></p>
           </div>
 
