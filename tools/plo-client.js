@@ -1,0 +1,491 @@
+      "use strict";
+      /* ================= POKER ONLINE (PLO5, real players, server-authoritative) =================
+         No bots. The server deals, enforces pot-limit betting and decides the
+         winner. This client only renders what the server sends — it never
+         sees another player's hole cards. Identity comes from the Telegram
+         Mini App (window.Telegram.WebApp.initData). */
+      var PKO = {
+        ws: null, authed: false, userId: null, name: null, coins: 0,
+        tables: [], table: null, pendingSeat: -1, reconnectTimer: null,
+        initData: '',
+      };
+      var PLO_SEAT_POS = [
+        { left: '50%', top: '92%' },
+        { left: '90%', top: '72%' },
+        { left: '90%', top: '26%' },
+        { left: '50%', top: '6%' },
+        { left: '10%', top: '26%' },
+        { left: '10%', top: '72%' },
+      ];
+      var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
+
+      /* ---------- poker sounds (Web Audio, synthesized — no audio files) ----------
+         The AudioContext is created/resumed only after a real user gesture
+         (browser autoplay rules). Mute state persists in localStorage. */
+      var PLO_SND = {
+        ctx: null,
+        muted: (function(){ try { return localStorage.getItem('ploSoundMuted') === '1'; } catch (e) { return false; } })(),
+        ensure: function(){
+          if (this.muted) return;
+          try {
+            if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+          } catch (e) {}
+        },
+        tone: function(freq, dur, type, vol, delay, slideTo){
+          if (this.muted || !this.ctx) return;
+          try {
+            var t0 = this.ctx.currentTime + (delay || 0);
+            var o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+            if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            o.connect(g); g.connect(this.ctx.destination);
+            o.start(t0); o.stop(t0 + dur + 0.05);
+          } catch (e) {}
+        },
+        noise: function(dur, vol, freq, delay){
+          if (this.muted || !this.ctx) return;
+          try {
+            var t0 = this.ctx.currentTime + (delay || 0);
+            var len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+            var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            var d = buf.getChannelData(0);
+            for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+            var src = this.ctx.createBufferSource(); src.buffer = buf;
+            var f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1800; f.Q.value = 1.1;
+            var g = this.ctx.createGain(); g.gain.setValueAtTime(vol || 0.14, t0);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            src.connect(f); f.connect(g); g.connect(this.ctx.destination);
+            src.start(t0);
+          } catch (e) {}
+        },
+        deal: function(){ this.noise(0.16, 0.16, 2600); this.tone(320, 0.07, 'triangle', 0.05, 0.02, 180); },
+        chip: function(){ this.tone(1900, 0.05, 'square', 0.06); this.tone(2400, 0.05, 'square', 0.05, 0.05); },
+        click: function(){ this.tone(700, 0.05, 'sine', 0.07); },
+        turn: function(){ this.tone(880, 0.12, 'sine', 0.12); this.tone(1318, 0.16, 'sine', 0.12, 0.13); },
+        fold: function(){ this.tone(420, 0.22, 'sine', 0.1, 0, 190); },
+        reveal: function(){ this.tone(523, 0.1, 'triangle', 0.1); this.tone(659, 0.1, 'triangle', 0.1, 0.09); this.tone(784, 0.14, 'triangle', 0.1, 0.18); },
+        win: function(){ var n = [523, 659, 784, 1047]; for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, 'triangle', 0.12, i * 0.11); },
+        toggle: function(){
+          this.muted = !this.muted;
+          try { localStorage.setItem('ploSoundMuted', this.muted ? '1' : '0'); } catch (e) {}
+          if (!this.muted) { this.ensure(); this.click(); }
+          pkSoundLabel();
+        }
+      };
+      function pkSoundLabel(){
+        var b = document.getElementById('pokerSoundBtn');
+        if (b) b.textContent = PLO_SND.muted ? '🔇 صدا: خاموش' : '🔊 صدا: روشن';
+      }
+      function pkConfetti(tbl){
+        var colors = ['#e9bd45', '#f6d878', '#1fd06a', '#ffffff', '#ff9d9d'];
+        for (var i = 0; i < 16; i++) {
+          var p = document.createElement('div');
+          p.className = 'plo-confetti';
+          p.style.left = (4 + Math.random() * 92) + '%';
+          p.style.background = colors[i % colors.length];
+          p.style.animationDelay = (Math.random() * 0.5) + 's';
+          tbl.appendChild(p);
+          (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 3200); })(p);
+        }
+      }
+      document.addEventListener('pointerdown', function(){ PLO_SND.ensure(); });
+
+      function pkStatus(html){ $("pokerStatus").innerHTML = html; }
+      function pkCoins(n){
+        PKO.coins = n;
+        $("pokerCoinsShow").textContent = faNum(n);
+        if (typeof balance !== 'undefined') { balance = n; if (typeof renderBalance === 'function') renderBalance(); }
+      }
+      function pkSend(obj){ if (PKO.ws && PKO.ws.readyState === 1) PKO.ws.send(JSON.stringify(obj)); }
+
+      function pkConnect(){
+        if (PKO.ws && (PKO.ws.readyState === 0 || PKO.ws.readyState === 1)) return;
+        var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+        var ws = new WebSocket(proto + location.host + '/ws');
+        PKO.ws = ws;
+        ws.onopen = function(){
+          var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+          if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+          var initData = tg ? tg.initData : '';
+          PKO.initData = initData;
+          if (initData) pkSend({ type: 'auth', initData: initData });
+          else pkSend({ type: 'auth', guestName: 'مهمان' });
+        };
+        ws.onmessage = function(ev){
+          var m;
+          try { m = JSON.parse(ev.data); } catch (e) { return; }
+          if (m.type === 'authed') {
+            PKO.authed = true; PKO.userId = m.userId; PKO.name = m.name;
+            pkCoins(m.coins);
+            var aeb = document.getElementById('adminEntryBtn');
+            if (aeb) aeb.classList.toggle('hidden', !m.isAdmin);
+            if (m.isAdmin) {
+              var ai = document.getElementById('adminIdentity');
+              if (ai) ai.textContent = 'ادمین: ' + (m.name || '');
+              var ais = document.getElementById('adminIdentitySub');
+              if (ais) ais.textContent = m.userId || '';
+            }
+            if (m.banned) pkStatus('حساب شما مسدود شده است؛ نمی‌توانی وارد میز شوی.');
+            pkStatus(m.guest
+              ? 'حالت تست (مهمان): ' + m.name + ' — برای بازی واقعی از مینی‌اپ تلگرام باز کن.'
+              : 'وصل شدی، ' + m.name + ' — یک میز را انتخاب کن.');
+            pkSend({ type: 'list_tables' });
+          } else if (m.type === 'auth_error') {
+            pkStatus('ورود ناموفق: ' + m.error);
+          } else if (m.type === 'lobby') {
+            PKO.tables = m.tables || [];
+            pkRenderLobby();
+          } else if (m.type === 'table_state') {
+            PKO.table = m.table;
+            if (typeof m.coins === 'number') pkCoins(m.coins);
+            pkRenderTable();
+          } else if (m.type === 'coins') {
+            pkCoins(m.coins);
+          } else if (m.type === 'error') {
+            toast(m.error);
+            pkStatus(m.error);
+          }
+        };
+        ws.onclose = function(){
+          PKO.ws = null; PKO.authed = false;
+          pkStatus('اتصال به سرور قطع شد؛ در حال تلاش دوباره…');
+          if (PKO.reconnectTimer) clearTimeout(PKO.reconnectTimer);
+          PKO.reconnectTimer = setTimeout(function(){
+            if (document.getElementById('view-poker').classList.contains('on')) pkConnect();
+          }, 3000);
+        };
+      }
+
+      function pkRenderLobby(){
+        var list = $("pokerTableList");
+        list.innerHTML = '';
+        if (!PKO.tables.length) {
+          list.innerHTML = '<p class="stack-line">هنوز میزی نیست.</p>';
+          return;
+        }
+        PKO.tables.forEach(function(t){
+          var row = document.createElement('div');
+          row.className = 'plo-lobby-row';
+          var stateFa = t.stage === 'idle' ? 'در انتظار بازیکن' : 'در حال بازی';
+          row.innerHTML = '<div><div class="nm">' + t.name + ' · PLO5</div>' +
+            '<div class="meta">بلایند ' + t.stakes + ' · ' + faNum(t.seats) + ' از ' + faNum(t.maxSeats) + ' نفر · ' + stateFa + '</div></div>' +
+            '<div class="spacer"></div>';
+          var btn = document.createElement('button');
+          btn.className = 'btn gold'; btn.type = 'button'; btn.textContent = 'ورود به میز';
+          btn.addEventListener('click', function(){
+            PLO_SND.ensure(); PLO_SND.click();
+            PKO.table = null;
+            $("pokerLobby").classList.add('hidden');
+            $("pokerTableWrap").classList.remove('hidden');
+            pkSend({ type: 'join', tableId: t.id });
+            pkStatus('وارد ' + t.name + ' شدی — یک صندلی خالی را انتخاب کن و با چیپ وارد شو.');
+          });
+          row.appendChild(btn);
+          list.appendChild(row);
+        });
+      }
+
+      function pkRenderTable(){
+        var t = PKO.table;
+        if (!t) return;
+        var prev = PKO.prev || { tableId: -1, stage: '', boardLen: 0, pot: 0, myTurn: false, myHole: 0, bets: [] };
+        var mySeat = t.mySeat;
+        var boardLen = t.board.filter(function(c){ return !!c; }).length;
+        var myHole = (mySeat >= 0 && t.seats[mySeat] && t.seats[mySeat].hole) ? t.seats[mySeat].hole.length : 0;
+        var iWon = !!(t.lastResult && t.lastResult.winners && t.lastResult.winners.some(function(w){ return w.seat === mySeat; }));
+        // Sounds + visuals driven by what actually changed since the last state.
+        if (prev.tableId === t.tableId) {
+          if (boardLen > prev.boardLen) PLO_SND.deal();
+          if (myHole > prev.myHole && myHole > 0) PLO_SND.deal();
+          if (t.pot > prev.pot) PLO_SND.chip();
+          if (t.myAction && !prev.myTurn) PLO_SND.turn();
+          if (t.stage === 'showdown' && prev.stage !== 'showdown') {
+            PLO_SND.reveal();
+            if (iWon) setTimeout(function(){ PLO_SND.win(); }, 450);
+          }
+        }
+        PKO.prev = { tableId: t.tableId, stage: t.stage, boardLen: boardLen, pot: t.pot,
+          myTurn: !!t.myAction, myHole: myHole,
+          bets: t.seats.map(function(s){ return s.bet || 0; }) };
+        $("pokerPot").textContent = faNum(t.pot);
+        var potEl = document.querySelector('.plo-pot');
+        if (potEl) potEl.classList.toggle('hot', prev.tableId === t.tableId && t.pot > prev.pot);
+        // Board
+        var board = $("pokerBoard");
+        board.innerHTML = '';
+        for (var i = 0; i < 5; i++) {
+          if (t.board[i]) {
+            var bc = cardEl(t.board[i]);
+            if (i >= prev.boardLen) bc.classList.add('dealt');
+            board.appendChild(bc);
+          } else {
+            var ph = document.createElement('div');
+            ph.className = 'pcard'; ph.style.background = 'rgba(0,0,0,.22)';
+            ph.style.boxShadow = 'inset 0 0 0 2px rgba(255,255,255,.18)';
+            board.appendChild(ph);
+          }
+        }
+        // Seats around the oval; my seat is always at the bottom.
+        var wrap = $("ploSeats");
+        wrap.innerHTML = '';
+        t.seats.forEach(function(seat){
+          var disp = mySeat >= 0 ? (seat.seat - mySeat + 6) % 6 : seat.seat;
+          var pos = PLO_SEAT_POS[disp];
+          var el = document.createElement('div');
+          el.className = 'oseat' + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '');
+          el.style.left = pos.left;
+          el.style.top = pos.top;
+          if (seat.empty) {
+            if (mySeat < 0) {
+              var sit = document.createElement('button');
+              sit.className = 'btn gold sit-btn'; sit.type = 'button'; sit.textContent = 'SIT';
+              sit.addEventListener('click', function(){
+                PLO_SND.ensure(); PLO_SND.click();
+                PKO.pendingSeat = seat.seat;
+                pkStatus('صندلی ' + faNum(seat.seat + 1) + ' را انتخاب کردی — حالا مبلغ ورود را بزن (۲۰۰ تا ۱۰۰۰ چیپ).');
+                toast('مبلغ ورود را انتخاب کن');
+              });
+              el.appendChild(sit);
+            } else {
+              var em = document.createElement('div');
+              em.className = 'oinfo'; em.textContent = 'خالی';
+              el.appendChild(em);
+            }
+          } else {
+            var cards = document.createElement('div');
+            cards.className = 'cards';
+            if (seat.hole && seat.hole.length) {
+              var freshHole = (seat.seat === mySeat) && prev.tableId === t.tableId && myHole > prev.myHole;
+              seat.hole.forEach(function(c){
+                var hc = cardEl(c, { small: true });
+                if (freshHole) hc.classList.add('dealt');
+                cards.appendChild(hc);
+              });
+            } else {
+              for (var k = 0; k < (seat.holeCount || 0); k++) cards.appendChild(cardBackEl(true));
+              if (!seat.holeCount) cards.innerHTML = '<span style="color:rgba(255,255,255,.5); font-size:11px">—</span>';
+            }
+            el.appendChild(cards);
+            var info = document.createElement('div');
+            info.className = 'oinfo';
+            var betGrew = prev.tableId === t.tableId && prev.bets && (prev.bets[seat.seat] || 0) < (seat.bet || 0);
+            info.innerHTML = '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
+              (seat.disconnected ? ' <span class="disc">· قطع</span>' : '') +
+              '<br>استک: ' + faNum(seat.stack) +
+              (seat.bet ? ' · شرط: <span class="bet' + (betGrew ? ' pop' : '') + '">' + faNum(seat.bet) + '</span>' : '') +
+              (seat.folded ? ' · فولد' : '') +
+              (seat.turn ? ' · نوبت' : '');
+            el.appendChild(info);
+            if (seat.dealer) {
+              var d = document.createElement('span');
+              d.className = 'dealer'; d.textContent = 'D';
+              el.appendChild(d);
+            }
+          }
+          wrap.appendChild(el);
+        });
+        // Actions
+        var showActions = !!(t.myAction && t.stage !== 'showdown');
+        $("pokerActions").classList.toggle('hidden', !showActions);
+        if (showActions) {
+          var toCall = t.myAction.toCall;
+          $("pkCall").textContent = toCall > 0 ? 'کال ' + faNum(Math.min(toCall, t.myAction.stack)) : 'چک';
+          var pr = t.myAction.potRaiseTo;
+          $("pkPot").textContent = pr > t.currentBet ? 'پات (ریز تا ' + faNum(pr) + ')' : 'پات';
+          $("pkPot").disabled = pr <= t.currentBet;
+          pkStatus('نوبت توست. ' + (toCall > 0 ? 'برای ماندن باید ' + faNum(toCall) + ' چیپ کال کنی.' : 'می‌توانی چک کنی یا پات‌ریز بدهی.'));
+        } else if (t.stage !== 'idle') {
+          pkStatus('مرحله: ' + (PLO_STAGE_FA[t.stage] || t.stage) +
+            (t.turn >= 0 && t.seats[t.turn] && !t.seats[t.turn].empty ? ' · نوبت ' + (t.seats[t.turn].seat === mySeat ? 'تو' : t.seats[t.turn].name) : '') + '.');
+        }
+        if (t.lastResult) {
+          $("pokerResult").textContent = t.lastResult.text;
+        } else if (t.stage === 'idle') {
+          $("pokerResult").textContent = '';
+          pkStatus(t.seats.filter(function(s){ return !s.empty; }).length >= 2
+            ? 'دست بعد چند ثانیه دیگر شروع می‌شود.'
+            : 'منتظر بازیکن دوم… با نشستن ۲ بازیکن دست شروع می‌شود.');
+        }
+        // Win celebration: gold glow + confetti, only on a fresh showdown win.
+        var tbl = document.getElementById('ploTable');
+        if (tbl) {
+          if (t.stage === 'showdown' && iWon && prev.stage !== 'showdown') {
+            tbl.classList.add('win');
+            pkConfetti(tbl);
+          } else if (t.stage !== 'showdown') {
+            tbl.classList.remove('win');
+          }
+        }
+      }
+
+      function pkBuy(amount){
+        if (!PKO.table) { toast('اول وارد یک میز شو'); return; }
+        PLO_SND.ensure(); PLO_SND.chip();
+        var t = PKO.table;
+        if (t.mySeat >= 0) {
+          pkSend({ type: 'topup', tableId: t.tableId, amount: amount });
+        } else {
+          var seat = PKO.pendingSeat >= 0 ? PKO.pendingSeat : (t.seats.find(function(s){ return s.empty; }) || {}).seat;
+          if (seat == null) { toast('صندلی خالی نیست'); return; }
+          pkSend({ type: 'sit', tableId: t.tableId, seat: seat, buyin: amount });
+          PKO.pendingSeat = -1;
+        }
+      }
+      $("pokerBuy200").addEventListener('click', function(){ pkBuy(200); });
+      $("pokerBuy500").addEventListener('click', function(){ pkBuy(500); });
+      $("pokerBuy1000").addEventListener('click', function(){ pkBuy(1000); });
+      $("pokerLeaveBtn").addEventListener('click', function(){
+        if (!PKO.table) return;
+        PLO_SND.ensure(); PLO_SND.click();
+        pkSend({ type: 'leave', tableId: PKO.table.tableId });
+        PKO.table = null;
+        $("pokerTableWrap").classList.add('hidden');
+        $("pokerLobby").classList.remove('hidden');
+        pkSend({ type: 'list_tables' });
+      });
+      $("pokerBackLobbyBtn").addEventListener('click', function(){
+        PLO_SND.ensure(); PLO_SND.click();
+        if (PKO.table && PKO.table.mySeat >= 0) {
+          pkSend({ type: 'leave', tableId: PKO.table.tableId });
+        }
+        PKO.table = null;
+        $("pokerTableWrap").classList.add('hidden');
+        $("pokerLobby").classList.remove('hidden');
+        pkSend({ type: 'list_tables' });
+      });
+      $("pokerRefreshBtn").addEventListener('click', function(){ PLO_SND.ensure(); PLO_SND.click(); pkSend({ type: 'list_tables' }); });
+      $("pkFold").addEventListener('click', function(){ if (PKO.table) { PLO_SND.ensure(); PLO_SND.fold(); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'fold' }); } });
+      $("pkCall").addEventListener('click', function(){ if (PKO.table) { PLO_SND.ensure(); PLO_SND.chip(); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'call' }); } });
+      $("pkPot").addEventListener('click', function(){ if (PKO.table) { PLO_SND.ensure(); PLO_SND.chip(); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'pot' }); } });
+      $("pokerSoundBtn").addEventListener('click', function(){ PLO_SND.toggle(); });
+      pkSoundLabel();
+
+      // Enter the poker view: connect and show the lobby.
+      (function(){
+        var _showView = showView;
+        showView = function(name){
+          _showView(name);
+          var av = document.getElementById('view-admin');
+          if (av) av.classList.remove('on');
+          if (name === 'bonus' && typeof wheelStatus === 'function') wheelStatus();
+          if (name === 'poker') {
+            $("pokerTableWrap").classList.add('hidden');
+            $("pokerLobby").classList.remove('hidden');
+            pkConnect();
+            pkSend({ type: 'list_tables' });
+          }
+        };
+      })();
+
+      /* ================= ADMIN DASHBOARD (server-verified) =================
+         The entry button is only shown when the server says this user is an
+         admin (authed.isAdmin). Every admin call re-sends initData and the
+         server re-verifies it + TELEGRAM_ADMIN_IDS. Destructive actions
+         (subtract, ban) ask for confirmation first. */
+      function pkShowAdmin(){
+        showView('games');
+        document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('on'); });
+        $('view-admin').classList.add('on');
+        window.scrollTo({ top: 0 });
+        admLoadStats();
+        admLoadLog();
+      }
+      var adminEntryBtn = document.getElementById('adminEntryBtn');
+      if (adminEntryBtn) adminEntryBtn.addEventListener('click', pkShowAdmin);
+      function admApi(path, method, body){
+        return fetch(path, {
+          method: method,
+          headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': PKO.initData || '' },
+          body: body ? JSON.stringify(body) : undefined,
+        }).then(function(r){
+          return r.json().then(function(j){ return { ok: r.ok, status: r.status, json: j }; });
+        }).catch(function(e){ return { ok: false, status: 0, json: { error: String(e) } }; });
+      }
+      function admLoadStats(){
+        admApi('/api/admin/stats', 'GET').then(function(r){
+          if (!r.ok) { $('adminStatus').textContent = 'خطا در گرفتن آمار: ' + (r.json.error || r.status); return; }
+          $('admStatUsers').textContent = faNum(r.json.totalUsers);
+          $('admStatOnline').textContent = faNum(r.json.onlineNow);
+          $('admStatCoins').textContent = faNum(r.json.coinsInCirculation);
+          $('admStatBanned').textContent = faNum(r.json.bannedCount);
+        });
+      }
+      var ADM_ACT_FA = { add_coins: 'افزودن سکه', subtract_coins: 'کم‌کردن سکه', ban: 'بن', unban: 'رفع بن' };
+      function admLoadLog(){
+        admApi('/api/admin/log', 'GET').then(function(r){
+          var list = $('admLogList');
+          if (!r.ok || !r.json.entries || !r.json.entries.length) {
+            list.innerHTML = '<p class="stack-line">هنوز اقدامی ثبت نشده است.</p>';
+            return;
+          }
+          list.innerHTML = '';
+          r.json.entries.forEach(function(e){
+            var row = document.createElement('div');
+            row.className = 'adm-log-row';
+            var actFa = ADM_ACT_FA[e.action] || e.action;
+            var actCls = (e.action === 'ban' || e.action === 'subtract_coins') ? 'act-ban' : 'act-coins';
+            var detail = e.amount != null ? (' · ' + faNum(e.amount) + ' سکه') : '';
+            if (e.reason) detail += ' · ' + e.reason;
+            row.innerHTML = '<span class="' + actCls + '">' + actFa + '</span>' +
+              ' · کاربر <b>' + e.tgId + '</b>' + detail +
+              '<br><span class="when">ادمین ' + (e.admin || '—') + ' · ' + new Date(e.at).toLocaleString('fa-IR') + '</span>';
+            list.appendChild(row);
+          });
+        });
+      }
+      function admTgId(){ return $('admTgId').value.trim(); }
+      function admAmount(){ return Number($('admAmount').value); }
+      function admRenderUser(j){
+        $('admUserCard').classList.remove('hidden');
+        $('admUId').textContent = j.tgId + ' (' + j.userId + ')';
+        $('admUCoins').textContent = faNum(j.coins);
+        $('admUStatus').textContent = j.banned ? 'بن‌شده' + (j.ban && j.ban.reason ? ' · ' + j.ban.reason : '') : 'فعال';
+        $('admUSeat').textContent = (j.seated && j.seated.length)
+          ? j.seated.map(function(s){ return s.table + ' · صندلی ' + faNum(s.seat + 1) + ' · ' + faNum(s.stack) + ' چیپ'; }).join('، ')
+          : 'سر میز نیست';
+        $('admResult').textContent = '';
+      }
+      $('admLookupBtn').addEventListener('click', function(){
+        admApi('/api/admin/user?tgId=' + encodeURIComponent(admTgId()), 'GET').then(function(r){
+          if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
+          admRenderUser(r.json);
+          $('adminStatus').textContent = 'کاربر پیدا شد.';
+        });
+      });
+      $('admAddBtn').addEventListener('click', function(){
+        admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: admAmount() }).then(function(r){
+          if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' سکه.';
+          admLoadStats(); admLoadLog(); admRenderUser({ tgId: r.json.tgId, userId: r.json.userId, coins: r.json.coins, banned: false, seated: [] });
+        });
+      });
+      $('admSubBtn').addEventListener('click', function(){
+        var amt = admAmount();
+        if (!confirm('مطمئن هستی ' + faNum(amt) + ' سکه از کاربر ' + admTgId() + ' کم شود؟')) return;
+        admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: -amt }).then(function(r){
+          if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' سکه.';
+          admLoadStats(); admLoadLog();
+        });
+      });
+      $('admBanBtn').addEventListener('click', function(){
+        if (!confirm('مطمئن هستی کاربر ' + admTgId() + ' بن شود؟ او فوراً از میزها بیرون انداخته می‌شود و دیگر نمی‌تواند بازی کند.')) return;
+        admApi('/api/admin/ban', 'POST', { tgId: admTgId(), reason: $('admReason').value.trim() || 'بن توسط ادمین' }).then(function(r){
+          if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
+          $('adminStatus').textContent = 'کاربر ' + admTgId() + ' بن شد.';
+          admLoadStats(); admLoadLog();
+        });
+      });
+      $('admUnbanBtn').addEventListener('click', function(){
+        if (!confirm('رفع بن کاربر ' + admTgId() + ' انجام شود؟')) return;
+        admApi('/api/admin/unban', 'POST', { tgId: admTgId() }).then(function(r){
+          if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
+          $('adminStatus').textContent = 'بن کاربر ' + admTgId() + ' رفع شد.';
+          admLoadStats(); admLoadLog();
+        });
+      });
+      $('admRefreshBtn').addEventListener('click', function(){ admLoadStats(); admLoadLog(); });
