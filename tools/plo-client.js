@@ -181,6 +181,7 @@
             PKO.table = null;
             $("pokerLobby").classList.add('hidden');
             $("pokerTableWrap").classList.remove('hidden');
+            document.body.classList.add('plo-full');
             pkSend({ type: 'join', tableId: t.id });
             pkStatus('وارد ' + t.name + ' شدی — یک صندلی خالی را انتخاب کن و با چیپ وارد شو.');
           });
@@ -236,7 +237,7 @@
           var disp = mySeat >= 0 ? (seat.seat - mySeat + 6) % 6 : seat.seat;
           var pos = PLO_SEAT_POS[disp];
           var el = document.createElement('div');
-          el.className = 'oseat' + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '');
+          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '');
           el.style.left = pos.left;
           el.style.top = pos.top;
           if (seat.empty) {
@@ -275,7 +276,8 @@
             var info = document.createElement('div');
             info.className = 'oinfo';
             var betGrew = prev.tableId === t.tableId && prev.bets && (prev.bets[seat.seat] || 0) < (seat.bet || 0);
-            info.innerHTML = '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
+            var avHtml = seat.avatar ? '<img class="oavatar" src="' + seat.avatar + '" alt="">' : '';
+            info.innerHTML = avHtml + '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
               (seat.disconnected ? ' <span class="disc">· قطع</span>' : '') +
               '<br>استک: ' + faNum(seat.stack) +
               (seat.bet ? ' · شرط: <span class="bet' + (betGrew ? ' pop' : '') + '">' + faNum(seat.bet) + '</span>' : '') +
@@ -373,6 +375,7 @@
         PKO.pendingSeat = -1; PKO.topupOpen = false;
         var lm = $("pokerBuyModal"); if (lm) lm.classList.add('hidden');
         $("pokerTableWrap").classList.add('hidden');
+        document.body.classList.remove('plo-full');
         $("pokerLobby").classList.remove('hidden');
         pkSend({ type: 'list_tables' });
       });
@@ -385,6 +388,7 @@
         PKO.pendingSeat = -1; PKO.topupOpen = false;
         var lm2 = $("pokerBuyModal"); if (lm2) lm2.classList.add('hidden');
         $("pokerTableWrap").classList.add('hidden');
+        document.body.classList.remove('plo-full');
         $("pokerLobby").classList.remove('hidden');
         pkSend({ type: 'list_tables' });
       });
@@ -405,6 +409,7 @@
           if (name === 'bonus' && typeof wheelStatus === 'function') wheelStatus();
           if (name === 'poker') {
             $("pokerTableWrap").classList.add('hidden');
+            document.body.classList.remove('plo-full');
             $("pokerLobby").classList.remove('hidden');
             pkConnect();
             pkSend({ type: 'list_tables' });
@@ -445,7 +450,7 @@
           $('admStatBanned').textContent = faNum(r.json.bannedCount);
         });
       }
-      var ADM_ACT_FA = { add_coins: 'افزودن سکه', subtract_coins: 'کم‌کردن سکه', ban: 'بن', unban: 'رفع بن' };
+      var ADM_ACT_FA = { add_coins: 'افزودن دلار', subtract_coins: 'کم‌کردن دلار', ban: 'بن', unban: 'رفع بن' };
       function admLoadLog(){
         admApi('/api/admin/log', 'GET').then(function(r){
           var list = $('admLogList');
@@ -459,7 +464,7 @@
             row.className = 'adm-log-row';
             var actFa = ADM_ACT_FA[e.action] || e.action;
             var actCls = (e.action === 'ban' || e.action === 'subtract_coins') ? 'act-ban' : 'act-coins';
-            var detail = e.amount != null ? (' · ' + faNum(e.amount) + ' سکه') : '';
+            var detail = e.amount != null ? (' · ' + faNum(e.amount) + ' $') : '';
             if (e.reason) detail += ' · ' + e.reason;
             row.innerHTML = '<span class="' + actCls + '">' + actFa + '</span>' +
               ' · کاربر <b>' + e.tgId + '</b>' + detail +
@@ -490,16 +495,16 @@
       $('admAddBtn').addEventListener('click', function(){
         admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: admAmount() }).then(function(r){
           if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
-          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' سکه.';
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' $.';
           admLoadStats(); admLoadLog(); admRenderUser({ tgId: r.json.tgId, userId: r.json.userId, coins: r.json.coins, banned: false, seated: [] });
         });
       });
       $('admSubBtn').addEventListener('click', function(){
         var amt = admAmount();
-        if (!confirm('مطمئن هستی ' + faNum(amt) + ' سکه از کاربر ' + admTgId() + ' کم شود؟')) return;
+        if (!confirm('مطمئن هستی ' + faNum(amt) + ' $ از کاربر ' + admTgId() + ' کم شود؟')) return;
         admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: -amt }).then(function(r){
           if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
-          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' سکه.';
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' $.';
           admLoadStats(); admLoadLog();
         });
       });
