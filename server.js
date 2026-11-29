@@ -13,6 +13,8 @@ const { WebSocketServer } = require('ws');
 const { verifyInitData } = require('./src/telegram');
 const { createStore } = require('./src/store');
 const { Table } = require('./src/table');
+const { attachHouseBot } = require('./src/bot-player');
+const { fetchAvatar, avatarRouter } = require('./src/avatars');
 const { startBot, isAdminId } = require('./src/bot');
 const { createAdminRouter } = require('./src/admin');
 const { createWheel } = require('./src/wheel');
@@ -46,6 +48,9 @@ app.get(['/', '/index.html'], (req, res, next) => {
   });
 });
 app.use(express.static(PUBLIC_DIR));
+
+// Player profile photos (cached from Telegram, token stays server-side).
+app.use('/avatars', avatarRouter());
 
 app.get('/health', (req, res) => {
   res.json({
@@ -139,6 +144,12 @@ tables.forEach((t) => {
   };
 });
 
+// House bot on table 1 (temporary, owner's decision): one human can start
+// a hand. It is labelled as a bot at the table.
+const _houseBot = attachHouseBot(tables[0]);
+if (_houseBot.ok) console.log('[casino] house bot seated at میز ۱ (temporary)');
+else console.log('[casino] house bot NOT seated:', _houseBot.error);
+
 function tableById(id) { return tables.find((t) => t.id === id); }
 
 wss.on('connection', (ws) => {
@@ -170,6 +181,13 @@ wss.on('connection', (ws) => {
         return send(ws, { type: 'auth_error', error: 'برای ورود باید از مینی‌اپ تلگرام باز کنی.' });
       }
       clients.set(me.userId, { ws, userId: me.userId, name: me.name, tableId: null });
+      // Fetch the player's Telegram photo (cached); the next table
+      // broadcast will include it as a circular avatar.
+      fetchAvatar(BOT_TOKEN, me.userId).then((url) => {
+        if (!url) return;
+        for (const t of tables) if (t.seatOf(me.userId) >= 0) broadcastTable(t);
+        broadcastLobby();
+      });
       return send(ws, {
         type: 'authed',
         userId: me.userId,
