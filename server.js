@@ -1,0 +1,266 @@
+// Casino — real online multiplayer PLO5 poker (Telegram Mini App only).
+// Serves the casino HTML from /public and runs the poker tables over
+// WebSocket at /ws. No real money: play coins only (server-side balances).
+// Identity: Telegram initData, verified with TELEGRAM_BOT_TOKEN — the same
+// pattern as the exchange server. Guest mode exists ONLY for local testing
+// (ALLOW_GUEST=true) and is off by default.
+require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const express = require('express');
+const { WebSocketServer } = require('ws');
+const { verifyInitData } = require('./src/telegram');
+const { createStore } = require('./src/store');
+const { Table } = require('./src/table');
+const { startBot, isAdminId } = require('./src/bot');
+const { createAdminRouter } = require('./src/admin');
+const { createWheel } = require('./src/wheel');
+
+const PORT = Number(process.env.PORT || 3000);
+const ALLOW_GUEST = process.env.ALLOW_GUEST === 'true';
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const TURN_SECONDS = Number(process.env.TURN_SECONDS || 30);
+
+const store = createStore(path.join(__dirname, 'data'));
+const wheel = createWheel(store, path.join(__dirname, 'data'));
+const tables = [new Table('t1', 'میز ۱'), new Table('t2', 'میز ۲')];
+tables.forEach((t) => { t.turnSeconds = TURN_SECONDS; });
+
+let APP_VERSION = String(Date.now());
+try {
+  APP_VERSION = require('child_process')
+    .execSync('git rev-parse --short HEAD', { cwd: __dirname, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] })
+    .trim() || APP_VERSION;
+} catch { /* keep the timestamp fallback */ }
+
+const app = express();
+app.use(express.json({ limit: '256kb' }));
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+app.get(['/', '/index.html'], (req, res, next) => {
+  fs.readFile(path.join(PUBLIC_DIR, 'casino-mini-app.html'), 'utf8', (err, html) => {
+    if (err) return next(err);
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(html.split('__APP_VERSION__').join(APP_VERSION));
+  });
+});
+app.use(express.static(PUBLIC_DIR));
+
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    game: 'PLO5 online',
+    tables: tables.map((t) => t.lobbyInfo()),
+    guestMode: ALLOW_GUEST,
+    uptime_seconds: Math.floor(process.uptime()),
+    time: new Date().toISOString(),
+  });
+});
+
+// Admin API: initData + TELEGRAM_ADMIN_IDS verified on every request.
+app.use('/api/admin', createAdminRouter(store, tables, (userId) => {
+  // A banned user is forced off every table immediately; chips return.
+  for (const t of tables) {
+    if (t.seatOf(userId) >= 0) {
+      const r = t.leave(userId);
+      if (r.ok && r.back > 0) store.addCoins(userId, r.back);
+    }
+  }
+}, () => clients.size));
+
+// ---- Wheel of fortune (server-side, one spin per user per day) ----
+// Identity: Telegram initData when present; in local test mode only
+// (ALLOW_GUEST=true) a stable guest id from the X-Guest-Id header.
+function resolveUser(req) {
+  const initData = req.get('X-Telegram-Init-Data');
+  if (initData) {
+    const v = verifyInitData(initData, BOT_TOKEN);
+    if (!v.ok) return { error: v.error };
+    return {
+      userId: 'tg:' + v.user.id,
+      name: [v.user.first_name, v.user.last_name].filter(Boolean).join(' ') || v.user.username || ('بازیکن ' + v.user.id),
+    };
+  }
+  if (ALLOW_GUEST) {
+    const gid = req.get('X-Guest-Id');
+    if (gid && /^[A-Za-z0-9_-]{6,40}$/.test(gid)) return { userId: 'guest:' + gid, name: 'مهمان', guest: true };
+  }
+  return { error: 'auth required' };
+}
+
+app.get('/api/wheel/status', (req, res) => {
+  const u = resolveUser(req);
+  if (u.error) return res.status(401).json({ error: u.error });
+  res.json({ ...wheel.status(u.userId), coins: store.getCoins(u.userId) });
+});
+
+app.post('/api/wheel/spin', (req, res) => {
+  const u = resolveUser(req);
+  if (u.error) return res.status(401).json({ error: u.error });
+  if (store.isBanned(u.userId)) return res.status(403).json({ error: 'حساب شما مسدود شده است.' });
+  res.json(wheel.spin(u.userId));
+});
+
+app.use((err, req, res, next) => {
+  console.error('[http error]', err);
+  res.status(500).json({ error: 'internal error' });
+});
+
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws' });
+
+// userId -> { ws, userId, name, tableId }
+const clients = new Map();
+
+function send(ws, msg) {
+  if (ws.readyState === 1) ws.send(JSON.stringify(msg));
+}
+
+function broadcastTable(table) {
+  for (const c of clients.values()) {
+    if (c.tableId === table.id) {
+      send(c.ws, { type: 'table_state', table: table.stateFor(c.userId), coins: store.getCoins(c.userId) });
+    }
+  }
+}
+
+function broadcastLobby() {
+  const msg = { type: 'lobby', tables: tables.map((t) => t.lobbyInfo()) };
+  for (const c of clients.values()) send(c.ws, msg);
+}
+
+tables.forEach((t) => {
+  t.onState = () => { broadcastTable(t); broadcastLobby(); };
+  t._onStand = (userId, back) => {
+    if (back > 0) store.addCoins(userId, back);
+    const c = clients.get(userId);
+    if (c) send(c.ws, { type: 'coins', coins: store.getCoins(userId) });
+  };
+});
+
+function tableById(id) { return tables.find((t) => t.id === id); }
+
+wss.on('connection', (ws) => {
+  let me = null; // { userId, name }
+  let guest = false;
+
+  ws.on('message', (raw) => {
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch { return; }
+
+    // ---- auth (first message) ----
+    if (msg.type === 'auth') {
+      if (msg.initData) {
+        const v = verifyInitData(msg.initData, BOT_TOKEN);
+        if (!v.ok) return send(ws, { type: 'auth_error', error: 'احراز هویت تلگرام ناموفق بود: ' + v.error });
+        me = {
+          userId: 'tg:' + v.user.id,
+          name: [v.user.first_name, v.user.last_name].filter(Boolean).join(' ') || v.user.username || ('بازیکن ' + v.user.id),
+          isAdmin: isAdminId(v.user.id),
+        };
+      } else if (msg.guestName && ALLOW_GUEST) {
+        guest = true;
+        me = {
+          userId: 'guest:' + Math.random().toString(36).slice(2, 10),
+          name: String(msg.guestName).slice(0, 20) || 'مهمان',
+          isAdmin: false,
+        };
+      } else {
+        return send(ws, { type: 'auth_error', error: 'برای ورود باید از مینی‌اپ تلگرام باز کنی.' });
+      }
+      clients.set(me.userId, { ws, userId: me.userId, name: me.name, tableId: null });
+      return send(ws, {
+        type: 'authed',
+        userId: me.userId,
+        name: me.name,
+        guest,
+        coins: store.getCoins(me.userId),
+        isAdmin: !!me.isAdmin,
+        banned: store.isBanned(me.userId),
+      });
+    }
+
+    if (!me) return send(ws, { type: 'auth_error', error: 'اول احراز هویت کن.' });
+    const client = clients.get(me.userId);
+    if (!client) return;
+    // Banned users can watch the lobby but cannot join, sit, top up or act.
+    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action'].includes(msg.type)) {
+      return send(ws, { type: 'error', error: 'حساب شما مسدود شده است.' });
+    }
+
+    const table = msg.tableId ? tableById(msg.tableId) : (client.tableId ? tableById(client.tableId) : null);
+
+    switch (msg.type) {
+      case 'list_tables':
+        return send(ws, { type: 'lobby', tables: tables.map((t) => t.lobbyInfo()) });
+      case 'join': {
+        if (!table) return send(ws, { type: 'error', error: 'میز پیدا نشد' });
+        client.tableId = table.id;
+        table.join();
+        return send(ws, { type: 'table_state', table: table.stateFor(me.userId), coins: store.getCoins(me.userId) });
+      }
+      case 'leave_lobby': {
+        client.tableId = null;
+        return send(ws, { type: 'lobby', tables: tables.map((t) => t.lobbyInfo()) });
+      }
+      case 'sit': {
+        if (!table) return send(ws, { type: 'error', error: 'اول وارد یک میز شو' });
+        const buyin = Number(msg.buyin);
+        const coins = store.getCoins(me.userId);
+        const r = table.sit(me.userId, me.name, Number(msg.seat), buyin, coins);
+        if (!r.ok) return send(ws, { type: 'error', error: r.error });
+        store.addCoins(me.userId, -buyin);
+        return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
+      }
+      case 'topup': {
+        if (!table) return send(ws, { type: 'error', error: 'اول وارد یک میز شو' });
+        const amount = Number(msg.amount);
+        const coins = store.getCoins(me.userId);
+        const r = table.topup(me.userId, amount, coins);
+        if (!r.ok) return send(ws, { type: 'error', error: r.error });
+        store.addCoins(me.userId, -amount);
+        return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
+      }
+      case 'leave': {
+        if (!table) return send(ws, { type: 'error', error: 'سر میز نیستی' });
+        const r = table.leave(me.userId);
+        if (r.ok && r.back > 0) store.addCoins(me.userId, r.back);
+        client.tableId = null;
+        return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
+      }
+      case 'action': {
+        if (!table) return send(ws, { type: 'error', error: 'سر میز نیستی' });
+        const r = table.action(me.userId, msg.action);
+        if (!r.ok) return send(ws, { type: 'error', error: r.error });
+        return;
+      }
+      default:
+        return;
+    }
+  });
+
+  ws.on('close', () => {
+    if (!me) return;
+    clients.delete(me.userId);
+    const client = { tableId: null };
+    // Find the table the player was on and mark them disconnected.
+    for (const t of tables) {
+      if (t.seatOf(me.userId) >= 0) {
+        t.playerDisconnected(me.userId);
+        // If they were only spectating, nothing to return.
+        break;
+      }
+    }
+    void client;
+  });
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`[casino] listening on http://0.0.0.0:${PORT} (guest mode: ${ALLOW_GUEST ? 'ON — test only' : 'off'})`);
+  console.log(`[casino] tables: ${tables.map((t) => t.name).join(', ')} — PLO5 10/20, 6-max`);
+  if (!BOT_TOKEN) console.log('[casino] WARNING: TELEGRAM_BOT_TOKEN is not set — Telegram login will fail until it is set in .env');
+  // Telegram bot: answers /start with the welcome + Mini App button.
+  // Long polling, no webhook needed; can never crash the casino.
+  startBot();
+});
