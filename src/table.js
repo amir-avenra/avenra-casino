@@ -33,6 +33,7 @@ class Table {
     this.deck = null;
     this.pot = 0;
     this.currentBet = 0;
+    this.lastRaise = BB; // size of the last bet/raise (min re-raise = this, at least BB)
     this.dealer = -1;
     this.turn = -1;
     this.lastResult = null;
@@ -203,7 +204,11 @@ class Table {
     seat.contrib += amt;
     this.handContrib[seatIdx] += amt;
     this.pot += amt;
-    if (seat.bet > this.currentBet) this.currentBet = seat.bet;
+    if (seat.bet > this.currentBet) {
+      // A raise: remember its size so the minimum re-raise is correct.
+      this.lastRaise = seat.bet - this.currentBet;
+      this.currentBet = seat.bet;
+    }
     return amt;
   }
 
@@ -224,6 +229,14 @@ class Table {
     const call = this.toCall(i);
     const maxTotal = s.bet + this.pot + 2 * call;
     return Math.min(maxTotal, s.bet + s.stack);
+  }
+
+  // Minimum total bet for a raise by seat i: current bet + the size of
+  // the last raise (at least the big blind), capped at the pot-limit max
+  // (a short stack can only raise all-in).
+  minRaiseTo(i) {
+    const min = this.currentBet + Math.max(BB, this.lastRaise || BB);
+    return Math.min(min, this.potRaiseTo(i));
   }
 
   armTurnTimer() {
@@ -274,19 +287,35 @@ class Table {
     else this.doAction(i, 'fold');
   }
 
-  action(userId, action) {
+  action(userId, action, amount) {
     const i = this.seatOf(userId);
     if (i < 0) return { ok: false, error: 'سر میز نیستی' };
     if (this.turn !== i) return { ok: false, error: 'نوبت تو نیست' };
-    if (!['fold', 'call', 'pot'].includes(action)) return { ok: false, error: 'حرکت نامعتبر' };
+    if (!['fold', 'call', 'pot', 'raise'].includes(action)) return { ok: false, error: 'حرکت نامعتبر' };
     if (action === 'pot' && this.potRaiseTo(i) <= this.currentBet) {
       return { ok: false, error: 'پات‌ریز ممکن نیست؛ کال کن' };
+    }
+    if (action === 'raise') {
+      const target = Math.floor(Number(amount));
+      const minTo = this.minRaiseTo(i);
+      const maxTo = this.potRaiseTo(i);
+      if (!Number.isFinite(target) || target <= this.currentBet) {
+        return { ok: false, error: 'ریز باید بیشتر از شرط فعلی باشد' };
+      }
+      if (target < minTo) {
+        return { ok: false, error: `حداقل ریز تا ${minTo} چیپ است` };
+      }
+      if (target > maxTo) {
+        return { ok: false, error: `حداکثر ریز (پات) تا ${maxTo} چیپ است` };
+      }
+      this.doAction(i, 'raise', target);
+      return { ok: true };
     }
     this.doAction(i, action);
     return { ok: true };
   }
 
-  doAction(i, action) {
+  doAction(i, action, amount) {
     const seat = this.seats[i];
     if (!seat || !seat.inHand) return;
     this.clearTurnTimer();
@@ -295,8 +324,8 @@ class Table {
       seat.folded = true;
     } else if (action === 'call') {
       this.bet(i, this.toCall(i));
-    } else if (action === 'pot') {
-      const target = this.potRaiseTo(i);
+    } else if (action === 'pot' || action === 'raise') {
+      const target = action === 'pot' ? this.potRaiseTo(i) : amount;
       this.bet(i, target - seat.bet);
       // A raise reopens action for everyone else who can still act.
       this.seats.forEach((s, j) => {
@@ -343,6 +372,7 @@ class Table {
   nextStreet() {
     this.seats.forEach((s) => { if (s) { s.bet = 0; s.acted = false; } });
     this.currentBet = 0;
+    this.lastRaise = BB; // new street: the minimum bet/raise is the big blind
     if (this.stage === 'preflop') {
       this.stage = 'flop';
       this.board.push(this.deck.pop(), this.deck.pop(), this.deck.pop());
@@ -368,7 +398,7 @@ class Table {
     winner.stack += this.pot;
     this.lastResult = {
       text: `${winner.name} پات ${this.pot} چیپ را برد (بقیه فولد کردند).`,
-      winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: '' }],
+      winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: '', hand: null }],
     };
     this.pot = 0;
     this.finishHand();
@@ -407,7 +437,7 @@ class Table {
       const s = this.seats[i];
       s.stack += amount;
       const ev = scored.find((x) => x.i === i).ev;
-      winners.push({ seat: i, name: s.name, amount, handFa: ev.nameFa });
+      winners.push({ seat: i, name: s.name, amount, handFa: ev.nameFa, hand: ev.hand });
     });
     this.lastResult = {
       text: winners.map((w) => `${w.name} با ${w.handFa} ${w.amount} چیپ`).join(' و ') + ' برد.',
@@ -483,7 +513,7 @@ class Table {
         };
       }),
       myAction: mySeat >= 0 && this.turn === mySeat
-        ? { toCall: this.toCall(mySeat), potRaiseTo: this.potRaiseTo(mySeat), stack: this.seats[mySeat].stack }
+        ? { toCall: this.toCall(mySeat), potRaiseTo: this.potRaiseTo(mySeat), minRaiseTo: this.minRaiseTo(mySeat), stack: this.seats[mySeat].stack }
         : null,
     };
   }
