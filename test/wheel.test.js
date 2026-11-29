@@ -1,4 +1,4 @@
-// Wheel tests: one spin per user per day, prize only 0/25/50,
+// Wheel tests: one spin per user per day, prize only 0/3/5 (cents),
 // decided by the server, auth required.
 // Run: node test/wheel.test.js  (spawns the server itself on PORT 3104)
 const { spawn } = require('child_process');
@@ -53,14 +53,14 @@ async function main() {
     r = await call('/api/wheel/status', init);
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.json.spun, false);
-    assert.strictEqual(r.json.coins, 1000);
-    console.log('ok (2) fresh user: not spun, 1000 coins');
+    assert.strictEqual(r.json.coins, 200);
+    console.log('ok (2) fresh user: not spun, 200 cents ($2.00)');
 
-    // 3. Spin: prize is only ever 0, 25 or 50; coins move by exactly prize.
+    // 3. Spin: prize is only ever 0, 3 or 5; coins move by exactly prize.
     r = await call('/api/wheel/spin', init, 'POST');
     assert.strictEqual(r.status, 200);
-    assert.ok([0, 25, 50].includes(r.json.prize), 'prize must be 0/25/50, got ' + r.json.prize);
-    assert.strictEqual(r.json.coins, 1000 + r.json.prize);
+    assert.ok([0, 3, 5].includes(r.json.prize), 'prize must be 0/3/5, got ' + r.json.prize);
+    assert.strictEqual(r.json.coins, 200 + r.json.prize);
     console.log('ok (3) spin: prize=' + r.json.prize + ', coins=' + r.json.coins);
 
     // 4. Second spin the same day: same prize, no extra coins.
@@ -71,22 +71,22 @@ async function main() {
     assert.strictEqual(r.json.coins, first.coins);
     console.log('ok (4) second spin same day: alreadySpun, no extra coins');
 
-    // 5. Another user is independent and also only gets 0/25/50.
+    // 5. Another user is independent and also only gets 0/3/5.
     const init2 = makeInitData(999888777);
     r = await call('/api/wheel/spin', init2, 'POST');
-    assert.ok([0, 25, 50].includes(r.json.prize));
-    assert.strictEqual(r.json.coins, 1000 + r.json.prize);
+    assert.ok([0, 3, 5].includes(r.json.prize));
+    assert.strictEqual(r.json.coins, 200 + r.json.prize);
     console.log('ok (5) second user independent, prize=' + r.json.prize);
 
-    // 6. Distribution sanity: 60 fresh users, every prize in {0,25,50}.
+    // 6. Distribution sanity: 60 fresh users, every prize in {0,3,5}.
     let wins = 0;
     for (let i = 0; i < 60; i++) {
       const ri = await call('/api/wheel/spin', makeInitData(700000000 + i), 'POST');
-      assert.ok([0, 25, 50].includes(ri.json.prize));
+      assert.ok([0, 3, 5].includes(ri.json.prize));
       if (ri.json.prize > 0) wins++;
     }
     assert.ok(wins < 30, 'win rate should be ~10%, got ' + wins + '/60');
-    console.log('ok (6) 60 fresh spins: ' + wins + ' wins (~10% expected), all prizes in {0,25,50}');
+    console.log('ok (6) 60 fresh spins: ' + wins + ' wins (~10% expected), all prizes in {0,3,5}');
 
     console.log('wheel.test.js: all 6 tests passed');
     serverProc.kill();
