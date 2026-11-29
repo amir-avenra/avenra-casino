@@ -1,6 +1,6 @@
-      /* ---------- spin wheel (server-side: 1 spin/day, 10% win 25/50, else empty) ---------- */
-      var WHEEL_LABELS = ["پوچ", "۲۵", "پوچ", "۵۰", "پوچ", "پوچ", "۲۵", "پوچ"];
-      var WHEEL_PRIZES = [0, 25, 0, 50, 0, 0, 25, 0];
+      /* ---------- spin wheel (server-side: 1 spin/day, 10% win $0.03/$0.05, else empty) ---------- */
+      var WHEEL_LABELS = ["پوچ", "$0.03", "پوچ", "$0.05", "پوچ", "پوچ", "$0.03", "پوچ"];
+      var WHEEL_PRIZES = [0, 3, 0, 5, 0, 0, 3, 0];
       var WHEEL_COLORS = ["#1663c7", "#8c6d1f", "#0d4d99", "#6e2b2b", "#1663c7", "#8c6d1f", "#0d4d99", "#6e2b2b"];
       var wheelRot = 0, wheelSpunToday = false, wheelSpinning = false;
       (function buildWheel(){
@@ -46,10 +46,10 @@
               wheelSpunToday = true;
               $("spinBtn").disabled = true;
               $("spinNote").textContent = j.prize > 0
-                ? "چرخش امروز را انجام داده‌ای؛ جایزه‌ات " + faNum(j.prize) + " $ بود. فردا دوباره بیا."
+                ? "چرخش امروز را انجام داده‌ای؛ جایزه‌ات " + fmtUsd(j.prize) + " بود. فردا دوباره بیا."
                 : "چرخش امروز را انجام داده‌ای؛ این بار پوچ بود. فردا دوباره بیا.";
             } else {
-              $("spinNote").textContent = "یک چرخش در روز؛ معمولاً پوچ است، گاهی ۲۵ یا ۵۰ $ می‌بری.";
+              $("spinNote").textContent = "یک چرخش در روز؛ معمولاً پوچ است، گاهی $0.03 یا $0.05 می‌بری.";
             }
           })
           .catch(function(){ $("spinNote").textContent = "گردونه فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن."; });
@@ -88,8 +88,8 @@
               if (prize > 0) {
                 balance = j.coins;
                 renderBalance();
-                $("spinNote").textContent = "آفرین! " + faNum(prize) + " $ از گردونه بردی و به موجودی‌ات اضافه شد.";
-                toast("گردونه: +" + faNum(prize) + " $");
+                $("spinNote").textContent = "آفرین! " + fmtUsd(prize) + " از گردونه بردی و به موجودی‌ات اضافه شد.";
+                toast("گردونه: +" + fmtUsd(prize));
               } else {
                 $("spinNote").textContent = "پوچ! این بار چیزی نبردی؛ فردا دوباره شانس داری.";
                 toast("گردونه: پوچ");
