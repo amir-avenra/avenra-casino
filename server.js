@@ -216,6 +216,7 @@ wss.on('connection', (ws) => {
         if (!table) return send(ws, { type: 'error', error: 'میز پیدا نشد' });
         client.tableId = table.id;
         table.join();
+        table.playerReconnected(me.userId);
         return send(ws, { type: 'table_state', table: table.stateFor(me.userId), coins: store.getCoins(me.userId) });
       }
       case 'leave_lobby': {
