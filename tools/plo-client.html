@@ -10,7 +10,10 @@
             <span class="tag dim">سکه: <b id="pokerCoinsShow">۰</b></span>
           </div>
           <div class="status-line" id="pokerStatus">در حال اتصال به سرور…</div>
-          <p class="stack-line">PLO5: هر بازیکن ۵ کارت می‌گیرد؛ دست نهایی حتماً ۲ کارت از دست خودت + ۳ کارت از زمین است. رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش.</p>
+          <details class="plo-help">
+            <summary>قوانین PLO5</summary>
+            <p class="stack-line">هر بازیکن ۵ کارت می‌گیرد؛ دست نهایی حتماً ۲ کارت از دست خودت + ۳ کارت از زمین است. رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش.</p>
+          </details>
 
           <div id="pokerLobby">
             <div class="plo-lobby" id="pokerTableList"></div>
@@ -20,13 +23,18 @@
           </div>
 
           <div id="pokerTableWrap" class="hidden">
-            <div class="bet-row">
-              <button class="btn gold" type="button" id="pokerBuy200">ورود با ۲۰۰ چیپ</button>
-              <button class="btn gold" type="button" id="pokerBuy500">ورود با ۵۰۰ چیپ</button>
-              <button class="btn gold" type="button" id="pokerBuy1000">ورود با ۱۰۰۰ چیپ</button>
+            <div class="plo-toolbar">
+              <button class="btn" type="button" id="pokerBackLobbyBtn">‹ لابی میزها</button>
               <button class="btn danger" type="button" id="pokerLeaveBtn">خروج از میز</button>
-              <button class="btn" type="button" id="pokerBackLobbyBtn">لابی میزها</button>
+              <button class="btn gold hidden" type="button" id="pokerTopupBtn">＋ شارژ چیپ</button>
               <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
+            </div>
+
+            <div class="plo-buybar hidden" id="pokerBuyBar">
+              <span class="buy-label">مبلغ ورود:</span>
+              <button class="btn gold" type="button" id="pokerBuy200">۲۰۰ چیپ</button>
+              <button class="btn gold" type="button" id="pokerBuy500">۵۰۰ چیپ</button>
+              <button class="btn gold" type="button" id="pokerBuy1000">۱۰۰۰ چیپ</button>
             </div>
 
             <div class="plo-table" id="ploTable">
