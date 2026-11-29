@@ -1,0 +1,108 @@
+        <!-- ======= GAME: POKER (PLO5 online, real players) ======= -->
+        <section class="view" id="view-poker">
+          <div class="game-head">
+            <button class="back-btn" type="button" data-back aria-label="بازگشت">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+            <h2>پوکر PLO5 — آنلاین</h2>
+            <span class="tag dim">بلایند ۱۰ / ۲۰</span>
+            <div class="spacer"></div>
+            <span class="tag dim">سکه: <b id="pokerCoinsShow">۰</b></span>
+          </div>
+          <div class="status-line" id="pokerStatus">در حال اتصال به سرور…</div>
+          <p class="stack-line">PLO5: هر بازیکن ۵ کارت می‌گیرد؛ دست نهایی حتماً ۲ کارت از دست خودت + ۳ کارت از زمین است. رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش.</p>
+
+          <div id="pokerLobby">
+            <div class="plo-lobby" id="pokerTableList"></div>
+            <div class="bet-row">
+              <button class="btn" type="button" id="pokerRefreshBtn">تازه‌کردن لیست میزها</button>
+            </div>
+          </div>
+
+          <div id="pokerTableWrap" class="hidden">
+            <div class="bet-row">
+              <button class="btn gold" type="button" id="pokerBuy200">ورود با ۲۰۰ چیپ</button>
+              <button class="btn gold" type="button" id="pokerBuy500">ورود با ۵۰۰ چیپ</button>
+              <button class="btn gold" type="button" id="pokerBuy1000">ورود با ۱۰۰۰ چیپ</button>
+              <button class="btn danger" type="button" id="pokerLeaveBtn">خروج از میز</button>
+              <button class="btn" type="button" id="pokerBackLobbyBtn">لابی میزها</button>
+              <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
+            </div>
+
+            <div class="plo-table" id="ploTable">
+              <div class="plo-center">
+                <div class="plo-label">PLO5 · 10/20 · 6MAX</div>
+                <div class="plo-pot">پات: <b id="pokerPot">۰</b> چیپ</div>
+                <div class="board-row" id="pokerBoard"></div>
+              </div>
+              <div id="ploSeats"></div>
+            </div>
+
+            <div class="action-row hidden" id="pokerActions">
+              <button class="btn danger" type="button" id="pkFold">فولد</button>
+              <button class="btn" type="button" id="pkCall">چک</button>
+              <button class="btn green" type="button" id="pkPot">پات</button>
+            </div>
+            <p class="stack-line" id="pokerResult"></p>
+          </div>
+        </section>
+
+        <!-- ======= ADMIN DASHBOARD (admins only, server-verified) ======= -->
+        <section class="view" id="view-admin">
+          <div class="game-head">
+            <button class="back-btn" type="button" data-back aria-label="بازگشت">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+            <h2>پنل مدیریت</h2>
+            <span class="tag dim">فقط ادمین</span>
+          </div>
+
+          <div class="adm-head">
+            <div class="adm-id">
+              <div class="avatar">🛠</div>
+              <div>
+                <b id="adminIdentity">ادمین</b>
+                <p id="adminIdentitySub">شناسایی با آیدی عددی تلگرام</p>
+              </div>
+            </div>
+            <button class="btn" type="button" id="admRefreshBtn">تازه‌کردن آمار</button>
+          </div>
+
+          <div class="adm-stats">
+            <div class="adm-card"><div class="v" id="admStatUsers">۰</div><div class="k">کاربران</div></div>
+            <div class="adm-card"><div class="v" id="admStatOnline">۰</div><div class="k">آنلاین</div></div>
+            <div class="adm-card"><div class="v" id="admStatCoins">۰</div><div class="k">سکه در گردش</div></div>
+            <div class="adm-card"><div class="v" id="admStatBanned" style="color:#ff9d9d">۰</div><div class="k">بن‌شده</div></div>
+          </div>
+
+          <h2 class="sec-title">مدیریت کاربر</h2>
+          <div class="adm-panel">
+            <div class="bet-row">
+              <input id="admTgId" type="text" inputmode="numeric" placeholder="آیدی عددی تلگرام کاربر، مثل 704758220" style="flex:1; min-width:180px" />
+              <button class="btn" type="button" id="admLookupBtn">جستجو</button>
+            </div>
+            <div id="admUserCard" class="adm-user hidden">
+              <div><span class="k">آیدی:</span> <b id="admUId">—</b></div>
+              <div><span class="k">موجودی:</span> <b id="admUCoins">—</b> سکه</div>
+              <div><span class="k">وضعیت:</span> <b id="admUStatus">—</b></div>
+              <div><span class="k">سر میز:</span> <b id="admUSeat">—</b></div>
+            </div>
+            <div class="bet-row">
+              <input id="admAmount" type="number" placeholder="مبلغ سکه" style="width:130px" />
+              <button class="btn gold" type="button" id="admAddBtn">افزودن سکه +</button>
+              <button class="btn" type="button" id="admSubBtn">کم‌کردن سکه −</button>
+            </div>
+            <div class="bet-row">
+              <input id="admReason" type="text" placeholder="دلیل بن (اختیاری)" style="flex:1; min-width:160px" />
+              <button class="btn danger" type="button" id="admBanBtn">بن‌کردن کاربر</button>
+              <button class="btn green" type="button" id="admUnbanBtn">رفع بن</button>
+            </div>
+            <p class="stack-line" id="admResult"></p>
+          </div>
+
+          <h2 class="sec-title">اقدام‌های اخیر ادمین</h2>
+          <div class="adm-log" id="admLogList">
+            <p class="stack-line">هنوز اقدامی ثبت نشده است.</p>
+          </div>
+          <div class="status-line" id="adminStatus">هر اقدام ادمین با آیدی ادمین و زمان ثبت می‌شود.</div>
+        </section>
