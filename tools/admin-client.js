@@ -31,7 +31,7 @@
           $('admStatBanned').textContent = faNum(r.json.bannedCount);
         });
       }
-      var ADM_ACT_FA = { add_coins: 'افزودن سکه', subtract_coins: 'کم‌کردن سکه', ban: 'بن', unban: 'رفع بن' };
+      var ADM_ACT_FA = { add_coins: 'افزودن دلار', subtract_coins: 'کم‌کردن دلار', ban: 'بن', unban: 'رفع بن' };
       function admLoadLog(){
         admApi('/api/admin/log', 'GET').then(function(r){
           var list = $('admLogList');
@@ -45,7 +45,7 @@
             row.className = 'adm-log-row';
             var actFa = ADM_ACT_FA[e.action] || e.action;
             var actCls = (e.action === 'ban' || e.action === 'subtract_coins') ? 'act-ban' : 'act-coins';
-            var detail = e.amount != null ? (' · ' + faNum(e.amount) + ' سکه') : '';
+            var detail = e.amount != null ? (' · ' + faNum(e.amount) + ' $') : '';
             if (e.reason) detail += ' · ' + e.reason;
             row.innerHTML = '<span class="' + actCls + '">' + actFa + '</span>' +
               ' · کاربر <b>' + e.tgId + '</b>' + detail +
@@ -76,16 +76,16 @@
       $('admAddBtn').addEventListener('click', function(){
         admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: admAmount() }).then(function(r){
           if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
-          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' سکه.';
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' $.';
           admLoadStats(); admLoadLog(); admRenderUser({ tgId: r.json.tgId, userId: r.json.userId, coins: r.json.coins, banned: false, seated: [] });
         });
       });
       $('admSubBtn').addEventListener('click', function(){
         var amt = admAmount();
-        if (!confirm('مطمئن هستی ' + faNum(amt) + ' سکه از کاربر ' + admTgId() + ' کم شود؟')) return;
+        if (!confirm('مطمئن هستی ' + faNum(amt) + ' $ از کاربر ' + admTgId() + ' کم شود؟')) return;
         admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: -amt }).then(function(r){
           if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
-          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' سکه.';
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' $.';
           admLoadStats(); admLoadLog();
         });
       });
