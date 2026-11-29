@@ -357,6 +357,8 @@
           myTurn: !!t.myAction, myHole: myHole,
           bets: t.seats.map(function(s){ return s.bet || 0; }) };
         $("pokerPot").textContent = fmtUsd(t.pot);
+        var stLbl = $("pokerStakesLabel");
+        if (stLbl) stLbl.textContent = 'PLO5 · ' + t.stakes + ' · 6MAX';
         var potEl = document.querySelector('.plo-pot');
         if (potEl) potEl.classList.toggle('hot', prev.tableId === t.tableId && t.pot > prev.pot);
         // Board
