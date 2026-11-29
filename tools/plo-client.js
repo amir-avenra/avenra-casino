@@ -19,6 +19,70 @@
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
+      // Current best PLO hand (exactly 2 hole + 3 board), same rules as the
+      // server: shown under the player's own cards so they notice what they
+      // actually have (e.g. a straight) as the board comes out.
+      function pkRankFa(r){ return r === 14 ? 'آس' : r === 13 ? 'شاه' : r === 12 ? 'بی‌بی' : r === 11 ? 'سرباز' : faNum(r); }
+      function pkEval5(cards){
+        var ranks = cards.map(function(c){ return c.r; }).sort(function(a,b){ return b-a; });
+        var flush = cards.every(function(c){ return c.s === cards[0].s; });
+        var uniq = ranks.filter(function(r,i){ return ranks.indexOf(r) === i; });
+        var straight = false, sHigh = 0;
+        if (uniq.length === 5) {
+          if (uniq[0] - uniq[4] === 4) { straight = true; sHigh = uniq[0]; }
+          else if (uniq.join() === '14,5,4,3,2') { straight = true; sHigh = 5; }
+        }
+        var counts = {};
+        ranks.forEach(function(r){ counts[r] = (counts[r] || 0) + 1; });
+        var groups = Object.keys(counts).map(function(r){ return { r: +r, n: counts[r] }; })
+          .sort(function(a,b){ return b.n - a.n || b.r - a.r; });
+        if (straight && flush) return [8, sHigh];
+        if (groups[0].n === 4) return [7, groups[0].r, groups[1].r];
+        if (groups[0].n === 3 && groups[1].n === 2) return [6, groups[0].r, groups[1].r];
+        if (flush) return [5].concat(ranks);
+        if (straight) return [4, sHigh];
+        if (groups[0].n === 3) return [3, groups[0].r].concat(groups.slice(1).map(function(g){ return g.r; }).sort(function(a,b){ return b-a; }));
+        if (groups[0].n === 2 && groups[1].n === 2) return [2].concat(groups.slice(0,2).map(function(g){ return g.r; }).sort(function(a,b){ return b-a; }), [groups[2].r]);
+        if (groups[0].n === 2) return [1, groups[0].r].concat(groups.slice(1).map(function(g){ return g.r; }).sort(function(a,b){ return b-a; }));
+        return [0].concat(ranks);
+      }
+      function pkCmpScore(a,b){ for (var i=0;i<Math.max(a.length,b.length);i++){ var d=(a[i]||0)-(b[i]||0); if(d) return d; } return 0; }
+      function pkBestHand(hole, board){
+        if (!hole || hole.length !== 5 || !board || board.length < 3) return null;
+        var best = null;
+        for (var h1=0;h1<4;h1++) for (var h2=h1+1;h2<5;h2++)
+          for (var b1=0;b1<board.length-2;b1++) for (var b2=b1+1;b2<board.length-1;b2++) for (var b3=b2+1;b3<board.length;b3++){
+            var sc = pkEval5([hole[h1],hole[h2],board[b1],board[b2],board[b3]]);
+            if (!best || pkCmpScore(sc,best) > 0) best = sc;
+          }
+        return best;
+      }
+      function pkHandHint(hole, board){
+        if (!hole || hole.length !== 5) return '';
+        if (!board || board.length === 0) {
+          // Preflop: only pairs in hand matter (you must use exactly 2).
+          var counts = {};
+          hole.forEach(function(c){ counts[c.r] = (counts[c.r] || 0) + 1; });
+          var groups = Object.keys(counts).map(function(r){ return { r: +r, n: counts[r] }; })
+            .sort(function(a,b){ return b.n - a.n || b.r - a.r; });
+          if (groups[0].n === 4) return 'چهارتایی در دست — ' + pkRankFa(groups[0].r);
+          if (groups[0].n === 3) return 'سه‌تایی در دست — ' + pkRankFa(groups[0].r);
+          if (groups[0].n === 2 && groups[1] && groups[1].n === 2) return 'دو جفت در دست — ' + pkRankFa(groups[0].r) + ' و ' + pkRankFa(groups[1].r);
+          if (groups[0].n === 2) return 'یک جفت در دست — ' + pkRankFa(groups[0].r);
+          return '';
+        }
+        var sc = pkBestHand(hole, board);
+        if (!sc || sc[0] < 1) return '';
+        if (sc[0] === 8) return sc[1] === 14 ? 'استریت فلاش رویال!' : 'استریت فلاش!';
+        if (sc[0] === 7) return 'چهارتایی ' + pkRankFa(sc[1]);
+        if (sc[0] === 6) return 'فول‌هاوس — سه‌تایی ' + pkRankFa(sc[1]);
+        if (sc[0] === 5) return 'فلاش (هم‌خال)';
+        if (sc[0] === 4) return 'استریت تا ' + pkRankFa(sc[1]);
+        if (sc[0] === 3) return 'سه‌تایی ' + pkRankFa(sc[1]);
+        if (sc[0] === 2) return 'دو جفت ' + pkRankFa(sc[1]) + ' و ' + pkRankFa(sc[2]);
+        return 'یک جفت ' + pkRankFa(sc[1]);
+      }
+
       /* ---------- poker sounds (Web Audio, synthesized — no audio files) ----------
          The AudioContext is created/resumed only after a real user gesture
          (browser autoplay rules). Mute state persists in localStorage. */
@@ -134,6 +198,11 @@
               ? 'حالت تست (مهمان): ' + m.name + ' — برای بازی واقعی از مینی‌اپ تلگرام باز کن.'
               : 'وصل شدی، ' + m.name + ' — یک میز را انتخاب کن.');
             pkSend({ type: 'list_tables' });
+            // Reconnect: re-join the table we were on, so the server marks
+            // us online again and live updates resume.
+            if (PKO.table && PKO.table.tableId && document.getElementById('view-poker').classList.contains('on')) {
+              pkSend({ type: 'join', tableId: PKO.table.tableId });
+            }
           } else if (m.type === 'auth_error') {
             pkStatus('ورود ناموفق: ' + m.error);
           } else if (m.type === 'lobby') {
@@ -273,11 +342,18 @@
               if (!seat.holeCount) cards.innerHTML = '<span style="color:rgba(255,255,255,.5); font-size:11px">—</span>';
             }
             el.appendChild(cards);
+            if (seat.seat === mySeat && seat.hole && seat.hole.length === 5 && !seat.folded) {
+              var hint = document.createElement('div');
+              hint.className = 'hand-hint';
+              hint.textContent = pkHandHint(seat.hole, t.board) || '';
+              el.appendChild(hint);
+            }
             var info = document.createElement('div');
             info.className = 'oinfo';
             var betGrew = prev.tableId === t.tableId && prev.bets && (prev.bets[seat.seat] || 0) < (seat.bet || 0);
             var avHtml = seat.avatar ? '<img class="oavatar" src="' + seat.avatar + '" alt="">' : '';
-            info.innerHTML = avHtml + '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
+            var dotHtml = '<span class="on-dot ' + (seat.disconnected ? 'off' : 'on') + '" title="' + (seat.disconnected ? 'آفلاین' : 'آنلاین') + '"></span>';
+            info.innerHTML = avHtml + dotHtml + '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
               (seat.disconnected ? ' <span class="disc">· قطع</span>' : '') +
               '<br>استک: ' + faNum(seat.stack) +
               (seat.bet ? ' · شرط: <span class="bet' + (betGrew ? ' pop' : '') + '">' + faNum(seat.bet) + '</span>' : '') +
