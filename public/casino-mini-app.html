@@ -3379,6 +3379,11 @@
       $("showdownOv").addEventListener('click', function(e){ if (e.target === this) pkCloseShowdown(); });
       $("pokerSoundBtn").addEventListener('click', function(){ PLO_SND.toggle(); });
       pkSoundLabel();
+      // Connect as soon as the Mini App opens, not only when entering the
+      // poker view: the admin button in the Profile view depends on the
+      // 'authed' message, and without this it never arrived for users who
+      // opened Profile first.
+      pkConnect();
 
       // Enter the poker view: connect and show the lobby.
       (function(){
