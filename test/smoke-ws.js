@@ -1,5 +1,6 @@
 // Two-client WebSocket smoke test (guest mode, ALLOW_GUEST=true).
-// Two clients join the same table, sit, buy in, and a full hand runs to
+// Two clients join table t2 (t1 hosts the temporary house bot on seat 0),
+// sit, buy in, and a full hand runs to
 // showdown with auto call/check actions. Asserts the pot is awarded and
 // that neither client ever receives the other's hole cards.
 // Run: ALLOW_GUEST=true PORT=3101 node test/smoke-ws.js
@@ -73,11 +74,11 @@ async function main() {
     await Promise.all([a.ready, b.ready]);
     console.log('both clients authed:', a.userId, b.userId, '| coins:', a.coins, b.coins);
 
-    a.send({ type: 'join', tableId: 't1' });
-    b.send({ type: 'join', tableId: 't1' });
+    a.send({ type: 'join', tableId: 't2' });
+    b.send({ type: 'join', tableId: 't2' });
     await sleep(500);
-    a.send({ type: 'sit', tableId: 't1', seat: 0, buyin: 500 });
-    b.send({ type: 'sit', tableId: 't1', seat: 3, buyin: 500 });
+    a.send({ type: 'sit', tableId: 't2', seat: 0, buyin: 500 });
+    b.send({ type: 'sit', tableId: 't2', seat: 3, buyin: 500 });
     await sleep(1000);
     console.log('seated. coins after buy-in:', a.coins, b.coins);
     if (a.coins !== 500 || b.coins !== 500) throw new Error('buy-in did not deduct coins');
