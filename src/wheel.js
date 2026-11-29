@@ -1,6 +1,6 @@
 // Wheel of fortune — server-side, one free spin per user per day.
 // Economy rule: no free-coin inflation. 10% chance to win a small prize
-// (25 or 50 coins, 50/50), 90% chance of empty ("پوچ"). The result is
+// (3 or 5 cents, 50/50), 90% chance of empty ("پوچ"). The result is
 // decided here, on the server, never by the client. The day is counted
 // in Asia/Tehran time. State is persisted to data/wheel.json.
 const fs = require('fs');
@@ -47,7 +47,7 @@ function createWheel(store, dataDir) {
       return { ...st, alreadySpun: true, coins: store.getCoins(userId) };
     }
     let prize = 0;
-    if (Math.random() < 0.10) prize = Math.random() < 0.5 ? 25 : 50;
+    if (Math.random() < 0.10) prize = Math.random() < 0.5 ? 3 : 5;
     spins[userId] = { date: st.date, prize };
     save();
     if (prize > 0) store.addCoins(userId, prize);
