@@ -70,5 +70,40 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   assert.ok(w.handFa, 'hand name is set');
   assert.equal(w.hand.length, 5, 'winning hand has 5 cards');
   console.log('ok (5) showdown winner carries 5 cards:', w.handFa);
+
+  // (6) Folding when the call is free is rejected; checking is the move.
+  const t3 = new Table('tf', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t3.onState = () => {};
+  t3.sit('a', 'آ', 0, 200, 200);
+  t3.sit('b', 'ب', 1, 200, 200);
+  await sleep(150);
+  // Heads-up: the dealer is the big blind and acts first, facing a free check.
+  const first3 = t3.seats[t3.turn].userId;
+  assert.equal(t3.toCall(t3.turn), 0, 'first to act has a free check');
+  let r3 = t3.action(first3, 'fold');
+  assert.equal(r3.ok, false, 'folding for free is rejected');
+  r3 = t3.action(first3, 'call');
+  assert.equal(r3.ok, true, 'checking for free is accepted');
+  console.log('ok (6) fold when free is rejected, check is the move');
+
+  // (7) A short stack can raise all-in even below the minimum raise.
+  const t4 = new Table('ta', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t4.onState = () => {};
+  t4.sit('a', 'آ', 0, 200, 200);
+  t4.sit('b', 'ب', 1, 13, 13);
+  await sleep(150);
+  const si = t4.seatOf('b');
+  t4.currentBet = 10;
+  t4.seats[si].bet = 2; t4.seats[si].stack = 11; // all-in total is 13
+  t4.seats[t4.seatOf('a')].bet = 10;
+  t4.lastRaise = 8; // uncapped minimum raise is 10 + 8 = 18
+  t4.turn = si;
+  t4.stage = 'flop';
+  assert.equal(t4.minRaiseTo(si), 13, 'min raise is capped at the all-in total');
+  let r4 = t4.action('b', 'raise', 12);
+  assert.equal(r4.ok, false, 'raise below the capped minimum is rejected');
+  r4 = t4.action('b', 'raise', 13);
+  assert.equal(r4.ok, true, 'all-in below the uncapped minimum is accepted');
+  console.log('ok (7) short stack can raise all-in below the minimum');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
