@@ -27,7 +27,7 @@
                 <div class="plo-center">
                   <div class="plo-label">PLO5 · 10/20 · 6MAX</div>
                   <div class="board-row" id="pokerBoard"></div>
-                  <div class="plo-pot">پات: <b id="pokerPot">۰</b> چیپ</div>
+                  <div class="plo-pot">پات: <b id="pokerPot">$0.00</b></div>
                 </div>
                 <div id="ploSeats"></div>
               </div>
@@ -46,19 +46,12 @@
             <div class="action-row hidden" id="pokerActions">
               <button class="btn danger" type="button" id="pkFold">فولد</button>
               <button class="btn" type="button" id="pkCall">چک</button>
-              <button class="btn green" type="button" id="pkPot">پات</button>
+              <button class="btn gold" type="button" id="pkRaiseBtn">شرط $0.02</button>
             </div>
             <div class="raise-row hidden" id="pkRaiseWrap">
-              <span class="raise-label">شرط دلخواه:</span>
-              <input type="range" id="pkRaiseRange" min="20" max="100" step="10" value="20" aria-label="مبلغ شرط">
-              <button class="btn gold" type="button" id="pkRaiseBtn">ریز تا ۲۰</button>
-            </div>
-            <div class="showdown-ov hidden" id="showdownOv">
-              <div class="showdown-card" id="showdownCard">
-                <div class="sd-title" id="sdTitle">🏆 برنده</div>
-                <div class="sd-winners" id="sdWinners"></div>
-                <button class="btn gold" type="button" id="sdCloseBtn">ادامه</button>
-              </div>
+              <span class="raise-label">مبلغ شرط:</span>
+              <input type="range" id="pkRaiseRange" min="2" max="100" step="1" value="2" aria-label="مبلغ شرط">
+              <button class="btn" type="button" id="pkAllinBtn">آل‌این</button>
             </div>
             <p class="stack-line" id="pokerResult"></p>
           </div>
@@ -66,11 +59,11 @@
           <div class="plo-modal hidden" id="pokerBuyModal">
             <div class="plo-modal-card">
               <h3>مبلغ ورود</h3>
-              <p class="stack-line">با چند چیپ وارد می‌شوی؟ (۲۰۰ تا ۱۰۰۰)</p>
+              <p class="stack-line">با چقدر وارد می‌شوی؟ ($0.10 تا $2.00)</p>
               <div class="plo-buybar">
-                <button class="btn gold" type="button" id="pokerBuy200">۲۰۰ چیپ</button>
-                <button class="btn gold" type="button" id="pokerBuy500">۵۰۰ چیپ</button>
-                <button class="btn gold" type="button" id="pokerBuy1000">۱۰۰۰ چیپ</button>
+                <button class="btn gold" type="button" id="pokerBuy10">$0.10</button>
+                <button class="btn gold" type="button" id="pokerBuy50">$0.50</button>
+                <button class="btn gold" type="button" id="pokerBuy200">$2.00</button>
               </div>
               <button class="btn" type="button" id="pokerBuyCancel">انصراف</button>
             </div>
