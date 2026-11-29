@@ -7,10 +7,13 @@ const { evalBestPLO, cmpScore, newDeck } = require('./plo');
 const { decideBotAction, rebuyHouseBot, botDelayMs } = require('./bot-player');
 const { avatarUrlFor } = require('./avatars');
 
-const SB = 10;
-const BB = 20;
-const MIN_BUYIN = 200;
-const MAX_BUYIN = 1000;
+const SB = 1;
+const BB = 2;
+const MIN_BUYIN = 10;
+const MAX_BUYIN = 200;
+
+// Money is stored in cents (integers); display it as dollars.
+function fmtUsd(cents) { return '$' + (Number(cents) / 100).toFixed(2); }
 const MAX_SEATS = 6;
 
 function nextSeat(seats, from, pred) {
@@ -68,7 +71,7 @@ class Table {
       id: this.id,
       name: this.name,
       game: 'PLO5',
-      stakes: `${SB}/${BB}`,
+      stakes: fmtUsd(SB) + '/' + fmtUsd(BB),
       seats: this.players().length,
       maxSeats: MAX_SEATS,
       stage: this.stage,
@@ -83,7 +86,7 @@ class Table {
     if (this.seats[seatIdx]) return { ok: false, error: 'این صندلی پر است' };
     if (this.seatOf(userId) >= 0) return { ok: false, error: 'قبلاً سر این میز نشسته‌ای' };
     if (!Number.isFinite(buyin) || buyin < MIN_BUYIN || buyin > MAX_BUYIN) {
-      return { ok: false, error: `ورودی باید بین ${MIN_BUYIN} تا ${MAX_BUYIN} چیپ باشد` };
+      return { ok: false, error: `ورودی باید بین ${fmtUsd(MIN_BUYIN)} تا ${fmtUsd(MAX_BUYIN)} باشد` };
     }
     if (coins < buyin) return { ok: false, error: 'دلار کافی نداری' };
     this.seats[seatIdx] = {
@@ -104,7 +107,7 @@ class Table {
       return { ok: false, error: 'وسط دست نمی‌شود چیپ اضافه کرد' };
     }
     if (!Number.isFinite(amount) || amount < 1 || seat.stack + amount > MAX_BUYIN) {
-      return { ok: false, error: `استک هر بازیکن حداکثر ${MAX_BUYIN} چیپ است` };
+      return { ok: false, error: `استک هر بازیکن حداکثر ${fmtUsd(MAX_BUYIN)} است` };
     }
     if (coins < amount) return { ok: false, error: 'دلار کافی نداری' };
     seat.stack += amount;
@@ -232,11 +235,12 @@ class Table {
   }
 
   // Minimum total bet for a raise by seat i: current bet + the size of
-  // the last raise (at least the big blind), capped at the pot-limit max
+  // the last raise (at least the big blind), capped at the all-in total
   // (a short stack can only raise all-in).
   minRaiseTo(i) {
+    const s = this.seats[i];
     const min = this.currentBet + Math.max(BB, this.lastRaise || BB);
-    return Math.min(min, this.potRaiseTo(i));
+    return Math.min(min, s.bet + s.stack);
   }
 
   armTurnTimer() {
@@ -298,15 +302,16 @@ class Table {
     if (action === 'raise') {
       const target = Math.floor(Number(amount));
       const minTo = this.minRaiseTo(i);
-      const maxTo = this.potRaiseTo(i);
+      // No-limit: a raise may go up to the player's whole stack (all-in).
+      const maxTo = this.seats[i].bet + this.seats[i].stack;
       if (!Number.isFinite(target) || target <= this.currentBet) {
         return { ok: false, error: 'ریز باید بیشتر از شرط فعلی باشد' };
       }
       if (target < minTo) {
-        return { ok: false, error: `حداقل ریز تا ${minTo} چیپ است` };
+        return { ok: false, error: `حداقل ریز تا ${fmtUsd(minTo)} است` };
       }
       if (target > maxTo) {
-        return { ok: false, error: `حداکثر ریز (پات) تا ${maxTo} چیپ است` };
+        return { ok: false, error: `حداکثر شرط (آل‌این) ${fmtUsd(maxTo)} است` };
       }
       this.doAction(i, 'raise', target);
       return { ok: true };
@@ -397,7 +402,7 @@ class Table {
     const winner = this.seats[winnerIdx];
     winner.stack += this.pot;
     this.lastResult = {
-      text: `${winner.name} پات ${this.pot} چیپ را برد (بقیه فولد کردند).`,
+      text: `${winner.name} پات ${fmtUsd(this.pot)} را برد (بقیه فولد کردند).`,
       winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: '', hand: null }],
     };
     this.pot = 0;
@@ -440,7 +445,7 @@ class Table {
       winners.push({ seat: i, name: s.name, amount, handFa: ev.nameFa, hand: ev.hand });
     });
     this.lastResult = {
-      text: winners.map((w) => `${w.name} با ${w.handFa} ${w.amount} چیپ`).join(' و ') + ' برد.',
+      text: winners.map((w) => `${w.name} با ${w.handFa} ${fmtUsd(w.amount)}`).join(' و ') + ' برد.',
       winners,
       revealed: scored.map(({ i, s, ev }) => ({ seat: i, name: s.name, hole: s.hole, handFa: ev.nameFa })),
     };
@@ -483,7 +488,7 @@ class Table {
       tableId: this.id,
       name: this.name,
       game: 'PLO5',
-      stakes: `${SB}/${BB}`,
+      stakes: fmtUsd(SB) + '/' + fmtUsd(BB),
       stage: this.stage,
       board: this.board,
       pot: this.pot,
@@ -513,7 +518,7 @@ class Table {
         };
       }),
       myAction: mySeat >= 0 && this.turn === mySeat
-        ? { toCall: this.toCall(mySeat), potRaiseTo: this.potRaiseTo(mySeat), minRaiseTo: this.minRaiseTo(mySeat), stack: this.seats[mySeat].stack }
+        ? { toCall: this.toCall(mySeat), potRaiseTo: this.potRaiseTo(mySeat), minRaiseTo: this.minRaiseTo(mySeat), maxBet: this.seats[mySeat].bet + this.seats[mySeat].stack, stack: this.seats[mySeat].stack }
         : null,
     };
   }
