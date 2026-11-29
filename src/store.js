@@ -1,11 +1,12 @@
-// Server-side coin balances. Every player starts with 1000 coins.
+// Server-side coin balances. Every player starts with 200 cents ($2.00).
+// The unit everywhere is CENTS (integers): $2.00 = 200, $0.10 = 10.
 // Persisted to data/balances.json (Postgres, like the exchange, is the
 // later step — see README-fa.md). Balances are server-authoritative:
 // the browser never decides its own coin total for poker.
 const fs = require('fs');
 const path = require('path');
 
-const START_COINS = 1000;
+const START_COINS = 200;
 
 function createStore(dataDir) {
   const file = path.join(dataDir, 'balances.json');
