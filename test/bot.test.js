@@ -7,15 +7,15 @@ const { attachHouseBot, rebuyHouseBot, decideBotAction, BOT_USER_ID } = require(
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 (async () => {
-  // (1) attach: bot sits at seat 0 with 1000 chips.
+  // (1) attach: bot sits at seat 0 with 200 cents ($2).
   const t = new Table('t1', 'میز ۱', { startDelayMs: 30, turnSeconds: 30 });
   t.onState = () => {};
   const r = attachHouseBot(t);
   assert.equal(r.ok, true);
   assert.equal(t.seats[0].userId, BOT_USER_ID);
   assert.equal(t.seats[0].isBot, true);
-  assert.equal(t.seats[0].stack, 1000);
-  console.log('ok (1) house bot attached at seat 0, stack 1000');
+  assert.equal(t.seats[0].stack, 200);
+  console.log('ok (1) house bot attached at seat 0, stack 200');
 
   // (2) decideBotAction never returns an invalid action and never folds
   // a monster when facing a bet — on every street (flop 3 / turn 4 /
@@ -24,7 +24,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   const t2 = new Table('tx', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
   t2.onState = () => {};
   attachHouseBot(t2);
-  t2.sit('u1', 'انسان', 1, 500, 500);
+  t2.sit('u1', 'انسان', 1, 100, 200);
   await sleep(150);
   assert.notEqual(t2.stage, 'idle', 'hand should have started');
   const bi = t2.seatOf(BOT_USER_ID);
@@ -56,17 +56,17 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   }
   console.log('ok (2) decideBotAction: valid actions, monster never folds (flop/turn/river)');
 
-  // (3) rebuy: a broke bot is topped back up to 1000.
-  t2.seats[bi].stack = 50;
+  // (3) rebuy: a broke bot is topped back up to 200.
+  t2.seats[bi].stack = 30; // below the 40-cent rebuy threshold
   rebuyHouseBot(t2);
-  assert.equal(t2.seats[bi].stack, 1000);
-  console.log('ok (3) broke bot rebuys to 1000');
+  assert.equal(t2.seats[bi].stack, 200);
+  console.log('ok (3) broke bot rebuys to 200');
 
   // (4) integration: one human + bot plays a hand; the bot acts on its own.
   const t3 = new Table('t3', 'میز ۱', { startDelayMs: 30, turnSeconds: 30 });
   t3.onState = () => {};
   attachHouseBot(t3);
-  t3.sit('u1', 'انسان', 1, 500, 500);
+  t3.sit('u1', 'انسان', 1, 100, 200);
   let botActed = false;
   let ended = false;
   const t0 = Date.now();
@@ -87,8 +87,8 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   // online on rejoin, and every other player sees it in the table state.
   const t4 = new Table('t4', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
   t4.onState = () => {};
-  t4.sit('u1', 'انسان', 0, 500, 500);
-  t4.sit('u2', 'انسان۲', 1, 500, 500);
+  t4.sit('u1', 'انسان', 0, 100, 200);
+  t4.sit('u2', 'انسان۲', 1, 100, 200);
   await sleep(150); // hand starts
   assert.notEqual(t4.stage, 'idle', 'hand should have started');
   t4.playerDisconnected('u1');
