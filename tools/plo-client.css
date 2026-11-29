@@ -75,9 +75,12 @@
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
       .oseat .cards .pcard .big{ font-size:17px; }
       .oseat .cards .pcard .tl, .oseat .cards .pcard .br{ font-size:11px; }
-      /* My own hole cards are the biggest on the table so the ranks read clearly. */
+      /* My own hole cards are the biggest on the table so the ranks read clearly.
+         They must sit side by side with a real gap — never overlapping, or the
+         bottom corner of one card visually merges into the next card. */
       .oseat.me .cards{ min-height:64px; }
-      .oseat.me .cards .pcard{ width:46px; height:64px; margin-inline-start:-16px; }
+      .oseat.me .cards .pcard{ width:46px; height:64px; margin-inline-start:4px; }
+      .oseat.me .cards .pcard:first-child{ margin-inline-start:0; }
       .oseat.me .cards .pcard .big{ font-size:24px; }
       .oseat.me .cards .pcard .tl, .oseat.me .cards .pcard .br{ font-size:13px; }
       .oseat .oinfo{ background:rgba(5,12,8,.82); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:3px 7px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; }
@@ -99,7 +102,8 @@
         .oseat .oinfo{ font-size:10.5px; max-width:84px; }
         .oseat .cards .pcard{ width:30px; height:42px; margin-inline-start:-10px; }
         .oseat .cards .pcard .big{ font-size:15px; }
-        .oseat.me .cards .pcard{ width:42px; height:58px; margin-inline-start:-14px; }
+        .oseat.me .cards .pcard{ width:42px; height:58px; margin-inline-start:3px; }
+        .oseat.me .cards .pcard:first-child{ margin-inline-start:0; }
         .oseat.me .cards .pcard .big{ font-size:22px; }
         .plo-table .board-row .pcard{ width:42px; height:58px; }
         .plo-table .board-row .pcard .big{ font-size:22px; }
