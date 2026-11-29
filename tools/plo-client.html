@@ -1,49 +1,46 @@
         <!-- ======= GAME: POKER (PLO5 online, real players) ======= -->
         <section class="view" id="view-poker">
-          <div class="game-head">
+          <div class="pk-top">
             <button class="back-btn" type="button" data-back aria-label="بازگشت">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
             </button>
-            <h2>پوکر PLO5 — آنلاین</h2>
+            <h2>پوکر PLO5</h2>
             <span class="tag dim">بلایند ۱۰ / ۲۰</span>
             <div class="spacer"></div>
             <span class="tag dim">سکه: <b id="pokerCoinsShow">۰</b></span>
+            <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
           </div>
-          <div class="status-line" id="pokerStatus">در حال اتصال به سرور…</div>
-          <details class="plo-help">
-            <summary>قوانین PLO5</summary>
-            <p class="stack-line">هر بازیکن ۵ کارت می‌گیرد؛ دست نهایی حتماً ۲ کارت از دست خودت + ۳ کارت از زمین است. رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش.</p>
-          </details>
 
           <div id="pokerLobby">
             <div class="plo-lobby" id="pokerTableList"></div>
             <div class="bet-row">
               <button class="btn" type="button" id="pokerRefreshBtn">تازه‌کردن لیست میزها</button>
             </div>
+            <details class="plo-help">
+              <summary>قوانین PLO5</summary>
+              <p class="stack-line">هر بازیکن ۵ کارت می‌گیرد؛ دست نهایی حتماً ۲ کارت از دست خودت + ۳ کارت از زمین است. رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش.</p>
+            </details>
           </div>
 
           <div id="pokerTableWrap" class="hidden">
-            <div class="plo-toolbar">
-              <button class="btn" type="button" id="pokerBackLobbyBtn">‹ لابی میزها</button>
-              <button class="btn danger" type="button" id="pokerLeaveBtn">خروج از میز</button>
-              <button class="btn gold hidden" type="button" id="pokerTopupBtn">＋ شارژ چیپ</button>
-              <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
-            </div>
-
-            <div class="plo-buybar hidden" id="pokerBuyBar">
-              <span class="buy-label">مبلغ ورود:</span>
-              <button class="btn gold" type="button" id="pokerBuy200">۲۰۰ چیپ</button>
-              <button class="btn gold" type="button" id="pokerBuy500">۵۰۰ چیپ</button>
-              <button class="btn gold" type="button" id="pokerBuy1000">۱۰۰۰ چیپ</button>
-            </div>
-
-            <div class="plo-table" id="ploTable">
-              <div class="plo-center">
-                <div class="plo-label">PLO5 · 10/20 · 6MAX</div>
-                <div class="plo-pot">پات: <b id="pokerPot">۰</b> چیپ</div>
-                <div class="board-row" id="pokerBoard"></div>
+            <div class="pk-stage">
+              <div class="plo-table" id="ploTable">
+                <div class="plo-center">
+                  <div class="plo-label">PLO5 · 10/20 · 6MAX</div>
+                  <div class="board-row" id="pokerBoard"></div>
+                  <div class="plo-pot">پات: <b id="pokerPot">۰</b> چیپ</div>
+                </div>
+                <div id="ploSeats"></div>
               </div>
-              <div id="ploSeats"></div>
+            </div>
+
+            <div class="pk-under">
+              <span class="status-line" id="pokerStatus">در حال اتصال به سرور…</span>
+            </div>
+            <div class="pk-under-btns">
+              <button class="btn" type="button" id="pokerBackLobbyBtn">‹ لابی میزها</button>
+              <button class="btn" type="button" id="pokerLeaveBtn">خروج از میز</button>
+              <button class="btn gold hidden" type="button" id="pokerTopupBtn">＋ شارژ چیپ</button>
             </div>
 
             <div class="action-row hidden" id="pokerActions">
@@ -52,6 +49,19 @@
               <button class="btn green" type="button" id="pkPot">پات</button>
             </div>
             <p class="stack-line" id="pokerResult"></p>
+          </div>
+
+          <div class="plo-modal hidden" id="pokerBuyModal">
+            <div class="plo-modal-card">
+              <h3>مبلغ ورود</h3>
+              <p class="stack-line">با چند چیپ وارد می‌شوی؟ (۲۰۰ تا ۱۰۰۰)</p>
+              <div class="plo-buybar">
+                <button class="btn gold" type="button" id="pokerBuy200">۲۰۰ چیپ</button>
+                <button class="btn gold" type="button" id="pokerBuy500">۵۰۰ چیپ</button>
+                <button class="btn gold" type="button" id="pokerBuy1000">۱۰۰۰ چیپ</button>
+              </div>
+              <button class="btn" type="button" id="pokerBuyCancel">انصراف</button>
+            </div>
           </div>
         </section>
 
