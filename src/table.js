@@ -299,6 +299,9 @@ class Table {
     if (action === 'pot' && this.potRaiseTo(i) <= this.currentBet) {
       return { ok: false, error: 'پات‌ریز ممکن نیست؛ کال کن' };
     }
+    if (action === 'fold' && this.toCall(i) === 0) {
+      return { ok: false, error: 'شرطی نیست؛ چک کن — فولد لازم نیست' };
+    }
     if (action === 'raise') {
       const target = Math.floor(Number(amount));
       const minTo = this.minRaiseTo(i);
