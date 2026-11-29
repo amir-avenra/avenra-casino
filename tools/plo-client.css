@@ -13,6 +13,12 @@
       .pk-top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; }
       .pk-top h2{ font-size:16px; margin:0; }
       .pk-top .btn{ min-height:2.2rem; padding:3px 10px; font-size:12.5px; }
+      /* When seated at a table, the page is cleared for the table only: no app
+         header, no top bar — just the table and the game controls. */
+      body.plo-full .appbar{ display:none; }
+      body.plo-full main{ padding:0; }
+      body.plo-full .pk-top{ display:none; }
+      body.plo-full .pk-under{ margin-top:4px; }
       /* Stage around the table: room for the seats that sit ON the rim. */
       .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:48px 4px 56px; }
       .plo-table{
@@ -49,7 +55,7 @@
         animation:ploWinGlow 1.1s ease-in-out 3, ploRimGlow 3.2s ease-in-out infinite;
         border-color:var(--gold);
       }
-      .plo-center{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:64%; text-align:center; }
+      .plo-center{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:76%; text-align:center; }
       .plo-label{ font-size:12px; letter-spacing:2px; font-weight:800; margin-bottom:6px;
         background:linear-gradient(90deg,#f6d878,#e9bd45,#fff3c4,#e9bd45);
         -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -59,16 +65,23 @@
       .plo-table .pcard.dealt{ animation:ploDealIn .45s cubic-bezier(.25,.8,.35,1.15) both; }
       .plo-confetti{ position:absolute; top:-8px; width:8px; height:13px; border-radius:2px; z-index:5; pointer-events:none;
         animation:ploConfettiFall 2.2s cubic-bezier(.3,.6,.6,1) forwards; }
-      .plo-table .board-row{ display:flex; justify-content:center; gap:4px; min-height:64px; }
-      .plo-table .board-row .pcard{ width:34px; height:48px; }
-      .plo-table .board-row .pcard .big{ font-size:18px; }
+      .plo-table .board-row{ display:flex; justify-content:center; gap:5px; min-height:68px; }
+      .plo-table .board-row .pcard{ width:46px; height:64px; }
+      .plo-table .board-row .pcard .big{ font-size:24px; }
+      .plo-table .board-row .pcard .tl, .plo-table .board-row .pcard .br{ font-size:15px; }
       .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:3px; z-index:2; }
-      .oseat .cards{ display:flex; min-height:34px; align-items:center; justify-content:center; }
-      .oseat .cards .pcard{ width:26px; height:37px; margin-inline-start:-13px; }
+      .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
+      .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
-      .oseat .cards .pcard .big{ font-size:14px; }
-      .oseat .cards .pcard .tl, .oseat .cards .pcard .br{ font-size:9px; }
+      .oseat .cards .pcard .big{ font-size:17px; }
+      .oseat .cards .pcard .tl, .oseat .cards .pcard .br{ font-size:11px; }
+      /* My own hole cards are the biggest on the table so the ranks read clearly. */
+      .oseat.me .cards{ min-height:64px; }
+      .oseat.me .cards .pcard{ width:46px; height:64px; margin-inline-start:-16px; }
+      .oseat.me .cards .pcard .big{ font-size:24px; }
+      .oseat.me .cards .pcard .tl, .oseat.me .cards .pcard .br{ font-size:13px; }
       .oseat .oinfo{ background:rgba(5,12,8,.82); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:3px 7px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; }
+      .oseat .oinfo .oavatar{ width:22px; height:22px; border-radius:50%; object-fit:cover; vertical-align:-6px; margin-inline-end:4px; border:1px solid rgba(233,189,69,.7); }
       .oseat .oinfo .bet{ color:var(--gold); font-weight:800; }
       .oseat.turn .oinfo{ border-color:var(--gold); animation:ploTurnRing 1.1s ease-in-out infinite; }
       .oseat.turn::before{ content:''; position:absolute; inset:-9px -12px; border-radius:14px; border:2px solid rgba(233,189,69,.85); animation:ploTurnRing 1.1s ease-in-out infinite; pointer-events:none; }
@@ -81,15 +94,16 @@
       .action-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; justify-content:center; }
       .action-row .btn{ flex:1 1 30%; min-height:52px; font-weight:800; font-size:16px; }
       @media (max-width:480px){
-        .pk-stage{ padding:38px 4px 46px; }
-        .pk-stage{ padding:40px 4px 50px; }
+        .pk-stage{ padding:40px 4px 56px; }
         .oseat{ width:84px; }
         .oseat .oinfo{ font-size:10.5px; max-width:84px; }
-        .oseat .cards .pcard{ width:22px; height:31px; margin-inline-start:-11px; }
-        .oseat .cards .pcard .big{ font-size:12px; }
-        .plo-table .board-row .pcard{ width:30px; height:42px; }
-        .plo-table .board-row .pcard .big{ font-size:16px; }
-        .plo-center{ width:72%; }
+        .oseat .cards .pcard{ width:30px; height:42px; margin-inline-start:-10px; }
+        .oseat .cards .pcard .big{ font-size:15px; }
+        .oseat.me .cards .pcard{ width:42px; height:58px; margin-inline-start:-14px; }
+        .oseat.me .cards .pcard .big{ font-size:22px; }
+        .plo-table .board-row .pcard{ width:42px; height:58px; }
+        .plo-table .board-row .pcard .big{ font-size:22px; }
+        .plo-center{ width:76%; }
       }
       .stack-line{ text-align:center; color:var(--muted); font-size:13px; margin-top:9px; line-height:1.9; }
       #view-admin input{ background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
