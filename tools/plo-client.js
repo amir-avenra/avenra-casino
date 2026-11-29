@@ -87,16 +87,30 @@
          The AudioContext is created/resumed only after a real user gesture
          (browser autoplay rules). Mute state persists in localStorage. */
       var PLO_SND = {
-        ctx: null,
+        ctx: null, echo: null,
         muted: (function(){ try { return localStorage.getItem('ploSoundMuted') === '1'; } catch (e) { return false; } })(),
         ensure: function(){
           if (this.muted) return;
           try {
-            if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            if (!this.ctx) {
+              this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+              // A short echo so chimes and fanfares feel like a room, not a beep.
+              this.echo = this.ctx.createDelay(1);
+              this.echo.delayTime.value = 0.16;
+              var fb = this.ctx.createGain(); fb.gain.value = 0.32;
+              this.echo.connect(fb); fb.connect(this.echo);
+              var wet = this.ctx.createGain(); wet.gain.value = 0.35;
+              this.echo.connect(wet); wet.connect(this.ctx.destination);
+            }
             if (this.ctx.state === 'suspended') this.ctx.resume();
           } catch (e) {}
         },
-        tone: function(freq, dur, type, vol, delay, slideTo){
+        out: function(g, echo){
+          if (!this.ctx) return;
+          g.connect(this.ctx.destination);
+          if (echo && this.echo) g.connect(this.echo);
+        },
+        tone: function(freq, dur, type, vol, delay, slideTo, echo){
           if (this.muted || !this.ctx) return;
           try {
             var t0 = this.ctx.currentTime + (delay || 0);
@@ -106,11 +120,11 @@
             g.gain.setValueAtTime(0.0001, t0);
             g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.012);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-            o.connect(g); g.connect(this.ctx.destination);
+            o.connect(g); this.out(g, echo);
             o.start(t0); o.stop(t0 + dur + 0.05);
           } catch (e) {}
         },
-        noise: function(dur, vol, freq, delay){
+        noise: function(dur, vol, freq, delay, slideTo){
           if (this.muted || !this.ctx) return;
           try {
             var t0 = this.ctx.currentTime + (delay || 0);
@@ -119,20 +133,66 @@
             var d = buf.getChannelData(0);
             for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
             var src = this.ctx.createBufferSource(); src.buffer = buf;
-            var f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1800; f.Q.value = 1.1;
+            var f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(freq || 1800, t0); f.Q.value = 1.1;
+            if (slideTo) f.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
             var g = this.ctx.createGain(); g.gain.setValueAtTime(vol || 0.14, t0);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-            src.connect(f); f.connect(g); g.connect(this.ctx.destination);
+            src.connect(f); f.connect(g); this.out(g, false);
             src.start(t0);
           } catch (e) {}
         },
-        deal: function(){ this.noise(0.16, 0.16, 2600); this.tone(320, 0.07, 'triangle', 0.05, 0.02, 180); },
-        chip: function(){ this.tone(1900, 0.05, 'square', 0.06); this.tone(2400, 0.05, 'square', 0.05, 0.05); },
+        // Card sliding across the felt + a snap as it lands.
+        deal: function(){
+          this.noise(0.18, 0.14, 3400, 0, 900);
+          this.tone(1700, 0.05, 'square', 0.05, 0.1);
+          this.tone(230, 0.07, 'sine', 0.09, 0.12);
+        },
+        // A little cascade of chips clinking; pitch varies so it never sounds mechanical.
+        chip: function(){
+          var base = 2000 + Math.random() * 300;
+          this.tone(base, 0.05, 'square', 0.05);
+          this.tone(base * 1.25, 0.05, 'square', 0.045, 0.035);
+          this.tone(base * 0.9, 0.06, 'square', 0.05, 0.075);
+          this.tone(210, 0.08, 'sine', 0.09, 0.02);
+        },
         click: function(){ this.tone(700, 0.05, 'sine', 0.07); },
-        turn: function(){ this.tone(880, 0.12, 'sine', 0.12); this.tone(1318, 0.16, 'sine', 0.12, 0.13); },
-        fold: function(){ this.tone(420, 0.22, 'sine', 0.1, 0, 190); },
-        reveal: function(){ this.tone(523, 0.1, 'triangle', 0.1); this.tone(659, 0.1, 'triangle', 0.1, 0.09); this.tone(784, 0.14, 'triangle', 0.1, 0.18); },
-        win: function(){ var n = [523, 659, 784, 1047]; for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, 'triangle', 0.12, i * 0.11); },
+        // Your turn: a warm two-note chime with a soft low pad under it.
+        turn: function(){
+          this.tone(392, 0.5, 'sine', 0.04, 0);
+          this.tone(784, 0.14, 'sine', 0.11, 0, 0, true);
+          this.tone(1175, 0.2, 'sine', 0.11, 0.13, 0, true);
+        },
+        // Folding: cards sliding away + a low soft thud.
+        fold: function(){
+          this.noise(0.24, 0.12, 2200, 0, 480);
+          this.tone(170, 0.2, 'sine', 0.11, 0.06, 85);
+        },
+        // A raise/bet: chips + a bright coin ping.
+        bet: function(){
+          this.chip();
+          this.tone(1568, 0.14, 'sine', 0.09, 0.08, 0, true);
+          this.tone(2093, 0.1, 'sine', 0.05, 0.14, 0, true);
+        },
+        // Showdown drumroll: rapid taps, then silence before the reveal.
+        drumroll: function(){
+          for (var i = 0; i < 7; i++) this.noise(0.05, 0.13, 900 + i * 90, i * 0.07);
+          this.tone(98, 0.5, 'sine', 0.1, 0.5, 65);
+        },
+        // The reveal: a rising arpeggio with a shimmer on top.
+        reveal: function(){
+          var n = [523, 659, 784, 1047];
+          for (var i = 0; i < n.length; i++) this.tone(n[i], 0.18, 'triangle', 0.11, i * 0.09, 0, true);
+          this.tone(2093, 0.35, 'sine', 0.04, 0.3, 0, true);
+        },
+        // Winning: a fanfare — arpeggio, a held major chord, sparkles, a low thump.
+        win: function(){
+          var n = [523, 659, 784, 1047, 1319];
+          for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, 'triangle', 0.12, i * 0.1, 0, true);
+          [523, 659, 784].forEach(function(f){ this.tone(f, 0.7, 'triangle', 0.06, 0.5, 0, true); }, this);
+          this.tone(2093, 0.12, 'sine', 0.05, 0.55, 0, true);
+          this.tone(2637, 0.12, 'sine', 0.04, 0.68, 0, true);
+          this.tone(131, 0.3, 'sine', 0.12, 0.5, 98);
+        },
         toggle: function(){
           this.muted = !this.muted;
           try { localStorage.setItem('ploSoundMuted', this.muted ? '1' : '0'); } catch (e) {}
@@ -274,8 +334,9 @@
           if (t.pot > prev.pot) PLO_SND.chip();
           if (t.myAction && !prev.myTurn) PLO_SND.turn();
           if (t.stage === 'showdown' && prev.stage !== 'showdown') {
-            PLO_SND.reveal();
-            if (iWon) setTimeout(function(){ PLO_SND.win(); }, 450);
+            PLO_SND.drumroll();
+            setTimeout(function(){ PLO_SND.reveal(); }, 600);
+            if (iWon) setTimeout(function(){ PLO_SND.win(); }, 1150);
           }
         }
         PKO.prev = { tableId: t.tableId, stage: t.stage, boardLen: boardLen, pot: t.pot,
@@ -302,11 +363,13 @@
         // Seats around the oval; my seat is always at the bottom.
         var wrap = $("ploSeats");
         wrap.innerHTML = '';
+        var winSeatSet = {};
+        if (t.lastResult && t.lastResult.winners) t.lastResult.winners.forEach(function(w){ winSeatSet[w.seat] = true; });
         t.seats.forEach(function(seat){
           var disp = mySeat >= 0 ? (seat.seat - mySeat + 6) % 6 : seat.seat;
           var pos = PLO_SEAT_POS[disp];
           var el = document.createElement('div');
-          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '');
+          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '') + (winSeatSet[seat.seat] ? ' winner' : '');
           el.style.left = pos.left;
           el.style.top = pos.top;
           if (seat.empty) {
@@ -365,6 +428,11 @@
               d.className = 'dealer'; d.textContent = 'D';
               el.appendChild(d);
             }
+            if (winSeatSet[seat.seat]) {
+              var cr = document.createElement('span');
+              cr.className = 'crown'; cr.textContent = '👑';
+              el.appendChild(cr);
+            }
           }
           wrap.appendChild(el);
         });
@@ -376,6 +444,7 @@
         // Actions
         var showActions = !!(t.myAction && t.stage !== 'showdown');
         $("pokerActions").classList.toggle('hidden', !showActions);
+        if (!showActions && $("pkRaiseWrap")) $("pkRaiseWrap").classList.add('hidden');
         // The bottom status always shows the live player count at the table.
         var seatedN = t.seats.filter(function(s){ return !s.empty; }).length;
         var countTxt = ' · ' + faNum(seatedN) + ' بازیکن سر میز';
@@ -385,7 +454,13 @@
           var pr = t.myAction.potRaiseTo;
           $("pkPot").textContent = pr > t.currentBet ? 'پات (ریز تا ' + faNum(pr) + ')' : 'پات';
           $("pkPot").disabled = pr <= t.currentBet;
-          pkStatus('نوبت توست. ' + (toCall > 0 ? 'برای ماندن باید ' + faNum(toCall) + ' چیپ کال کنی.' : 'می‌توانی چک کنی یا پات‌ریز بدهی.') + countTxt + '.');
+          // Rules: fold is only offered when there is a bet to face — when
+          // the call is free, checking is the move (folding for free is not
+          // a real option). And check itself is never offered while a bet
+          // stands: the button becomes کال then.
+          $("pkFold").disabled = toCall === 0;
+          pkUpdateRaise(t);
+          pkStatus('نوبت توست. ' + (toCall > 0 ? 'برای ماندن باید ' + faNum(toCall) + ' چیپ کال کنی.' : 'می‌توانی چک کنی یا شرط ببندی.') + countTxt + '.');
         } else if (t.stage !== 'idle') {
           pkStatus('مرحله: ' + (PLO_STAGE_FA[t.stage] || t.stage) +
             (t.turn >= 0 && t.seats[t.turn] && !t.seats[t.turn].empty ? ' · نوبت ' + (t.seats[t.turn].seat === mySeat ? 'تو' : t.seats[t.turn].name) : '') + countTxt + '.');
@@ -400,6 +475,7 @@
               ? '۱ بازیکن سر میز است — با نشستن ۱ نفر دیگر دست شروع می‌شود.'
               : 'میز خالی است — برای شروع بازی بنشین.'));
         }
+        pkShowShowdown(t);
         // Win celebration: gold glow + confetti, only on a fresh showdown win.
         var tbl = document.getElementById('ploTable');
         if (tbl) {
@@ -410,6 +486,63 @@
             tbl.classList.remove('win');
           }
         }
+      }
+
+      // Custom raise slider: min = the table's minimum raise, max = pot.
+      function pkUpdateRaise(t){
+        var wrap = $("pkRaiseWrap"), range = $("pkRaiseRange"), btn = $("pkRaiseBtn");
+        if (!wrap || !range || !btn) return;
+        var a = t.myAction; if (!a) { wrap.classList.add('hidden'); return; }
+        var minTo = (a.minRaiseTo != null ? a.minRaiseTo : a.potRaiseTo);
+        var maxTo = a.potRaiseTo;
+        if (!maxTo || maxTo <= t.currentBet) { wrap.classList.add('hidden'); return; }
+        wrap.classList.remove('hidden');
+        range.min = minTo; range.max = maxTo; range.step = 10;
+        var v = parseInt(range.value, 10);
+        if (!v || v < minTo || v > maxTo) { v = minTo; range.value = v; }
+        btn.textContent = (a.toCall > 0 ? 'ریز تا ' : 'شرط ') + faNum(v);
+        btn.disabled = v <= t.currentBet;
+      }
+
+      // Showdown overlay: who won, with what hand, and the winning cards.
+      function pkShowShowdown(t){
+        var ov = $("showdownOv"), box = $("sdWinners"), title = $("sdTitle");
+        if (!ov || !box) return;
+        if (!t.lastResult || t.stage !== 'showdown') { ov.classList.add('hidden'); return; }
+        var w = t.lastResult.winners || [];
+        if (!w.length) { ov.classList.add('hidden'); return; }
+        var key = JSON.stringify(w);
+        if (PKO.sdClosedKey === key) return; // the user already closed this one
+        if (title) title.textContent = w.length > 1 ? '🏆 برندگان' : '🏆 برنده';
+        box.innerHTML = '';
+        w.forEach(function(win){
+          var row = document.createElement('div');
+          row.className = 'sd-winner';
+          var name = document.createElement('div');
+          name.className = 'sd-name';
+          name.textContent = (win.seat === t.mySeat ? 'تو' : win.name) + ' — ' + faNum(win.amount) + ' چیپ';
+          row.appendChild(name);
+          if (win.handFa) {
+            var hand = document.createElement('div');
+            hand.className = 'sd-hand';
+            hand.textContent = 'با ' + win.handFa;
+            row.appendChild(hand);
+          }
+          if (win.hand && win.hand.length) {
+            var cards = document.createElement('div');
+            cards.className = 'sd-cards';
+            win.hand.forEach(function(c){ cards.appendChild(cardEl(c)); });
+            row.appendChild(cards);
+          }
+          box.appendChild(row);
+        });
+        ov.classList.remove('hidden');
+      }
+
+      function pkCloseShowdown(){
+        var t = PKO.table;
+        if (t && t.lastResult && t.lastResult.winners) PKO.sdClosedKey = JSON.stringify(t.lastResult.winners);
+        $("showdownOv").classList.add('hidden');
       }
 
       function pkBuy(amount){
@@ -477,6 +610,20 @@
       $("pkFold").addEventListener('click', function(){ if (PKO.table) { PLO_SND.ensure(); PLO_SND.fold(); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'fold' }); } });
       $("pkCall").addEventListener('click', function(){ if (PKO.table) { PLO_SND.ensure(); PLO_SND.chip(); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'call' }); } });
       $("pkPot").addEventListener('click', function(){ if (PKO.table) { PLO_SND.ensure(); PLO_SND.chip(); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'pot' }); } });
+      var pkRange = $("pkRaiseRange");
+      if (pkRange) pkRange.addEventListener('input', function(){
+        var t = PKO.table; if (!t || !t.myAction) return;
+        var v = parseInt(pkRange.value, 10) || 0;
+        $("pkRaiseBtn").textContent = (t.myAction.toCall > 0 ? 'ریز تا ' : 'شرط ') + faNum(v);
+      });
+      $("pkRaiseBtn").addEventListener('click', function(){
+        var t = PKO.table; if (!t || !t.myAction) return;
+        var v = parseInt($("pkRaiseRange").value, 10);
+        PLO_SND.ensure(); PLO_SND.bet();
+        pkSend({ type: 'action', tableId: t.tableId, action: 'raise', amount: v });
+      });
+      $("sdCloseBtn").addEventListener('click', function(){ pkCloseShowdown(); });
+      $("showdownOv").addEventListener('click', function(e){ if (e.target === this) pkCloseShowdown(); });
       $("pokerSoundBtn").addEventListener('click', function(){ PLO_SND.toggle(); });
       pkSoundLabel();
 
