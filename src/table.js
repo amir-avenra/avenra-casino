@@ -137,6 +137,17 @@ class Table {
     this.emit();
   }
 
+  // A disconnected mid-hand player is back (rejoined the table): they are
+  // online again, so every other player sees the green dot, not "offline".
+  playerReconnected(userId) {
+    const i = this.seatOf(userId);
+    if (i < 0) return;
+    const seat = this.seats[i];
+    if (!seat.disconnected) return;
+    seat.disconnected = false;
+    this.emit();
+  }
+
   maybeStart() {
     if (this.stage !== 'idle' || this._startTimer) return;
     if (this.eligible().length >= 2) {
