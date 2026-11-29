@@ -555,6 +555,12 @@
       .pk-top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; }
       .pk-top h2{ font-size:16px; margin:0; }
       .pk-top .btn{ min-height:2.2rem; padding:3px 10px; font-size:12.5px; }
+      /* When seated at a table, the page is cleared for the table only: no app
+         header, no top bar — just the table and the game controls. */
+      body.plo-full .appbar{ display:none; }
+      body.plo-full main{ padding:0; }
+      body.plo-full .pk-top{ display:none; }
+      body.plo-full .pk-under{ margin-top:4px; }
       /* Stage around the table: room for the seats that sit ON the rim. */
       .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:48px 4px 56px; }
       .plo-table{
@@ -591,7 +597,7 @@
         animation:ploWinGlow 1.1s ease-in-out 3, ploRimGlow 3.2s ease-in-out infinite;
         border-color:var(--gold);
       }
-      .plo-center{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:64%; text-align:center; }
+      .plo-center{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:76%; text-align:center; }
       .plo-label{ font-size:12px; letter-spacing:2px; font-weight:800; margin-bottom:6px;
         background:linear-gradient(90deg,#f6d878,#e9bd45,#fff3c4,#e9bd45);
         -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -601,16 +607,23 @@
       .plo-table .pcard.dealt{ animation:ploDealIn .45s cubic-bezier(.25,.8,.35,1.15) both; }
       .plo-confetti{ position:absolute; top:-8px; width:8px; height:13px; border-radius:2px; z-index:5; pointer-events:none;
         animation:ploConfettiFall 2.2s cubic-bezier(.3,.6,.6,1) forwards; }
-      .plo-table .board-row{ display:flex; justify-content:center; gap:4px; min-height:64px; }
-      .plo-table .board-row .pcard{ width:34px; height:48px; }
-      .plo-table .board-row .pcard .big{ font-size:18px; }
+      .plo-table .board-row{ display:flex; justify-content:center; gap:5px; min-height:68px; }
+      .plo-table .board-row .pcard{ width:46px; height:64px; }
+      .plo-table .board-row .pcard .big{ font-size:24px; }
+      .plo-table .board-row .pcard .tl, .plo-table .board-row .pcard .br{ font-size:15px; }
       .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:3px; z-index:2; }
-      .oseat .cards{ display:flex; min-height:34px; align-items:center; justify-content:center; }
-      .oseat .cards .pcard{ width:26px; height:37px; margin-inline-start:-13px; }
+      .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
+      .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
-      .oseat .cards .pcard .big{ font-size:14px; }
-      .oseat .cards .pcard .tl, .oseat .cards .pcard .br{ font-size:9px; }
+      .oseat .cards .pcard .big{ font-size:17px; }
+      .oseat .cards .pcard .tl, .oseat .cards .pcard .br{ font-size:11px; }
+      /* My own hole cards are the biggest on the table so the ranks read clearly. */
+      .oseat.me .cards{ min-height:64px; }
+      .oseat.me .cards .pcard{ width:46px; height:64px; margin-inline-start:-16px; }
+      .oseat.me .cards .pcard .big{ font-size:24px; }
+      .oseat.me .cards .pcard .tl, .oseat.me .cards .pcard .br{ font-size:13px; }
       .oseat .oinfo{ background:rgba(5,12,8,.82); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:3px 7px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; }
+      .oseat .oinfo .oavatar{ width:22px; height:22px; border-radius:50%; object-fit:cover; vertical-align:-6px; margin-inline-end:4px; border:1px solid rgba(233,189,69,.7); }
       .oseat .oinfo .bet{ color:var(--gold); font-weight:800; }
       .oseat.turn .oinfo{ border-color:var(--gold); animation:ploTurnRing 1.1s ease-in-out infinite; }
       .oseat.turn::before{ content:''; position:absolute; inset:-9px -12px; border-radius:14px; border:2px solid rgba(233,189,69,.85); animation:ploTurnRing 1.1s ease-in-out infinite; pointer-events:none; }
@@ -623,15 +636,16 @@
       .action-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; justify-content:center; }
       .action-row .btn{ flex:1 1 30%; min-height:52px; font-weight:800; font-size:16px; }
       @media (max-width:480px){
-        .pk-stage{ padding:38px 4px 46px; }
-        .pk-stage{ padding:40px 4px 50px; }
+        .pk-stage{ padding:40px 4px 56px; }
         .oseat{ width:84px; }
         .oseat .oinfo{ font-size:10.5px; max-width:84px; }
-        .oseat .cards .pcard{ width:22px; height:31px; margin-inline-start:-11px; }
-        .oseat .cards .pcard .big{ font-size:12px; }
-        .plo-table .board-row .pcard{ width:30px; height:42px; }
-        .plo-table .board-row .pcard .big{ font-size:16px; }
-        .plo-center{ width:72%; }
+        .oseat .cards .pcard{ width:30px; height:42px; margin-inline-start:-10px; }
+        .oseat .cards .pcard .big{ font-size:15px; }
+        .oseat.me .cards .pcard{ width:42px; height:58px; margin-inline-start:-14px; }
+        .oseat.me .cards .pcard .big{ font-size:22px; }
+        .plo-table .board-row .pcard{ width:42px; height:58px; }
+        .plo-table .board-row .pcard .big{ font-size:22px; }
+        .plo-center{ width:76%; }
       }
       .stack-line{ text-align:center; color:var(--muted); font-size:13px; margin-top:9px; line-height:1.9; }
       #view-admin input{ background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
@@ -826,23 +840,25 @@
       .hero-top .tx{ flex:1; min-width:0; }
       .hero-logo{
         width:104px; height:104px; flex:none; object-fit:cover; object-position:50% 50%;
-        border-radius:16px; border:1px solid rgba(233,189,69,.5);
-        box-shadow:0 8px 20px rgba(0,10,40,.45);
+        border-radius:16px; border:1px solid rgba(43,255,136,.55);
+        box-shadow:0 8px 24px rgba(0,0,0,.6), 0 0 22px rgba(43,255,136,.28);
       }
 
-      .hero-logo .lg-ring{ stroke-dasharray:330; stroke-dashoffset:330; animation:lgDraw 1.1s ease-out forwards; }
-      .hero-logo .lg-ring2{ opacity:0; animation:lgFade .6s .9s ease forwards; }
-      .hero-logo .lg-crown{ opacity:0; animation:lgFade .5s 1.1s ease forwards; }
-      .hero-logo .lg-spade{ opacity:0; transform:translateY(8px); animation:lgRise .7s .6s cubic-bezier(.2,.9,.3,1.3) forwards; }
-      .hero-logo .lg-shine{ animation:lgSweep 2.5s .5s ease-in-out 1; }
-      @keyframes lgDraw{ to{ stroke-dashoffset:0; } }
+      .hero-logo .lg-hex{ stroke-dasharray:300; stroke-dashoffset:300; animation:lgHex 1.1s ease-out forwards; }
+      .hero-logo .lg-b{ opacity:0; transform:translateY(6px); animation:lgRise .6s .8s cubic-bezier(.2,.9,.3,1.3) forwards; }
+      .hero-logo .lg-dot{ opacity:0; animation:lgFade .4s ease forwards; }
+      .hero-logo .lg-dot:nth-of-type(1){ animation-delay:1.2s; }
+      .hero-logo .lg-dot:nth-of-type(2){ animation-delay:1.4s; }
+      .hero-logo .lg-dot:nth-of-type(3){ animation-delay:1.6s; }
+      .hero-logo .lg-shine{ animation:lgSweep 2.8s .4s ease-in-out 1; }
+      @keyframes lgHex{ to{ stroke-dashoffset:0; } }
       @keyframes lgFade{ to{ opacity:1; } }
       @keyframes lgRise{ to{ opacity:1; transform:translateY(0); } }
       @keyframes lgSweep{ from{ transform:translateX(0); } to{ transform:translateX(210px); } }
       @media (prefers-reduced-motion: reduce){
         .hero-logo *{ animation:none !important; }
-        .hero-logo .lg-ring{ stroke-dashoffset:0; }
-        .hero-logo .lg-ring2, .hero-logo .lg-crown, .hero-logo .lg-spade{ opacity:1; }
+        .hero-logo .lg-hex{ stroke-dashoffset:0; }
+        .hero-logo .lg-b, .hero-logo .lg-dot{ opacity:1; }
       }
       .hero h2{ font-size:21px; }
       .hero-stats{ margin-top:12px; }
@@ -1015,8 +1031,8 @@
           </div>
         </div>
         <div class="spacer"></div>
-        <div class="balance" title="موجودی سکه">
-          <div class="coin-ic">س</div>
+        <div class="balance" title="موجودی $">
+          <div class="coin-ic">$</div>
           <b id="balanceVal">۱٬۰۰۰</b>
           <button class="plus" id="btnPlus" type="button" aria-label="شارژ حساب">+</button>
         </div>
@@ -1030,26 +1046,34 @@
               <div class="tx">
                 <div class="kick">پلتفرم بازی</div>
                 <h2>بدون محدودیت بازی کن؛ بهترین را انتخاب کن</h2>
-                <p>حکم تیمی با ربات‌ها و کرش لحظه‌ای — با سکه‌های بازی، بدون پول واقعی.</p>
+                <p>حکم تیمی با ربات‌ها و کرش لحظه‌ای — با دلار بازی، بدون پول واقعی.</p>
               </div>
-              <svg class="hero-logo" viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="لوگوی کازینو — پیک طلایی">
+              <svg class="hero-logo" viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="لوگوی بلک‌بت — B نئون سبز">
               <defs>
-                <radialGradient id="lgBg" cx="50%" cy="32%" r="80%">
-                  <stop offset="0%" stop-color="#0f5a34"/><stop offset="60%" stop-color="#07301b"/><stop offset="100%" stop-color="#03170c"/>
+                <radialGradient id="lgBg" cx="50%" cy="50%" r="75%">
+                  <stop offset="0%" stop-color="#062b16"/><stop offset="60%" stop-color="#020a04"/><stop offset="100%" stop-color="#000000"/>
                 </radialGradient>
-                <linearGradient id="lgGold" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#fbe89b"/><stop offset="45%" stop-color="#e9bd45"/><stop offset="100%" stop-color="#a87e17"/>
+                <linearGradient id="lgNeon" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#a4ffc6"/><stop offset="45%" stop-color="#2bff88"/><stop offset="100%" stop-color="#00b34a"/>
                 </linearGradient>
                 <linearGradient id="lgShine" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stop-color="#fff" stop-opacity="0"/><stop offset="50%" stop-color="#fff" stop-opacity=".45"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+                  <stop offset="0%" stop-color="#fff" stop-opacity="0"/><stop offset="50%" stop-color="#c8ffe0" stop-opacity=".55"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/>
                 </linearGradient>
+                <filter id="lgGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="2.6" result="b"/>
+                  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
                 <clipPath id="lgClip"><rect x="0" y="0" width="120" height="120" rx="16"/></clipPath>
               </defs>
+              <rect x="0" y="0" width="120" height="120" rx="16" fill="#000"/>
               <rect x="0" y="0" width="120" height="120" rx="16" fill="url(#lgBg)"/>
-              <circle class="lg-ring" cx="60" cy="60" r="52" fill="none" stroke="url(#lgGold)" stroke-width="2.5"/>
-              <circle class="lg-ring2" cx="60" cy="60" r="46" fill="none" stroke="#e9bd45" stroke-opacity=".45" stroke-width="1"/>
-              <path class="lg-crown" d="M44 40 L48 29 L54 36 L60 27 L66 36 L72 29 L76 40 Z" fill="url(#lgGold)"/>
-              <path class="lg-spade" d="M60 44 C54 54 44 60 44 70 C44 78 50 82 56 82 C54 86 50 90 46 92 L74 92 C70 90 66 86 64 82 C70 82 76 78 76 70 C76 60 66 54 60 44 Z" fill="url(#lgGold)"/>
+              <g filter="url(#lgGlow)">
+                <path class="lg-hex" d="M60 10 L103 35 L103 85 L60 110 L17 85 L17 35 Z" fill="none" stroke="url(#lgNeon)" stroke-width="3" stroke-linejoin="round"/>
+                <text class="lg-b" x="60" y="83" text-anchor="middle" font-size="56" font-weight="900" font-family="system-ui, sans-serif" fill="url(#lgNeon)">B</text>
+              </g>
+              <circle class="lg-dot" cx="60" cy="10" r="3.2" fill="#2bff88"/>
+              <circle class="lg-dot" cx="103" cy="85" r="3.2" fill="#2bff88"/>
+              <circle class="lg-dot" cx="17" cy="85" r="3.2" fill="#2bff88"/>
               <g clip-path="url(#lgClip)"><rect class="lg-shine" x="-50" y="0" width="30" height="120" fill="url(#lgShine)"/></g>
             </svg>
             </div>
@@ -1101,7 +1125,7 @@
                 <h3>کرش</h3>
                 <span class="prov">بازی اصلی · ضریب لحظه‌ای</span>
                 <p>ضریب بالا می‌رود؛ قبل از انفجار برداشت کن. هرچه دیرتر، برد بیشتر — و ریسک بالاتر.</p>
-                <span class="meta"><span class="tag">برداشت خودکار</span><span class="tag dim">شرط از ۵۰ سکه</span></span>
+                <span class="meta"><span class="tag">برداشت خودکار</span><span class="tag dim">شرط از ۵۰ $</span></span>
               </span>
             </button>
 
@@ -1114,7 +1138,7 @@
                 <h3>حکم</h3>
                 <span class="prov">کارتی · تیمی، تو + یار</span>
                 <p>مسابقه ۷ دسته؛ حاکم دست اول با پخش کارت مشخص می‌شود: کارت‌ها یکی‌یکی جلوی بازیکن‌ها می‌رود تا اولین آس بیاید و صاحبش حاکم شود. اگر تیم حاکم دست را ببازد، حاکمی به نفر سمت راستش می‌رسد.</p>
-                <span class="meta"><span class="tag">تیمی · تو + یار</span><span class="tag dim">شرط از ۵۰ سکه</span></span>
+                <span class="meta"><span class="tag">تیمی · تو + یار</span><span class="tag dim">شرط از ۵۰ $</span></span>
               </span>
             </button>
 
@@ -1126,8 +1150,8 @@
               <span class="tbody">
                 <h3>پوکر PLO5 — آنلاین</h3>
                 <span class="prov">کارتی · آنلاین با بازیکن‌های واقعی</span>
-                <p>اوماها ۵ کارته؛ با بازیکن‌های واقعی، با چیپ‌هایی که با سکه می‌خری.</p>
-                <span class="meta"><span class="tag dim">خرید چیپ با سکه</span></span>
+                <p>بلایند، فلاپ، ترن و ریور؛ با چیپ‌هایی که با دلار می‌خری.</p>
+                <span class="meta"><span class="tag dim">خرید چیپ با دلار</span></span>
               </span>
             </button>
 
@@ -1140,7 +1164,7 @@
                 <h3>تخته نرد</h3>
                 <span class="prov">تخته‌ای · ۲ نفره</span>
                 <p>تاس، زدن مهره، ورود از بار و جمع‌کردن.</p>
-                <span class="meta"><span class="tag dim">شرط از ۵۰ سکه</span></span>
+                <span class="meta"><span class="tag dim">شرط از ۵۰ $</span></span>
               </span>
             </button>
           </div>
@@ -1177,7 +1201,7 @@
         <section class="view" id="view-wallet">
           <div class="wallet-hero">
             <div class="lbl">موجودی فعلی</div>
-            <div class="amt"><span id="walletBalance">۱٬۰۰۰</span> <small>سکه</small></div>
+            <div class="amt"><span id="walletBalance">۱٬۰۰۰</span> <small>$</small></div>
             <div class="lbl">برداشت جایزه از همین بخش انجام می‌شود</div>
           </div>
 
@@ -1229,7 +1253,7 @@
               <div class="wheel" id="wheel"></div>
             </div>
             <button class="btn gold big" type="button" id="spinBtn">بچرخان</button>
-            <p class="empty-note" id="spinNote" style="margin:0">یک چرخش در روز؛ معمولاً پوچ است، گاهی ۲۵ یا ۵۰ سکه می‌بری.</p>
+            <p class="empty-note" id="spinNote" style="margin:0">یک چرخش رایگان؛ جایزه‌ات دلار است و مستقیم به موجودی اضافه می‌شود.</p>
           </div>
         </section>
 
@@ -1243,10 +1267,10 @@
             </div>
           </div>
           <div class="stats-grid">
-            <div class="stat-box"><div class="v" id="stBalance">۱٬۰۰۰</div><div class="k">موجودی (سکه)</div></div>
+            <div class="stat-box"><div class="v" id="stBalance">۱٬۰۰۰</div><div class="k">موجودی ($)</div></div>
             <div class="stat-box"><div class="v" id="stHands">۰</div><div class="k">بازی‌های تمام‌شده</div></div>
             <div class="stat-box"><div class="v" id="stWins">۰</div><div class="k">بردها</div></div>
-            <div class="stat-box"><div class="v" id="stBest">۰</div><div class="k">بزرگ‌ترین برد (سکه)</div></div>
+            <div class="stat-box"><div class="v" id="stBest">۰</div><div class="k">بزرگ‌ترین برد ($)</div></div>
             <div class="stat-box"><div class="v" id="stNeg" style="color:#ff9d9d">۰</div><div class="k">امتیاز منفی (خروج وسط بازی)</div></div>
           </div>
           <p class="empty-note" style="margin-top:14px; line-height:2">آمار و موجودی این نسخه فقط در همین نشست نگه داشته می‌شود؛ با اتصال بات و بک‌اند، حساب واقعی و دائمی می‌شود.</p>
@@ -1415,8 +1439,7 @@
             <h2>پوکر PLO5</h2>
             <span class="tag dim">بلایند ۱۰ / ۲۰</span>
             <div class="spacer"></div>
-            <span class="tag dim">سکه: <b id="pokerCoinsShow">۰</b></span>
-            <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
+            <span class="tag dim">$: <b id="pokerCoinsShow">۰</b></span>
           </div>
 
           <div id="pokerLobby">
@@ -1448,6 +1471,7 @@
             <div class="pk-under-btns">
               <button class="btn" type="button" id="pokerBackLobbyBtn">‹ لابی میزها</button>
               <button class="btn" type="button" id="pokerLeaveBtn">خروج از میز</button>
+              <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
               <button class="btn gold hidden" type="button" id="pokerTopupBtn">＋ شارژ چیپ</button>
             </div>
 
@@ -1497,7 +1521,7 @@
           <div class="adm-stats">
             <div class="adm-card"><div class="v" id="admStatUsers">۰</div><div class="k">کاربران</div></div>
             <div class="adm-card"><div class="v" id="admStatOnline">۰</div><div class="k">آنلاین</div></div>
-            <div class="adm-card"><div class="v" id="admStatCoins">۰</div><div class="k">سکه در گردش</div></div>
+            <div class="adm-card"><div class="v" id="admStatCoins">۰</div><div class="k">دلار در گردش</div></div>
             <div class="adm-card"><div class="v" id="admStatBanned" style="color:#ff9d9d">۰</div><div class="k">بن‌شده</div></div>
           </div>
 
@@ -1509,14 +1533,14 @@
             </div>
             <div id="admUserCard" class="adm-user hidden">
               <div><span class="k">آیدی:</span> <b id="admUId">—</b></div>
-              <div><span class="k">موجودی:</span> <b id="admUCoins">—</b> سکه</div>
+              <div><span class="k">موجودی:</span> <b id="admUCoins">—</b> $</div>
               <div><span class="k">وضعیت:</span> <b id="admUStatus">—</b></div>
               <div><span class="k">سر میز:</span> <b id="admUSeat">—</b></div>
             </div>
             <div class="bet-row">
-              <input id="admAmount" type="number" placeholder="مبلغ سکه" style="width:130px" />
-              <button class="btn gold" type="button" id="admAddBtn">افزودن سکه +</button>
-              <button class="btn" type="button" id="admSubBtn">کم‌کردن سکه −</button>
+              <input id="admAmount" type="number" placeholder="مبلغ (دلار)" style="width:130px" />
+              <button class="btn gold" type="button" id="admAddBtn">افزودن دلار +</button>
+              <button class="btn" type="button" id="admSubBtn">کم‌کردن دلار −</button>
             </div>
             <div class="bet-row">
               <input id="admReason" type="text" placeholder="دلیل بن (اختیاری)" style="flex:1; min-width:160px" />
@@ -1604,6 +1628,32 @@
         clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
       }
       var balance = 1000;
+      // Name + photo from Telegram (Mini App): the header and the profile
+      // card show the real Telegram user, never the hardcoded placeholder.
+      (function(){
+        try {
+          var tgUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
+          if (!tgUser) return;
+          var fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || tgUser.username || '';
+          var handle = tgUser.username ? '@' + tgUser.username : ('ID ' + tgUser.id);
+          if (fullName) {
+            document.querySelectorAll('.profile-chip .nm').forEach(function(el){ el.textContent = fullName; });
+            document.querySelectorAll('#view-profile .profile-card h3').forEach(function(el){ el.textContent = fullName; });
+          }
+          document.querySelectorAll('.profile-chip .sub').forEach(function(el){ el.textContent = handle; });
+          document.querySelectorAll('#view-profile .profile-card p').forEach(function(el){ el.textContent = handle + ' · نسخه پایه'; });
+          if (tgUser.photo_url) {
+            document.querySelectorAll('.profile-chip .avatar, #view-profile .profile-card .avatar').forEach(function(av){
+              av.textContent = '';
+              var img = document.createElement('img');
+              img.src = tgUser.photo_url; img.alt = '';
+              img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block';
+              av.appendChild(img);
+            });
+          }
+        } catch (e) { /* keep the placeholder */ }
+      })();
+
       var stats = { hands: 0, wins: 0, best: 0, negatives: 0 };
       var logItems = [];
       function renderBalance(){
@@ -1733,8 +1783,8 @@
 
       /* ---------- wallet method details ---------- */
       var PAY_INFO = {
-        stars: "<p>مسیر پیشنهادی برای شروع، چون کاربر بدون خروج از تلگرام پرداخت می‌کند:</p><ul><li>ساخت بات با BotFather و اتصال مینی‌اپ به بات</li><li>تعریف بسته‌های سکه (مثلاً ۵۰۰ سکه = ۵۰ استارز) در بک‌اند</li><li>ارسال فاکتور پرداخت Stars از طرف بات و تأیید تراکنش در بک‌اند</li><li>شارژ موجودی کاربر بلافاصله بعد از پرداخت موفق</li></ul><p>نیازمندی: یک بک‌اند همیشه‌روشن و دیتابیس برای موجودی کاربران.</p>",
-        usdt: "<p>برای کاربرانی که کریپتو دارند:</p><ul><li>نمایش آدرس واریز (شبکه TRC20 کم‌کارمزدتر است) — ثابت یا یکتا برای هر کاربر</li><li>کاربر هش تراکنش (TXID) را ثبت می‌کند یا بک‌اند آدرس را خودکار رصد می‌کند</li><li>بعد از تأیید شبکه، موجودی به نرخ ثابت سکه شارژ می‌شود</li><li>حداقل واریز و نرخ تبدیل در پنل مدیریت تنظیم می‌شود</li></ul><p>نیازمندی: بک‌اند + رصد بلاکچین یا سرویس واسط پرداخت کریپتویی.</p>",
+        stars: "<p>مسیر پیشنهادی برای شروع، چون کاربر بدون خروج از تلگرام پرداخت می‌کند:</p><ul><li>ساخت بات با BotFather و اتصال مینی‌اپ به بات</li><li>تعریف بسته‌های دلار (مثلاً ۵۰۰ دلار = ۵۰ استارز) در بک‌اند</li><li>ارسال فاکتور پرداخت Stars از طرف بات و تأیید تراکنش در بک‌اند</li><li>شارژ موجودی کاربر بلافاصله بعد از پرداخت موفق</li></ul><p>نیازمندی: یک بک‌اند همیشه‌روشن و دیتابیس برای موجودی کاربران.</p>",
+        usdt: "<p>برای کاربرانی که کریپتو دارند:</p><ul><li>نمایش آدرس واریز (شبکه TRC20 کم‌کارمزدتر است) — ثابت یا یکتا برای هر کاربر</li><li>کاربر هش تراکنش (TXID) را ثبت می‌کند یا بک‌اند آدرس را خودکار رصد می‌کند</li><li>بعد از تأیید شبکه، موجودی به نرخ ثابت دلار شارژ می‌شود</li><li>حداقل واریز و نرخ تبدیل در پنل مدیریت تنظیم می‌شود</li></ul><p>نیازمندی: بک‌اند + رصد بلاکچین یا سرویس واسط پرداخت کریپتویی.</p>",
         card: "<p>ساده‌ترین مسیر برای شروع با کاربر ایرانی:</p><ul><li>شماره کارت مقصد در همین بخش نمایش داده می‌شود (از پنل مدیریت قابل تغییر)</li><li>کاربر مبلغ را کارت‌به‌کارت می‌کند و چهار رقم آخر کارت خودش و ساعت واریز را ثبت می‌کند</li><li>رسید در پنل مدیریت بررسی می‌شود و موجودی به‌صورت دستی یا نیمه‌خودکار شارژ می‌شود</li><li>برای هر واریز یک کد پیگیری یکتا صادر می‌شود تا اختلاف‌ها قابل ردیابی باشد</li></ul><p>نیازمندی: بک‌اند سبک برای ثبت رسیدها + پنل تأیید؛ بدون درگاه پرداخت هم می‌شود شروع کرد.</p>",
         withdraw: "<p>برداشت حساس‌ترین بخش است و بهتر است از اول با کنترل طراحی شود:</p><ul><li>کاربر مبلغ و آدرس کیف پول تتر (یا آیدی تلگرام برای استارز) را ثبت می‌کند</li><li>موجودی همان لحظه قفل می‌شود تا دوبار برداشت نشود</li><li>درخواست در پنل مدیریت بررسی و تأیید/رد می‌شود؛ در شروع کار تسویه دستی امن‌تر است</li><li>سقف برداشت روزانه و کارمزد در بک‌اند قابل تنظیم است</li></ul><p>نیازمندی: بک‌اند، دیتابیس تراکنش‌ها و پنل مدیریت.</p>"
       };
@@ -1795,10 +1845,10 @@
               wheelSpunToday = true;
               $("spinBtn").disabled = true;
               $("spinNote").textContent = j.prize > 0
-                ? "چرخش امروز را انجام داده‌ای؛ جایزه‌ات " + faNum(j.prize) + " سکه بود. فردا دوباره بیا."
+                ? "چرخش امروز را انجام داده‌ای؛ جایزه‌ات " + faNum(j.prize) + " $ بود. فردا دوباره بیا."
                 : "چرخش امروز را انجام داده‌ای؛ این بار پوچ بود. فردا دوباره بیا.";
             } else {
-              $("spinNote").textContent = "یک چرخش در روز؛ معمولاً پوچ است، گاهی ۲۵ یا ۵۰ سکه می‌بری.";
+              $("spinNote").textContent = "یک چرخش در روز؛ معمولاً پوچ است، گاهی ۲۵ یا ۵۰ $ می‌بری.";
             }
           })
           .catch(function(){ $("spinNote").textContent = "گردونه فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن."; });
@@ -1837,8 +1887,8 @@
               if (prize > 0) {
                 balance = j.coins;
                 renderBalance();
-                $("spinNote").textContent = "آفرین! " + faNum(prize) + " سکه از گردونه بردی و به موجودی‌ات اضافه شد.";
-                toast("گردونه: +" + faNum(prize) + " سکه");
+                $("spinNote").textContent = "آفرین! " + faNum(prize) + " $ از گردونه بردی و به موجودی‌ات اضافه شد.";
+                toast("گردونه: +" + faNum(prize) + " $");
               } else {
                 $("spinNote").textContent = "پوچ! این بار چیزی نبردی؛ فردا دوباره شانس داری.";
                 toast("گردونه: پوچ");
@@ -2571,7 +2621,7 @@
           recordResult(true, gain - HK.bet);
           hkShowBanner("🏆 مسابقه را بردید!",
             "نتیجه نهایی ۷ دست: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>" +
-            "<br>مبلغ <b>" + faNum(gain) + " سکه</b> به موجودی برگشت (سود خالص: " + faNum(gain - HK.bet) + ").", true);
+            "<br>مبلغ <b>" + faNum(gain) + " $</b> به موجودی برگشت (سود خالص: " + faNum(gain - HK.bet) + ").", true);
           hkStatus("مسابقه تمام شد و تیم شما <b>" + faNum(HK.handsUs) + " به " + faNum(HK.handsThem) + "</b> برد.");
         } else {
           SFX.matchLose();
@@ -2579,7 +2629,7 @@
           addLog("باخت مسابقه حکم (" + HK.handsUs + "–" + HK.handsThem + ")", 0);
           hkShowBanner("مسابقه را حریف برد",
             "نتیجه نهایی ۷ دست: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>" +
-            "<br>شرط <b>" + faNum(HK.bet) + " سکه</b> از دست رفت. مسابقه بعدی جبرانش کن.", true);
+            "<br>شرط <b>" + faNum(HK.bet) + " $</b> از دست رفت. مسابقه بعدی جبرانش کن.", true);
           hkStatus("مسابقه تمام شد؛ حریف <b>" + faNum(HK.handsThem) + " به " + faNum(HK.handsUs) + "</b> برد.");
         }
       }
@@ -2833,6 +2883,7 @@
             PKO.table = null;
             $("pokerLobby").classList.add('hidden');
             $("pokerTableWrap").classList.remove('hidden');
+            document.body.classList.add('plo-full');
             pkSend({ type: 'join', tableId: t.id });
             pkStatus('وارد ' + t.name + ' شدی — یک صندلی خالی را انتخاب کن و با چیپ وارد شو.');
           });
@@ -2888,7 +2939,7 @@
           var disp = mySeat >= 0 ? (seat.seat - mySeat + 6) % 6 : seat.seat;
           var pos = PLO_SEAT_POS[disp];
           var el = document.createElement('div');
-          el.className = 'oseat' + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '');
+          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '');
           el.style.left = pos.left;
           el.style.top = pos.top;
           if (seat.empty) {
@@ -2927,7 +2978,8 @@
             var info = document.createElement('div');
             info.className = 'oinfo';
             var betGrew = prev.tableId === t.tableId && prev.bets && (prev.bets[seat.seat] || 0) < (seat.bet || 0);
-            info.innerHTML = '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
+            var avHtml = seat.avatar ? '<img class="oavatar" src="' + seat.avatar + '" alt="">' : '';
+            info.innerHTML = avHtml + '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
               (seat.disconnected ? ' <span class="disc">· قطع</span>' : '') +
               '<br>استک: ' + faNum(seat.stack) +
               (seat.bet ? ' · شرط: <span class="bet' + (betGrew ? ' pop' : '') + '">' + faNum(seat.bet) + '</span>' : '') +
@@ -3025,6 +3077,7 @@
         PKO.pendingSeat = -1; PKO.topupOpen = false;
         var lm = $("pokerBuyModal"); if (lm) lm.classList.add('hidden');
         $("pokerTableWrap").classList.add('hidden');
+        document.body.classList.remove('plo-full');
         $("pokerLobby").classList.remove('hidden');
         pkSend({ type: 'list_tables' });
       });
@@ -3037,6 +3090,7 @@
         PKO.pendingSeat = -1; PKO.topupOpen = false;
         var lm2 = $("pokerBuyModal"); if (lm2) lm2.classList.add('hidden');
         $("pokerTableWrap").classList.add('hidden');
+        document.body.classList.remove('plo-full');
         $("pokerLobby").classList.remove('hidden');
         pkSend({ type: 'list_tables' });
       });
@@ -3057,6 +3111,7 @@
           if (name === 'bonus' && typeof wheelStatus === 'function') wheelStatus();
           if (name === 'poker') {
             $("pokerTableWrap").classList.add('hidden');
+            document.body.classList.remove('plo-full');
             $("pokerLobby").classList.remove('hidden');
             pkConnect();
             pkSend({ type: 'list_tables' });
@@ -3097,7 +3152,7 @@
           $('admStatBanned').textContent = faNum(r.json.bannedCount);
         });
       }
-      var ADM_ACT_FA = { add_coins: 'افزودن سکه', subtract_coins: 'کم‌کردن سکه', ban: 'بن', unban: 'رفع بن' };
+      var ADM_ACT_FA = { add_coins: 'افزودن دلار', subtract_coins: 'کم‌کردن دلار', ban: 'بن', unban: 'رفع بن' };
       function admLoadLog(){
         admApi('/api/admin/log', 'GET').then(function(r){
           var list = $('admLogList');
@@ -3111,7 +3166,7 @@
             row.className = 'adm-log-row';
             var actFa = ADM_ACT_FA[e.action] || e.action;
             var actCls = (e.action === 'ban' || e.action === 'subtract_coins') ? 'act-ban' : 'act-coins';
-            var detail = e.amount != null ? (' · ' + faNum(e.amount) + ' سکه') : '';
+            var detail = e.amount != null ? (' · ' + faNum(e.amount) + ' $') : '';
             if (e.reason) detail += ' · ' + e.reason;
             row.innerHTML = '<span class="' + actCls + '">' + actFa + '</span>' +
               ' · کاربر <b>' + e.tgId + '</b>' + detail +
@@ -3142,16 +3197,16 @@
       $('admAddBtn').addEventListener('click', function(){
         admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: admAmount() }).then(function(r){
           if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
-          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' سکه.';
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' $.';
           admLoadStats(); admLoadLog(); admRenderUser({ tgId: r.json.tgId, userId: r.json.userId, coins: r.json.coins, banned: false, seated: [] });
         });
       });
       $('admSubBtn').addEventListener('click', function(){
         var amt = admAmount();
-        if (!confirm('مطمئن هستی ' + faNum(amt) + ' سکه از کاربر ' + admTgId() + ' کم شود؟')) return;
+        if (!confirm('مطمئن هستی ' + faNum(amt) + ' $ از کاربر ' + admTgId() + ' کم شود؟')) return;
         admApi('/api/admin/coins', 'POST', { tgId: admTgId(), amount: -amt }).then(function(r){
           if (!r.ok) { $('adminStatus').textContent = 'خطا: ' + (r.json.error || r.status); return; }
-          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' سکه.';
+          $('adminStatus').textContent = 'انجام شد؛ موجودی جدید کاربر: ' + faNum(r.json.coins) + ' $.';
           admLoadStats(); admLoadLog();
         });
       });
@@ -3444,10 +3499,10 @@
             var gain = ND.bet * 2;
             changeBalance(gain, "برد تخته نرد");
             recordResult(true, ND.bet);
-            ndStatus("تمام مهره‌هایت را جمع کردی و <b>بردی!</b> مبلغ " + faNum(gain) + " سکه برگشت (سود خالص: " + faNum(ND.bet) + ").");
+            ndStatus("تمام مهره‌هایت را جمع کردی و <b>بردی!</b> مبلغ " + faNum(gain) + " $ برگشت (سود خالص: " + faNum(ND.bet) + ").");
           } else {
             recordResult(false, 0);
-            ndStatus("حریف زودتر مهره‌هایش را جمع کرد و <b>برد</b>. شرط " + faNum(ND.bet) + " سکه از دست رفت.");
+            ndStatus("حریف زودتر مهره‌هایش را جمع کرد و <b>برد</b>. شرط " + faNum(ND.bet) + " $ از دست رفت.");
             addLog("باخت تخته نرد", 0);
           }
           $("nardiStartBtn").disabled = false;
@@ -3559,7 +3614,7 @@
         CR.bots.forEach(function(b){
           var row = document.createElement("div"); row.className = "cb";
           var left = document.createElement("span");
-          left.innerHTML = "<b>" + b.name + "</b> · شرط " + faNum(b.bet) + " سکه";
+          left.innerHTML = "<b>" + b.name + "</b> · شرط " + faNum(b.bet) + " $";
           var right = document.createElement("span");
           if (b.out){ right.className = "out"; right.textContent = crFmtMult(b.cashAt) + " · +" + faNum(Math.floor(b.bet * b.cashAt)); }
           else if (CR.phase === "crashed"){ right.textContent = "سوخت"; right.style.color = "#ff9d9d"; }
@@ -3612,7 +3667,7 @@
         mEl.className = "m " + (CR.phase === "crashed" ? "boom" : "run");
         var hint = $("crashCashHint");
         if (CR.phase === "running" && CR.myBet > 0 && !CR.myCashed){
-          hint.textContent = "= " + faNum(Math.floor(CR.myBet * CR.mult)) + " سکه";
+          hint.textContent = "= " + faNum(Math.floor(CR.myBet * CR.mult)) + " $";
         } else hint.textContent = "";
       }
       function crUpdateButtons(){
@@ -3624,10 +3679,10 @@
           betBtn.textContent = "برداشت انجام شد — دور بعد دوباره";
           betBtn.disabled = true;
         } else if (CR.myBet > 0 && !CR.myCashed && CR.phase !== "crashed"){
-          betBtn.textContent = "شرط بسته شد: " + faNum(CR.myBet) + " سکه";
+          betBtn.textContent = "شرط بسته شد: " + faNum(CR.myBet) + " $";
           betBtn.disabled = true;
         } else if (CR.myBet > 0 && CR.phase === "waiting"){
-          betBtn.textContent = "لغو شرط (" + faNum(CR.myBet) + " سکه)";
+          betBtn.textContent = "لغو شرط (" + faNum(CR.myBet) + " $)";
           betBtn.disabled = false;
         } else {
           betBtn.textContent = CR.phase === "waiting" ? "ثبت شرط برای این دور" : "ثبت شرط برای دور بعد";
@@ -3657,7 +3712,7 @@
         if (CR.myBet > 0 && !CR.myCashed){
           addLog("کرش: انفجار روی " + crFmtMult(CR.crashPoint), 0);
           recordResult(false, 0);
-          crStatus("ضریب روی <b>" + crFmtMult(CR.crashPoint) + "</b> منفجر شد و شرط " + faNum(CR.myBet) + " سکه سوخت. دور بعد نزدیک است.");
+          crStatus("ضریب روی <b>" + crFmtMult(CR.crashPoint) + "</b> منفجر شد و شرط " + faNum(CR.myBet) + " $ سوخت. دور بعد نزدیک است.");
           CR.myBet = 0;
         } else if (CR.myBet > 0 && CR.myCashed){
           CR.myBet = 0;
@@ -3675,8 +3730,8 @@
         var profit = payout - CR.myBet;
         changeBalance(payout, "کرش: برداشت روی " + crFmtMult(CR.mult));
         recordResult(true, profit);
-        toast("برداشت شد: " + faNum(payout) + " سکه روی " + crFmtMult(CR.mult));
-        crStatus("روی ضریب <b>" + crFmtMult(CR.mult) + "</b> برداشت کردی و <b>" + faNum(payout) + " سکه</b> گرفتی (سود: " + faNum(profit) + "). ببین ضریب تا کجا می‌رود…");
+        toast("برداشت شد: " + faNum(payout) + " $ روی " + crFmtMult(CR.mult));
+        crStatus("روی ضریب <b>" + crFmtMult(CR.mult) + "</b> برداشت کردی و <b>" + faNum(payout) + " $</b> گرفتی (سود: " + faNum(profit) + "). ببین ضریب تا کجا می‌رود…");
         crSetMultUI(); crUpdateButtons();
       }
       $("crashCashBtn").addEventListener("click", function(){ crCashOut(false); });
@@ -3684,7 +3739,7 @@
         if (CR.myBet > 0 && CR.phase === "waiting"){
           changeBalance(CR.myBet, "کرش: لغو شرط");
           CR.myBet = 0;
-          crStatus("شرط لغو شد و سکه‌ها برگشت. اگر می‌خواهی، دوباره شرط ببند.");
+          crStatus("شرط لغو شد و دلار برگشت. اگر می‌خواهی، دوباره شرط ببند.");
           crUpdateButtons();
           return;
         }
@@ -3693,8 +3748,8 @@
         changeBalance(-CR.bet, "کرش: ثبت شرط");
         CR.myBet = CR.bet;
         crStatus(CR.phase === "waiting"
-          ? "شرط <b>" + faNum(CR.myBet) + " سکه</b> برای این دور بسته شد؛ چند ثانیه دیگر شروع می‌شود."
-          : "شرط <b>" + faNum(CR.myBet) + " سکه</b> برای دور بعد بسته شد.");
+          ? "شرط <b>" + faNum(CR.myBet) + " $</b> برای این دور بسته شد؛ چند ثانیه دیگر شروع می‌شود."
+          : "شرط <b>" + faNum(CR.myBet) + " $</b> برای دور بعد بسته شد.");
         crUpdateButtons();
       });
       document.querySelectorAll("[data-crash-bet]").forEach(function(b){
