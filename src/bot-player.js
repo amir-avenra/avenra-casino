@@ -30,8 +30,8 @@ function evalCurrent(hole, board) {
 const BOT_USER_ID = 'house-bot';
 const BOT_NAME = '🤖 ربات';
 const BOT_SEAT = 0;
-const BOT_BUYIN = 1000;
-const BOT_MIN_STACK = 200;
+const BOT_BUYIN = 200;
+const BOT_MIN_STACK = 40;
 
 // Preflop strength of 5 hole cards (no board yet): pairs, suited cards,
 // connectedness and high cards. Roughly 0..12.
@@ -91,7 +91,7 @@ function decideBotAction(table, seatIdx) {
 function botDelayMs() {
   const fixed = Number(process.env.BOT_ACT_DELAY_MS);
   if (Number.isFinite(fixed) && fixed >= 0) return fixed;
-  return 1500 + Math.random() * 2000;
+  return 9000 + Math.random() * 2000; // ~10s: slow enough to follow the game
 }
 
 function attachHouseBot(table) {
