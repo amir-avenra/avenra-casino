@@ -83,6 +83,19 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   assert.ok(botActed, 'bot should have acted on its turn');
   assert.ok(ended, 'hand should have finished');
   console.log('ok (4) one human + bot finished a hand, bot acted');
-  console.log('bot.test.js: all 4 tests passed');
+  // (5) playerReconnected: a disconnected mid-hand player comes back
+  // online on rejoin, and every other player sees it in the table state.
+  const t4 = new Table('t4', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t4.onState = () => {};
+  t4.sit('u1', 'انسان', 0, 500, 500);
+  t4.sit('u2', 'انسان۲', 1, 500, 500);
+  await sleep(150); // hand starts
+  assert.notEqual(t4.stage, 'idle', 'hand should have started');
+  t4.playerDisconnected('u1');
+  assert.equal(t4.stateFor('u2').seats[0].disconnected, true);
+  t4.playerReconnected('u1');
+  assert.equal(t4.stateFor('u2').seats[0].disconnected, false);
+  console.log('ok (5) disconnected player comes back online on rejoin');
+  console.log('bot.test.js: all 5 tests passed');
   process.exit(0);
 })().catch((err) => { console.error('bot.test.js FAILED:', err); process.exit(1); });
