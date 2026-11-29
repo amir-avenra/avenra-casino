@@ -10,12 +10,12 @@
         initData: '',
       };
       var PLO_SEAT_POS = [
-        { left: '50%', top: '88%' },
-        { left: '86%', top: '70%' },
-        { left: '86%', top: '26%' },
-        { left: '50%', top: '9%' },
-        { left: '14%', top: '26%' },
-        { left: '14%', top: '70%' },
+        { left: '50%', top: '101%' },
+        { left: '86%', top: '82%' },
+        { left: '86%', top: '18%' },
+        { left: '50%', top: '-1%' },
+        { left: '14%', top: '18%' },
+        { left: '14%', top: '82%' },
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
@@ -246,7 +246,7 @@
               sit.addEventListener('click', function(){
                 PLO_SND.ensure(); PLO_SND.click();
                 PKO.pendingSeat = seat.seat;
-                var bar = $("pokerBuyBar");
+                var bar = $("pokerBuyModal");
                 if (bar) bar.classList.remove('hidden');
                 pkStatus('صندلی ' + faNum(seat.seat + 1) + ' را انتخاب کردی — حالا مبلغ ورود را بزن (۲۰۰ تا ۱۰۰۰ چیپ).');
                 toast('مبلغ ورود را انتخاب کن');
@@ -290,8 +290,8 @@
           }
           wrap.appendChild(el);
         });
-        // Buy-in bar: only after tapping SIT (or via + شارژ چیپ while seated).
-        var buyBar = $("pokerBuyBar");
+        // Buy-in modal: only after tapping SIT (or via + شارژ چیپ while seated).
+        var buyBar = $("pokerBuyModal");
         if (buyBar) buyBar.classList.toggle('hidden', !((mySeat < 0 && PKO.pendingSeat >= 0) || PKO.topupOpen));
         var topupBtn = $("pokerTopupBtn");
         if (topupBtn) topupBtn.classList.toggle('hidden', mySeat < 0);
@@ -342,14 +342,26 @@
           pkSend({ type: 'sit', tableId: t.tableId, seat: seat, buyin: amount });
           PKO.pendingSeat = -1;
         }
+        var m = $("pokerBuyModal"); if (m) m.classList.add('hidden');
       }
       $("pokerBuy200").addEventListener('click', function(){ pkBuy(200); });
       $("pokerBuy500").addEventListener('click', function(){ pkBuy(500); });
       $("pokerBuy1000").addEventListener('click', function(){ pkBuy(1000); });
+      $("pokerBuyCancel").addEventListener('click', function(){
+        PLO_SND.ensure(); PLO_SND.click();
+        PKO.pendingSeat = -1; PKO.topupOpen = false;
+        var m = $("pokerBuyModal"); if (m) m.classList.add('hidden');
+      });
+      $("pokerBuyModal").addEventListener('click', function(e){
+        if (e.target === this) {
+          PKO.pendingSeat = -1; PKO.topupOpen = false;
+          this.classList.add('hidden');
+        }
+      });
       $("pokerTopupBtn").addEventListener('click', function(){
         PKO.topupOpen = !PKO.topupOpen;
         PLO_SND.ensure(); PLO_SND.click();
-        var bar = $("pokerBuyBar");
+        var bar = $("pokerBuyModal");
         if (bar) bar.classList.toggle('hidden', !PKO.topupOpen);
         if (PKO.topupOpen) pkStatus('مبلغ شارژ را انتخاب کن (۲۰۰ تا ۱۰۰۰ چیپ).');
       });
@@ -359,6 +371,7 @@
         pkSend({ type: 'leave', tableId: PKO.table.tableId });
         PKO.table = null;
         PKO.pendingSeat = -1; PKO.topupOpen = false;
+        var lm = $("pokerBuyModal"); if (lm) lm.classList.add('hidden');
         $("pokerTableWrap").classList.add('hidden');
         $("pokerLobby").classList.remove('hidden');
         pkSend({ type: 'list_tables' });
@@ -370,6 +383,7 @@
         }
         PKO.table = null;
         PKO.pendingSeat = -1; PKO.topupOpen = false;
+        var lm2 = $("pokerBuyModal"); if (lm2) lm2.classList.add('hidden');
         $("pokerTableWrap").classList.add('hidden');
         $("pokerLobby").classList.remove('hidden');
         pkSend({ type: 'list_tables' });
