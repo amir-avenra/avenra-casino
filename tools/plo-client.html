@@ -7,8 +7,7 @@
             <h2>پوکر PLO5</h2>
             <span class="tag dim">بلایند ۱۰ / ۲۰</span>
             <div class="spacer"></div>
-            <span class="tag dim">سکه: <b id="pokerCoinsShow">۰</b></span>
-            <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
+            <span class="tag dim">$: <b id="pokerCoinsShow">۰</b></span>
           </div>
 
           <div id="pokerLobby">
@@ -40,6 +39,7 @@
             <div class="pk-under-btns">
               <button class="btn" type="button" id="pokerBackLobbyBtn">‹ لابی میزها</button>
               <button class="btn" type="button" id="pokerLeaveBtn">خروج از میز</button>
+              <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
               <button class="btn gold hidden" type="button" id="pokerTopupBtn">＋ شارژ چیپ</button>
             </div>
 
@@ -89,7 +89,7 @@
           <div class="adm-stats">
             <div class="adm-card"><div class="v" id="admStatUsers">۰</div><div class="k">کاربران</div></div>
             <div class="adm-card"><div class="v" id="admStatOnline">۰</div><div class="k">آنلاین</div></div>
-            <div class="adm-card"><div class="v" id="admStatCoins">۰</div><div class="k">سکه در گردش</div></div>
+            <div class="adm-card"><div class="v" id="admStatCoins">۰</div><div class="k">دلار در گردش</div></div>
             <div class="adm-card"><div class="v" id="admStatBanned" style="color:#ff9d9d">۰</div><div class="k">بن‌شده</div></div>
           </div>
 
@@ -101,14 +101,14 @@
             </div>
             <div id="admUserCard" class="adm-user hidden">
               <div><span class="k">آیدی:</span> <b id="admUId">—</b></div>
-              <div><span class="k">موجودی:</span> <b id="admUCoins">—</b> سکه</div>
+              <div><span class="k">موجودی:</span> <b id="admUCoins">—</b> $</div>
               <div><span class="k">وضعیت:</span> <b id="admUStatus">—</b></div>
               <div><span class="k">سر میز:</span> <b id="admUSeat">—</b></div>
             </div>
             <div class="bet-row">
-              <input id="admAmount" type="number" placeholder="مبلغ سکه" style="width:130px" />
-              <button class="btn gold" type="button" id="admAddBtn">افزودن سکه +</button>
-              <button class="btn" type="button" id="admSubBtn">کم‌کردن سکه −</button>
+              <input id="admAmount" type="number" placeholder="مبلغ (دلار)" style="width:130px" />
+              <button class="btn gold" type="button" id="admAddBtn">افزودن دلار +</button>
+              <button class="btn" type="button" id="admSubBtn">کم‌کردن دلار −</button>
             </div>
             <div class="bet-row">
               <input id="admReason" type="text" placeholder="دلیل بن (اختیاری)" style="flex:1; min-width:160px" />
