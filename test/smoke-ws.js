@@ -77,11 +77,11 @@ async function main() {
     a.send({ type: 'join', tableId: 't2' });
     b.send({ type: 'join', tableId: 't2' });
     await sleep(500);
-    a.send({ type: 'sit', tableId: 't2', seat: 0, buyin: 500 });
-    b.send({ type: 'sit', tableId: 't2', seat: 3, buyin: 500 });
+    a.send({ type: 'sit', tableId: 't2', seat: 0, buyin: 100 });
+    b.send({ type: 'sit', tableId: 't2', seat: 3, buyin: 100 });
     await sleep(1000);
     console.log('seated. coins after buy-in:', a.coins, b.coins);
-    if (a.coins !== 500 || b.coins !== 500) throw new Error('buy-in did not deduct coins');
+    if (a.coins !== 100 || b.coins !== 100) throw new Error('buy-in did not deduct coins');
 
     // Wait for a showdown result.
     let result = null;
@@ -100,7 +100,7 @@ async function main() {
     const stacks = lastA.seats.filter((s) => !s.empty).map((s) => s.stack);
     const totalChips = stacks.reduce((x, y) => x + y, 0);
     console.log('stacks after hand:', stacks, '| coins:', a.coins, b.coins, '| total chips+coins:', totalChips + a.coins + b.coins);
-    if (totalChips + a.coins + b.coins !== 2000) throw new Error('chip accounting broken');
+    if (totalChips + a.coins + b.coins !== 400) throw new Error('chip accounting broken');
 
     // Hole-card secrecy: client A must never have received B's hole cards.
     // B's hole cards are only visible to B (or at showdown as revealed).
