@@ -4,6 +4,8 @@
 // viewer's own hole cards (and, at showdown, the revealed cards of players
 // who reached showdown).
 const { evalBestPLO, cmpScore, newDeck } = require('./plo');
+const { decideBotAction, rebuyHouseBot, botDelayMs } = require('./bot-player');
+const { avatarUrlFor } = require('./avatars');
 
 const SB = 10;
 const BB = 20;
@@ -82,7 +84,7 @@ class Table {
     if (!Number.isFinite(buyin) || buyin < MIN_BUYIN || buyin > MAX_BUYIN) {
       return { ok: false, error: `ورودی باید بین ${MIN_BUYIN} تا ${MAX_BUYIN} چیپ باشد` };
     }
-    if (coins < buyin) return { ok: false, error: 'سکه کافی نداری' };
+    if (coins < buyin) return { ok: false, error: 'دلار کافی نداری' };
     this.seats[seatIdx] = {
       userId, name, stack: buyin, bet: 0, folded: false,
       hole: [], contrib: 0, acted: false, disconnected: false, sittingOut: false,
@@ -103,7 +105,7 @@ class Table {
     if (!Number.isFinite(amount) || amount < 1 || seat.stack + amount > MAX_BUYIN) {
       return { ok: false, error: `استک هر بازیکن حداکثر ${MAX_BUYIN} چیپ است` };
     }
-    if (coins < amount) return { ok: false, error: 'سکه کافی نداری' };
+    if (coins < amount) return { ok: false, error: 'دلار کافی نداری' };
     seat.stack += amount;
     this.emit();
     return { ok: true, amount };
@@ -223,9 +225,34 @@ class Table {
       return;
     }
     this._turnTimer = setTimeout(() => this.timeoutTurn(), this.turnSeconds * 1000);
+    this.armBot();
+  }
+
+  // The house bot acts on its own turn after a short human-like delay.
+  armBot() {
+    this.clearBotTimer();
+    const seat = this.turn >= 0 ? this.seats[this.turn] : null;
+    if (!seat || !seat.isBot) return;
+    const delay = botDelayMs();
+    this._botTimer = setTimeout(() => {
+      this._botTimer = null;
+      if (this.turn < 0 || this.seats[this.turn] !== seat || !seat.inHand || seat.folded) return;
+      // A bot bug must never crash the server: fall back to a safe call.
+      try {
+        this.action(seat.userId, decideBotAction(this, this.turn));
+      } catch (err) {
+        console.error('[table] bot action failed:', err.message);
+        try { this.action(seat.userId, 'call'); } catch { /* turn timer will fold */ }
+      }
+    }, delay);
+  }
+
+  clearBotTimer() {
+    if (this._botTimer) { clearTimeout(this._botTimer); this._botTimer = null; }
   }
 
   clearTurnTimer() {
+    this.clearBotTimer();
     if (this._turnTimer) { clearTimeout(this._turnTimer); this._turnTimer = null; }
   }
 
@@ -399,6 +426,7 @@ class Table {
       this.seats.forEach((s) => { if (s) { s.hole = []; s.inHand = false; s.folded = false; s.bet = 0; s.contrib = 0; s.acted = false; } });
       this.lastResult = null;
       this.emit();
+      rebuyHouseBot(this);
       this.maybeStart();
     }, 6000);
   }
@@ -431,6 +459,7 @@ class Table {
           seat: i,
           userId: s.userId,
           name: s.name,
+          avatar: avatarUrlFor(s.userId),
           stack: s.stack,
           bet: s.bet,
           folded: s.folded,
