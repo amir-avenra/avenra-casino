@@ -2916,11 +2916,13 @@
       // Full evaluation of my own hand: the score, the best 5 cards, and
       // the scoring cards that make it. Used to highlight my own made
       // hand at the end of a hand, so I can see it even when I folded.
+      // Works with a partial board too (3 flop / 4 turn cards): the best
+      // hand so far.
       function pkBestHandFull(hole, board){
-        if (!hole || hole.length !== 5 || !board || board.length !== 5) return null;
+        if (!hole || hole.length !== 5 || !board || board.length < 3) return null;
         var best = null, bestHand = null;
         for (var h1=0;h1<4;h1++) for (var h2=h1+1;h2<5;h2++)
-          for (var b1=0;b1<3;b1++) for (var b2=b1+1;b2<4;b2++) for (var b3=b2+1;b3<5;b3++){
+          for (var b1=0;b1<board.length-2;b1++) for (var b2=b1+1;b2<board.length-1;b2++) for (var b3=b2+1;b3<board.length;b3++){
             var hand = [hole[h1],hole[h2],board[b1],board[b2],board[b3]];
             var sc = pkEval5(hand);
             if (!best || pkCmpScore(sc,best) > 0) { best = sc; bestHand = hand; }
@@ -3376,7 +3378,8 @@
           // My own made hand, so I can see it even when I folded: the
           // cards that form my best hand glow too (my hole cards + the
           // board cards in it). This is what I see on my own screen.
-          if (mySeat >= 0 && t.seats[mySeat] && t.seats[mySeat].hole && t.seats[mySeat].hole.length === 5 && t.board && t.board.length === 5) {
+          // Works on a partial board too (flop/turn fold).
+          if (mySeat >= 0 && t.seats[mySeat] && t.seats[mySeat].hole && t.seats[mySeat].hole.length === 5 && t.board && t.board.length >= 3) {
             var myBest = pkBestHandFull(t.seats[mySeat].hole, t.board);
             if (myBest && myBest.scoring) myBest.scoring.forEach(function(c){ winCardSet[c.s + '-' + c.r] = true; });
           }
