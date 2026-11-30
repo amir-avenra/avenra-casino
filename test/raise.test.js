@@ -239,5 +239,33 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   const acted = st9.seats.filter((s) => s.lastAction);
   assert.ok(acted.length >= 2, 'stateFor carries lastAction for acted seats, got ' + acted.length);
   console.log('ok (12) last action is recorded and sent in stateFor');
+
+  // (13) Fold win on a complete board: the winner's made hand is
+  // evaluated and its scoring cards are sent, so the table highlights
+  // the hand (e.g. a straight) instead of showing nothing. On an early
+  // fold (board incomplete) scoring stays empty.
+  const t10 = new Table('t10', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t10.onState = () => {};
+  t10.sit('a', 'امیر', 0, 200, 200);
+  t10.sit('b', 'حریف', 1, 200, 200);
+  await sleep(150);
+  // Force a river board + a straight for the winner (seat 0): hole
+  // J♥ 9♠ + board Q♦ 10♠ 8♥ = Q-high straight.
+  t10.board = [
+    { s: 'h', r: 8 }, { s: 's', r: 5 }, { s: 'h', r: 14 },
+    { s: 's', r: 10 }, { s: 'd', r: 12 },
+  ];
+  t10.seats[0].hole = [
+    { s: 's', r: 9 }, { s: 'd', r: 2 }, { s: 'h', r: 3 },
+    { s: 'd', r: 3 }, { s: 'h', r: 11 },
+  ];
+  t10.pot = 144;
+  t10.endByFold(0);
+  const w10 = t10.lastResult.winners[0];
+  assert.equal(w10.handFa, 'استریت (ردیف)', 'fold-win winner hand is a straight, got ' + w10.handFa);
+  assert.ok(Array.isArray(w10.scoring) && w10.scoring.length === 5, 'fold-win scoring has the 5 straight cards, got ' + JSON.stringify(w10.scoring));
+  const sc10 = w10.scoring.map((c) => c.s + '-' + c.r).sort().join(',');
+  assert.equal(sc10, 'd-12,h-11,h-8,s-10,s-9', 'scoring is exactly the straight cards, got ' + sc10);
+  console.log('ok (13) fold win on a complete board highlights the winner straight');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
