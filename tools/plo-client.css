@@ -150,6 +150,8 @@
         .plo-center{ width:76%; }
       }
       .stack-line{ text-align:center; color:var(--muted); font-size:13px; margin-top:5px; line-height:1.5; }
+      .plo-ver{ text-align:center; color:var(--muted); font-size:11px; margin-top:10px; opacity:.7; }
+      .plo-ver:empty{ display:none; }
       #view-admin input{ background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
       #admResult{ white-space:pre-wrap; }
       .adm-head{ display:flex; align-items:center; gap:10px; margin-top:12px; }
