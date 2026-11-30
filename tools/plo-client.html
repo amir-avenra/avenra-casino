@@ -33,27 +33,29 @@
               </div>
             </div>
 
-            <div class="pk-under">
-              <span class="status-line" id="pokerStatus">در حال اتصال به سرور…</span>
-            </div>
-            <div class="pk-under-btns">
-              <button class="btn" type="button" id="pokerBackLobbyBtn">‹ لابی میزها</button>
-              <button class="btn" type="button" id="pokerLeaveBtn">خروج از میز</button>
-              <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
-              <button class="btn gold hidden" type="button" id="pokerTopupBtn">＋ شارژ چیپ</button>
-            </div>
+            <div class="pk-bottom-bar">
+              <div class="pk-under">
+                <span class="status-line" id="pokerStatus">در حال اتصال به سرور…</span>
+              </div>
+              <div class="pk-under-btns">
+                <button class="btn" type="button" id="pokerBackLobbyBtn">‹ لابی میزها</button>
+                <button class="btn" type="button" id="pokerLeaveBtn">خروج از میز</button>
+                <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا: روشن</button>
+                <button class="btn gold hidden" type="button" id="pokerTopupBtn">＋ شارژ چیپ</button>
+              </div>
 
-            <div class="action-row hidden" id="pokerActions">
-              <button class="btn danger" type="button" id="pkFold">فولد</button>
-              <button class="btn" type="button" id="pkCall">چک</button>
-              <button class="btn gold" type="button" id="pkRaiseBtn">شرط $0.02</button>
+              <div class="action-row hidden" id="pokerActions">
+                <button class="btn danger" type="button" id="pkFold">فولد</button>
+                <button class="btn" type="button" id="pkCall">چک</button>
+                <button class="btn gold" type="button" id="pkRaiseBtn">شرط $0.02</button>
+              </div>
+              <div class="raise-row hidden" id="pkRaiseWrap">
+                <span class="raise-label">مبلغ شرط:</span>
+                <input type="range" id="pkRaiseRange" min="2" max="100" step="1" value="2" aria-label="مبلغ شرط">
+                <button class="btn" type="button" id="pkAllinBtn">آل‌این</button>
+              </div>
+              <p class="stack-line" id="pokerResult"></p>
             </div>
-            <div class="raise-row hidden" id="pkRaiseWrap">
-              <span class="raise-label">مبلغ شرط:</span>
-              <input type="range" id="pkRaiseRange" min="2" max="100" step="1" value="2" aria-label="مبلغ شرط">
-              <button class="btn" type="button" id="pkAllinBtn">آل‌این</button>
-            </div>
-            <p class="stack-line" id="pokerResult"></p>
           </div>
 
           <div class="plo-modal hidden" id="pokerBuyModal">
