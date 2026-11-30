@@ -174,6 +174,8 @@ class Table {
     this.currentBet = 0;
     this.stage = 'preflop';
     this.lastResult = null;
+    // A new hand: nobody has acted yet.
+    this.seats.forEach((s) => { if (s) s.lastAction = null; });
     // Dealer moves to the next eligible seat.
     this.dealer = this.dealer < 0
       ? dealt[0]
@@ -334,13 +336,27 @@ class Table {
     if (!seat || !seat.inHand) return;
     this.clearTurnTimer();
     seat.acted = true;
+    // Record the last action so every player can see what each person
+    // did (fold / check / call / bet / raise / all-in, with the amount).
     if (action === 'fold') {
       seat.folded = true;
+      seat.lastAction = { type: 'fold' };
     } else if (action === 'call') {
-      this.bet(i, this.toCall(i));
+      const amt = this.toCall(i);
+      const isAllIn = amt > 0 && amt >= seat.stack;
+      seat.lastAction = amt === 0
+        ? { type: 'check' }
+        : { type: isAllIn ? 'allin' : 'call', amount: amt };
+      this.bet(i, amt);
     } else if (action === 'pot' || action === 'raise') {
       const target = action === 'pot' ? this.potRaiseTo(i) : amount;
-      this.bet(i, target - seat.bet);
+      const amt = target - seat.bet;
+      const isAllIn = amt >= seat.stack;
+      // A first bet of the street is a "bet"; raising an existing bet
+      // is a "raise"; betting the whole stack is an all-in.
+      const kind = isAllIn ? 'allin' : (this.currentBet === 0 ? 'bet' : 'raise');
+      seat.lastAction = { type: kind, amount: amt };
+      this.bet(i, amt);
       // A raise reopens action for everyone else who can still act.
       this.seats.forEach((s, j) => {
         if (s && j !== i && s.inHand && !s.folded && s.stack > 0) {
@@ -358,6 +374,7 @@ class Table {
     if (!seat) return;
     seat.folded = true;
     seat.acted = true;
+    seat.lastAction = { type: 'fold' };
     if (this.turn === i) {
       this.clearTurnTimer();
       this.emit();
@@ -410,6 +427,9 @@ class Table {
   }
 
   nextStreet() {
+    // A new street: bets reset and nobody has acted yet this street.
+    // lastAction is NOT cleared here: it shows each player's most recent
+    // move, and updates when they act in the new street.
     this.seats.forEach((s) => { if (s) { s.bet = 0; s.acted = false; } });
     this.currentBet = 0;
     this.lastRaise = BB; // new street: the minimum bet/raise is the big blind
@@ -552,6 +572,7 @@ class Table {
           bet: s.bet,
           folded: s.folded,
           inHand: !!s.inHand,
+          lastAction: s.lastAction || null,
           holeCount: s.hole.length,
           hole: isMe ? s.hole : (revealed.get(i) || null),
           dealer: this.dealer === i,
