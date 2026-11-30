@@ -323,13 +323,10 @@
           k.classList.remove('diving', 'caught');
           k.classList.add('idle');
           // Clear any dive animation state so the keeper is back at
-          // rest (the idle sway keyframes drive the transform now),
-          // and restore the ready pose image (a dive may have swapped
-          // it to the horizontal dive image).
+          // rest (the idle sway keyframes drive the transform now).
+          // The ready pose fades back in by CSS (.diving removed).
           k.style.animation = '';
           k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
-          var img = k.querySelector('img');
-          if (img) { img.src = 'penalty-keeper.webp'; img.classList.remove('dive-img', 'flip'); }
         }
         var b = penBallEl();
         if (b) { b.classList.remove('caught'); b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
@@ -337,22 +334,18 @@
         if (net) net.classList.remove('ripple');
       }
 
-      // Dive the keeper to a zone. The target is read from the zone
-      // BUTTON's real position (the same source the ball flies to), so
-      // the keeper and the ball can never disagree about where a zone
-      // is — the old code used a fixed fraction table (PEN_ZONE_POS)
-      // while the page is RTL, which mirrored the grid and sent the
-      // keeper to the opposite side from the ball. The dive runs as a
-      // keyframe (penDive): a small rise and lean, then a stretched
-      // landing at the zone — the target is passed as --dx/--dy/--rot.
-      // The keeper is NOT a static figure being slid around: for a
-      // side dive he swaps to the horizontal dive pose
-      // (penalty-keeper-dive.webp, flipped for right dives) and the
-      // rotation is small, because the pose is already horizontal.
-      // For a centre dive he stays in his ready pose and jumps.
-      // (The real Evoplay keeper never leaves the ground at all — he
-      // stands planted and the save is a banner — but the owner wants
-      // a moving, diving keeper, so we dive for real.)
+      // Dive the keeper to a zone, Cup Mania style (studied from the
+      // real game on YouTube): he PUSHES OFF and JUMPS — both feet
+      // leave the ground — body going upright -> diagonal (30-45 deg)
+      // -> almost horizontal, arms reaching for the ball, legs
+      // trailing. The pose really changes mid-flight: the ready image
+      // crossfades to the horizontal dive image (CSS .diving), so it
+      // is not a static figure being slid sideways. The target is
+      // read from the zone BUTTON's real position (the same source
+      // the ball flies to), so the keeper and the ball can never
+      // disagree about where a zone is. On a goal he lands flat on
+      // the ground at the zone and stays there for a beat; on a save
+      // he catches it and the ball comes back to the shooter.
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
@@ -373,23 +366,21 @@
         var cx = 0.5, cy = 0.82;
         var dx = Math.round((tx - cx) * gr.width);
         var dy = Math.round((ty - cy) * gr.height);
-        // Pose swap: side dives use the horizontal dive image.
-        var img = k.querySelector('img');
-        var rot = PEN_DIVE_ROT[zone];
-        if (img) {
+        // Dive pose: side dives use the horizontal dive image
+        // (flipped for right dives); centre dives keep the ready
+        // pose and jump. Top corners get a steep diagonal
+        // (30-45 deg, like the real dive); bottom corners stay
+        // near-horizontal.
+        var diveImg = k.querySelector('img.pen-k-dive');
+        var rot = 0;
+        if (diveImg) {
           if (zone === 0 || zone === 3) {
-            img.src = 'penalty-keeper-dive.webp';
-            img.classList.add('dive-img');
-            img.classList.remove('flip');
-            rot = zone === 0 ? -18 : 10;
+            diveImg.classList.remove('flip');
+            rot = zone === 0 ? -38 : 12;
           } else if (zone === 2 || zone === 5) {
-            img.src = 'penalty-keeper-dive.webp';
-            img.classList.add('dive-img');
-            img.classList.add('flip');
-            rot = zone === 2 ? 18 : -10;
+            diveImg.classList.add('flip');
+            rot = zone === 2 ? 38 : -12;
           } else {
-            img.src = 'penalty-keeper.webp';
-            img.classList.remove('dive-img', 'flip');
             rot = 0;
           }
         }
