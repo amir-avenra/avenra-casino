@@ -1,6 +1,9 @@
 // Hand-strength hint (client): it must use exactly 2 hole cards + 3 board
-// cards (PLO), never the hole cards alone. Preflop (no board) the only
-// made hand is a pair, even with two pairs or trips in hand.
+// cards (PLO), never the hole cards alone. Preflop (no board) it shows
+// what you HOLD — a pair, two pairs, trips or quads among the 5 hole
+// cards. Straights/flushes are NOT shown preflop (only 2 hole cards
+// are usable in the final hand), but two pairs in hand IS "Two Pair" —
+// showing just "Pair" for 9-9-6-6 looked like a bug.
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -33,10 +36,12 @@ assert.equal(pkHandHint([C(0, 14), C(1, 14), C(0, 13), C(2, 11), C(3, 2)], [C(0,
 // Turn (4 board cards) and river (5 board cards) also use the board.
 assert.equal(pkHandHint([C(0, 14), C(0, 13), C(2, 12), C(3, 11), C(1, 2)], [C(0, 10), C(0, 5), C(0, 3), C(1, 7)]), 'Flush', 'flush on the turn');
 assert.equal(pkHandHint([C(0, 14), C(0, 13), C(2, 12), C(3, 11), C(1, 2)], [C(0, 10), C(0, 5), C(0, 3), C(1, 7), C(2, 9)]), 'Flush', 'flush on the river');
-// Preflop: only a pair is possible (exactly 2 hole cards are usable).
+// Preflop: what you hold — pair, two pairs, trips, quads. No board,
+// so no straight/flush.
 assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 12), C(3, 11), C(1, 2)], []), 'Pair', 'preflop pair');
-assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 13), C(3, 13), C(1, 2)], []), 'Pair', 'preflop two pairs in hand is still just a Pair');
-assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 11), C(1, 2)], []), 'Pair', 'preflop trips in hand is still just a Pair');
-assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 14), C(1, 2)], []), 'Pair', 'preflop four in hand is still just a Pair');
+assert.equal(pkHandHint([C(0, 9), C(1, 9), C(2, 6), C(3, 6), C(1, 12)], []), 'Two Pair', 'preflop two pairs in hand (9-9-6-6)');
+assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 11), C(1, 2)], []), 'Three of a Kind', 'preflop trips in hand');
+assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 14), C(1, 2)], []), 'Four of a Kind', 'preflop four in hand');
 assert.equal(pkHandHint([C(0, 14), C(1, 13), C(2, 12), C(3, 11), C(1, 2)], []), '', 'preflop high card shows nothing');
-console.log('ok hint: board counts (2 hole + 3 board), preflop is Pair only');
+assert.equal(pkHandHint([C(0, 14), C(0, 13), C(0, 12), C(0, 11), C(0, 10)], []), '', 'preflop five suited/sequential cards is not a flush or straight');
+console.log('ok hint: board counts (2 hole + 3 board), preflop shows pairs held');
