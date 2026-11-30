@@ -194,10 +194,11 @@
           } catch (e) {}
           this._amb = null; this._ambOn = false;
         },
-        // A card sliding across felt and landing with a soft, muted thud.
+        // A card landing softly on felt: a gentle low swish, then a
+        // soft muted thud. Warm and quiet — never a sharp, dry snap.
         deal: function(){
-          this.noise(0.16, 0.11, 2400, 0, 700, 0.9);
-          this.tone(120, 0.09, 'sine', 0.10, 0.10, 70);
+          this.noise(0.14, 0.055, 800, 0, 350, 0.7);
+          this.tone(90, 0.16, 'sine', 0.06, 0.08, 55, true);
         },
         // Real clay chips: a short woody clack, never a sine ping. A few
         // of them, slightly spread, so a stack sounds like a stack.
@@ -229,11 +230,11 @@
         // Showdown: the hands are turned over — a soft fan of cards,
         // then quiet. No drumroll, no arpeggio.
         drumroll: function(){
-          for (var i = 0; i < 3; i++) this.noise(0.12, 0.08, 2200 - i * 400, i * 0.09, 800, 0.9);
+          for (var i = 0; i < 3; i++) this.noise(0.12, 0.06, 1400 - i * 300, i * 0.09, 500, 0.8);
         },
         // The reveal: one soft card swish, nothing more.
         reveal: function(){
-          this.noise(0.18, 0.09, 2000, 0, 700, 0.9);
+          this.noise(0.16, 0.06, 900, 0, 350, 0.7);
         },
         // Winning: restrained and warm — a low, soft major chord that
         // swells slowly, plus chips sliding toward the winner. No
@@ -306,12 +307,18 @@
       // in big glowing digits above the winner's seat, and the winner's
       // stack counts up with it, so the balance is seen rising in front
       // of their eyes. Removed after a few seconds; never covers cards
-      // (it floats above the seat, and the hand is already over).
+      // (it floats above the seat, and the hand is already over). Each
+      // winner gets their own ticker, at THEIR OWN seat: the seat index
+      // in the result is absolute, but the seats on screen are rotated
+      // so that I sit at the bottom, so convert to the display seat
+      // first — otherwise the amount lands on the wrong person.
       function pkWinCelebration(winners){
         var seats = document.getElementById('ploSeats');
         if (!seats) return;
+        var mySeat = PKO.table ? PKO.table.mySeat : -1;
         winners.forEach(function(w){
-          var pos = PLO_SEAT_POS[w.seat];
+          var disp = mySeat >= 0 ? (w.seat - mySeat + 6) % 6 : w.seat;
+          var pos = PLO_SEAT_POS[disp];
           if (!pos) return;
           var f = document.createElement('div');
           f.className = 'plo-win-amount';
@@ -320,7 +327,7 @@
           f.style.top = pos.top;
           seats.appendChild(f);
           pkCountUp(f, 0, w.amount, 1800, '+$');
-          (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 3400); })(f);
+          (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 4000); })(f);
         });
       }
       document.addEventListener('pointerdown', function(){ PLO_SND.ensure(); });
