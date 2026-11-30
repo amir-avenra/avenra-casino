@@ -22,20 +22,6 @@
         { left: '14%', top: '24%' },
         { left: '14%', top: '61%' },
       ];
-      // Where each seat's bet chips sit: 40% of the way from the seat
-      // toward the table centre, so the chips read as "in front of" the
-      // player (like a real table) instead of text under their name.
-      // The bottom seat's bet sits higher (56%, not 68.6%): the turn
-      // timer ring hangs above the bottom seat, and at 68.6% the bet
-      // pill landed on top of it.
-      var PLO_BET_POS = [
-        { left: '50%', top: '56%' },
-        { left: '71.6%', top: '54.2%' },
-        { left: '71.6%', top: '32%' },
-        { left: '50%', top: '16.4%' },
-        { left: '28.4%', top: '32%' },
-        { left: '28.4%', top: '54.2%' },
-      ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
       // Current best PLO hand (exactly 2 hole + 3 board), same rules as the
@@ -74,36 +60,6 @@
             if (!best || pkCmpScore(sc,best) > 0) best = sc;
           }
         return best;
-      }
-      // The cards that actually MAKE a hand (same rule as the server):
-      // pair 2, two pair 4, trips 3, quads 4; straight / flush / full
-      // house / straight flush all 5; high card just its top card.
-      function pkScoringCards(hand, score){
-        var cat = score[0];
-        if (cat === 8 || cat === 6 || cat === 5 || cat === 4) return hand.slice();
-        if (cat === 7) return hand.filter(function(c){ return c.r === score[1]; });
-        if (cat === 3) return hand.filter(function(c){ return c.r === score[1]; });
-        if (cat === 2) return hand.filter(function(c){ return c.r === score[1] || c.r === score[2]; });
-        if (cat === 1) return hand.filter(function(c){ return c.r === score[1]; });
-        var top = score[1];
-        return hand.filter(function(c){ return c.r === top; }).slice(0, 1);
-      }
-      // Full evaluation of my own hand: the score, the best 5 cards, and
-      // the scoring cards that make it. Used to highlight my own made
-      // hand at the end of a hand, so I can see it even when I folded.
-      // Works with a partial board too (3 flop / 4 turn cards): the best
-      // hand so far.
-      function pkBestHandFull(hole, board){
-        if (!hole || hole.length !== 5 || !board || board.length < 3) return null;
-        var best = null, bestHand = null;
-        for (var h1=0;h1<4;h1++) for (var h2=h1+1;h2<5;h2++)
-          for (var b1=0;b1<board.length-2;b1++) for (var b2=b1+1;b2<board.length-1;b2++) for (var b3=b2+1;b3<board.length;b3++){
-            var hand = [hole[h1],hole[h2],board[b1],board[b2],board[b3]];
-            var sc = pkEval5(hand);
-            if (!best || pkCmpScore(sc,best) > 0) { best = sc; bestHand = hand; }
-          }
-        if (!best) return null;
-        return { score: best, hand: bestHand, scoring: pkScoringCards(bestHand, best) };
       }
       // Hand-strength hint under my own cards: just the English category
       // name ("Straight", "Two Pair", ...). High card shows nothing.
@@ -275,13 +231,10 @@
         click: function(){ this.noise(0.04, 0.07, 1600, 0, 0, 2.0); },
         // Your turn: a soft wooden tap on the felt, like the dealer
         // nudging you — one low tock, quiet, no chime.
-        // Your turn: a clear, warm two-note alert (C5 then G5) —
-        // unmistakable, so you never miss that it is your turn. Not a
-        // single soft tap.
-        turn: function(){
-          this.tone(523, 0.14, 'sine', 0.11, 0, 0, true);
-          this.tone(784, 0.22, 'sine', 0.11, 0.15, 0, true);
-        },
+        // Your turn: no sound. (A two-note bell was tried here and the
+        // user disliked it — "صدای زنگولش اصلا قشنگ نیست برش دار" — so
+        // the turn is shown only visually: the timer ring + gold border.)
+        turn: function(){},
         // Folding: the cards slide away, then a soft muted thud.
         fold: function(){
           this.noise(0.22, 0.09, 1600, 0, 400, 0.9);
@@ -541,23 +494,16 @@
         // At showdown, ONLY the cards that made the winning hand(s) glow:
         // the scoring cards (a pair is 2, two pair is 4, trips is 3, a
         // flush / full house / straight is all 5) — never the kickers, and
-        // never all the cards. A fold win highlights the winner's made
-        // hand too when the board is complete (the server sends scoring);
-        // on an early fold there is no 5-card hand yet, so nothing glows.
+        // never all the cards. ONLY the winner's cards glow — never any
+        // other player's, even if they hold a pair or a made hand. In a
+        // split pot every winner's cards glow (the server sends scoring
+        // for each winner, and all of them land in this set).
         var winCardSet = {};
         if (t.stage === 'showdown' && t.lastResult && t.lastResult.winners) {
           t.lastResult.winners.forEach(function(w){
             var hl = w.scoring || w.hand;
             if (hl) hl.forEach(function(c){ winCardSet[c.s + '-' + c.r] = true; });
           });
-          // My own made hand, so I can see it even when I folded: the
-          // cards that form my best hand glow too (my hole cards + the
-          // board cards in it). This is what I see on my own screen.
-          // Works on a partial board too (flop/turn fold).
-          if (mySeat >= 0 && t.seats[mySeat] && t.seats[mySeat].hole && t.seats[mySeat].hole.length === 5 && t.board && t.board.length >= 3) {
-            var myBest = pkBestHandFull(t.seats[mySeat].hole, t.board);
-            if (myBest && myBest.scoring) myBest.scoring.forEach(function(c){ winCardSet[c.s + '-' + c.r] = true; });
-          }
         }
         // At showdown, the hand each revealed player made (so everyone can
         // see why each hand won or lost, not just the winner's cards).
@@ -722,22 +668,6 @@
               tt.className = 'turn-timer';
               tt.innerHTML = '<svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="13.5" fill="rgba(0,0,0,.6)" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle class="turn-ring" cx="17" cy="17" r="13.5" fill="none" stroke="#00d9ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="84.8" stroke-dashoffset="0" transform="rotate(-90 17 17)"/><text class="turn-secs" x="17" y="21" text-anchor="middle">30</text></svg>';
               el.appendChild(tt);
-            }
-            // The bet as chips in front of the seat (only while a bet
-            // stands) — a small gold pill between the seat and the board.
-            // Not for my own seat: my bet is already clear at the bottom
-            // (the action badge "شرط $X" under my seat), and a pill in the
-            // middle of the table just reads as a stray number.
-            if (seat.bet > 0 && disp !== 0) {
-              var betGrew = prev.tableId === t.tableId && prev.bets && (prev.bets[seat.seat] || 0) < seat.bet;
-              var bpos = PLO_BET_POS[disp];
-              if (bpos) {
-                var ob = document.createElement('div');
-                ob.className = 'obet' + (betGrew ? ' pop' : '');
-                ob.style.left = bpos.left; ob.style.top = bpos.top;
-                ob.textContent = fmtUsd(seat.bet);
-                wrap.appendChild(ob);
-              }
             }
           }
           wrap.appendChild(el);
