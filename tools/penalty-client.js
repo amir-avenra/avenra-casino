@@ -320,18 +320,12 @@
       function penResetScene() {
         var k = penKeeperEl();
         if (k) {
-          // Stop the dive sprite if it is still running.
-          if (PK._diveTimer) { clearInterval(PK._diveTimer); PK._diveTimer = null; }
-          k.classList.remove('diving', 'caught');
+          k.classList.remove('hopping', 'caught');
           k.classList.add('idle');
-          // Clear any dive animation state so the keeper is back at
+          // Clear any hop animation state so the keeper is back at
           // rest (the idle sway keyframes drive the transform now).
-          // The ready pose fades back in by CSS (.diving removed);
-          // reset the sprite to its first frame for the next dive.
           k.style.animation = '';
           k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
-          var di = k.querySelector('img.pen-k-dive');
-          if (di) di.src = PEN_DIVE_FRAMES[0];
         }
         var b = penBallEl();
         if (b) { b.classList.remove('caught'); b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
@@ -339,29 +333,16 @@
         if (net) net.classList.remove('ripple');
       }
 
-      // The dive sprite: 7 real frames of a goalkeeper diving,
-      // taken from a generated dive video (Cup Mania style) and
-      // chroma-keyed. Each frame is cropped to the keeper, so the
-      // keeper stays centred in the frame and only his POSE changes
-      // — the container's arc (penDive) provides the travel to the
-      // zone. d01 crouch -> d02/d03 diagonal -> d04/d05 horizontal
-      // -> d06/d07 fully stretched. For a right dive the sprite is
-      // flipped (CSS .flip), so one set of frames serves both sides.
-      var PEN_DIVE_FRAMES = ['penalty-dive/d01.png','penalty-dive/d02.png','penalty-dive/d03.png','penalty-dive/d04.png','penalty-dive/d05.png','penalty-dive/d06.png','penalty-dive/d07.png'];
-      var PEN_DIVE_FRAME_MS = 80;
-      // Dive the keeper to a zone, Cup Mania style (studied from the
-      // real game on YouTube): he PUSHES OFF and JUMPS — both feet
-      // leave the ground — body going upright -> diagonal (30-45 deg)
-      // -> almost horizontal, arms reaching for the ball, legs
-      // trailing. The pose really changes mid-flight: the sprite
-      // cycles through 7 real dive frames (see PEN_DIVE_FRAMES),
-      // so it is a moving keeper, not a static figure being slid
-      // sideways. The target is read from the zone BUTTON's real
-      // position (the same source the ball flies to), so the keeper
-      // and the ball can never disagree about where a zone is. On a
-      // goal he lands flat on the ground at the zone and stays there
-      // for a beat; on a save he catches it and the ball comes back
-      // to the shooter.
+      // The keeper's reaction to a kick: NO dive, NO sprite, NO
+      // sliding figure. He stays planted on the goal line and makes
+      // ONE small jump toward the ball — a quick hop up and a short
+      // step in the ball's direction with a slight lean — just
+      // enough to break the static pose and feel alive, like the
+      // real Evoplay keeper who never leaves his spot. The target
+      // direction is read from the zone BUTTON's real position (the
+      // same source the ball flies to), but he only covers about a
+      // third of the way there, so he stays near the goal line and
+      // his feet stay on the grass.
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
@@ -380,44 +361,15 @@
         // Keeper's resting centre (fraction of the goal box). He
         // stands on the goal line: top 82% of the goal box.
         var cx = 0.5, cy = 0.82;
-        var dx = Math.round((tx - cx) * gr.width);
-        var dy = Math.round((ty - cy) * gr.height);
-        // Pose: side dives play the dive sprite (7 real frames,
-        // flipped for right dives); centre dives keep the ready
-        // pose and jump. Top corners get a steep diagonal
-        // (30-45 deg, like the real dive); bottom corners stay
-        // near-horizontal.
-        var diveImg = k.querySelector('img.pen-k-dive');
+        // Only a third of the way toward the zone: a small hop,
+        // not a dive. Lean a little toward the ball's side.
+        var dx = Math.round((tx - cx) * gr.width * 0.34);
+        var dy = Math.round((ty - cy) * gr.height * 0.34);
         var rot = 0;
-        // Stop any sprite still running from a previous kick.
-        if (PK._diveTimer) { clearInterval(PK._diveTimer); PK._diveTimer = null; }
-        if (diveImg) {
-          if (zone === 0 || zone === 3) {
-            diveImg.classList.remove('flip');
-            rot = zone === 0 ? -38 : 12;
-            diveImg.src = PEN_DIVE_FRAMES[0];
-            var fi = 0;
-            PK._diveTimer = setInterval(function() {
-              fi++;
-              if (fi >= PEN_DIVE_FRAMES.length) { clearInterval(PK._diveTimer); PK._diveTimer = null; return; }
-              diveImg.src = PEN_DIVE_FRAMES[fi];
-            }, PEN_DIVE_FRAME_MS);
-          } else if (zone === 2 || zone === 5) {
-            diveImg.classList.add('flip');
-            rot = zone === 2 ? 38 : -12;
-            diveImg.src = PEN_DIVE_FRAMES[0];
-            var fj = 0;
-            PK._diveTimer = setInterval(function() {
-              fj++;
-              if (fj >= PEN_DIVE_FRAMES.length) { clearInterval(PK._diveTimer); PK._diveTimer = null; return; }
-              diveImg.src = PEN_DIVE_FRAMES[fj];
-            }, PEN_DIVE_FRAME_MS);
-          } else {
-            rot = 0;
-          }
-        }
-        k.classList.remove('idle', 'caught');
-        k.classList.add('diving');
+        if (zone === 0 || zone === 3) rot = zone === 0 ? -11 : 9;
+        else if (zone === 2 || zone === 5) rot = zone === 2 ? 11 : -9;
+        k.classList.remove('idle', 'caught', 'hopping');
+        k.classList.add('hopping');
         k.style.setProperty('--dx', dx + 'px');
         k.style.setProperty('--dy', dy + 'px');
         k.style.setProperty('--rot', rot + 'deg');
