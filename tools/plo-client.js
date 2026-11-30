@@ -22,6 +22,17 @@
         { left: '14%', top: '24%' },
         { left: '14%', top: '61%' },
       ];
+      // Where each seat's bet chips sit: 40% of the way from the seat
+      // toward the table centre, so the chips read as "in front of" the
+      // player (like a real table) instead of text under their name.
+      var PLO_BET_POS = [
+        { left: '50%', top: '68.6%' },
+        { left: '71.6%', top: '54.2%' },
+        { left: '71.6%', top: '32%' },
+        { left: '50%', top: '16.4%' },
+        { left: '28.4%', top: '32%' },
+        { left: '28.4%', top: '54.2%' },
+      ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
       // Current best PLO hand (exactly 2 hole + 3 board), same rules as the
@@ -85,31 +96,36 @@
       /* ---------- poker sounds (Web Audio, synthesized — no audio files) ----------
          The AudioContext is created/resumed only after a real user gesture
          (browser autoplay rules). Mute state persists in localStorage. */
+      // ---- Poker sounds: a real room, not a toy. Everything is
+      // noise or low wood — card swishes on felt, woody chip clacks, a
+      // soft tap for your turn — plus a barely-there room tone while you
+      // sit at a table. No bright chimes, no coin pings, no fanfares.
       var PLO_SND = {
-        ctx: null, echo: null,
+        ctx: null, reverb: null, _amb: null, _ambOn: false,
         muted: (function(){ try { return localStorage.getItem('ploSoundMuted') === '1'; } catch (e) { return false; } })(),
         ensure: function(){
           if (this.muted) return;
           try {
             if (!this.ctx) {
               this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-              // A short echo so chimes and fanfares feel like a room, not a beep.
-              this.echo = this.ctx.createDelay(1);
-              this.echo.delayTime.value = 0.16;
-              var fb = this.ctx.createGain(); fb.gain.value = 0.32;
-              this.echo.connect(fb); fb.connect(this.echo);
-              var wet = this.ctx.createGain(); wet.gain.value = 0.35;
-              this.echo.connect(wet); wet.connect(this.ctx.destination);
+              // A very short, quiet room reverb — just enough that sounds
+              // sit in a space instead of sounding dry and digital.
+              this.reverb = this.ctx.createDelay(1);
+              this.reverb.delayTime.value = 0.11;
+              var fb = this.ctx.createGain(); fb.gain.value = 0.22;
+              this.reverb.connect(fb); fb.connect(this.reverb);
+              var wet = this.ctx.createGain(); wet.gain.value = 0.18;
+              this.reverb.connect(wet); wet.connect(this.ctx.destination);
             }
             if (this.ctx.state === 'suspended') this.ctx.resume();
           } catch (e) {}
         },
-        out: function(g, echo){
+        out: function(g, verb){
           if (!this.ctx) return;
           g.connect(this.ctx.destination);
-          if (echo && this.echo) g.connect(this.echo);
+          if (verb && this.reverb) g.connect(this.reverb);
         },
-        tone: function(freq, dur, type, vol, delay, slideTo, echo){
+        tone: function(freq, dur, type, vol, delay, slideTo, verb){
           if (this.muted || !this.ctx) return;
           try {
             var t0 = this.ctx.currentTime + (delay || 0);
@@ -117,13 +133,13 @@
             o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
             if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
             g.gain.setValueAtTime(0.0001, t0);
-            g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.012);
+            g.gain.exponentialRampToValueAtTime(vol || 0.1, t0 + 0.015);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-            o.connect(g); this.out(g, echo);
+            o.connect(g); this.out(g, verb);
             o.start(t0); o.stop(t0 + dur + 0.05);
           } catch (e) {}
         },
-        noise: function(dur, vol, freq, delay, slideTo){
+        noise: function(dur, vol, freq, delay, slideTo, q){
           if (this.muted || !this.ctx) return;
           try {
             var t0 = this.ctx.currentTime + (delay || 0);
@@ -132,69 +148,111 @@
             var d = buf.getChannelData(0);
             for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
             var src = this.ctx.createBufferSource(); src.buffer = buf;
-            var f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(freq || 1800, t0); f.Q.value = 1.1;
+            var f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(freq || 1200, t0); f.Q.value = q || 1.0;
             if (slideTo) f.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-            var g = this.ctx.createGain(); g.gain.setValueAtTime(vol || 0.14, t0);
+            var g = this.ctx.createGain(); g.gain.setValueAtTime(vol || 0.12, t0);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
             src.connect(f); f.connect(g); this.out(g, false);
             src.start(t0);
           } catch (e) {}
         },
-        // Card sliding across the felt + a snap as it lands.
+        // Room ambience: a barely-there casino room tone (low brown
+        // noise + a slow swell). Runs only while you sit at a table, and
+        // it is quiet on purpose — you feel the room, you do not hear
+        // a loop.
+        ambientStart: function(){
+          if (this.muted || !this.ctx || this._ambOn) return;
+          try {
+            var ctx = this.ctx;
+            var len = ctx.sampleRate * 2;
+            var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+            var d = buf.getChannelData(0), last = 0;
+            for (var i = 0; i < len; i++) {
+              var w = Math.random() * 2 - 1;
+              last = (last + 0.02 * w) / 1.02;
+              d[i] = last * 3.5;
+            }
+            var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+            var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320;
+            var g = ctx.createGain(); g.gain.value = 0.0;
+            g.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 2.5);
+            var lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
+            var lg = ctx.createGain(); lg.gain.value = 0.02;
+            lfo.connect(lg); lg.connect(g.gain);
+            src.connect(f); f.connect(g); g.connect(ctx.destination);
+            src.start(); lfo.start();
+            this._amb = { src: src, lfo: lfo, g: g };
+            this._ambOn = true;
+          } catch (e) {}
+        },
+        ambientStop: function(){
+          if (!this._amb) return;
+          try {
+            var a = this._amb, ctx = this.ctx;
+            a.g.gain.linearRampToValueAtTime(0.0, ctx.currentTime + 0.6);
+            (function(s, l){ setTimeout(function(){ try { s.stop(); l.stop(); } catch (e) {} }, 700); })(a.src, a.lfo);
+          } catch (e) {}
+          this._amb = null; this._ambOn = false;
+        },
+        // A card sliding across felt and landing with a soft, muted thud.
         deal: function(){
-          this.noise(0.18, 0.14, 3400, 0, 900);
-          this.tone(1700, 0.05, 'square', 0.05, 0.1);
-          this.tone(230, 0.07, 'sine', 0.09, 0.12);
+          this.noise(0.16, 0.11, 2400, 0, 700, 0.9);
+          this.tone(120, 0.09, 'sine', 0.10, 0.10, 70);
         },
-        // A little cascade of chips clinking; pitch varies so it never sounds mechanical.
+        // Real clay chips: a short woody clack, never a sine ping. A few
+        // of them, slightly spread, so a stack sounds like a stack.
         chip: function(){
-          var base = 2000 + Math.random() * 300;
-          this.tone(base, 0.05, 'square', 0.05);
-          this.tone(base * 1.25, 0.05, 'square', 0.045, 0.035);
-          this.tone(base * 0.9, 0.06, 'square', 0.05, 0.075);
-          this.tone(210, 0.08, 'sine', 0.09, 0.02);
+          var n = 2 + Math.floor(Math.random() * 2);
+          for (var i = 0; i < n; i++) {
+            var f = 900 + Math.random() * 700;
+            this.noise(0.045, 0.10, f, i * 0.045, 0, 2.2);
+          }
+          this.tone(140, 0.06, 'sine', 0.05, 0.02, 90);
         },
-        click: function(){ this.tone(700, 0.05, 'sine', 0.07); },
-        // Your turn: a warm two-note chime with a soft low pad under it.
+        click: function(){ this.noise(0.04, 0.07, 1600, 0, 0, 2.0); },
+        // Your turn: a soft wooden tap on the felt, like the dealer
+        // nudging you — one low tock, quiet, no chime.
         turn: function(){
-          this.tone(392, 0.5, 'sine', 0.04, 0);
-          this.tone(784, 0.14, 'sine', 0.11, 0, 0, true);
-          this.tone(1175, 0.2, 'sine', 0.11, 0.13, 0, true);
+          this.noise(0.05, 0.09, 800, 0, 0, 1.6);
+          this.tone(180, 0.12, 'sine', 0.07, 0, 120);
         },
-        // Folding: cards sliding away + a low soft thud.
+        // Folding: the cards slide away, then a soft muted thud.
         fold: function(){
-          this.noise(0.24, 0.12, 2200, 0, 480);
-          this.tone(170, 0.2, 'sine', 0.11, 0.06, 85);
+          this.noise(0.22, 0.09, 1600, 0, 400, 0.9);
+          this.tone(110, 0.16, 'sine', 0.08, 0.05, 65);
         },
-        // A raise/bet: chips + a bright coin ping.
+        // A bet is just chips being pushed in — no coin ping.
         bet: function(){
           this.chip();
-          this.tone(1568, 0.14, 'sine', 0.09, 0.08, 0, true);
-          this.tone(2093, 0.1, 'sine', 0.05, 0.14, 0, true);
+          this.noise(0.14, 0.07, 1200, 0.10, 500, 1.0);
         },
-        // Showdown drumroll: rapid taps, then silence before the reveal.
+        // Showdown: the hands are turned over — a soft fan of cards,
+        // then quiet. No drumroll, no arpeggio.
         drumroll: function(){
-          for (var i = 0; i < 7; i++) this.noise(0.05, 0.13, 900 + i * 90, i * 0.07);
-          this.tone(98, 0.5, 'sine', 0.1, 0.5, 65);
+          for (var i = 0; i < 3; i++) this.noise(0.12, 0.08, 2200 - i * 400, i * 0.09, 800, 0.9);
         },
-        // The reveal: a rising arpeggio with a shimmer on top.
+        // The reveal: one soft card swish, nothing more.
         reveal: function(){
-          var n = [523, 659, 784, 1047];
-          for (var i = 0; i < n.length; i++) this.tone(n[i], 0.18, 'triangle', 0.11, i * 0.09, 0, true);
-          this.tone(2093, 0.35, 'sine', 0.04, 0.3, 0, true);
+          this.noise(0.18, 0.09, 2000, 0, 700, 0.9);
         },
-        // Winning: a fanfare — arpeggio, a held major chord, sparkles, a low thump.
+        // Winning: restrained and warm — a low, soft major chord that
+        // swells slowly, plus chips sliding toward the winner. No
+        // fanfare, no sparkles.
         win: function(){
-          var n = [523, 659, 784, 1047, 1319];
-          for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, 'triangle', 0.12, i * 0.1, 0, true);
-          [523, 659, 784].forEach(function(f){ this.tone(f, 0.7, 'triangle', 0.06, 0.5, 0, true); }, this);
-          this.tone(2093, 0.12, 'sine', 0.05, 0.55, 0, true);
-          this.tone(2637, 0.12, 'sine', 0.04, 0.68, 0, true);
-          this.tone(131, 0.3, 'sine', 0.12, 0.5, 98);
+          var self = this;
+          [174, 220, 262].forEach(function(f, i){
+            self.tone(f, 1.1, 'triangle', 0.045, 0.05 + i * 0.02, 0, true);
+          });
+          for (var i = 0; i < 4; i++) {
+            var f = 900 + Math.random() * 700;
+            self.noise(0.045, 0.09, f, 0.25 + i * 0.09, 0, 2.2);
+          }
+          self.tone(130, 0.5, 'sine', 0.06, 0.3, 90);
         },
         toggle: function(){
           this.muted = !this.muted;
           try { localStorage.setItem('ploSoundMuted', this.muted ? '1' : '0'); } catch (e) {}
+          if (this.muted) this.ambientStop();
           if (!this.muted) { this.ensure(); this.click(); }
           pkSoundLabel();
         }
@@ -402,6 +460,8 @@
         if (!t) return;
         var prev = PKO.prev || { tableId: -1, stage: '', boardLen: 0, pot: 0, myTurn: false, myHole: 0, bets: [], stacks: [] };
         var mySeat = t.mySeat;
+        if (mySeat >= 0) { PLO_SND.ensure(); PLO_SND.ambientStart(); }
+        else { PLO_SND.ambientStop(); }
         var boardLen = t.board.filter(function(c){ return !!c; }).length;
         var myHole = (mySeat >= 0 && t.seats[mySeat] && t.seats[mySeat].hole) ? t.seats[mySeat].hole.length : 0;
         var iWon = !!(t.lastResult && t.lastResult.winners && t.lastResult.winners.some(function(w){ return w.seat === mySeat; }));
@@ -513,17 +573,18 @@
               hint.textContent = pkHandHint(seat.hole, t.board) || '';
               el.appendChild(hint);
             }
+            // The seat pill is deliberately minimal — just the name and the
+            // stack. The bet lives as chips in front of the seat (like a
+            // real table), the turn is the gold border + the timer ring,
+            // and a fold is the dimmed seat. With 6 players at the table
+            // that keeps the felt readable instead of crowded.
             var info = document.createElement('div');
             info.className = 'oinfo';
-            var betGrew = prev.tableId === t.tableId && prev.bets && (prev.bets[seat.seat] || 0) < (seat.bet || 0);
             var avHtml = seat.avatar ? '<img class="oavatar" src="' + seat.avatar + '" alt="">' : '';
             var dotHtml = '<span class="on-dot ' + (seat.disconnected ? 'off' : 'on') + '" title="' + (seat.disconnected ? 'آفلاین' : 'آنلاین') + '"></span>';
             info.innerHTML = avHtml + dotHtml + '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
               (seat.disconnected ? ' <span class="disc">· قطع</span>' : '') +
-              '<br>استک: <span class="stack-val">' + fmtUsd(seat.stack) + '</span>' +
-              (seat.bet ? ' · شرط: <span class="bet' + (betGrew ? ' pop' : '') + '">' + fmtUsd(seat.bet) + '</span>' : '') +
-              (seat.folded ? ' · فولد' : '') +
-              (seat.turn ? ' · نوبت' : '');
+              '<br><span class="stack-val">' + fmtUsd(seat.stack) + '</span>';
             el.appendChild(info);
             // At a fresh showdown, a winner's stack counts up from what it
             // was to what it is now — long and glowing, so the won amount
@@ -561,6 +622,19 @@
               tt.className = 'turn-timer';
               tt.innerHTML = '<svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="13.5" fill="rgba(0,0,0,.6)" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle class="turn-ring" cx="17" cy="17" r="13.5" fill="none" stroke="#00d9ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="84.8" stroke-dashoffset="0" transform="rotate(-90 17 17)"/><text class="turn-secs" x="17" y="21" text-anchor="middle">30</text></svg>';
               el.appendChild(tt);
+            }
+            // The bet as chips in front of the seat (only while a bet
+            // stands) — a small gold pill between the seat and the board.
+            if (seat.bet > 0) {
+              var betGrew = prev.tableId === t.tableId && prev.bets && (prev.bets[seat.seat] || 0) < seat.bet;
+              var bpos = PLO_BET_POS[disp];
+              if (bpos) {
+                var ob = document.createElement('div');
+                ob.className = 'obet' + (betGrew ? ' pop' : '');
+                ob.style.left = bpos.left; ob.style.top = bpos.top;
+                ob.textContent = fmtUsd(seat.bet);
+                wrap.appendChild(ob);
+              }
             }
           }
           wrap.appendChild(el);
@@ -681,7 +755,7 @@
       });
       $("pokerLeaveBtn").addEventListener('click', function(){
         if (!PKO.table) return;
-        PLO_SND.ensure(); PLO_SND.click();
+        PLO_SND.ensure(); PLO_SND.click(); PLO_SND.ambientStop();
         pkSend({ type: 'leave', tableId: PKO.table.tableId });
         PKO.table = null;
         PKO.pendingSeat = -1; PKO.topupOpen = false;
@@ -692,7 +766,7 @@
         pkSend({ type: 'list_tables' });
       });
       $("pokerBackLobbyBtn").addEventListener('click', function(){
-        PLO_SND.ensure(); PLO_SND.click();
+        PLO_SND.ensure(); PLO_SND.click(); PLO_SND.ambientStop();
         if (PKO.table && PKO.table.mySeat >= 0) {
           pkSend({ type: 'leave', tableId: PKO.table.tableId });
         }
