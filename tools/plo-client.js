@@ -671,7 +671,7 @@
             if (seat.turn) {
               var tt = document.createElement('div');
               tt.className = 'turn-timer';
-              tt.innerHTML = '<svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="13.5" fill="rgba(0,0,0,.6)" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle class="turn-ring" cx="17" cy="17" r="13.5" fill="none" stroke="#00d9ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="84.8" stroke-dashoffset="0" transform="rotate(-90 17 17)"/><text class="turn-secs" x="17" y="21" text-anchor="middle">30</text></svg>';
+              tt.innerHTML = '<svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="13.5" fill="rgba(0,0,0,.6)" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle class="turn-ring" cx="17" cy="17" r="13.5" fill="none" stroke="#2bff88" stroke-width="3" stroke-linecap="round" stroke-dasharray="84.8" stroke-dashoffset="0" transform="rotate(-90 17 17)"/><text class="turn-secs" x="17" y="21" text-anchor="middle">30</text></svg>';
               el.appendChild(tt);
             }
           }
