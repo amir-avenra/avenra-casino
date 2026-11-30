@@ -16,11 +16,11 @@
       };
       var PLO_SEAT_POS = [
         { left: '50%', top: '83%' },
-        { left: '88%', top: '63%' },
-        { left: '88%', top: '24%' },
+        { left: '86%', top: '63%' },
+        { left: '86%', top: '24%' },
         { left: '50%', top: '-2%' },
-        { left: '12%', top: '24%' },
-        { left: '12%', top: '63%' },
+        { left: '14%', top: '24%' },
+        { left: '14%', top: '63%' },
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
@@ -201,7 +201,7 @@
       };
       function pkSoundLabel(){
         var b = document.getElementById('pokerSoundBtn');
-        if (b) b.textContent = PLO_SND.muted ? '🔇 صدا: خاموش' : '🔊 صدا: روشن';
+        if (b) b.textContent = PLO_SND.muted ? '🔇 صدا' : '🔊 صدا';
       }
       function pkConfetti(tbl){
         var colors = ['#e9bd45', '#f6d878', '#1fd06a', '#ffffff', '#ff9d9d'];
@@ -271,6 +271,7 @@
       function pkCoins(n){
         PKO.coins = n;
         $("pokerCoinsShow").textContent = faNum(n);
+        var bb = $("pokerBalanceShow"); if (bb) bb.textContent = fmtUsd(n);
         if (typeof balance !== 'undefined') { balance = n; if (typeof renderBalance === 'function') renderBalance(); }
       }
       function pkSend(obj){
