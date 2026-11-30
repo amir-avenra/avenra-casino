@@ -35,6 +35,7 @@ try {
     .execSync('git rev-parse --short HEAD', { cwd: __dirname, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] })
     .trim() || APP_VERSION;
 } catch { /* keep the timestamp fallback */ }
+const STARTED_AT = new Date().toISOString();
 
 const app = express();
 app.use(express.json({ limit: '256kb' }));
@@ -55,6 +56,11 @@ app.use('/avatars', avatarRouter());
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
+    // Build stamp: the git commit the server was started from (or a start
+    // timestamp when git is unavailable), so a redeploy can be verified
+    // from curl alone instead of guessing from uptime.
+    version: APP_VERSION,
+    startedAt: STARTED_AT,
     game: 'PLO5 online',
     tables: tables.map((t) => t.lobbyInfo()),
     guestMode: ALLOW_GUEST,
