@@ -221,13 +221,21 @@
         // flop plays three card sounds, deal(1) for the turn/river
         // plays one — so the sound always matches what lands on the
         // table. Cards land ~120ms apart, like a real quick deal.
+        // The recording alone is dry (plain HTML audio, no room), so
+        // each card is layered with a warm low thud (the card landing
+        // on felt) and a soft swish, both with room reverb — the card
+        // sounds alive, not flat.
         deal: function(n){
           var self = this;
           var count = Math.max(1, Math.min(5, n || 1));
           for (var i = 0; i < count; i++) {
             (function(k){
               setTimeout(function(){
-                if (self.playFile('deal', 0.9)) return;
+                if (self.playFile('deal', 0.9)) {
+                  self.tone(75, 0.22, 'sine', 0.12, 0.02, 50, true);
+                  self.noise(0.10, 0.03, 1400, 0, 700, 1.0);
+                  return;
+                }
                 self.noise(0.14, 0.055, 800, 0, 350, 0.7);
                 self.tone(90, 0.16, 'sine', 0.06, 0.08, 55, true);
               }, k * 120);
@@ -673,7 +681,7 @@
             el = document.createElement('div');
             PKO._seatEls[seat.seat] = el;
           }
-          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '') + (winSeatSet[seat.seat] ? ' winner' : '');
+          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '') + (winSeatSet[seat.seat] ? ' winner' : '') + (disp === 4 || disp === 5 ? ' side-l' : '') + (disp === 1 || disp === 2 ? ' side-r' : '');
           el.style.left = pos.left;
           el.style.top = pos.top;
           if (el._sig !== sig) {
