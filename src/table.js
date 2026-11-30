@@ -457,13 +457,26 @@ class Table {
     const winner = this.seats[winnerIdx];
     winner.stack += this.pot;
     // A fold win still shows the winner's cards: everyone sees what the
-    // winner was holding (revealed). But no hand caused the win — the
-    // opponent folded — so nothing is highlighted as a winning hand.
-    // `scoring` is empty on purpose; the client lights up only `scoring`.
+    // winner was holding (revealed). When the board is complete (5 cards)
+    // the winner's made hand is evaluated and its scoring cards are sent,
+    // so the table highlights the hand that was made — the same as at a
+    // real showdown. (On an early fold the board is not complete yet, so
+    // there is no 5-card hand to show and scoring stays empty.)
+    let winHand = null;
+    let winScoring = [];
+    let winFa = '';
+    let winEn = '';
+    if (this.board.length === 5) {
+      const ev = evalBestPLO(winner.hole, this.board);
+      winHand = ev.hand;
+      winScoring = ev.scoring;
+      winFa = ev.nameFa;
+      winEn = ev.nameEn;
+    }
     this.lastResult = {
       text: `${winner.name} پات ${fmtUsd(this.pot)} را برد (بقیه فولد کردند).`,
-      winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: '', hand: winner.hole.slice(), scoring: [] }],
-      revealed: [{ seat: winnerIdx, name: winner.name, hole: winner.hole.slice(), handFa: '', handEn: '' }],
+      winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: winFa, hand: winHand || winner.hole.slice(), scoring: winScoring }],
+      revealed: [{ seat: winnerIdx, name: winner.name, hole: winner.hole.slice(), handFa: winFa, handEn: winEn }],
       byFold: true,
     };
     this.pot = 0;
