@@ -333,22 +333,34 @@
         if (net) net.classList.remove('ripple');
       }
 
-      // Dive the keeper to a zone (offsets computed from the goal box so
-      // it lands on the rim of that zone on any screen size). The
-      // transform is set DIRECTLY on the element: the old code wrote
-      // --dx/--dy/--rot CSS variables and the transform transition
-      // never fired on a variable change, so the keeper did not dive
-      // to the chosen zone.
+      // Dive the keeper to a zone. The target is read from the zone
+      // BUTTON's real position (the same source the ball flies to), so
+      // the keeper and the ball can never disagree about where a zone
+      // is — the old code used a fixed fraction table (PEN_ZONE_POS)
+      // while the page is RTL, which mirrored the grid and sent the
+      // keeper to the opposite side from the ball. The transform is
+      // set DIRECTLY on the element: the old code wrote --dx/--dy/--rot
+      // CSS variables and the transform transition never fired on a
+      // variable change, so the keeper did not dive to the chosen zone.
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
         if (!k || !goal) return;
         var gr = goal.getBoundingClientRect();
-        var pos = PEN_ZONE_POS[zone];
+        var btn = document.querySelector('#penZoneGrid .pen-zone[data-zone="' + zone + '"]');
+        var tx, ty;
+        if (btn) {
+          var br = btn.getBoundingClientRect();
+          tx = (br.left + br.width / 2 - gr.left) / gr.width;
+          ty = (br.top + br.height / 2 - gr.top) / gr.height;
+        } else {
+          var pos = PEN_ZONE_POS[zone] || [0.5, 0.5];
+          tx = pos[0]; ty = pos[1];
+        }
         // Keeper's resting centre (fraction of the goal box).
         var cx = 0.5, cy = 0.58;
-        var dx = (pos[0] - cx) * gr.width;
-        var dy = (pos[1] - cy) * gr.height;
+        var dx = (tx - cx) * gr.width;
+        var dy = (ty - cy) * gr.height;
         k.classList.remove('idle');
         k.classList.add('diving');
         k.style.transform = 'translate(-50%,-50%) translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) rotate(' + PEN_DIVE_ROT[zone] + 'deg)';
@@ -360,13 +372,7 @@
       function penPlayKick(lk) {
         var pitch = penEl('penPitch');
         var ball = penBallEl();
-        var shooter = penEl('penShooter');
         if (!pitch || !ball) return;
-        if (shooter) {
-          shooter.classList.remove('kicking');
-          void shooter.offsetWidth; // restart the animation
-          shooter.classList.add('kicking');
-        }
         PEN_SND.kick();
         penDiveKeeper(lk.diveZone);
         var zoneBtn = document.querySelector('#penZoneGrid .pen-zone[data-zone="' + lk.shotZone + '"]');
