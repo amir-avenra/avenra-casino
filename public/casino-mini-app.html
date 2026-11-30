@@ -867,6 +867,12 @@
   background-color:#0d2247;
   border:1px solid rgba(255,255,255,.16);
   box-shadow:inset 0 0 70px rgba(0,0,0,.55)}
+/* living stadium: a looping video of the same stadium (crowd swaying,
+   floodlights shimmering, grass breathing) layered over the still
+   image, which stays as the fallback/poster. object-fit:fill keeps
+   the goal in the video at the same spot as in the image, so the
+   keeper, the zones and the ball all still line up. */
+.pen-video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0;pointer-events:none}
 
 /* goal: a transparent positioning box that matches the goal drawn in
    the stadium image (x 8%-92%, y 18%-47%). The image draws the frame
@@ -1875,6 +1881,7 @@
     </div>
 
     <div class="pen-pitch" id="penPitch">
+      <video class="pen-video" id="penVideo" autoplay muted loop playsinline preload="auto" poster="penalty-stadium.jpg" aria-hidden="true"><source src="penalty-stadium.mp4" type="video/mp4"></video>
       <div class="pen-goal" id="penGoal">
         <div class="pen-net" id="penNet"></div>
         <div class="pen-zone-grid" id="penZoneGrid">
@@ -4728,6 +4735,16 @@
       function penInit() {
         if (penInit._done) return;
         penInit._done = true;
+        // Living stadium video: muted autoplay usually starts on its
+        // own; if the WebView blocks it, start it on the first tap
+        // anywhere in the penalty view. The still image behind it is
+        // the fallback, so the scene never goes black.
+        var vid = penEl('penVideo');
+        if (vid) {
+          var tryPlay = function () { var p = vid.play(); if (p && p.catch) p.catch(function () {}); };
+          tryPlay();
+          document.getElementById('view-penalty').addEventListener('pointerdown', tryPlay, { once: true });
+        }
         document.querySelectorAll('#penZoneGrid .pen-zone').forEach(function (btn) {
           btn.addEventListener('click', function () {
             penChoose(Number(btn.getAttribute('data-zone')));
