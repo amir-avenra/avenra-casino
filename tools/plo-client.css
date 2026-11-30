@@ -27,7 +27,11 @@
          slider float over the table's lower edge instead of taking layout
          space — the table never resizes and fills the screen. */
       .pk-bottom-bar{ position:absolute; left:0; right:0; bottom:0; z-index:8; display:flex; flex-direction:column; gap:6px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:linear-gradient(to top, rgba(2,8,6,.92), rgba(2,8,6,.6) 70%, rgba(2,8,6,0)); }
+      /* On my turn the bar shows only the actions (fold/check/bet + raise),
+         so it stays short and never covers a seat. */
+      .pk-bottom-bar.my-turn .pk-under, .pk-bottom-bar.my-turn .pk-under-btns{ display:none; }
       .pk-bottom-bar .pk-under, .pk-bottom-bar .pk-under-btns, .pk-bottom-bar .action-row, .pk-bottom-bar .raise-row, .pk-bottom-bar .stack-line{ margin-top:0; }
+      .stack-line:empty{ display:none; }
       .plo-table{
         position:relative; flex:1 1 auto; width:100%; max-width:560px; margin:0; aspect-ratio:auto; border-radius:50%;
         background:
@@ -63,7 +67,7 @@
         animation:ploWinGlow 1.1s ease-in-out 3, ploRimGlow 3.2s ease-in-out infinite;
         border-color:#00d9ff;
       }
-      .plo-center{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:76%; text-align:center; }
+      .plo-center{ position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); width:76%; text-align:center; }
       .plo-label{ font-size:12px; letter-spacing:2px; font-weight:800; margin-bottom:10px;
         background:linear-gradient(90deg,#5eead4,#a5f3fc,#ffffff,#a5f3fc);
         -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -74,7 +78,7 @@
       .plo-confetti{ position:absolute; top:-8px; width:8px; height:13px; border-radius:2px; z-index:5; pointer-events:none;
         animation:ploConfettiFall 2.2s cubic-bezier(.3,.6,.6,1) forwards; }
       .plo-table .board-row{ display:flex; justify-content:center; gap:8px; min-height:68px; }
-      .plo-table .board-row .pcard{ width:50px; height:70px; }
+      .plo-table .board-row .pcard{ width:46px; height:64px; }
       .plo-table .board-row .pcard .big{ font-size:24px; }
       .plo-table .board-row .pcard .tl, .plo-table .board-row .pcard .br{ font-size:15px; }
       .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:10px; z-index:2; }
@@ -86,8 +90,8 @@
       /* My own hole cards are the biggest on the table so the ranks read clearly.
          They must sit side by side with a real gap — never overlapping, or the
          bottom corner of one card visually merges into the next card. */
-      .oseat.me .cards{ min-height:70px; }
-      .oseat.me .cards .pcard{ width:50px; height:70px; margin-inline-start:4px; }
+      .oseat.me .cards{ min-height:64px; }
+      .oseat.me .cards .pcard{ width:46px; height:64px; margin-inline-start:4px; }
       .oseat.me .oinfo{ max-width:130px; }
       .oseat.me .cards .pcard:first-child{ margin-inline-start:0; }
       .oseat.me .cards .pcard .big{ font-size:24px; }
@@ -119,7 +123,7 @@
       .oseat .sit-btn{ min-height:2.2rem; padding:2px 14px; font-size:12.5px; }
       .oseat .disc{ color:#ffb3b3; }
       .action-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; justify-content:center; }
-      .action-row .btn{ flex:1 1 30%; min-height:52px; font-weight:800; font-size:16px; }
+      .action-row .btn{ flex:1 1 30%; min-height:46px; font-weight:800; font-size:16px; }
       @media (max-width:480px){
         .pk-stage{ padding:52px 0 8px; }
         .oseat{ width:84px; }
@@ -186,8 +190,8 @@
       .raise-row{ display:flex; gap:10px; align-items:center; margin-top:10px; padding:0 2px; }
       .raise-row.hidden{ display:none !important; }
       .raise-label{ font-size:13px; color:rgba(255,255,255,.75); white-space:nowrap; }
-      .raise-row input[type=range]{ flex:1; min-width:0; accent-color:#e9bd45; height:32px; }
-      .raise-row .btn{ min-height:44px; font-weight:800; white-space:nowrap; }
+      .raise-row input[type=range]{ flex:1; min-width:0; accent-color:#e9bd45; height:28px; }
+      .raise-row .btn{ min-height:40px; font-weight:800; white-space:nowrap; }
       .action-row .btn:disabled, .raise-row .btn:disabled{ opacity:.38; filter:saturate(.4); }
       /* Winning cards at showdown: the cards that made the hand glow gold */
       .pcard.win-card{ box-shadow:0 0 0 2px #7ef3ff, 0 0 16px rgba(0,217,255,.95) !important; animation:ploWinCard 1.2s ease-in-out infinite; }
