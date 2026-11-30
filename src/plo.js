@@ -72,14 +72,18 @@ function scoringCards(hand, score) {
 }
 
 // All 2-card combos of the 5 hole cards x all 3-card combos of the board.
+// Works with a full board (5 cards) and with a partial board (3 flop /
+// 4 turn cards): the best hand so far, which is what a fold win shows
+// when the hand ends before the river.
 function evalBestPLO(hole, board) {
+  if (!hole || hole.length !== 5 || !board || board.length < 3) return null;
   let best = null;
   let bestHand = null;
   for (let h1 = 0; h1 < 4; h1++) {
     for (let h2 = h1 + 1; h2 < 5; h2++) {
-      for (let b1 = 0; b1 < 3; b1++) {
-        for (let b2 = b1 + 1; b2 < 4; b2++) {
-          for (let b3 = b2 + 1; b3 < 5; b3++) {
+      for (let b1 = 0; b1 < board.length - 2; b1++) {
+        for (let b2 = b1 + 1; b2 < board.length - 1; b2++) {
+          for (let b3 = b2 + 1; b3 < board.length; b3++) {
             const hand = [hole[h1], hole[h2], board[b1], board[b2], board[b3]];
             const sc = eval5(hand);
             if (!best || cmpScore(sc, best) > 0) { best = sc; bestHand = hand; }
@@ -88,6 +92,7 @@ function evalBestPLO(hole, board) {
       }
     }
   }
+  if (!best) return null;
   return { score: best, hand: bestHand, scoring: scoringCards(bestHand, best), nameFa: HAND_FA[best[0]], nameEn: best[0] === 8 && best[1] === 14 ? 'Royal Flush' : HAND_EN[best[0]] };
 }
 
