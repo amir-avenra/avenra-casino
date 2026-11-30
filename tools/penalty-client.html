@@ -1,0 +1,107 @@
+<!-- GAME: PENALTY (online 1v1 shootout — injected by transform.py) -->
+<section class="view" id="view-penalty">
+  <div class="pen-wrap">
+    <div class="pen-top">
+      <button class="btn ghost" type="button" id="penBackBtn">‹ لابی</button>
+      <div class="pen-score" id="penScore">
+        <div class="pen-p" id="penP0">
+          <span class="pen-pname">—</span>
+          <span class="pen-pgoals">۰</span>
+        </div>
+        <div class="pen-mid">
+          <span class="pen-round" id="penRound">دور ۱ از ۵</span>
+          <span class="pen-pot" id="penPot">پات $0.00</span>
+        </div>
+        <div class="pen-p" id="penP1">
+          <span class="pen-pname">—</span>
+          <span class="pen-pgoals">۰</span>
+        </div>
+      </div>
+      <div class="pen-coins" id="penCoins">$0.00</div>
+    </div>
+
+    <div class="pen-pitch" id="penPitch">
+      <div class="pen-goal" id="penGoal">
+        <div class="pen-net" id="penNet"></div>
+        <div class="pen-zone-grid" id="penZoneGrid">
+          <button class="pen-zone" type="button" data-zone="0" aria-label="بالا چپ"><span>↖</span></button>
+          <button class="pen-zone" type="button" data-zone="1" aria-label="بالا وسط"><span>↑</span></button>
+          <button class="pen-zone" type="button" data-zone="2" aria-label="بالا راست"><span>↗</span></button>
+          <button class="pen-zone" type="button" data-zone="3" aria-label="پایین چپ"><span>↙</span></button>
+          <button class="pen-zone" type="button" data-zone="4" aria-label="پایین وسط"><span>↓</span></button>
+          <button class="pen-zone" type="button" data-zone="5" aria-label="پایین راست"><span>↘</span></button>
+        </div>
+        <div class="pen-keeper" id="penKeeper" aria-hidden="true">
+          <svg viewBox="0 0 60 92" width="52" height="80">
+            <ellipse cx="30" cy="88" rx="16" ry="3.5" fill="rgba(0,0,0,.35)"/>
+            <g class="pk-body">
+              <rect x="24" y="58" width="5.5" height="28" rx="2.5" fill="#1f2937"/>
+              <rect x="31" y="58" width="5.5" height="28" rx="2.5" fill="#1f2937"/>
+              <rect x="23" y="82" width="8" height="5" rx="2" fill="#f8fafc"/>
+              <rect x="30" y="82" width="8" height="5" rx="2" fill="#f8fafc"/>
+              <rect x="19" y="30" width="22" height="30" rx="8" fill="#facc15"/>
+              <rect x="19" y="30" width="22" height="30" rx="8" fill="none" stroke="#a16207" stroke-width="1"/>
+              <text x="30" y="49" text-anchor="middle" font-size="13" font-weight="bold" fill="#713f12">۱</text>
+              <rect x="12" y="32" width="8" height="22" rx="4" fill="#facc15" stroke="#a16207" stroke-width="1" class="pk-arm-l"/>
+              <rect x="40" y="32" width="8" height="22" rx="4" fill="#facc15" stroke="#a16207" stroke-width="1" class="pk-arm-r"/>
+              <circle cx="30" cy="19" r="10" fill="#fcd9b8" stroke="#b45309" stroke-width="1"/>
+              <path d="M20 17 Q30 7 40 17 Q40 11 30 10 Q20 11 20 17" fill="#1f2937"/>
+            </g>
+          </svg>
+        </div>
+        <div class="pen-ball" id="penBall" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26">
+            <circle cx="16" cy="16" r="14.5" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5"/>
+            <polygon points="16,10 21,14 19,20 13,20 11,14" fill="#0f172a"/>
+            <path d="M16 10 L16 4 M21 14 L27 12 M19 20 L23 25 M13 20 L9 25 M11 14 L5 12" stroke="#0f172a" stroke-width="1.2"/>
+          </svg>
+        </div>
+      </div>
+      <div class="pen-spot" id="penSpot"></div>
+      <div class="pen-shooter" id="penShooter" aria-hidden="true">
+        <svg viewBox="0 0 60 92" width="46" height="72">
+          <ellipse cx="30" cy="88" rx="15" ry="3" fill="rgba(0,0,0,.35)"/>
+          <g class="ps-body">
+            <rect x="24" y="58" width="5.5" height="28" rx="2.5" fill="#0f172a"/>
+            <rect x="31" y="58" width="5.5" height="28" rx="2.5" fill="#0f172a"/>
+            <rect x="23" y="82" width="8" height="5" rx="2" fill="#f8fafc"/>
+            <rect x="30" y="82" width="8" height="5" rx="2" fill="#f8fafc"/>
+            <rect x="19" y="30" width="22" height="30" rx="8" fill="#2563eb"/>
+            <rect x="19" y="30" width="22" height="30" rx="8" fill="none" stroke="#1e40af" stroke-width="1"/>
+            <text x="30" y="49" text-anchor="middle" font-size="13" font-weight="bold" fill="#dbeafe">۹</text>
+            <rect x="12" y="32" width="8" height="22" rx="4" fill="#2563eb" stroke="#1e40af" stroke-width="1"/>
+            <rect x="40" y="32" width="8" height="22" rx="4" fill="#2563eb" stroke="#1e40af" stroke-width="1"/>
+            <circle cx="30" cy="19" r="10" fill="#fcd9b8" stroke="#92400e" stroke-width="1"/>
+            <path d="M20 17 Q30 7 40 17 Q40 11 30 10 Q20 11 20 17" fill="#111827"/>
+          </g>
+        </svg>
+      </div>
+      <div class="pen-banner hidden" id="penBanner"></div>
+    </div>
+
+    <div class="pen-bar">
+      <div class="pen-role" id="penRole">برای بازی، یک ورودی انتخاب کن.</div>
+      <div class="pen-timer hidden" id="penTimer">
+        <div class="pen-timer-track"><div class="pen-timer-fill" id="penTimerFill"></div></div>
+        <span class="pen-timer-txt" id="penTimerTxt">۱۵</span>
+      </div>
+      <div class="pen-hint" id="penHint">روی یکی از ۶ ناحیه‌ی دروازه بزن؛ می‌توانی تا پایان وقت نظرت را عوض کنی.</div>
+    </div>
+
+    <div class="pen-lobby" id="penLobby">
+      <h2>⚽ پنالتی — دوئل ۱ به ۱</h2>
+      <p>هر نفر ۵ پنالتی می‌زند و ۵ بار دروازه‌بان می‌شود. شوت‌زن و دروازه‌بان همزمان انتخاب می‌کنند؛ اگر دروازه‌بان همان ناحیه را حدس بزند توپ گرفته می‌شود، وگرنه گل است. برنده کل پات را می‌برد.</p>
+      <div class="pen-stakes" id="penStakes">
+        <button class="pen-stake" type="button" data-stake="10"><b>$0.10</b><span>پات $0.20</span></button>
+        <button class="pen-stake" type="button" data-stake="25"><b>$0.25</b><span>پات $0.50</span></button>
+        <button class="pen-stake" type="button" data-stake="50"><b>$0.50</b><span>پات $1.00</span></button>
+      </div>
+      <div class="pen-queue hidden" id="penQueue">
+        <span class="pen-spin"></span>
+        <span id="penQueueTxt">در انتظار حریف…</span>
+        <button class="btn ghost" type="button" id="penCancelQueue">لغو</button>
+      </div>
+      <div class="pen-lobby-info" id="penLobbyInfo"></div>
+    </div>
+  </div>
+</section>
