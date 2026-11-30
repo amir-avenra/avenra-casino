@@ -320,15 +320,15 @@
       function penResetScene() {
         var k = penKeeperEl();
         if (k) {
-          k.classList.remove('diving');
+          k.classList.remove('diving', 'caught');
           k.classList.add('idle');
-          // Resting transform, set directly (not via CSS variables):
-          // changing a variable does not trigger the transform
-          // transition, so the keeper used to jump or not move at all.
+          // Clear any dive animation state so the keeper is back at
+          // rest (the idle sway keyframes drive the transform now).
+          k.style.animation = '';
           k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
         }
         var b = penBallEl();
-        if (b) { b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
+        if (b) { b.classList.remove('caught'); b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
         var net = penEl('penNet');
         if (net) net.classList.remove('ripple');
       }
@@ -338,10 +338,9 @@
       // the keeper and the ball can never disagree about where a zone
       // is — the old code used a fixed fraction table (PEN_ZONE_POS)
       // while the page is RTL, which mirrored the grid and sent the
-      // keeper to the opposite side from the ball. The transform is
-      // set DIRECTLY on the element: the old code wrote --dx/--dy/--rot
-      // CSS variables and the transform transition never fired on a
-      // variable change, so the keeper did not dive to the chosen zone.
+      // keeper to the opposite side from the ball. The dive runs as a
+      // keyframe (penDive): a small rise and lean, then a stretched
+      // landing at the zone — the target is passed as --dx/--dy/--rot.
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
@@ -359,11 +358,15 @@
         }
         // Keeper's resting centre (fraction of the goal box).
         var cx = 0.5, cy = 0.58;
-        var dx = (tx - cx) * gr.width;
-        var dy = (ty - cy) * gr.height;
-        k.classList.remove('idle');
+        var dx = Math.round((tx - cx) * gr.width);
+        var dy = Math.round((ty - cy) * gr.height);
+        k.classList.remove('idle', 'caught');
         k.classList.add('diving');
-        k.style.transform = 'translate(-50%,-50%) translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) rotate(' + PEN_DIVE_ROT[zone] + 'deg)';
+        k.style.setProperty('--dx', dx + 'px');
+        k.style.setProperty('--dy', dy + 'px');
+        k.style.setProperty('--rot', PEN_DIVE_ROT[zone] + 'deg');
+        // Restart the keyframe if it just played.
+        k.style.animation = 'none'; void k.offsetWidth; k.style.animation = '';
       }
 
       // Fly the ball from the penalty spot to the target zone along a
@@ -421,16 +424,27 @@
       function penKickResult(lk) {
         var b = penEl('penBanner');
         var net = penEl('penNet');
+        var ball = penBallEl();
+        var keeper = penKeeperEl();
+        var goal = penEl('penGoal');
         if (lk.goal) {
+          // GOAL: the ball goes into the net and stays there; the goal
+          // flashes green and the crowd cheers.
           PEN_SND.cheer();
           if (net) { net.classList.remove('ripple'); void net.offsetWidth; net.classList.add('ripple'); }
+          if (goal) { goal.classList.remove('goal-flash'); void goal.offsetWidth; goal.classList.add('goal-flash'); }
           if (b) {
             b.className = 'pen-banner show goal';
             b.innerHTML = '⚽ گل!' + '<small>' + (PK.match && PK.match.players[lk.shooter] ? PK.match.players[lk.shooter].name : '') + ' گل زد</small>';
             setTimeout(function () { b.classList.remove('show'); }, 2200);
           }
         } else {
+          // SAVE: the keeper guessed right — the ball is caught at his
+          // gloves, drops to the ground in front of him and never
+          // reaches the net. The keeper glows blue.
           PEN_SND.save();
+          if (ball) { ball.classList.remove('caught'); void ball.offsetWidth; ball.classList.add('caught'); }
+          if (keeper) keeper.classList.add('caught');
           if (b) {
             b.className = 'pen-banner show save';
             b.innerHTML = '🧤 گرفته شد!' + '<small>' + (PK.match && PK.match.players[lk.keeper] ? PK.match.players[lk.keeper].name : '') + ' توپ را گرفت</small>';
