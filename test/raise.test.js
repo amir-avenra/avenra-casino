@@ -105,5 +105,31 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   r4 = t4.action('b', 'raise', 13);
   assert.equal(r4.ok, true, 'all-in below the uncapped minimum is accepted');
   console.log('ok (7) short stack can raise all-in below the minimum');
+  // (8) All-in called heads-up: the board runs out, no more actions.
+  const t5 = new Table('th', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t5.onState = () => {};
+  t5.sit('a', 'آ', 0, 200, 200);
+  t5.sit('b', 'ب', 1, 200, 200);
+  await sleep(150);
+  // Force a known state: it is 'a' turn, 'a' has 5 chips left, 'b' has 200.
+  const ai = t5.seatOf('a');
+  const bi = t5.seatOf('b');
+  t5.seats[ai].stack = 5; t5.seats[ai].bet = 0;
+  t5.seats[bi].stack = 200; t5.seats[bi].bet = 0;
+  t5.currentBet = 0; t5.pot = 0; t5.lastRaise = 2;
+  t5.turn = ai; t5.stage = 'preflop';
+  // 'a' goes all-in (raise to 5).
+  let r5 = t5.action('a', 'raise', 5);
+  assert.equal(r5.ok, true, 'all-in raise accepted');
+  assert.equal(t5.turn, bi, 'turn is now the other player (they must still decide)');
+  assert.notEqual(t5.stage, 'showdown', 'no fast-forward before the call');
+  // 'b' calls the all-in.
+  r5 = t5.action('b', 'call');
+  assert.equal(r5.ok, true, 'call accepted');
+  // Both are committed: the board runs out and it is showdown.
+  assert.equal(t5.stage, 'showdown', 'board runs out to showdown after an all-in call');
+  assert.equal(t5.board.length, 5, 'all five board cards are dealt');
+  assert.equal(t5.turn, -1, 'nobody has a turn at showdown');
+  console.log('ok (8) all-in called heads-up runs out the board to showdown');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
