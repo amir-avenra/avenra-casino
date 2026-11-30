@@ -14,6 +14,7 @@ const { verifyInitData } = require('./src/telegram');
 const { createStore } = require('./src/store');
 const { Table } = require('./src/table');
 const { attachHouseBot } = require('./src/bot-player');
+const { PenaltyMatch, PENALTY_STAKES, PENALTY_BOT_USER_ID, PENALTY_BOT_NAME } = require('./src/penalty');
 const { fetchAvatar, avatarRouter } = require('./src/avatars');
 const { startBot, isAdminId } = require('./src/bot');
 const { createAdminRouter } = require('./src/admin');
@@ -63,6 +64,7 @@ app.get('/health', (req, res) => {
     startedAt: STARTED_AT,
     game: 'PLO5 online',
     tables: tables.map((t) => t.lobbyInfo()),
+    penalty: penaltyLobbyInfo(),
     guestMode: ALLOW_GUEST,
     // Does the server have any admin Telegram IDs configured? (boolean only — never the IDs.)
     adminConfigured: (process.env.TELEGRAM_ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean).length > 0,
@@ -81,6 +83,93 @@ app.use('/api/admin', createAdminRouter(store, tables, (userId) => {
     }
   }
 }, () => clients.size));
+
+// ---- Penalty shootout (1v1, server-authoritative) ----
+// One waiting queue per stake. A human who waits 5s without a real
+// opponent gets the temporary test bot (owner's call) so a game can
+// start solo; two humans in the same queue always play each other.
+// The bot is the house: it plays with house chips (no store balance).
+const penaltyQueues = new Map(PENALTY_STAKES.map((s) => [s, []])); // stake -> [{ userId, name, joinedAt }]
+const penaltyMatches = new Map(); // matchId -> PenaltyMatch
+let penaltyBotBusy = false;
+
+function penaltyLobbyInfo() {
+  return PENALTY_STAKES.map((s) => ({
+    stake: s,
+    waiting: (penaltyQueues.get(s) || []).length,
+    playing: [...penaltyMatches.values()].filter((m) => m.stake === s && m.phase !== 'finished').length,
+  }));
+}
+
+function penaltyClientMatch(userId) {
+  for (const m of penaltyMatches.values()) {
+    if (m.players.some((p) => p.userId === userId)) return m;
+  }
+  return null;
+}
+
+function broadcastPenalty(match) {
+  for (const p of match.players) {
+    if (p.isBot) continue;
+    const c = clients.get(p.userId);
+    if (c) send(c.ws, { type: 'penalty_state', match: match.stateFor(p.userId), coins: store.getCoins(p.userId) });
+  }
+  broadcastPenaltyLobby();
+}
+
+function broadcastPenaltyLobby() {
+  const msg = { type: 'penalty_lobby', lobbies: penaltyLobbyInfo() };
+  for (const c of clients.values()) send(c.ws, msg);
+}
+
+// Start a match: collect the entry from each human (the bot is the house
+// and pays nothing), then open the first choosing window.
+function startPenaltyMatch(stake, a, b) {
+  const m = new PenaltyMatch(stake);
+  m.onState = () => broadcastPenalty(m);
+  m.onEnd = (mm) => {
+    const w = mm.players[mm.winner];
+    if (w && !w.isBot) {
+      store.addCoins(w.userId, mm.pot);
+      const c = clients.get(w.userId);
+      if (c) send(c.ws, { type: 'coins', coins: store.getCoins(w.userId) });
+    }
+    if (mm.players.some((p) => p.isBot)) penaltyBotBusy = false;
+    setTimeout(() => penaltyMatches.delete(mm.id), 30000);
+    broadcastPenalty(mm);
+    broadcastPenaltyLobby();
+  };
+  m.addPlayer(a.userId, a.name, !!a.isBot);
+  m.addPlayer(b.userId, b.name, !!b.isBot);
+  if (a.isBot || b.isBot) penaltyBotBusy = true;
+  penaltyMatches.set(m.id, m);
+  // Collect the entry from each human player.
+  for (const p of [a, b]) {
+    if (!p.isBot) store.addCoins(p.userId, -stake);
+  }
+  m.start();
+  return m;
+}
+
+// Matchmaker: runs every second. Two humans in a queue play each other;
+// a lone human who waited 5s gets the temporary bot.
+setInterval(() => {
+  for (const stake of PENALTY_STAKES) {
+    const q = penaltyQueues.get(stake);
+    if (!q || q.length === 0) continue;
+    if (q.length >= 2) {
+      const a = q.shift();
+      const b = q.shift();
+      startPenaltyMatch(stake, a, b);
+      continue;
+    }
+    const only = q[0];
+    if (!penaltyBotBusy && Date.now() - only.joinedAt >= 5000) {
+      q.shift();
+      startPenaltyMatch(stake, only, { userId: PENALTY_BOT_USER_ID, name: PENALTY_BOT_NAME, isBot: true });
+    }
+  }
+}, 1000);
 
 // ---- Wheel of fortune (server-side, one spin per user per day) ----
 // Identity: Telegram initData when present; in local test mode only
@@ -211,7 +300,7 @@ wss.on('connection', (ws) => {
     const client = clients.get(me.userId);
     if (!client) return;
     // Banned users can watch the lobby but cannot join, sit, top up or act.
-    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action'].includes(msg.type)) {
+    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action', 'penalty_join', 'penalty_choose'].includes(msg.type)) {
       return send(ws, { type: 'error', error: 'حساب شما مسدود شده است.' });
     }
 
@@ -262,6 +351,42 @@ wss.on('connection', (ws) => {
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
         return;
       }
+      // ---- Penalty shootout ----
+      case 'penalty_lobby':
+        return send(ws, { type: 'penalty_lobby', lobbies: penaltyLobbyInfo() });
+      case 'penalty_join': {
+        const stake = Number(msg.stake);
+        if (!PENALTY_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
+        if (penaltyClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی پنالتی هستی' });
+        for (const q of penaltyQueues.values()) {
+          if (q.some((e) => e.userId === me.userId)) return send(ws, { type: 'error', error: 'الان تو صف پنالتی هستی' });
+        }
+        if (store.getCoins(me.userId) < stake) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        penaltyQueues.get(stake).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
+        broadcastPenaltyLobby();
+        return send(ws, { type: 'penalty_queued', stake });
+      }
+      case 'penalty_leave_queue': {
+        for (const q of penaltyQueues.values()) {
+          const i = q.findIndex((e) => e.userId === me.userId);
+          if (i >= 0) q.splice(i, 1);
+        }
+        broadcastPenaltyLobby();
+        return send(ws, { type: 'penalty_lobby', lobbies: penaltyLobbyInfo() });
+      }
+      case 'penalty_choose': {
+        const m = penaltyClientMatch(me.userId);
+        if (!m) return send(ws, { type: 'error', error: 'تو بازی پنالتی نیستی' });
+        const r = m.choose(me.userId, Number(msg.zone));
+        if (!r.ok) return send(ws, { type: 'error', error: r.error });
+        return;
+      }
+      case 'penalty_leave': {
+        const m = penaltyClientMatch(me.userId);
+        if (!m) return send(ws, { type: 'penalty_lobby', lobbies: penaltyLobbyInfo() });
+        m.forfeit(me.userId);
+        return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
+      }
       default:
         return;
     }
@@ -279,6 +404,14 @@ wss.on('connection', (ws) => {
         break;
       }
     }
+    // Leave a penalty queue, or forfeit a live penalty match.
+    for (const q of penaltyQueues.values()) {
+      const i = q.findIndex((e) => e.userId === me.userId);
+      if (i >= 0) q.splice(i, 1);
+    }
+    const pm = penaltyClientMatch(me.userId);
+    if (pm) pm.playerDisconnected(me.userId);
+    broadcastPenaltyLobby();
     void client;
   });
 });
