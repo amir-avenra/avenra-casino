@@ -437,11 +437,12 @@ class Table {
     const winner = this.seats[winnerIdx];
     winner.stack += this.pot;
     // A fold win still shows the winner's cards: everyone sees what the
-    // winner was holding (revealed), and those cards light up as the win.
-    // There is no 5-card showdown hand here, so the board is not dimmed.
+    // winner was holding (revealed). But no hand caused the win — the
+    // opponent folded — so nothing is highlighted as a winning hand.
+    // `scoring` is empty on purpose; the client lights up only `scoring`.
     this.lastResult = {
       text: `${winner.name} پات ${fmtUsd(this.pot)} را برد (بقیه فولد کردند).`,
-      winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: '', hand: winner.hole.slice() }],
+      winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: '', hand: winner.hole.slice(), scoring: [] }],
       revealed: [{ seat: winnerIdx, name: winner.name, hole: winner.hole.slice(), handFa: '', handEn: '' }],
       byFold: true,
     };
@@ -482,7 +483,7 @@ class Table {
       const s = this.seats[i];
       s.stack += amount;
       const ev = scored.find((x) => x.i === i).ev;
-      winners.push({ seat: i, name: s.name, amount, handFa: ev.nameFa, handEn: ev.nameEn, hand: ev.hand });
+      winners.push({ seat: i, name: s.name, amount, handFa: ev.nameFa, handEn: ev.nameEn, hand: ev.hand, scoring: ev.scoring });
     });
     this.lastResult = {
       text: winners.map((w) => `${w.name} با ${w.handFa} ${fmtUsd(w.amount)}`).join(' و ') + ' برد.',
