@@ -207,5 +207,37 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   const winSeatState8 = st8.seats[w8.seat];
   assert.ok(Array.isArray(winSeatState8.hole) && winSeatState8.hole.length === 5, 'loser sees the winner hole cards in stateFor');
   console.log('ok (11) a fold win reveals and lights up the winner hole cards');
+
+  // (12) Last action: every player's last move is recorded and sent in
+  // stateFor, so the client can show who folded, checked, called or bet
+  // (and how much) on each seat. It persists across streets and clears
+  // only on a new hand.
+  const t9 = new Table('t9', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t9.onState = () => {};
+  t9.sit('a', 'امیر', 0, 200, 200);
+  t9.sit('b', 'حریف', 1, 200, 200);
+  await sleep(150);
+  assert.notEqual(t9.stage, 'idle', 'hand should have started');
+  // Heads-up the dealer/BB (seat 0, 'a') acts first with nothing to
+  // call: a call here is a check.
+  const r9a = t9.action('a', 'call');
+  assert.ok(r9a.ok, 'first player checks, got ' + (r9a.error || ''));
+  assert.deepEqual(t9.seats[0].lastAction, { type: 'check' }, 'check is recorded as lastAction');
+  // The SB (seat 1, 'b') raises to 4: they have 1 in, so they add 3.
+  const r9b = t9.action('b', 'raise', 4);
+  assert.ok(r9b.ok, 'raise is accepted, got ' + (r9b.error || ''));
+  assert.deepEqual(t9.seats[1].lastAction, { type: 'raise', amount: 3 }, 'raise is recorded with the added amount');
+  // The BB calls the 4: they have 2 in, so they add 2. The flop is dealt
+  // after this, but lastAction persists (it clears only on a new hand).
+  const r9c = t9.action('a', 'call');
+  assert.ok(r9c.ok, 'call is accepted, got ' + (r9c.error || ''));
+  assert.deepEqual(t9.seats[0].lastAction, { type: 'call', amount: 2 }, 'call is recorded with the added amount');
+  assert.equal(t9.stage, 'flop', 'flop is dealt after the call');
+  assert.deepEqual(t9.seats[1].lastAction, { type: 'raise', amount: 3 }, 'lastAction persists across the street');
+  // stateFor carries lastAction so the client can badge each seat.
+  const st9 = t9.stateFor('a');
+  const acted = st9.seats.filter((s) => s.lastAction);
+  assert.ok(acted.length >= 2, 'stateFor carries lastAction for acted seats, got ' + acted.length);
+  console.log('ok (12) last action is recorded and sent in stateFor');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
