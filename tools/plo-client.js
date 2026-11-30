@@ -809,6 +809,18 @@
       // opened Profile first.
       pkConnect();
 
+      // Build stamp: the server replaces __APP_VERSION__ in the served HTML
+      // with the git commit (or a start timestamp when git is unavailable),
+      // so the lobby shows exactly which build is live — no more guessing
+      // whether a redeploy took. If the page was opened as a static file
+      // the placeholder survives unreplaced, so the line stays empty.
+      (function(){
+        var vEl = document.getElementById('ploVer');
+        if (!vEl) return;
+        var v = vEl.getAttribute('data-ver') || '';
+        if (v && v.indexOf('__APP_VERSION__') !== 0) vEl.textContent = 'نسخه ' + v;
+      })();
+
       // Enter the poker view: connect and show the lobby.
       (function(){
         var _showView = showView;
