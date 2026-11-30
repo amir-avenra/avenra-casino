@@ -46,34 +46,58 @@
    keeps zone 0 top-left, zone 2 top-right, matching the arrows and
    the dive math. */
 .pen-zone-grid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;z-index:3;direction:ltr}
-.pen-zone{position:relative;background:transparent;border:1px solid rgba(255,255,255,.10);cursor:pointer;padding:0}
-/* target markers: translucent ball icons on the goal, Evoplay-style —
-   always faintly visible so the player sees the 6 zones at a glance */
-.pen-zone span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;color:rgba(255,255,255,.34);
-  text-shadow:0 0 10px rgba(255,255,255,.45);transition:color .15s,background .15s,transform .15s}
-.pen-zone:hover span,.pen-zone:focus-visible span{color:rgba(255,255,255,.9);background:rgba(255,255,255,.12);transform:scale(1.12)}
-.pen-zone.sel{box-shadow:inset 0 0 0 3px #22d3ee,inset 0 0 22px rgba(34,211,238,.55)}
-.pen-zone.sel span{color:#fff;text-shadow:0 0 14px rgba(34,211,238,.9)}
-.pen-zone.shot{box-shadow:inset 0 0 0 3px #facc15,inset 0 0 22px rgba(250,204,21,.5)}
-.pen-zone.dive{box-shadow:inset 0 0 0 3px #38bdf8,inset 0 0 22px rgba(56,189,248,.5)}
-.pen-zone.shot.dive{box-shadow:inset 0 0 0 3px #4ade80,inset 0 0 24px rgba(74,222,128,.6)}
+.pen-zone{position:relative;background:transparent;border:none;cursor:pointer;padding:0}
+/* target markers: a small ball in each zone, Evoplay-style — no
+   rectangles, so the goal stays a real goal. The ball is the
+   selector: tap the ball where you want the shot / the dive. */
+.pen-zone span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transition:transform .15s}
+.pen-zone span img{width:30px;height:30px;border-radius:50%;object-fit:cover;opacity:.55;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));transition:opacity .15s,transform .15s,box-shadow .15s}
+.pen-zone:hover span img,.pen-zone:focus-visible span img{opacity:.95;transform:scale(1.18)}
+.pen-zone.sel span img{opacity:1;transform:scale(1.22);box-shadow:0 0 0 3px #22d3ee,0 0 18px rgba(34,211,238,.8)}
+.pen-zone.shot span img{opacity:1;transform:scale(1.22);box-shadow:0 0 0 3px #facc15,0 0 18px rgba(250,204,21,.75)}
+.pen-zone.dive span img{opacity:1;transform:scale(1.22);box-shadow:0 0 0 3px #38bdf8,0 0 18px rgba(56,189,248,.75)}
+.pen-zone.shot.dive span img{opacity:1;transform:scale(1.22);box-shadow:0 0 0 3px #4ade80,0 0 20px rgba(74,222,128,.8)}
 .pen-zone:disabled{cursor:default}
-.pen-zone:disabled span{color:transparent}
+.pen-zone:disabled span img{opacity:.35}
 
-/* keeper: a rendered 3D keeper image (transparent webp). Stands
-   centre; dives by setting transform directly in JS. */
+/* keeper: a rendered 3D keeper image (transparent webp). Sized to the
+   goal — about 55% of the goal height when crouched, so his
+   proportion reads right. Stands centre; dives with a real arc (see
+   penDive keyframes): a small rise and lean, then a stretched landing
+   at the zone. The dive target (--dx/--dy/--rot) is set in JS from
+   the zone button's real position. */
 .pen-keeper{position:absolute;left:50%;top:58%;z-index:4;pointer-events:none;
   transform:translate(-50%,-50%);
-  transition:transform .5s cubic-bezier(.2,.75,.3,1);
   filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
-.pen-keeper img{display:block;width:110px;height:155px;object-fit:contain}
+.pen-keeper img{display:block;width:96px;height:103px;object-fit:contain}
 .pen-keeper.idle{animation:penKeeperSway 2.6s ease-in-out infinite}
 @keyframes penKeeperSway{0%,100%{transform:translate(-50%,-50%) translate(0px,0px) rotate(0deg)}50%{transform:translate(-50%,-50%) translate(5px,0px) rotate(0deg)}}
+.pen-keeper.diving{animation:penDive .55s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes penDive{
+  0%{transform:translate(-50%,-50%) translate(0px,0px) rotate(0deg) scale(1,1)}
+  30%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.25),calc(var(--dy,0px)*.25 - 14px)) rotate(calc(var(--rot,0deg)*.3)) scale(1.04,.96)}
+  100%{transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px)) rotate(var(--rot,0deg)) scale(1.07,.93)}
+}
+.pen-keeper.caught{filter:drop-shadow(0 0 14px rgba(56,189,248,.9)) drop-shadow(0 5px 7px rgba(0,0,0,.5))}
 
-/* ball: a rendered 3D ball image, shown as a circle so the white
-   square corners never show. Positioned by JS along a bezier when
-   kicked; rests on the penalty spot (85% of the pitch, where the
-   spot is painted in the stadium image). */
+/* ball caught (save): after arriving at the keeper, the ball drops
+   to the ground in front of him and stays there — it never goes
+   into the net. */
+.pen-ball.caught{animation:penBallCaught .5s ease-out forwards}
+@keyframes penBallCaught{
+  0%{transform:translate(-50%,-50%) scale(.78)}
+  45%{transform:translate(-50%,-50%) translateY(26px) scale(.8)}
+  70%{transform:translate(-50%,-50%) translateY(18px) scale(.82)}
+  100%{transform:translate(-50%,-50%) translateY(24px) scale(.8)}
+}
+/* goal flash: the goal area pulses green when the ball goes in. */
+.pen-goal.goal-flash{animation:penGoalFlash .6s ease-out}
+@keyframes penGoalFlash{
+  0%{box-shadow:inset 0 0 0 0 rgba(74,222,128,0)}
+  30%{box-shadow:inset 0 0 0 4px rgba(74,222,128,.85),inset 0 0 40px rgba(74,222,128,.5)}
+  100%{box-shadow:inset 0 0 0 0 rgba(74,222,128,0)}
+}
 .pen-ball{position:absolute;left:50%;top:85%;z-index:5;pointer-events:none;
   width:46px;height:46px;border-radius:50%;overflow:hidden;
   transform:translate(-50%,-50%);
