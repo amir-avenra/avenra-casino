@@ -320,66 +320,31 @@
       function penResetScene() {
         var k = penKeeperEl();
         if (k) {
-          k.classList.remove('jumping', 'caught', 'flip');
+          k.classList.remove('jumping', 'caught');
           k.classList.add('idle');
           // Clear any hop animation state so the keeper is back at
           // rest (the idle sway keyframes drive the transform now).
           k.style.animation = '';
           k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
-          k.style.visibility = '';
         }
-        penHideDiveSprite();
         var b = penBallEl();
         if (b) { b.classList.remove('caught'); b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
         var net = penEl('penNet');
         if (net) net.classList.remove('ripple');
       }
 
-      // The keeper's dive: a REAL dive video, one sequence per zone
-      // (public/penalty-dive/<zone>-01..08.png, chroma-keyed frames
-      // of a real goalkeeper diving). The puppet keeper hides and
-      // the sprite plays — a real dive, not a puppet being slid
-      // around. The last frame stays up until the scene resets.
-      // The puppet's jump still runs underneath as a fallback (so
-      // if a sprite frame fails to load, the puppet dive is there).
-      var PEN_DIVE_ZONE_NAMES = ['topleft', 'topcenter', 'topright', 'botleft', 'botcenter', 'botright'];
-      var PEN_DIVE_FRAMES = { topleft: 8, topcenter: 5, topright: 8, botleft: 8, botcenter: 8, botright: 8 };
-      var PEN_DIVE_FRAME_MS = 65;
-      function penDiveSpriteEl() { return penEl('penDiveSprite'); }
-      function penPlayDiveSprite(zone) {
-        var spr = penDiveSpriteEl();
-        var k = penKeeperEl();
-        if (!spr) return;
-        var name = PEN_DIVE_ZONE_NAMES[zone] || 'topleft';
-        var count = PEN_DIVE_FRAMES[name] || 8;
-        // Hide the puppet while the real dive plays.
-        if (k) k.style.visibility = 'hidden';
-        // Stop any previous sprite playback.
-        if (PK._diveTimer) { clearInterval(PK._diveTimer); PK._diveTimer = null; }
-        var i = 0;
-        var show = function (n) {
-          spr.src = 'penalty-dive/' + name + '-' + String(n).padStart(2, '0') + '.png';
-        };
-        show(1);
-        spr.classList.add('on');
-        PK._diveTimer = setInterval(function () {
-          i++;
-          if (i >= count) { clearInterval(PK._diveTimer); PK._diveTimer = null; return; }
-          show(i + 1);
-        }, PEN_DIVE_FRAME_MS);
-      }
-      function penHideDiveSprite() {
-        var spr = penDiveSpriteEl();
-        var k = penKeeperEl();
-        if (PK._diveTimer) { clearInterval(PK._diveTimer); PK._diveTimer = null; }
-        if (spr) { spr.classList.remove('on'); spr.removeAttribute('src'); }
-        if (k) k.style.visibility = '';
-      }
+      // The keeper's jump toward the ball: a SERIOUS jump, not a
+      // small hop and not a static pose. He leaves the goal line
+      // and flies most of the way to the zone (about 90% of the
+      // way) with his body rotated — diagonal for the top corners,
+      // near-horizontal for the bottom corners — and lands at the
+      // ball. Same keeper image throughout (no swap, no sprite),
+      // so he never turns into a different-looking figure; the
+      // big committed motion is what makes it a dive. The target
+      // direction is read from the zone BUTTON's real position
+      // (the same source the ball flies to), so the keeper and
+      // the ball can never disagree about where a zone is.
       function penDiveKeeper(zone) {
-        // Play the real dive video for this zone (the puppet hides
-        // while it plays). The puppet's jump below still runs as a
-        // fallback and to land the puppet at the zone.
-        penPlayDiveSprite(zone);
         var k = penKeeperEl();
         var goal = penEl('penGoal');
         if (!k || !goal) return;
@@ -408,10 +373,6 @@
         else if (zone === 3) rot = -75;
         else if (zone === 2) rot = 55;
         else if (zone === 5) rot = 75;
-        // The puppet's limbs mirror for a right dive (the .flip
-        // class swaps which arm leads and which way the legs trail).
-        if (zone === 2 || zone === 5) k.classList.add('flip');
-        else k.classList.remove('flip');
         k.classList.remove('idle', 'caught', 'jumping');
         k.classList.add('jumping');
         k.style.setProperty('--dx', dx + 'px');
