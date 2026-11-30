@@ -267,5 +267,30 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   const sc10 = w10.scoring.map((c) => c.s + '-' + c.r).sort().join(',');
   assert.equal(sc10, 'd-12,h-11,h-8,s-10,s-9', 'scoring is exactly the straight cards, got ' + sc10);
   console.log('ok (13) fold win on a complete board highlights the winner straight');
+
+  // (14) Fold win on the TURN (4 board cards, not yet a river): the
+  // winner's made hand so far is still evaluated and highlighted.
+  // Amir's screenshot: board 5♥ Q♠ J♣ 5♦, hole 9♦ A♣ 5♠ 9♠ 10♥ —
+  // three 5s (trips), and nothing glowed because the board was not 5.
+  const t11 = new Table('t11', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t11.onState = () => {};
+  t11.sit('a', 'امیر', 0, 200, 200);
+  t11.sit('b', 'حریف', 1, 200, 200);
+  await sleep(150);
+  t11.board = [
+    { s: 'h', r: 5 }, { s: 's', r: 12 }, { s: 'c', r: 11 }, { s: 'd', r: 5 },
+  ];
+  t11.seats[0].hole = [
+    { s: 'd', r: 9 }, { s: 'c', r: 14 }, { s: 's', r: 5 },
+    { s: 's', r: 9 }, { s: 'h', r: 10 },
+  ];
+  t11.pot = 56;
+  t11.endByFold(0);
+  const w11 = t11.lastResult.winners[0];
+  assert.equal(w11.handFa, 'سه‌تایی', 'turn fold-win winner hand is trips, got ' + w11.handFa);
+  assert.ok(Array.isArray(w11.scoring) && w11.scoring.length === 3, 'turn fold-win scoring has the 3 fives, got ' + JSON.stringify(w11.scoring));
+  const sc11 = w11.scoring.map((c) => c.s + '-' + c.r).sort().join(',');
+  assert.equal(sc11, 'd-5,h-5,s-5', 'scoring is exactly the three 5s, got ' + sc11);
+  console.log('ok (14) fold win on the turn highlights the winner trips');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
