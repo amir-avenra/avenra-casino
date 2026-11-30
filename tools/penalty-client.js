@@ -17,6 +17,91 @@
       ];
       var PEN_DIVE_ROT = [-35, 0, 35, -65, 0, 65]; // degrees per zone
 
+      /* ---------- penalty sounds (Web Audio, synthesized) ----------
+         The game had no sound at all, which made it feel flat. These
+         are built from the same engine as the poker sounds, but they
+         are penalty-specific: a kick thump, a crowd roar on goal, a
+         glove thud + crowd "ooh" on a save, and a referee whistle.
+         They share the poker mute flag (localStorage ploSoundMuted),
+         so the 🔊 button silences them too. */
+      var PEN_SND = {
+        ctx: null, master: null, muted: false,
+        init: function(){
+          try { this.muted = localStorage.getItem('ploSoundMuted') === '1'; } catch (e) { this.muted = false; }
+        },
+        ensure: function(){
+          if (this.muted) return false;
+          try {
+            if (!this.ctx) {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return false;
+              this.ctx = new AC();
+              this.master = this.ctx.createGain();
+              this.master.gain.value = 0.9;
+              this.master.connect(this.ctx.destination);
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            return true;
+          } catch (e) { return false; }
+        },
+        tone: function(freq, dur, type, vol, delay, slideTo){
+          if (!this.ensure()) return;
+          var t0 = this.ctx.currentTime + (delay || 0);
+          var o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+          if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+          g.gain.setValueAtTime(0, t0);
+          g.gain.linearRampToValueAtTime(vol || 0.2, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          o.connect(g); g.connect(this.master);
+          o.start(t0); o.stop(t0 + dur + 0.05);
+        },
+        noise: function(dur, vol, freq, delay, slideTo, q){
+          if (!this.ensure()) return;
+          var t0 = this.ctx.currentTime + (delay || 0);
+          var len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+          var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          var d = buf.getChannelData(0);
+          for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          var src = this.ctx.createBufferSource(); src.buffer = buf;
+          var f = this.ctx.createBiquadFilter(); f.type = 'bandpass';
+          f.frequency.setValueAtTime(freq || 1000, t0);
+          if (slideTo) f.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+          f.Q.value = q || 1;
+          var g = this.ctx.createGain();
+          g.gain.setValueAtTime(0, t0);
+          g.gain.linearRampToValueAtTime(vol || 0.2, t0 + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          src.connect(f); f.connect(g); g.connect(this.master);
+          src.start(t0); src.stop(t0 + dur + 0.05);
+        },
+        // The ball being struck: a low thump + the snap of the boot.
+        kick: function(){
+          this.tone(75, 0.2, 'sine', 0.55, 0, 38);
+          this.noise(0.09, 0.28, 1100, 0, 500, 1);
+        },
+        // A goal: the crowd erupts (layered noise swell) + a whistle.
+        cheer: function(){
+          this.noise(2.0, 0.4, 1200, 0, 750, 0.8);
+          this.noise(2.0, 0.28, 2600, 0.06, 1700, 0.8);
+          this.noise(1.6, 0.22, 520, 0.1, 380, 0.8);
+          this.tone(2350, 0.5, 'square', 0.07, 0.15, 2150);
+          this.tone(2350, 0.5, 'square', 0.07, 0.7, 2150);
+        },
+        // A save: the glove thud + the crowd's "ooh" falling away.
+        save: function(){
+          this.tone(130, 0.16, 'sine', 0.45, 0, 60);
+          this.noise(0.1, 0.25, 800, 0, 400, 1);
+          this.noise(1.0, 0.26, 950, 0.08, 480, 1);
+        },
+        // Referee whistle: n short blasts (default 2 for kick-off).
+        whistle: function(n){
+          n = n || 2;
+          for (var i = 0; i < n; i++) this.tone(2350, 0.32, 'square', 0.1, i * 0.45, 2200);
+        },
+      };
+      PEN_SND.init();
+
       function penEl(id) { return document.getElementById(id); }
 
       // Hook the shared poker WebSocket once (it may reconnect, so hook
@@ -177,6 +262,14 @@
           PK._lastKickKey = key;
           penPlayKick(lk);
         }
+        // Whistle: kick-off when a match starts, full-time when it ends.
+        var prevPhase = PK._prevPhase || '';
+        if (m.phase === 'choosing' && prevPhase !== 'choosing' && prevPhase !== 'resolving') PEN_SND.whistle(2);
+        if (m.phase === 'finished' && prevPhase !== 'finished') {
+          PEN_SND.whistle(3);
+          if (m.winner === me) PEN_SND.cheer();
+        }
+        PK._prevPhase = m.phase;
         if (m.phase === 'finished') penShowWinBanner(m);
         // Reset the scene for a fresh kick (keeper back to centre, ball
         // back to the spot) once the previous animation has played.
@@ -229,9 +322,10 @@
         if (k) {
           k.classList.remove('diving');
           k.classList.add('idle');
-          k.style.setProperty('--dx', '0px');
-          k.style.setProperty('--dy', '0px');
-          k.style.setProperty('--rot', '0deg');
+          // Resting transform, set directly (not via CSS variables):
+          // changing a variable does not trigger the transform
+          // transition, so the keeper used to jump or not move at all.
+          k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
         }
         var b = penBallEl();
         if (b) { b.style.left = '50%'; b.style.top = '82%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
@@ -240,7 +334,11 @@
       }
 
       // Dive the keeper to a zone (offsets computed from the goal box so
-      // it lands on the rim of that zone on any screen size).
+      // it lands on the rim of that zone on any screen size). The
+      // transform is set DIRECTLY on the element: the old code wrote
+      // --dx/--dy/--rot CSS variables and the transform transition
+      // never fired on a variable change, so the keeper did not dive
+      // to the chosen zone.
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
@@ -253,9 +351,7 @@
         var dy = (pos[1] - cy) * gr.height;
         k.classList.remove('idle');
         k.classList.add('diving');
-        k.style.setProperty('--dx', Math.round(dx) + 'px');
-        k.style.setProperty('--dy', Math.round(dy) + 'px');
-        k.style.setProperty('--rot', PEN_DIVE_ROT[zone] + 'deg');
+        k.style.transform = 'translate(-50%,-50%) translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) rotate(' + PEN_DIVE_ROT[zone] + 'deg)';
       }
 
       // Fly the ball from the penalty spot to the target zone along a
@@ -271,6 +367,7 @@
           void shooter.offsetWidth; // restart the animation
           shooter.classList.add('kicking');
         }
+        PEN_SND.kick();
         penDiveKeeper(lk.diveZone);
         var zoneBtn = document.querySelector('#penZoneGrid .pen-zone[data-zone="' + lk.shotZone + '"]');
         var spot = penEl('penSpot');
@@ -319,6 +416,7 @@
         var b = penEl('penBanner');
         var net = penEl('penNet');
         if (lk.goal) {
+          PEN_SND.cheer();
           if (net) { net.classList.remove('ripple'); void net.offsetWidth; net.classList.add('ripple'); }
           if (b) {
             b.className = 'pen-banner show goal';
@@ -326,6 +424,7 @@
             setTimeout(function () { b.classList.remove('show'); }, 2200);
           }
         } else {
+          PEN_SND.save();
           if (b) {
             b.className = 'pen-banner show save';
             b.innerHTML = '🧤 گرفته شد!' + '<small>' + (PK.match && PK.match.players[lk.keeper] ? PK.match.players[lk.keeper].name : '') + ' توپ را گرفت</small>';
@@ -354,7 +453,23 @@
           PK.queued = false;
           penRenderLobby();
         });
-        var back = penEl('penBackBtn');
+        // Sound toggle (shares the poker mute flag).
+      function penSoundLabel(){
+        var b = penEl('penSoundBtn');
+        if (b) b.textContent = (typeof PLO_SND !== 'undefined' && PLO_SND.muted) || PEN_SND.muted ? '🔇' : '🔊';
+      }
+      penSoundLabel();
+      var sndBtn = penEl('penSoundBtn');
+      if (sndBtn) sndBtn.addEventListener('click', function(){
+        if (typeof PLO_SND !== 'undefined' && PLO_SND.toggle) PLO_SND.toggle();
+        else {
+          PEN_SND.muted = !PEN_SND.muted;
+          try { localStorage.setItem('ploSoundMuted', PEN_SND.muted ? '1' : '0'); } catch (e) {}
+        }
+        PEN_SND.muted = (typeof PLO_SND !== 'undefined') ? PLO_SND.muted : PEN_SND.muted;
+        penSoundLabel();
+      });
+      var back = penEl('penBackBtn');
         if (back) back.addEventListener('click', function () {
           if (PK.match && PK.match.phase !== 'finished') {
             if (!confirm('از بازی خارج می‌شوی و حریف برنده می‌شود. مطمئنی؟')) return;
