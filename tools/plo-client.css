@@ -87,6 +87,30 @@
       .plo-table .board-row .pcard{ width:46px; height:64px; }
       .plo-table .board-row .pcard .big{ font-size:24px; }
       .plo-table .board-row .pcard .tl, .plo-table .board-row .pcard .br{ font-size:15px; }
+      /* ---- Premium playing cards: like a real deck, not a flat box. ----
+         Serif ranks (the classic card typeface), a thin double border
+         like a printed card edge, a soft top sheen, and a big elegant
+         centre suit. The back gets an ornate lattice instead of plain
+         stripes. */
+      .pcard{
+        font-family:Georgia, 'Times New Roman', serif;
+        background:linear-gradient(160deg,#fffdf6 0%, #fdf8ec 45%, #f3ead2 78%, #e9dcba 100%);
+        border-radius:9px;
+        box-shadow:0 4px 12px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.35), inset 0 0 0 1px rgba(60,45,20,.28), inset 0 0 0 4px #fffdf6, inset 0 0 0 5px rgba(120,96,40,.35), inset 0 10px 14px rgba(255,255,255,.65);
+      }
+      .pcard .tl, .pcard .br{ font-family:Georgia, 'Times New Roman', serif; font-weight:900; letter-spacing:.2px; }
+      .pcard .big{ font-size:30px; text-shadow:0 1px 0 rgba(255,255,255,.8), 0 3px 6px rgba(0,0,0,.22); }
+      .pcard.red{ color:#c8102e; }
+      .pcard.back{
+        background:
+          radial-gradient(circle at 50% 50%, rgba(233,189,69,.5) 0 10%, rgba(233,189,69,.16) 11% 16%, transparent 17%),
+          repeating-linear-gradient(45deg, rgba(233,189,69,.28) 0 2px, transparent 2px 9px),
+          repeating-linear-gradient(-45deg, rgba(233,189,69,.28) 0 2px, transparent 2px 9px),
+          radial-gradient(circle at 50% 50%, rgba(255,255,255,.16), transparent 62%),
+          linear-gradient(150deg,#8c1f28 0%, #6d1420 55%, #4d0c16 100%);
+        border:2px solid #efe3c2;
+        box-shadow:0 4px 12px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.35), inset 0 0 0 3px #f7ecd2, inset 0 0 0 5px rgba(124,29,36,.55), inset 0 0 18px rgba(0,0,0,.35);
+      }
       .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:4px; z-index:2; }
       .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
       .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
@@ -120,6 +144,15 @@
       .oseat .cards .pcard.win-card{ transform:translateY(-9px) scale(1.18); z-index:3; }
       .oseat .oinfo{ background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:2px 6px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; margin-top:2px; }
       .oseat .oinfo .stack-val{ font-size:12px; font-weight:800; color:#fff; }
+      /* Last-action badge: what this player did this street (fold /
+         check / call / bet / raise / all-in, with the amount), so the
+         whole table can follow the action at a glance. */
+      .oseat .oact{ display:inline-block; margin-top:3px; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:800; line-height:1.7; white-space:nowrap; background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.25); color:#dfe7ea; box-shadow:0 2px 6px rgba(0,0,0,.45); }
+      .oseat .oact.fold{ color:#f2a5a5; border-color:rgba(242,120,120,.55); }
+      .oseat .oact.check{ color:#c9d4d8; }
+      .oseat .oact.call{ color:#9fd8ff; border-color:rgba(120,190,255,.5); }
+      .oseat .oact.bet{ color:#ffe9a3; border-color:rgba(233,189,69,.65); }
+      .oseat .oact.allin{ color:#ff5d5d; border-color:rgba(255,93,93,.7); animation:ploTurnRing 1.1s ease-in-out infinite; }
       /* A seat's bet, as chips in front of the seat (not text under the
          name): a small gold pill between the seat and the board, shown
          only while a bet stands. Pops when the bet grows. */
