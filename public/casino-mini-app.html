@@ -648,6 +648,11 @@
       .plo-pot b{ color:var(--gold); font-size:19px; display:inline-block; }
       .plo-pot.hot b{ animation:ploPotPop .5s ease both; text-shadow:0 0 14px rgba(233,189,69,.9); }
       .plo-table .pcard.dealt{ animation:ploDealIn .45s cubic-bezier(.25,.8,.35,1.15) both; }
+      /* Hokm-style pick-up: the card flies toward the winner's seat
+         (--cx/--cy are set per card by pkCollectTo), shrinks and fades,
+         like a trick being collected. The !important beats the win-card
+         lift so the card actually travels instead of just lifting. */
+      .plo-table .pcard.collect{ transform:translate(var(--cx,0), var(--cy,0)) scale(.45) !important; opacity:0; transition:transform .7s cubic-bezier(.3,.7,.4,1), opacity .7s ease; }
       .plo-confetti{ position:absolute; top:-8px; width:8px; height:13px; border-radius:2px; z-index:5; pointer-events:none;
         animation:ploConfettiFall 2.2s cubic-bezier(.3,.6,.6,1) forwards; }
       .plo-table .board-row{ display:flex; justify-content:center; gap:8px; min-height:68px; }
@@ -847,27 +852,35 @@
 .pen-round{font-size:11px;color:#bbf7d0}
 .pen-pot{font-size:12px;font-weight:800;color:#fde68a}
 .pen-coins{font-size:13px;font-weight:800;color:#4ade80;background:rgba(2,12,6,.72);border:1px solid rgba(74,222,128,.35);border-radius:999px;padding:6px 10px;white-space:nowrap}
+.pen-snd{padding:6px 9px;font-size:15px;line-height:1}
 
-/* pitch: grass with mowing stripes + penalty box */
+/* pitch: natural grass — layered greens, soft mowing bands, organic
+   grain (SVG turbulence) and a light falloff, not flat stripes */
 .pen-pitch{position:relative;flex:1;min-height:340px;margin:4px 10px 0;border-radius:16px;overflow:hidden;
   background:
-    radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.10),transparent 55%),
-    repeating-linear-gradient(180deg,#1d7a37 0 44px,#17682e 44px 88px);
+    radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.12),transparent 55%),
+    radial-gradient(90% 70% at 50% 108%,rgba(0,0,0,.34),transparent 60%),
+    repeating-linear-gradient(180deg,#2b8a44 0 46px,#227636 46px 92px),
+    linear-gradient(180deg,#2f9448,#1d6b30);
   border:1px solid rgba(255,255,255,.14);
   box-shadow:inset 0 0 60px rgba(0,0,0,.45)}
 .pen-pitch::before{content:"";position:absolute;left:50%;top:8%;width:78%;height:52%;transform:translateX(-50%);border:2px solid rgba(255,255,255,.55);border-bottom:none;border-radius:6px 6px 0 0;pointer-events:none}
 .pen-pitch::after{content:"";position:absolute;left:50%;top:8%;width:44%;height:26%;transform:translateX(-50%);border:2px solid rgba(255,255,255,.55);border-bottom:none;border-radius:6px 6px 0 0;pointer-events:none}
+.pen-grain{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:.5;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");}
 
-/* goal: white posts + net */
+/* goal: rounded 3D posts (bright edge + soft shadow) and a real net —
+   diamond mesh with depth (darker toward the back), not a flat grid */
 .pen-goal{position:absolute;left:50%;top:9%;width:min(78%,420px);height:44%;transform:translateX(-50%);
-  border:5px solid #f8fafc;border-bottom:none;border-radius:8px 8px 0 0;
-  box-shadow:0 0 0 2px rgba(0,0,0,.35),0 0 22px rgba(255,255,255,.25),inset 0 0 24px rgba(0,0,0,.35);
-  background:linear-gradient(180deg,rgba(10,40,20,.55),rgba(4,20,10,.65))}
+  border:6px solid #f8fafc;border-bottom:none;border-radius:10px 10px 0 0;
+  box-shadow:0 0 0 2px rgba(0,0,0,.4),0 4px 18px rgba(0,0,0,.5),0 0 22px rgba(255,255,255,.22),inset 0 0 28px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.7);
+  background:linear-gradient(180deg,rgba(8,34,18,.62),rgba(3,16,8,.78))}
 .pen-net{position:absolute;inset:0;
   background:
-    repeating-linear-gradient(0deg,rgba(255,255,255,.28) 0 1px,transparent 1px 14px),
-    repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 1px,transparent 1px 14px);
-  opacity:.85}
+    linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.28) 100%),
+    repeating-linear-gradient(45deg,rgba(255,255,255,.34) 0 1px,transparent 1px 13px),
+    repeating-linear-gradient(-45deg,rgba(255,255,255,.34) 0 1px,transparent 1px 13px);
+  opacity:.9}
 .pen-net.ripple{animation:penNetRipple .55s ease-out}
 @keyframes penNetRipple{0%{transform:scale(1)}30%{transform:scale(1.045)}60%{transform:scale(.985)}100%{transform:scale(1)}}
 .pen-zone-grid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;z-index:3}
@@ -882,14 +895,15 @@
 .pen-zone:disabled{cursor:default}
 .pen-zone:disabled span{color:transparent}
 
-/* keeper: stands centre; dives via --dx/--dy/--rot */
+/* keeper: stands centre; dives by setting transform directly in JS
+   (a CSS-variable transform never transitions, so the keeper used to
+   jump or not move at all). */
 .pen-keeper{position:absolute;left:50%;top:56%;z-index:4;pointer-events:none;
-  --dx:0px;--dy:0px;--rot:0deg;
-  transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) rotate(var(--rot));
+  transform:translate(-50%,-50%);
   transition:transform .5s cubic-bezier(.2,.75,.3,1);
   filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
 .pen-keeper.idle{animation:penKeeperSway 2.6s ease-in-out infinite}
-@keyframes penKeeperSway{0%,100%{--dx:0px}50%{--dx:5px}}
+@keyframes penKeeperSway{0%,100%{transform:translate(-50%,-50%) translate(0px,0px) rotate(0deg)}50%{transform:translate(-50%,-50%) translate(5px,0px) rotate(0deg)}}
 .pen-keeper .pk-arm-l{transform-origin:20px 34px;transition:transform .3s}
 .pen-keeper .pk-arm-r{transform-origin:44px 34px;transition:transform .3s}
 .pen-keeper.diving .pk-arm-l{transform:rotate(-38deg)}
@@ -1853,9 +1867,11 @@
         </div>
       </div>
       <div class="pen-coins" id="penCoins">$0.00</div>
+      <button class="btn ghost pen-snd" type="button" id="penSoundBtn" aria-label="صدا">🔊</button>
     </div>
 
     <div class="pen-pitch" id="penPitch">
+      <div class="pen-grain" aria-hidden="true"></div>
       <div class="pen-goal" id="penGoal">
         <div class="pen-net" id="penNet"></div>
         <div class="pen-zone-grid" id="penZoneGrid">
@@ -1867,20 +1883,39 @@
           <button class="pen-zone" type="button" data-zone="5" aria-label="پایین راست"><span>↘</span></button>
         </div>
         <div class="pen-keeper" id="penKeeper" aria-hidden="true">
-          <svg viewBox="0 0 60 92" width="52" height="80">
-            <ellipse cx="30" cy="88" rx="16" ry="3.5" fill="rgba(0,0,0,.35)"/>
+          <svg viewBox="0 0 64 96" width="56" height="84">
+            <ellipse cx="32" cy="91" rx="17" ry="3.5" fill="rgba(0,0,0,.35)"/>
             <g class="pk-body">
-              <rect x="24" y="58" width="5.5" height="28" rx="2.5" fill="#1f2937"/>
-              <rect x="31" y="58" width="5.5" height="28" rx="2.5" fill="#1f2937"/>
-              <rect x="23" y="82" width="8" height="5" rx="2" fill="#f8fafc"/>
-              <rect x="30" y="82" width="8" height="5" rx="2" fill="#f8fafc"/>
-              <rect x="19" y="30" width="22" height="30" rx="8" fill="#facc15"/>
-              <rect x="19" y="30" width="22" height="30" rx="8" fill="none" stroke="#a16207" stroke-width="1"/>
-              <text x="30" y="49" text-anchor="middle" font-size="13" font-weight="bold" fill="#713f12">۱</text>
-              <rect x="12" y="32" width="8" height="22" rx="4" fill="#facc15" stroke="#a16207" stroke-width="1" class="pk-arm-l"/>
-              <rect x="40" y="32" width="8" height="22" rx="4" fill="#facc15" stroke="#a16207" stroke-width="1" class="pk-arm-r"/>
-              <circle cx="30" cy="19" r="10" fill="#fcd9b8" stroke="#b45309" stroke-width="1"/>
-              <path d="M20 17 Q30 7 40 17 Q40 11 30 10 Q20 11 20 17" fill="#1f2937"/>
+              <!-- legs + boots -->
+              <rect x="26" y="60" width="6" height="28" rx="3" fill="#1f2937"/>
+              <rect x="33" y="60" width="6" height="28" rx="3" fill="#1f2937"/>
+              <rect x="24" y="84" width="9" height="5.5" rx="2.5" fill="#f8fafc"/>
+              <rect x="32" y="84" width="9" height="5.5" rx="2.5" fill="#f8fafc"/>
+              <!-- shorts -->
+              <rect x="23" y="52" width="19" height="12" rx="4" fill="#111827"/>
+              <!-- jersey -->
+              <rect x="20" y="30" width="25" height="26" rx="9" fill="#facc15"/>
+              <rect x="20" y="30" width="25" height="26" rx="9" fill="none" stroke="#a16207" stroke-width="1.2"/>
+              <path d="M27 30 L32 35 L37 30" fill="none" stroke="#a16207" stroke-width="1.4" stroke-linecap="round"/>
+              <text x="32" y="50" text-anchor="middle" font-size="13" font-weight="bold" fill="#713f12">۱</text>
+              <!-- arms + gloves -->
+              <rect x="12" y="32" width="8.5" height="24" rx="4.5" fill="#facc15" stroke="#a16207" stroke-width="1" class="pk-arm-l"/>
+              <rect x="44" y="32" width="8.5" height="24" rx="4.5" fill="#facc15" stroke="#a16207" stroke-width="1" class="pk-arm-r"/>
+              <circle cx="15" cy="58" r="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+              <circle cx="49" cy="58" r="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+              <!-- head: face with eyes, brows, nose, mouth, ears, hair -->
+              <circle cx="22" cy="19" r="2.6" fill="#fcd9b8"/>
+              <circle cx="42" cy="19" r="2.6" fill="#fcd9b8"/>
+              <circle cx="32" cy="19" r="10.5" fill="#fcd9b8" stroke="#b45309" stroke-width="1"/>
+              <path d="M21.5 16.5 Q32 5 42.5 16.5 Q42.5 10 32 9.5 Q21.5 10 21.5 16.5" fill="#1f2937"/>
+              <path d="M25.5 15.5 Q27.5 14 29.5 15.5" fill="none" stroke="#1f2937" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M34.5 15.5 Q36.5 14 38.5 15.5" fill="none" stroke="#1f2937" stroke-width="1.2" stroke-linecap="round"/>
+              <circle cx="27.5" cy="18.5" r="1.5" fill="#1f2937"/>
+              <circle cx="36.5" cy="18.5" r="1.5" fill="#1f2937"/>
+              <circle cx="28" cy="18" r=".55" fill="#fff"/>
+              <circle cx="37" cy="18" r=".55" fill="#fff"/>
+              <path d="M31.5 19.5 Q32 21.5 32.8 21.5" fill="none" stroke="#b45309" stroke-width="1" stroke-linecap="round"/>
+              <path d="M29 24.5 Q32 26.5 35 24.5" fill="none" stroke="#7c2d12" stroke-width="1.3" stroke-linecap="round"/>
             </g>
           </svg>
         </div>
@@ -1894,20 +1929,39 @@
       </div>
       <div class="pen-spot" id="penSpot"></div>
       <div class="pen-shooter" id="penShooter" aria-hidden="true">
-        <svg viewBox="0 0 60 92" width="46" height="72">
-          <ellipse cx="30" cy="88" rx="15" ry="3" fill="rgba(0,0,0,.35)"/>
+        <svg viewBox="0 0 64 96" width="50" height="76">
+          <ellipse cx="32" cy="91" rx="16" ry="3" fill="rgba(0,0,0,.35)"/>
           <g class="ps-body">
-            <rect x="24" y="58" width="5.5" height="28" rx="2.5" fill="#0f172a"/>
-            <rect x="31" y="58" width="5.5" height="28" rx="2.5" fill="#0f172a"/>
-            <rect x="23" y="82" width="8" height="5" rx="2" fill="#f8fafc"/>
-            <rect x="30" y="82" width="8" height="5" rx="2" fill="#f8fafc"/>
-            <rect x="19" y="30" width="22" height="30" rx="8" fill="#2563eb"/>
-            <rect x="19" y="30" width="22" height="30" rx="8" fill="none" stroke="#1e40af" stroke-width="1"/>
-            <text x="30" y="49" text-anchor="middle" font-size="13" font-weight="bold" fill="#dbeafe">۹</text>
-            <rect x="12" y="32" width="8" height="22" rx="4" fill="#2563eb" stroke="#1e40af" stroke-width="1"/>
-            <rect x="40" y="32" width="8" height="22" rx="4" fill="#2563eb" stroke="#1e40af" stroke-width="1"/>
-            <circle cx="30" cy="19" r="10" fill="#fcd9b8" stroke="#92400e" stroke-width="1"/>
-            <path d="M20 17 Q30 7 40 17 Q40 11 30 10 Q20 11 20 17" fill="#111827"/>
+            <!-- legs + boots -->
+            <rect x="26" y="60" width="6" height="28" rx="3" fill="#0f172a"/>
+            <rect x="33" y="60" width="6" height="28" rx="3" fill="#0f172a"/>
+            <rect x="24" y="84" width="9" height="5.5" rx="2.5" fill="#f8fafc"/>
+            <rect x="32" y="84" width="9" height="5.5" rx="2.5" fill="#f8fafc"/>
+            <!-- shorts -->
+            <rect x="23" y="52" width="19" height="12" rx="4" fill="#1e3a8a"/>
+            <!-- jersey -->
+            <rect x="20" y="30" width="25" height="26" rx="9" fill="#2563eb"/>
+            <rect x="20" y="30" width="25" height="26" rx="9" fill="none" stroke="#1e40af" stroke-width="1.2"/>
+            <path d="M27 30 L32 35 L37 30" fill="none" stroke="#1e40af" stroke-width="1.4" stroke-linecap="round"/>
+            <text x="32" y="50" text-anchor="middle" font-size="13" font-weight="bold" fill="#dbeafe">۹</text>
+            <!-- arms -->
+            <rect x="12" y="32" width="8.5" height="24" rx="4.5" fill="#2563eb" stroke="#1e40af" stroke-width="1"/>
+            <rect x="44" y="32" width="8.5" height="24" rx="4.5" fill="#2563eb" stroke="#1e40af" stroke-width="1"/>
+            <circle cx="15" cy="58" r="4.5" fill="#fcd9b8" stroke="#92400e" stroke-width=".8"/>
+            <circle cx="49" cy="58" r="4.5" fill="#fcd9b8" stroke="#92400e" stroke-width=".8"/>
+            <!-- head: face with eyes, brows, nose, mouth, ears, hair -->
+            <circle cx="22" cy="19" r="2.6" fill="#fcd9b8"/>
+            <circle cx="42" cy="19" r="2.6" fill="#fcd9b8"/>
+            <circle cx="32" cy="19" r="10.5" fill="#fcd9b8" stroke="#92400e" stroke-width="1"/>
+            <path d="M21.5 16.5 Q32 5 42.5 16.5 Q42.5 10 32 9.5 Q21.5 10 21.5 16.5" fill="#111827"/>
+            <path d="M25.5 15.5 Q27.5 14 29.5 15.5" fill="none" stroke="#111827" stroke-width="1.2" stroke-linecap="round"/>
+            <path d="M34.5 15.5 Q36.5 14 38.5 15.5" fill="none" stroke="#111827" stroke-width="1.2" stroke-linecap="round"/>
+            <circle cx="27.5" cy="18.5" r="1.5" fill="#111827"/>
+            <circle cx="36.5" cy="18.5" r="1.5" fill="#111827"/>
+            <circle cx="28" cy="18" r=".55" fill="#fff"/>
+            <circle cx="37" cy="18" r=".55" fill="#fff"/>
+            <path d="M31.5 19.5 Q32 21.5 32.8 21.5" fill="none" stroke="#92400e" stroke-width="1" stroke-linecap="round"/>
+            <path d="M29 24.5 Q32 26.5 35 24.5" fill="none" stroke="#7c2d12" stroke-width="1.3" stroke-linecap="round"/>
           </g>
         </svg>
       </div>
@@ -3159,18 +3213,18 @@
         if (!hole || hole.length !== 5) return '';
         if (!board || board.length === 0) {
           // Preflop: no board yet. Show what you HOLD among the 5 hole
-          // cards — a pair, two pairs, trips or quads. (Straights and
-          // flushes are NOT shown preflop: PLO only lets you use 2 hole
-          // cards in the final hand, so a 5-card straight/flush in hand
-          // is not a made hand. But two pairs in hand IS two pairs —
-          // showing just "Pair" for 9-9-6-6 looked like a bug.)
+          // cards — a pair or two pairs. (Straights and flushes are NOT
+          // shown preflop: PLO only lets you use 2 hole cards in the
+          // final hand, so a 5-card straight/flush in hand is not a made
+          // hand. And three/four of a rank in hand is NOT trips/quads:
+          // you can only use 2 of them, so it is a Pair — showing
+          // "Three of a Kind" preflop and "Pair" after the flop looked
+          // like a bug. Two pairs in hand IS two pairs, so it is shown.)
           var counts = {};
           hole.forEach(function(c){ counts[c.r] = (counts[c.r] || 0) + 1; });
           var groups = Object.keys(counts).map(function(r){ return counts[r]; }).sort(function(a,b){ return b-a; });
-          if (groups[0] === 4) return 'Four of a Kind';
-          if (groups[0] === 3) return 'Three of a Kind';
           if (groups[0] === 2 && groups[1] === 2) return 'Two Pair';
-          if (groups[0] === 2) return 'Pair';
+          if (groups[0] >= 2) return 'Pair';
           return '';
         }
         var sc = pkBestHand(hole, board);
@@ -3644,6 +3698,37 @@
           'rk' + resultKey
         ].join('|');
       }
+      // Hokm-style pick-up: point a card at the winner's seat so the
+      // .collect animation flies it there (clamped so it never shoots
+      // off-screen). Called with the winner's seat element.
+      function pkCollectTo(cardEl, winSeatEl){
+        if (!cardEl) return;
+        var r = cardEl.getBoundingClientRect();
+        var w = winSeatEl ? winSeatEl.getBoundingClientRect() : null;
+        var dx = 0, dy = 0;
+        if (w) {
+          dx = (w.left + w.width / 2) - (r.left + r.width / 2);
+          dy = (w.top + w.height / 2) - (r.top + r.height / 2);
+          var m = Math.sqrt(dx * dx + dy * dy), max = 170;
+          if (m > max) { dx = dx * max / m; dy = dy * max / m; }
+        }
+        cardEl.style.setProperty('--cx', Math.round(dx) + 'px');
+        cardEl.style.setProperty('--cy', Math.round(dy) + 'px');
+        cardEl.classList.add('collect');
+      }
+      // Everything that decides how a seat's cards look, in one string.
+      // The cards row is rebuilt ONLY when this changes — so an
+      // opponent's card backs are not destroyed and recreated every
+      // time the seat's stack/action/turn changes (that churn is what
+      // made them flicker in and out). The rest of the seat still
+      // rebuilds on the full signature.
+      function pkCardsKey(seat, t, winCardSet){
+        var holeKey = seat.hole ? seat.hole.map(function(c){ return c.s + '-' + c.r; }).join(',') : '';
+        var winKey = '';
+        if (seat.hole) seat.hole.forEach(function(c){ if (winCardSet[c.s + '-' + c.r]) winKey += c.s + '-' + c.r + ','; });
+        var dim = t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold) ? '1' : '0';
+        return 'h' + holeKey + '|hc' + (seat.holeCount || 0) + '|w' + winKey + '|d' + dim + '|st' + t.stage;
+      }
       function pkRenderTable(){
         var t = PKO.table;
         if (!t) return;
@@ -3725,6 +3810,11 @@
         // win/dim classes are updated in place.
         var board = $("pokerBoard");
         var boardIsFresh = prev.tableId !== t.tableId;
+        var winSeatEl = null;
+        if (t.collecting && t.lastResult && t.lastResult.winners && t.lastResult.winners.length) {
+          var wSeat = t.lastResult.winners[0].seat;
+          winSeatEl = (PKO._seatEls && PKO._seatEls[wSeat]) || null;
+        }
         for (var i = 0; i < 5; i++) {
           var bkey = t.board[i] ? (t.board[i].s + '-' + t.board[i].r) : 'empty';
           var existing = board.children[i];
@@ -3743,13 +3833,22 @@
             else board.appendChild(fresh);
             existing = fresh;
             rebuilt = true;
-            if (t.board[i] && (boardIsFresh || i >= prev.boardLen)) existing.classList.add('dealt');
+            if (t.board[i] && (boardIsFresh || i >= prev.boardLen)) {
+              existing.classList.add('dealt');
+              // Stagger the deal like a real dealer: each new card
+              // lands a beat after the previous one (Hokm flyIn feel).
+              existing.style.animationDelay = ((i - Math.max(0, prev.boardLen)) * 80) + 'ms';
+            }
           }
           var bWin = t.board[i] && winCardSet[t.board[i].s + '-' + t.board[i].r];
           var bDim = t.board[i] && t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold) && !bWin;
           existing.classList.toggle('win-card', !!bWin);
           existing.classList.toggle('dim', !!bDim);
           if (!rebuilt) existing.classList.remove('dealt');
+          // Pick-up: when the server says the hand is being collected,
+          // fly this card toward the winner's seat and fade it out.
+          if (t.collecting && t.board[i]) pkCollectTo(existing, winSeatEl);
+          else existing.classList.remove('collect');
         }
         while (board.children.length > 5) board.removeChild(board.lastChild);
         // Seats around the oval; my seat is always at the bottom.
@@ -3784,6 +3883,12 @@
           el.style.left = pos.left;
           el.style.top = pos.top;
           if (el._sig !== sig) {
+            // Keep the cards row: it is rebuilt only when the hole
+            // state changes (pkCardsKey below), not on every signature
+            // change — destroying and recreating the card backs on
+            // every stack/action/turn change made them flicker.
+            var keptCards = el.querySelector('.cards');
+            if (keptCards) keptCards.remove();
             el.innerHTML = '';
             if (seat.empty) {
               if (mySeat < 0) {
@@ -3803,22 +3908,6 @@
                 el.appendChild(em);
               }
             } else {
-              var cards = document.createElement('div');
-              cards.className = 'cards';
-              if (seat.hole && seat.hole.length) {
-                var freshHole = (seat.seat === mySeat) && prev.tableId === t.tableId && myHole > prev.myHole;
-                seat.hole.forEach(function(c){
-                  var hc = cardEl(c, { small: true });
-                  if (winCardSet[c.s + '-' + c.r]) hc.classList.add('win-card');
-                  else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) hc.classList.add('dim');
-                  if (freshHole) hc.classList.add('dealt');
-                  cards.appendChild(hc);
-                });
-              } else {
-                for (var k = 0; k < (seat.holeCount || 0); k++) cards.appendChild(cardBackEl(true));
-                if (!seat.holeCount) cards.innerHTML = '<span style="color:rgba(255,255,255,.5); font-size:11px">—</span>';
-              }
-              el.appendChild(cards);
               if (seat.seat === mySeat && seat.hole && seat.hole.length === 5 && !seat.folded) {
                 var hint = document.createElement('div');
                 hint.className = 'hand-hint';
@@ -3891,9 +3980,54 @@
                 el.appendChild(tt);
               }
             }
+            // Put the kept cards row back at the top of the seat
+            // (only for an occupied seat — an empty seat shows no cards).
+            if (keptCards && !seat.empty) el.insertBefore(keptCards, el.firstChild);
             el._sig = sig;
           }
+          // The cards row: rebuilt ONLY when the hole state changes
+          // (pkCardsKey) — never on a stack/action/turn change — so
+          // the opponent's backs stay put instead of flickering.
+          if (seat.empty) {
+            el._cardsKey = null;
+          } else {
+            var ck = pkCardsKey(seat, t, winCardSet);
+            if (el._cardsKey !== ck) {
+              el._cardsKey = ck;
+              var cardsEl = el.querySelector('.cards');
+              if (!cardsEl) { cardsEl = document.createElement('div'); cardsEl.className = 'cards'; el.insertBefore(cardsEl, el.firstChild); }
+              cardsEl.innerHTML = '';
+              if (seat.hole && seat.hole.length) {
+                var freshHole = (seat.seat === mySeat) && prev.tableId === t.tableId && myHole > prev.myHole;
+                seat.hole.forEach(function(c, ci){
+                  var hc = cardEl(c, { small: true });
+                  if (winCardSet[c.s + '-' + c.r]) hc.classList.add('win-card');
+                  else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) hc.classList.add('dim');
+                  if (freshHole) {
+                    hc.classList.add('dealt');
+                    hc.style.animationDelay = (ci * 80) + 'ms';
+                  }
+                  cardsEl.appendChild(hc);
+                });
+              } else {
+                for (var k = 0; k < (seat.holeCount || 0); k++) cardsEl.appendChild(cardBackEl(true));
+                if (!seat.holeCount) cardsEl.innerHTML = '<span style="color:rgba(255,255,255,.5); font-size:11px">—</span>';
+              }
+            }
+          }
           if (el.parentNode !== wrap) wrap.appendChild(el);
+        });
+        // Pick-up (Hokm-style collect): once every seat is in the DOM,
+        // fly each hole card toward the winner's seat and fade it out.
+        // (Board cards are handled in the board loop above.)
+        t.seats.forEach(function(seat){
+          var el = PKO._seatEls[seat.seat];
+          if (!el) return;
+          var hcs = el.querySelectorAll('.cards .pcard');
+          for (var k = 0; k < hcs.length; k++) {
+            if (t.collecting) pkCollectTo(hcs[k], winSeatEl);
+            else hcs[k].classList.remove('collect');
+          }
         });
         // Buy-in modal: only after tapping SIT (or via + شارژ چیپ while seated).
         var buyBar = $("pokerBuyModal");
@@ -4239,6 +4373,91 @@
       ];
       var PEN_DIVE_ROT = [-35, 0, 35, -65, 0, 65]; // degrees per zone
 
+      /* ---------- penalty sounds (Web Audio, synthesized) ----------
+         The game had no sound at all, which made it feel flat. These
+         are built from the same engine as the poker sounds, but they
+         are penalty-specific: a kick thump, a crowd roar on goal, a
+         glove thud + crowd "ooh" on a save, and a referee whistle.
+         They share the poker mute flag (localStorage ploSoundMuted),
+         so the 🔊 button silences them too. */
+      var PEN_SND = {
+        ctx: null, master: null, muted: false,
+        init: function(){
+          try { this.muted = localStorage.getItem('ploSoundMuted') === '1'; } catch (e) { this.muted = false; }
+        },
+        ensure: function(){
+          if (this.muted) return false;
+          try {
+            if (!this.ctx) {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return false;
+              this.ctx = new AC();
+              this.master = this.ctx.createGain();
+              this.master.gain.value = 0.9;
+              this.master.connect(this.ctx.destination);
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            return true;
+          } catch (e) { return false; }
+        },
+        tone: function(freq, dur, type, vol, delay, slideTo){
+          if (!this.ensure()) return;
+          var t0 = this.ctx.currentTime + (delay || 0);
+          var o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+          if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+          g.gain.setValueAtTime(0, t0);
+          g.gain.linearRampToValueAtTime(vol || 0.2, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          o.connect(g); g.connect(this.master);
+          o.start(t0); o.stop(t0 + dur + 0.05);
+        },
+        noise: function(dur, vol, freq, delay, slideTo, q){
+          if (!this.ensure()) return;
+          var t0 = this.ctx.currentTime + (delay || 0);
+          var len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+          var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          var d = buf.getChannelData(0);
+          for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          var src = this.ctx.createBufferSource(); src.buffer = buf;
+          var f = this.ctx.createBiquadFilter(); f.type = 'bandpass';
+          f.frequency.setValueAtTime(freq || 1000, t0);
+          if (slideTo) f.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+          f.Q.value = q || 1;
+          var g = this.ctx.createGain();
+          g.gain.setValueAtTime(0, t0);
+          g.gain.linearRampToValueAtTime(vol || 0.2, t0 + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          src.connect(f); f.connect(g); g.connect(this.master);
+          src.start(t0); src.stop(t0 + dur + 0.05);
+        },
+        // The ball being struck: a low thump + the snap of the boot.
+        kick: function(){
+          this.tone(75, 0.2, 'sine', 0.55, 0, 38);
+          this.noise(0.09, 0.28, 1100, 0, 500, 1);
+        },
+        // A goal: the crowd erupts (layered noise swell) + a whistle.
+        cheer: function(){
+          this.noise(2.0, 0.4, 1200, 0, 750, 0.8);
+          this.noise(2.0, 0.28, 2600, 0.06, 1700, 0.8);
+          this.noise(1.6, 0.22, 520, 0.1, 380, 0.8);
+          this.tone(2350, 0.5, 'square', 0.07, 0.15, 2150);
+          this.tone(2350, 0.5, 'square', 0.07, 0.7, 2150);
+        },
+        // A save: the glove thud + the crowd's "ooh" falling away.
+        save: function(){
+          this.tone(130, 0.16, 'sine', 0.45, 0, 60);
+          this.noise(0.1, 0.25, 800, 0, 400, 1);
+          this.noise(1.0, 0.26, 950, 0.08, 480, 1);
+        },
+        // Referee whistle: n short blasts (default 2 for kick-off).
+        whistle: function(n){
+          n = n || 2;
+          for (var i = 0; i < n; i++) this.tone(2350, 0.32, 'square', 0.1, i * 0.45, 2200);
+        },
+      };
+      PEN_SND.init();
+
       function penEl(id) { return document.getElementById(id); }
 
       // Hook the shared poker WebSocket once (it may reconnect, so hook
@@ -4399,6 +4618,14 @@
           PK._lastKickKey = key;
           penPlayKick(lk);
         }
+        // Whistle: kick-off when a match starts, full-time when it ends.
+        var prevPhase = PK._prevPhase || '';
+        if (m.phase === 'choosing' && prevPhase !== 'choosing' && prevPhase !== 'resolving') PEN_SND.whistle(2);
+        if (m.phase === 'finished' && prevPhase !== 'finished') {
+          PEN_SND.whistle(3);
+          if (m.winner === me) PEN_SND.cheer();
+        }
+        PK._prevPhase = m.phase;
         if (m.phase === 'finished') penShowWinBanner(m);
         // Reset the scene for a fresh kick (keeper back to centre, ball
         // back to the spot) once the previous animation has played.
@@ -4451,9 +4678,10 @@
         if (k) {
           k.classList.remove('diving');
           k.classList.add('idle');
-          k.style.setProperty('--dx', '0px');
-          k.style.setProperty('--dy', '0px');
-          k.style.setProperty('--rot', '0deg');
+          // Resting transform, set directly (not via CSS variables):
+          // changing a variable does not trigger the transform
+          // transition, so the keeper used to jump or not move at all.
+          k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
         }
         var b = penBallEl();
         if (b) { b.style.left = '50%'; b.style.top = '82%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
@@ -4462,7 +4690,11 @@
       }
 
       // Dive the keeper to a zone (offsets computed from the goal box so
-      // it lands on the rim of that zone on any screen size).
+      // it lands on the rim of that zone on any screen size). The
+      // transform is set DIRECTLY on the element: the old code wrote
+      // --dx/--dy/--rot CSS variables and the transform transition
+      // never fired on a variable change, so the keeper did not dive
+      // to the chosen zone.
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
@@ -4475,9 +4707,7 @@
         var dy = (pos[1] - cy) * gr.height;
         k.classList.remove('idle');
         k.classList.add('diving');
-        k.style.setProperty('--dx', Math.round(dx) + 'px');
-        k.style.setProperty('--dy', Math.round(dy) + 'px');
-        k.style.setProperty('--rot', PEN_DIVE_ROT[zone] + 'deg');
+        k.style.transform = 'translate(-50%,-50%) translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) rotate(' + PEN_DIVE_ROT[zone] + 'deg)';
       }
 
       // Fly the ball from the penalty spot to the target zone along a
@@ -4493,6 +4723,7 @@
           void shooter.offsetWidth; // restart the animation
           shooter.classList.add('kicking');
         }
+        PEN_SND.kick();
         penDiveKeeper(lk.diveZone);
         var zoneBtn = document.querySelector('#penZoneGrid .pen-zone[data-zone="' + lk.shotZone + '"]');
         var spot = penEl('penSpot');
@@ -4541,6 +4772,7 @@
         var b = penEl('penBanner');
         var net = penEl('penNet');
         if (lk.goal) {
+          PEN_SND.cheer();
           if (net) { net.classList.remove('ripple'); void net.offsetWidth; net.classList.add('ripple'); }
           if (b) {
             b.className = 'pen-banner show goal';
@@ -4548,6 +4780,7 @@
             setTimeout(function () { b.classList.remove('show'); }, 2200);
           }
         } else {
+          PEN_SND.save();
           if (b) {
             b.className = 'pen-banner show save';
             b.innerHTML = '🧤 گرفته شد!' + '<small>' + (PK.match && PK.match.players[lk.keeper] ? PK.match.players[lk.keeper].name : '') + ' توپ را گرفت</small>';
@@ -4576,7 +4809,23 @@
           PK.queued = false;
           penRenderLobby();
         });
-        var back = penEl('penBackBtn');
+        // Sound toggle (shares the poker mute flag).
+      function penSoundLabel(){
+        var b = penEl('penSoundBtn');
+        if (b) b.textContent = (typeof PLO_SND !== 'undefined' && PLO_SND.muted) || PEN_SND.muted ? '🔇' : '🔊';
+      }
+      penSoundLabel();
+      var sndBtn = penEl('penSoundBtn');
+      if (sndBtn) sndBtn.addEventListener('click', function(){
+        if (typeof PLO_SND !== 'undefined' && PLO_SND.toggle) PLO_SND.toggle();
+        else {
+          PEN_SND.muted = !PEN_SND.muted;
+          try { localStorage.setItem('ploSoundMuted', PEN_SND.muted ? '1' : '0'); } catch (e) {}
+        }
+        PEN_SND.muted = (typeof PLO_SND !== 'undefined') ? PLO_SND.muted : PEN_SND.muted;
+        penSoundLabel();
+      });
+      var back = penEl('penBackBtn');
         if (back) back.addEventListener('click', function () {
           if (PK.match && PK.match.phase !== 'finished') {
             if (!confirm('از بازی خارج می‌شوی و حریف برنده می‌شود. مطمئنی؟')) return;
