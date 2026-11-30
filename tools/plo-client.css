@@ -218,8 +218,8 @@
       .plo-table .board-row .pcard.win-card{ transform:translateY(-7px) scale(1.12); }
       .pcard.dim{ opacity:.28; filter:saturate(.4); }
       /* Money rain on a win + the won amount floating up from the winner. */
-      .stack-val.counting{ color:#ffe9a3; text-shadow:0 0 12px rgba(233,189,69,.95), 0 0 4px rgba(233,189,69,.6); }
-      .plo-win-amount{ position:absolute; transform:translate(-50%,-50%) translateY(-72px); z-index:7; pointer-events:none; font-size:30px; font-weight:900; color:#ffe9a3; text-shadow:0 0 16px rgba(233,189,69,.95), 0 0 6px rgba(233,189,69,.6), 0 2px 6px rgba(0,0,0,.7); animation:ploWinAmount 3.2s ease-out forwards; white-space:nowrap; }
+      .stack-val.counting{ color:#4ade80; text-shadow:0 0 12px rgba(74,222,128,.95), 0 0 4px rgba(74,222,128,.6); }
+      .plo-win-amount{ position:absolute; transform:translate(-50%,-50%) translateY(-72px); z-index:7; pointer-events:none; font-size:30px; font-weight:900; color:#4ade80; text-shadow:0 0 16px rgba(74,222,128,.95), 0 0 6px rgba(74,222,128,.6), 0 2px 6px rgba(0,0,0,.7); animation:ploWinAmount 3.8s ease-out forwards; white-space:nowrap; }
       @keyframes ploWinAmount{ 0%{ opacity:0; transform:translate(-50%,-50%) translateY(-58px) scale(.7); } 12%{ opacity:1; transform:translate(-50%,-50%) translateY(-72px) scale(1.12); } 22%{ transform:translate(-50%,-50%) translateY(-72px) scale(1); } 78%{ opacity:1; } 100%{ opacity:0; transform:translate(-50%,-50%) translateY(-92px) scale(1); } }
       /* Winner crown on the winning seat */
       .oseat .crown{ position:absolute; top:-16px; left:50%; transform:translateX(-50%); font-size:22px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); z-index:3; animation:ploCrown .8s ease-in-out infinite alternate; }
