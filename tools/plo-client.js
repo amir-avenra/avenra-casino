@@ -69,18 +69,18 @@
         if (!hole || hole.length !== 5) return '';
         if (!board || board.length === 0) {
           // Preflop: no board yet. Show what you HOLD among the 5 hole
-          // cards — a pair, two pairs, trips or quads. (Straights and
-          // flushes are NOT shown preflop: PLO only lets you use 2 hole
-          // cards in the final hand, so a 5-card straight/flush in hand
-          // is not a made hand. But two pairs in hand IS two pairs —
-          // showing just "Pair" for 9-9-6-6 looked like a bug.)
+          // cards — a pair or two pairs. (Straights and flushes are NOT
+          // shown preflop: PLO only lets you use 2 hole cards in the
+          // final hand, so a 5-card straight/flush in hand is not a made
+          // hand. And three/four of a rank in hand is NOT trips/quads:
+          // you can only use 2 of them, so it is a Pair — showing
+          // "Three of a Kind" preflop and "Pair" after the flop looked
+          // like a bug. Two pairs in hand IS two pairs, so it is shown.)
           var counts = {};
           hole.forEach(function(c){ counts[c.r] = (counts[c.r] || 0) + 1; });
           var groups = Object.keys(counts).map(function(r){ return counts[r]; }).sort(function(a,b){ return b-a; });
-          if (groups[0] === 4) return 'Four of a Kind';
-          if (groups[0] === 3) return 'Three of a Kind';
           if (groups[0] === 2 && groups[1] === 2) return 'Two Pair';
-          if (groups[0] === 2) return 'Pair';
+          if (groups[0] >= 2) return 'Pair';
           return '';
         }
         var sc = pkBestHand(hole, board);
@@ -554,6 +554,37 @@
           'rk' + resultKey
         ].join('|');
       }
+      // Hokm-style pick-up: point a card at the winner's seat so the
+      // .collect animation flies it there (clamped so it never shoots
+      // off-screen). Called with the winner's seat element.
+      function pkCollectTo(cardEl, winSeatEl){
+        if (!cardEl) return;
+        var r = cardEl.getBoundingClientRect();
+        var w = winSeatEl ? winSeatEl.getBoundingClientRect() : null;
+        var dx = 0, dy = 0;
+        if (w) {
+          dx = (w.left + w.width / 2) - (r.left + r.width / 2);
+          dy = (w.top + w.height / 2) - (r.top + r.height / 2);
+          var m = Math.sqrt(dx * dx + dy * dy), max = 170;
+          if (m > max) { dx = dx * max / m; dy = dy * max / m; }
+        }
+        cardEl.style.setProperty('--cx', Math.round(dx) + 'px');
+        cardEl.style.setProperty('--cy', Math.round(dy) + 'px');
+        cardEl.classList.add('collect');
+      }
+      // Everything that decides how a seat's cards look, in one string.
+      // The cards row is rebuilt ONLY when this changes — so an
+      // opponent's card backs are not destroyed and recreated every
+      // time the seat's stack/action/turn changes (that churn is what
+      // made them flicker in and out). The rest of the seat still
+      // rebuilds on the full signature.
+      function pkCardsKey(seat, t, winCardSet){
+        var holeKey = seat.hole ? seat.hole.map(function(c){ return c.s + '-' + c.r; }).join(',') : '';
+        var winKey = '';
+        if (seat.hole) seat.hole.forEach(function(c){ if (winCardSet[c.s + '-' + c.r]) winKey += c.s + '-' + c.r + ','; });
+        var dim = t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold) ? '1' : '0';
+        return 'h' + holeKey + '|hc' + (seat.holeCount || 0) + '|w' + winKey + '|d' + dim + '|st' + t.stage;
+      }
       function pkRenderTable(){
         var t = PKO.table;
         if (!t) return;
@@ -635,6 +666,11 @@
         // win/dim classes are updated in place.
         var board = $("pokerBoard");
         var boardIsFresh = prev.tableId !== t.tableId;
+        var winSeatEl = null;
+        if (t.collecting && t.lastResult && t.lastResult.winners && t.lastResult.winners.length) {
+          var wSeat = t.lastResult.winners[0].seat;
+          winSeatEl = (PKO._seatEls && PKO._seatEls[wSeat]) || null;
+        }
         for (var i = 0; i < 5; i++) {
           var bkey = t.board[i] ? (t.board[i].s + '-' + t.board[i].r) : 'empty';
           var existing = board.children[i];
@@ -653,13 +689,22 @@
             else board.appendChild(fresh);
             existing = fresh;
             rebuilt = true;
-            if (t.board[i] && (boardIsFresh || i >= prev.boardLen)) existing.classList.add('dealt');
+            if (t.board[i] && (boardIsFresh || i >= prev.boardLen)) {
+              existing.classList.add('dealt');
+              // Stagger the deal like a real dealer: each new card
+              // lands a beat after the previous one (Hokm flyIn feel).
+              existing.style.animationDelay = ((i - Math.max(0, prev.boardLen)) * 80) + 'ms';
+            }
           }
           var bWin = t.board[i] && winCardSet[t.board[i].s + '-' + t.board[i].r];
           var bDim = t.board[i] && t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold) && !bWin;
           existing.classList.toggle('win-card', !!bWin);
           existing.classList.toggle('dim', !!bDim);
           if (!rebuilt) existing.classList.remove('dealt');
+          // Pick-up: when the server says the hand is being collected,
+          // fly this card toward the winner's seat and fade it out.
+          if (t.collecting && t.board[i]) pkCollectTo(existing, winSeatEl);
+          else existing.classList.remove('collect');
         }
         while (board.children.length > 5) board.removeChild(board.lastChild);
         // Seats around the oval; my seat is always at the bottom.
@@ -694,6 +739,12 @@
           el.style.left = pos.left;
           el.style.top = pos.top;
           if (el._sig !== sig) {
+            // Keep the cards row: it is rebuilt only when the hole
+            // state changes (pkCardsKey below), not on every signature
+            // change — destroying and recreating the card backs on
+            // every stack/action/turn change made them flicker.
+            var keptCards = el.querySelector('.cards');
+            if (keptCards) keptCards.remove();
             el.innerHTML = '';
             if (seat.empty) {
               if (mySeat < 0) {
@@ -713,22 +764,6 @@
                 el.appendChild(em);
               }
             } else {
-              var cards = document.createElement('div');
-              cards.className = 'cards';
-              if (seat.hole && seat.hole.length) {
-                var freshHole = (seat.seat === mySeat) && prev.tableId === t.tableId && myHole > prev.myHole;
-                seat.hole.forEach(function(c){
-                  var hc = cardEl(c, { small: true });
-                  if (winCardSet[c.s + '-' + c.r]) hc.classList.add('win-card');
-                  else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) hc.classList.add('dim');
-                  if (freshHole) hc.classList.add('dealt');
-                  cards.appendChild(hc);
-                });
-              } else {
-                for (var k = 0; k < (seat.holeCount || 0); k++) cards.appendChild(cardBackEl(true));
-                if (!seat.holeCount) cards.innerHTML = '<span style="color:rgba(255,255,255,.5); font-size:11px">—</span>';
-              }
-              el.appendChild(cards);
               if (seat.seat === mySeat && seat.hole && seat.hole.length === 5 && !seat.folded) {
                 var hint = document.createElement('div');
                 hint.className = 'hand-hint';
@@ -801,9 +836,54 @@
                 el.appendChild(tt);
               }
             }
+            // Put the kept cards row back at the top of the seat
+            // (only for an occupied seat — an empty seat shows no cards).
+            if (keptCards && !seat.empty) el.insertBefore(keptCards, el.firstChild);
             el._sig = sig;
           }
+          // The cards row: rebuilt ONLY when the hole state changes
+          // (pkCardsKey) — never on a stack/action/turn change — so
+          // the opponent's backs stay put instead of flickering.
+          if (seat.empty) {
+            el._cardsKey = null;
+          } else {
+            var ck = pkCardsKey(seat, t, winCardSet);
+            if (el._cardsKey !== ck) {
+              el._cardsKey = ck;
+              var cardsEl = el.querySelector('.cards');
+              if (!cardsEl) { cardsEl = document.createElement('div'); cardsEl.className = 'cards'; el.insertBefore(cardsEl, el.firstChild); }
+              cardsEl.innerHTML = '';
+              if (seat.hole && seat.hole.length) {
+                var freshHole = (seat.seat === mySeat) && prev.tableId === t.tableId && myHole > prev.myHole;
+                seat.hole.forEach(function(c, ci){
+                  var hc = cardEl(c, { small: true });
+                  if (winCardSet[c.s + '-' + c.r]) hc.classList.add('win-card');
+                  else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) hc.classList.add('dim');
+                  if (freshHole) {
+                    hc.classList.add('dealt');
+                    hc.style.animationDelay = (ci * 80) + 'ms';
+                  }
+                  cardsEl.appendChild(hc);
+                });
+              } else {
+                for (var k = 0; k < (seat.holeCount || 0); k++) cardsEl.appendChild(cardBackEl(true));
+                if (!seat.holeCount) cardsEl.innerHTML = '<span style="color:rgba(255,255,255,.5); font-size:11px">—</span>';
+              }
+            }
+          }
           if (el.parentNode !== wrap) wrap.appendChild(el);
+        });
+        // Pick-up (Hokm-style collect): once every seat is in the DOM,
+        // fly each hole card toward the winner's seat and fade it out.
+        // (Board cards are handled in the board loop above.)
+        t.seats.forEach(function(seat){
+          var el = PKO._seatEls[seat.seat];
+          if (!el) return;
+          var hcs = el.querySelectorAll('.cards .pcard');
+          for (var k = 0; k < hcs.length; k++) {
+            if (t.collecting) pkCollectTo(hcs[k], winSeatEl);
+            else hcs[k].classList.remove('collect');
+          }
         });
         // Buy-in modal: only after tapping SIT (or via + شارژ چیپ while seated).
         var buyBar = $("pokerBuyModal");
