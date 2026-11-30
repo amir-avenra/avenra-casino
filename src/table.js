@@ -45,6 +45,7 @@ class Table {
     this.turn = -1;
     this.lastResult = null;
     this.handNo = 0;
+    this.collecting = false; // Hokm-style card pick-up at hand end
     this.handPlayers = []; // seat indexes dealt into the current hand
     this.handContrib = Array(MAX_SEATS).fill(0); // chips put in per seat (kept even if the seat leaves mid-hand)
     this.onState = null; // set by server: () => broadcast()
@@ -230,6 +231,7 @@ class Table {
     this.currentBet = 0;
     this.stage = 'preflop';
     this.lastResult = null;
+    this.collecting = false;
     // A new hand: nobody has acted yet.
     this.seats.forEach((s) => { if (s) s.lastAction = null; });
     // Dealer moves to the next eligible seat.
@@ -597,10 +599,19 @@ class Table {
         if (this._onStand) this._onStand(s.userId, back);
       }
     });
+    // Pick-up (Hokm-style collect): 0.8s before the board clears, tell
+    // the client the cards are being collected by the winner, so they
+    // fly toward the winner's seat and fade instead of just vanishing.
+    setTimeout(() => {
+      if (this.stage !== 'showdown') return;
+      this.collecting = true;
+      this.emit();
+    }, 7200);
     setTimeout(() => {
       if (this.stage !== 'showdown') return;
       this.stage = 'idle';
       this.board = [];
+      this.collecting = false;
       this.seats.forEach((s) => { if (s) { s.hole = []; s.inHand = false; s.folded = false; s.bet = 0; s.contrib = 0; s.acted = false; } });
       this.lastResult = null;
       this.emit();
@@ -626,6 +637,7 @@ class Table {
       board: this.board,
       pot: this.pot,
       currentBet: this.currentBet,
+      collecting: !!this.collecting,
       dealer: this.dealer,
       turn: this.turn,
       turnSeconds: this.turnSeconds,
