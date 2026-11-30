@@ -346,7 +346,7 @@
         var gr = goal.getBoundingClientRect();
         var pos = PEN_ZONE_POS[zone];
         // Keeper's resting centre (fraction of the goal box).
-        var cx = 0.5, cy = 0.56;
+        var cx = 0.5, cy = 0.58;
         var dx = (pos[0] - cx) * gr.width;
         var dy = (pos[1] - cy) * gr.height;
         k.classList.remove('idle');
