@@ -72,6 +72,11 @@
       .balance-pill b{ color:#6ee7b7; font-size:14px; }
       .pk-under-btns{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
       .pk-under-btns .btn{ min-height:2rem; padding:3px 11px; font-size:12px; }
+      /* Broke prompt: when your stack is below the big blind, a clear
+         red banner forces the choice — top up now, or you are stood
+         up from the table after 30 seconds. */
+      .plo-broke{ display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; background:rgba(120,20,20,.55); border:1px solid rgba(255,93,93,.7); border-radius:12px; padding:8px 12px; font-size:13px; font-weight:700; color:#ffd9d9; }
+      .plo-broke .btn{ min-height:2.2rem; padding:3px 14px; font-size:13px; }
       /* Buy-in bottom-sheet modal: opens only after tapping SIT (or + شارژ چیپ). */
       .plo-modal{ position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.62); }
       .plo-modal-card{ width:100%; max-width:480px; background:var(--panel); border:1px solid var(--line); border-bottom:none; border-radius:18px 18px 0 0; padding:16px 16px 22px; text-align:center; }
