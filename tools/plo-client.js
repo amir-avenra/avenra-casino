@@ -218,6 +218,17 @@
           (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 3200); })(p);
         }
       }
+      // Count a balance up from one value to another (a win being added).
+      function pkCountUp(el, from, to, dur){
+        var start = null;
+        function step(ts){
+          if (!start) start = ts;
+          var p = Math.min(1, (ts - start) / dur);
+          el.textContent = fmtUsd(Math.round(from + (to - from) * p));
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
       // Win celebration: coins and bills rain over the table, and the won
       // amount floats up from each winner's seat.
       function pkMoneyRain(tbl, winners){
@@ -353,7 +364,7 @@
       function pkRenderTable(){
         var t = PKO.table;
         if (!t) return;
-        var prev = PKO.prev || { tableId: -1, stage: '', boardLen: 0, pot: 0, myTurn: false, myHole: 0, bets: [] };
+        var prev = PKO.prev || { tableId: -1, stage: '', boardLen: 0, pot: 0, myTurn: false, myHole: 0, bets: [], stacks: [] };
         var mySeat = t.mySeat;
         var boardLen = t.board.filter(function(c){ return !!c; }).length;
         var myHole = (mySeat >= 0 && t.seats[mySeat] && t.seats[mySeat].hole) ? t.seats[mySeat].hole.length : 0;
@@ -387,7 +398,8 @@
         }
         PKO.prev = { tableId: t.tableId, stage: t.stage, boardLen: boardLen, pot: t.pot,
           myTurn: !!t.myAction, myHole: myHole,
-          bets: t.seats.map(function(s){ return s.bet || 0; }) };
+          bets: t.seats.map(function(s){ return s.bet || 0; }),
+          stacks: t.seats.map(function(s){ return s.stack || 0; }) };
         $("pokerPot").textContent = fmtUsd(t.pot);
         var stLbl = $("pokerStakesLabel");
         if (stLbl) stLbl.textContent = 'PLO5 · ' + t.stakes + ' · 6MAX';
@@ -400,6 +412,7 @@
           if (t.board[i]) {
             var bc = cardEl(t.board[i]);
             if (winCardSet[t.board[i].s + '-' + t.board[i].r]) bc.classList.add('win-card');
+            else if (t.stage === 'showdown') bc.classList.add('dim');
             if (i >= prev.boardLen) bc.classList.add('dealt');
             board.appendChild(bc);
           } else {
@@ -447,6 +460,7 @@
               seat.hole.forEach(function(c){
                 var hc = cardEl(c, { small: true });
                 if (winCardSet[c.s + '-' + c.r]) hc.classList.add('win-card');
+                else if (t.stage === 'showdown') hc.classList.add('dim');
                 if (freshHole) hc.classList.add('dealt');
                 cards.appendChild(hc);
               });
@@ -468,11 +482,20 @@
             var dotHtml = '<span class="on-dot ' + (seat.disconnected ? 'off' : 'on') + '" title="' + (seat.disconnected ? 'آفلاین' : 'آنلاین') + '"></span>';
             info.innerHTML = avHtml + dotHtml + '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
               (seat.disconnected ? ' <span class="disc">· قطع</span>' : '') +
-              '<br>استک: ' + fmtUsd(seat.stack) +
+              '<br>استک: <span class="stack-val">' + fmtUsd(seat.stack) + '</span>' +
               (seat.bet ? ' · شرط: <span class="bet' + (betGrew ? ' pop' : '') + '">' + fmtUsd(seat.bet) + '</span>' : '') +
               (seat.folded ? ' · فولد' : '') +
               (seat.turn ? ' · نوبت' : '');
             el.appendChild(info);
+            // At a fresh showdown, a winner's stack counts up from what it
+            // was to what it is now, so the won amount is seen being added.
+            if (t.stage === 'showdown' && prev.stage !== 'showdown' && prev.tableId === t.tableId && prev.stacks) {
+              var prevStack = prev.stacks[seat.seat] || 0;
+              if (seat.stack > prevStack) {
+                var sv = info.querySelector('.stack-val');
+                if (sv) pkCountUp(sv, prevStack, seat.stack, 1200);
+              }
+            }
             if (t.stage === 'showdown' && revealedHand[seat.seat] && seat.seat !== mySeat) {
               var sh = document.createElement('div');
               sh.className = 'showdown-hand';
