@@ -3292,7 +3292,7 @@
           // stands: the button becomes کال then.
           $("pkFold").disabled = toCall === 0;
           pkUpdateRaise(t);
-          pkStatus('نوبت توست. ' + (toCall > 0 ? 'برای ماندن باید ' + fmtUsd(toCall) + ' کال کنی.' : 'می‌توانی چک کنی یا شرط ببندی.') + countTxt + '.');
+          pkStatus('نوبت توست. ' + (toCall > 0 ? 'برای ماندن باید ' + fmtUsd(toCall) + ' کال کنی تا شرطت بشه ' + fmtUsd(t.currentBet) + '.' : 'می‌توانی چک کنی یا شرط ببندی.') + countTxt + '.');
         } else if (t.stage !== 'idle') {
           pkStatus('مرحله: ' + (PLO_STAGE_FA[t.stage] || t.stage) +
             (t.turn >= 0 && t.seats[t.turn] && !t.seats[t.turn].empty ? ' · نوبت ' + (t.seats[t.turn].seat === mySeat ? 'تو' : t.seats[t.turn].name) : '') + countTxt + '.');
