@@ -40,8 +40,13 @@ assert.equal(pkHandHint([C(0, 14), C(0, 13), C(2, 12), C(3, 11), C(1, 2)], [C(0,
 // so no straight/flush.
 assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 12), C(3, 11), C(1, 2)], []), 'Pair', 'preflop pair');
 assert.equal(pkHandHint([C(0, 9), C(1, 9), C(2, 6), C(3, 6), C(1, 12)], []), 'Two Pair', 'preflop two pairs in hand (9-9-6-6)');
-assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 11), C(1, 2)], []), 'Three of a Kind', 'preflop trips in hand');
-assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 14), C(1, 2)], []), 'Four of a Kind', 'preflop four in hand');
+assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 11), C(1, 2)], []), 'Pair', 'preflop trips in hand is a Pair in PLO (only 2 hole cards count)');
+assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 14), C(1, 2)], []), 'Pair', 'preflop four in hand is a Pair in PLO');
+// The same hand after the flop: trips in hand with no matching board
+// card stays a Pair (no downgrade from "Three of a Kind" to "Pair").
+assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 11), C(1, 2)], [C(0, 5), C(1, 2), C(2, 7)]), 'Pair', 'trips in hand, no board match: Pair');
+// …but with a matching board card it IS Three of a Kind (2 hole + 1 board).
+assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 11), C(1, 2)], [C(0, 14), C(1, 5), C(2, 2)]), 'Three of a Kind', 'trips via 2 hole + 1 board');
 assert.equal(pkHandHint([C(0, 14), C(1, 13), C(2, 12), C(3, 11), C(1, 2)], []), '', 'preflop high card shows nothing');
 assert.equal(pkHandHint([C(0, 14), C(0, 13), C(0, 12), C(0, 11), C(0, 10)], []), '', 'preflop five suited/sequential cards is not a flush or straight');
 console.log('ok hint: board counts (2 hole + 3 board), preflop shows pairs held');
