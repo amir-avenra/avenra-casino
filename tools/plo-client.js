@@ -232,43 +232,37 @@
       }
       if (!window._pkTimerStarted) { window._pkTimerStarted = true; setInterval(pkTickTimer, 200); }
       // Count a balance up from one value to another (a win being added).
-      function pkCountUp(el, from, to, dur){
+      // Casino style: it climbs in front of the player's eyes. `prefix`
+      // is '+' for the big win ticker; the seat stack has no prefix.
+      function pkCountUp(el, from, to, dur, prefix){
         var start = null;
         function step(ts){
           if (!start) start = ts;
           var p = Math.min(1, (ts - start) / dur);
-          el.textContent = fmtUsd(Math.round(from + (to - from) * p));
+          el.textContent = (prefix || '') + fmtUsd(Math.round(from + (to - from) * p));
           if (p < 1) requestAnimationFrame(step);
         }
         requestAnimationFrame(step);
       }
-      // Win celebration: coins and bills rain over the table, and the won
-      // amount floats up from each winner's seat.
-      function pkMoneyRain(tbl, winners){
-        var pieces = ['🪙','🪙','🪙','💵','🪙','💵','🪙','🪙'];
-        for (var i = 0; i < 26; i++) {
-          var p = document.createElement('div');
-          p.className = 'plo-money';
-          p.textContent = pieces[i % pieces.length];
-          p.style.left = (2 + Math.random() * 96) + '%';
-          p.style.fontSize = (18 + Math.random() * 14) + 'px';
-          p.style.animationDuration = (1.7 + Math.random() * 1.1) + 's';
-          p.style.animationDelay = (Math.random() * 0.7) + 's';
-          tbl.appendChild(p);
-          (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 4200); })(p);
-        }
+      // Win celebration, casino style: no rain — the won amount climbs
+      // in big glowing digits above the winner's seat, and the winner's
+      // stack counts up with it, so the balance is seen rising in front
+      // of their eyes. Removed after a few seconds; never covers cards
+      // (it floats above the seat, and the hand is already over).
+      function pkWinCelebration(winners){
         var seats = document.getElementById('ploSeats');
+        if (!seats) return;
         winners.forEach(function(w){
-          if (!seats) return;
           var pos = PLO_SEAT_POS[w.seat];
           if (!pos) return;
           var f = document.createElement('div');
-          f.className = 'plo-win-float';
-          f.textContent = '+' + fmtUsd(w.amount);
+          f.className = 'plo-win-amount';
+          f.textContent = '+$0.00';
           f.style.left = pos.left;
           f.style.top = pos.top;
           seats.appendChild(f);
-          (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 2600); })(f);
+          pkCountUp(f, 0, w.amount, 1800, '+$');
+          (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 3400); })(f);
         });
       }
       document.addEventListener('pointerdown', function(){ PLO_SND.ensure(); });
@@ -410,13 +404,16 @@
         var boardLen = t.board.filter(function(c){ return !!c; }).length;
         var myHole = (mySeat >= 0 && t.seats[mySeat] && t.seats[mySeat].hole) ? t.seats[mySeat].hole.length : 0;
         var iWon = !!(t.lastResult && t.lastResult.winners && t.lastResult.winners.some(function(w){ return w.seat === mySeat; }));
-        // At showdown, the cards that made the winning hand(s): the winners'
-        // hole cards + the board cards in their 5-card hand. They glow gold
-        // on the table so everyone sees WHY someone won — no popup needed.
+        // At showdown, ONLY the cards that made the winning hand(s) glow:
+        // the scoring cards (a pair is 2, two pair is 4, trips is 3, a
+        // flush / full house / straight is all 5) — never the kickers, and
+        // never all the cards. A fold win highlights nothing: no hand
+        // caused it, the winner's hole cards are just revealed.
         var winCardSet = {};
         if (t.stage === 'showdown' && t.lastResult && t.lastResult.winners) {
           t.lastResult.winners.forEach(function(w){
-            if (w.hand) w.hand.forEach(function(c){ winCardSet[c.s + '-' + c.r] = true; });
+            var hl = w.scoring || w.hand;
+            if (hl) hl.forEach(function(c){ winCardSet[c.s + '-' + c.r] = true; });
           });
         }
         // At showdown, the hand each revealed player made (so everyone can
@@ -528,12 +525,17 @@
               (seat.turn ? ' · نوبت' : '');
             el.appendChild(info);
             // At a fresh showdown, a winner's stack counts up from what it
-            // was to what it is now, so the won amount is seen being added.
+            // was to what it is now — long and glowing, so the won amount
+            // is seen being added to the balance, casino style.
             if (t.stage === 'showdown' && prev.stage !== 'showdown' && prev.tableId === t.tableId && prev.stacks) {
               var prevStack = prev.stacks[seat.seat] || 0;
               if (seat.stack > prevStack) {
                 var sv = info.querySelector('.stack-val');
-                if (sv) pkCountUp(sv, prevStack, seat.stack, 1200);
+                if (sv) {
+                  sv.classList.add('counting');
+                  pkCountUp(sv, prevStack, seat.stack, 1800);
+                  (function(el){ setTimeout(function(){ el.classList.remove('counting'); }, 2000); })(sv);
+                }
               }
             }
             if (t.stage === 'showdown' && revealedHand[seat.seat] && seat.seat !== mySeat) {
@@ -601,11 +603,11 @@
               : 'میز خالی است — برای شروع بازی بنشین.'));
         }
         // Win celebration: gold glow + confetti, only on a fresh showdown win.
-        // Money rains for any winner (not just me) so the won amount is seen.
+        // The won amount climbs in big digits above each winner's seat.
         var tbl = document.getElementById('ploTable');
         if (tbl) {
           if (t.stage === 'showdown' && prev.stage !== 'showdown' && t.lastResult && t.lastResult.winners && t.lastResult.winners.length) {
-            pkMoneyRain(tbl, t.lastResult.winners);
+            pkWinCelebration(t.lastResult.winners);
             if (iWon) {
               tbl.classList.add('win');
               pkConfetti(tbl);
