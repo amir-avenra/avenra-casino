@@ -436,9 +436,14 @@ class Table {
   endByFold(winnerIdx) {
     const winner = this.seats[winnerIdx];
     winner.stack += this.pot;
+    // A fold win still shows the winner's cards: everyone sees what the
+    // winner was holding (revealed), and those cards light up as the win.
+    // There is no 5-card showdown hand here, so the board is not dimmed.
     this.lastResult = {
       text: `${winner.name} پات ${fmtUsd(this.pot)} را برد (بقیه فولد کردند).`,
-      winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: '', hand: null }],
+      winners: [{ seat: winnerIdx, name: winner.name, amount: this.pot, handFa: '', hand: winner.hole.slice() }],
+      revealed: [{ seat: winnerIdx, name: winner.name, hole: winner.hole.slice(), handFa: '', handEn: '' }],
+      byFold: true,
     };
     this.pot = 0;
     this.finishHand();
