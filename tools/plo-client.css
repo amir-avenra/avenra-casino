@@ -87,21 +87,23 @@
       .plo-table .board-row .pcard{ width:46px; height:64px; }
       .plo-table .board-row .pcard .big{ font-size:24px; }
       .plo-table .board-row .pcard .tl, .plo-table .board-row .pcard .br{ font-size:15px; }
-      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:6px; z-index:2; }
+      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:4px; z-index:2; }
       .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
       .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
       .oseat .cards .pcard .big{ font-size:17px; }
       .oseat .cards .pcard .tl, .oseat .cards .pcard .br{ font-size:11px; }
-      /* My own hole cards are the biggest on the table so the ranks read clearly.
-         They must sit side by side with a real gap — never overlapping, or the
-         bottom corner of one card visually merges into the next card. */
-      .oseat.me .cards{ min-height:64px; }
-      .oseat.me .cards .pcard{ width:46px; height:64px; margin-inline-start:4px; }
+      /* My own hole cards are a touch smaller than the board now (40x56):
+         five 46px cards were so wide they crowded the side seats' info
+         pills. They still sit side by side with a real gap — never
+         overlapping, or the bottom corner of one card visually merges
+         into the next card. */
+      .oseat.me .cards{ min-height:56px; }
+      .oseat.me .cards .pcard{ width:40px; height:56px; margin-inline-start:4px; }
       .oseat.me .oinfo{ max-width:130px; }
       .oseat.me .cards .pcard:first-child{ margin-inline-start:0; }
-      .oseat.me .cards .pcard .big{ font-size:24px; }
-      .oseat.me .cards .pcard .tl, .oseat.me .cards .pcard .br{ font-size:13px; }
+      .oseat.me .cards .pcard .big{ font-size:21px; }
+      .oseat.me .cards .pcard .tl, .oseat.me .cards .pcard .br{ font-size:12px; }
       .oseat.me .hand-hint{ min-height:20px; font-size:12px; font-weight:800; color:#7ef3ff; background:rgba(5,12,8,.82); border:1px solid rgba(0,217,255,.5); border-radius:8px; padding:2px 8px; text-align:center; line-height:1.6; max-width:210px; }
       .oseat.me .hand-hint:empty{ background:transparent; border-color:transparent; }
       /* Circular turn timer: a ring ABOVE the turn player's seat that drains
@@ -116,7 +118,7 @@
       .oseat .showdown-hand{ font-size:11px; font-weight:800; color:#7ef3ff; background:rgba(0,40,50,.75); border:1px solid rgba(0,217,255,.5); border-radius:999px; padding:1px 8px; margin-top:2px; white-space:nowrap; }
       /* Showdown: a winning hole card lifts out of the fan so it is visible. */
       .oseat .cards .pcard.win-card{ transform:translateY(-9px) scale(1.18); z-index:3; }
-      .oseat .oinfo{ background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:3px 7px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; margin-top:2px; }
+      .oseat .oinfo{ background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:2px 6px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; margin-top:2px; }
       .oseat .oinfo .oavatar{ width:22px; height:22px; border-radius:50%; object-fit:cover; vertical-align:-6px; margin-inline-end:4px; border:1px solid rgba(233,189,69,.7); }
       .oseat .oinfo .on-dot{ display:inline-block; width:9px; height:9px; border-radius:50%; vertical-align:1px; margin-inline-end:4px; }
       .oseat .oinfo .on-dot.on{ background:#2bff88; box-shadow:0 0 6px rgba(43,255,136,.9); }
@@ -137,7 +139,7 @@
         .oseat .oinfo{ font-size:10.5px; max-width:84px; }
         .oseat .cards .pcard{ width:30px; height:42px; margin-inline-start:-10px; }
         .oseat .cards .pcard .big{ font-size:15px; }
-        .oseat.me .cards .pcard{ width:42px; height:58px; margin-inline-start:3px; }
+        .oseat.me .cards .pcard{ width:38px; height:52px; margin-inline-start:3px; }
         .oseat.me .cards .pcard:first-child{ margin-inline-start:0; }
         .oseat.me .cards .pcard .big{ font-size:22px; }
         .plo-table .board-row .pcard{ width:42px; height:58px; }
@@ -200,14 +202,16 @@
       .raise-row input[type=range]{ flex:1; min-width:0; accent-color:#e9bd45; height:28px; }
       .raise-row .btn{ min-height:40px; font-weight:800; white-space:nowrap; }
       .action-row .btn:disabled, .raise-row .btn:disabled{ opacity:.38; filter:saturate(.4); }
-      /* Winning cards at showdown: the cards that made the hand glow gold */
-      .pcard.win-card{ box-shadow:0 0 0 2px #7ef3ff, 0 0 16px rgba(0,217,255,.95) !important; animation:ploWinCard 1.2s ease-in-out infinite; }
-      @keyframes ploWinCard{ 0%,100%{ box-shadow:0 0 0 2px #7ef3ff, 0 0 10px rgba(0,217,255,.7); } 50%{ box-shadow:0 0 0 2px #7ef3ff, 0 0 22px rgba(0,217,255,1); } }
+      /* Winning cards at showdown: the cards that made the hand glow —
+         thick bright border + strong pulsing glow + lift, so there is no
+         mistaking which cards caused the win. Every other card dims hard. */
+      .pcard.win-card{ box-shadow:0 0 0 3px #7ef3ff, 0 0 22px rgba(0,217,255,1) !important; animation:ploWinCard 1.2s ease-in-out infinite; }
+      @keyframes ploWinCard{ 0%,100%{ box-shadow:0 0 0 3px #7ef3ff, 0 0 14px rgba(0,217,255,.8); } 50%{ box-shadow:0 0 0 3px #7ef3ff, 0 0 30px rgba(0,217,255,1); } }
       /* Winning cards at showdown: the cards that made the hand lift up and
          glow, while every other card dims — so the winners stand apart. */
       .plo-table .board-row .pcard, .oseat .cards .pcard{ transition:transform .35s cubic-bezier(.2,.9,.3,1.4), box-shadow .3s ease, opacity .4s ease; }
       .plo-table .board-row .pcard.win-card{ transform:translateY(-7px) scale(1.12); }
-      .pcard.dim{ opacity:.38; filter:saturate(.6); }
+      .pcard.dim{ opacity:.28; filter:saturate(.4); }
       /* Money rain on a win + the won amount floating up from the winner. */
       .stack-val.counting{ color:#ffe9a3; text-shadow:0 0 12px rgba(233,189,69,.95), 0 0 4px rgba(233,189,69,.6); }
       .plo-win-amount{ position:absolute; transform:translate(-50%,-50%) translateY(-72px); z-index:7; pointer-events:none; font-size:30px; font-weight:900; color:#ffe9a3; text-shadow:0 0 16px rgba(233,189,69,.95), 0 0 6px rgba(233,189,69,.6), 0 2px 6px rgba(0,0,0,.7); animation:ploWinAmount 3.2s ease-out forwards; white-space:nowrap; }
