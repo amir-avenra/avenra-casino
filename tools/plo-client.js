@@ -725,7 +725,10 @@
             }
             // The bet as chips in front of the seat (only while a bet
             // stands) — a small gold pill between the seat and the board.
-            if (seat.bet > 0) {
+            // Not for my own seat: my bet is already clear at the bottom
+            // (the action badge "شرط $X" under my seat), and a pill in the
+            // middle of the table just reads as a stray number.
+            if (seat.bet > 0 && disp !== 0) {
               var betGrew = prev.tableId === t.tableId && prev.bets && (prev.bets[seat.seat] || 0) < seat.bet;
               var bpos = PLO_BET_POS[disp];
               if (bpos) {
