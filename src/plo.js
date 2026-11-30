@@ -7,6 +7,12 @@ const HAND_FA = [
   'استریت (ردیف)', 'فلاش (هم‌خال)', 'فول‌هاوس',
   'چهارتایی (کار)', 'استریت فلاش'
 ];
+// English category names (shown on the table: "Straight", "Two Pair", ...).
+const HAND_EN = [
+  'High Card', 'Pair', 'Two Pair', 'Three of a Kind',
+  'Straight', 'Flush', 'Full House',
+  'Four of a Kind', 'Straight Flush'
+];
 
 function eval5(cards) {
   const ranks = cards.map((c) => c.r).sort((a, b) => b - a);
@@ -66,7 +72,7 @@ function evalBestPLO(hole, board) {
       }
     }
   }
-  return { score: best, hand: bestHand, nameFa: HAND_FA[best[0]] };
+  return { score: best, hand: bestHand, nameFa: HAND_FA[best[0]], nameEn: best[0] === 8 && best[1] === 14 ? 'Royal Flush' : HAND_EN[best[0]] };
 }
 
 function newDeck() {
@@ -80,4 +86,4 @@ function newDeck() {
   return deck;
 }
 
-module.exports = { eval5, cmpScore, evalBestPLO, newDeck, HAND_FA };
+module.exports = { eval5, cmpScore, evalBestPLO, newDeck, HAND_FA, HAND_EN };
