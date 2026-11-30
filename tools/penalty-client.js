@@ -15,7 +15,7 @@
         [1 / 6, 1 / 4], [3 / 6, 1 / 4], [5 / 6, 1 / 4],
         [1 / 6, 3 / 4], [3 / 6, 3 / 4], [5 / 6, 3 / 4],
       ];
-      var PEN_DIVE_ROT = [-35, 0, 35, -65, 0, 65]; // degrees per zone
+      var PEN_DIVE_ROT = [-70, 0, 70, -82, 0, 82]; // degrees per zone: side dives go near-horizontal so the keeper clearly covers the corner
 
       /* ---------- penalty sounds (Web Audio, synthesized) ----------
          The game had no sound at all, which made it feel flat. These
@@ -328,7 +328,7 @@
           k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
         }
         var b = penBallEl();
-        if (b) { b.style.left = '50%'; b.style.top = '82%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
+        if (b) { b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
         var net = penEl('penNet');
         if (net) net.classList.remove('ripple');
       }
