@@ -73,7 +73,7 @@
   filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
 .pen-keeper img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);object-fit:contain;transition:opacity .16s ease}
 .pen-keeper img.pen-k-ready{width:96px;height:103px;opacity:1}
-.pen-keeper img.pen-k-dive{width:140px;height:52px;opacity:0}
+.pen-keeper img.pen-k-dive{height:90px;width:auto;opacity:0}
 .pen-keeper img.pen-k-dive.flip{transform:translate(-50%,-50%) scaleX(-1)}
 /* diving: the ready pose fades out, the dive pose fades in — the body
    morphs mid-flight, like the real Cup Mania keeper. */
