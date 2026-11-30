@@ -593,7 +593,10 @@
         outline:1px solid rgba(255,255,255,.5);
         outline-offset:5px;
         box-shadow:0 0 34px rgba(255,255,255,.35), 0 0 90px rgba(233,189,69,.14), inset 0 0 70px rgba(0,0,0,.5), inset 0 0 0 10px rgba(0,0,0,.18);
-        animation:ploRimGlow 3.2s ease-in-out infinite;
+        /* No infinite box-shadow animation here on purpose: animating a
+           shadow repaints the whole table 60 times a second on a phone
+           and is what made the page feel laggy. The white rail glow is
+           still there (the static shadow above), it just does not pulse. */
       }
       /* Big faded BLACK BET watermark in the centre of the felt,
          TonPoker-style (theirs says TON POKER) — behind the board,
@@ -626,7 +629,7 @@
       .plo-help summary{ cursor:pointer; color:var(--muted); font-size:12.5px; text-align:center; }
       .plo-help .stack-line{ margin-top:6px; }
       .plo-table.win{
-        animation:ploWinGlow 1.1s ease-in-out 3, ploRimGlow 3.2s ease-in-out infinite;
+        animation:ploWinGlow 1.1s ease-in-out 3;
         border-color:#00d9ff;
       }
       .plo-center{ position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); width:76%; text-align:center; }
@@ -677,7 +680,7 @@
         position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
         font-size:22px; line-height:1; color:rgba(255,255,255,.94); text-shadow:0 0 10px rgba(255,255,255,.55);
       }
-      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:4px; z-index:2; }
+      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:4px; z-index:2; transition:opacity .25s ease; }
       .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
       .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
@@ -772,10 +775,6 @@
       .adm-log-row .act-coins{ color:var(--gold); font-weight:800; }
       .plo-lobby-row{ transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
       .plo-lobby-row:hover{ transform:translateY(-2px); border-color:rgba(233,189,69,.7); box-shadow:0 6px 18px rgba(0,0,0,.35); }
-      @keyframes ploRimGlow{
-        0%,100%{ box-shadow:0 0 30px rgba(255,255,255,.28), 0 0 80px rgba(233,189,69,.12), inset 0 0 70px rgba(0,0,0,.5), inset 0 0 0 10px rgba(0,0,0,.18); }
-        50%{ box-shadow:0 0 46px rgba(255,255,255,.5), 0 0 110px rgba(233,189,69,.22), inset 0 0 70px rgba(0,0,0,.5), inset 0 0 0 10px rgba(0,0,0,.18); }
-      }
       @keyframes ploDealIn{
         from{ transform:translateY(-22px) scale(.65) rotate(-8deg); opacity:0; }
         to{ transform:translateY(0) scale(1) rotate(0); opacity:1; }
@@ -3090,15 +3089,14 @@
           this.tone(140, 0.06, 'sine', 0.05, 0.02, 90);
         },
         click: function(){ this.noise(0.04, 0.07, 1600, 0, 0, 2.0); },
-        // Turn alert: a soft wooden tap on the felt, like the dealer
-        // nudging the table — one low tock, quiet, no chime, no bell.
-        // (A two-note bell was tried here and the user disliked it —
-        // "صدای زنگولش اصلا قشنگ نیست برش دار" — so the bell is gone;
-        // this tap replaces it. It plays whenever the turn moves to a
-        // new player, so the turn is clear by sound, not just visually.)
+        // Turn alert: a clear wooden knock on the felt — low, warm
+        // and easy to hear on a phone speaker, never a bell. (The first
+        // tap was too quiet to notice, so this one is louder and longer:
+        // a real knock, not a tick.) It plays whenever the turn moves
+        // to a new player, so the turn is clear by sound.
         turn: function(){
-          this.noise(0.06, 0.12, 700, 0, 0, 2.5);
-          this.tone(120, 0.10, 'sine', 0.07, 0.02, 70);
+          this.noise(0.09, 0.30, 500, 0, 0, 2.0);
+          this.tone(100, 0.14, 'sine', 0.18, 0.0, 60);
         },
         // Folding: the cards slide away, then a soft muted thud.
         fold: function(){
@@ -3349,6 +3347,33 @@
         });
       }
 
+      // A seat's inner content only changes when one of these changes —
+      // so the seat element is rebuilt only then, and reused otherwise.
+      // Reusing the node is what lets the card/seat transitions actually
+      // run (a rebuilt node has no "before" state to animate from).
+      function pkSeatSig(seat, t, mySeat, winSeatSet, revealedHand, resultKey){
+        if (seat.empty) return 'empty:' + (mySeat < 0 ? 'sit' : 'vacant');
+        var holeKey = seat.hole ? seat.hole.map(function(c){ return c.s + '-' + c.r; }).join(',') : '';
+        var laKey = seat.lastAction ? seat.lastAction.type + ':' + (seat.lastAction.amount || 0) : '';
+        var hintKey = '';
+        if (seat.seat === mySeat && seat.hole && seat.hole.length === 5 && !seat.folded) hintKey = pkHandHint(seat.hole, t.board) || '';
+        return [
+          's' + seat.seat,
+          'n' + (seat.seat === mySeat ? 'me' : seat.name),
+          'av' + (seat.avatar || ''),
+          'dc' + (seat.disconnected ? 1 : 0),
+          'st' + seat.stack,
+          'h' + holeKey, 'hc' + (seat.holeCount || 0),
+          'la' + laKey,
+          'f' + (seat.folded ? 1 : 0),
+          'dl' + (seat.dealer ? 1 : 0),
+          'w' + (winSeatSet[seat.seat] ? 1 : 0),
+          'tn' + (seat.turn ? 1 : 0),
+          'rh' + (revealedHand[seat.seat] || ''),
+          'hh' + hintKey,
+          'rk' + resultKey
+        ].join('|');
+      }
       function pkRenderTable(){
         var t = PKO.table;
         if (!t) return;
@@ -3412,142 +3437,192 @@
         if (stLbl) stLbl.textContent = 'PLO5 · ' + t.stakes + ' · 6MAX';
         var potEl = document.querySelector('.plo-pot');
         if (potEl) potEl.classList.toggle('hot', prev.tableId === t.tableId && t.pot > prev.pot);
-        // Board
-        var board = $("pokerBoard");
-        board.innerHTML = '';
-        for (var i = 0; i < 5; i++) {
-          if (t.board[i]) {
-            var bc = cardEl(t.board[i]);
-            if (winCardSet[t.board[i].s + '-' + t.board[i].r]) bc.classList.add('win-card');
-            else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) bc.classList.add('dim');
-            if (i >= prev.boardLen) bc.classList.add('dealt');
-            board.appendChild(bc);
-          } else {
-            var ph = document.createElement('div');
-            ph.className = 'pcard'; ph.style.background = 'rgba(0,0,0,.22)';
-            ph.style.boxShadow = 'inset 0 0 0 2px rgba(255,255,255,.18)';
-            board.appendChild(ph);
-          }
+        // A different table (or the first render): drop the cached
+        // seat/board nodes so they are rebuilt for this table.
+        if (PKO._seatTableId !== t.tableId) {
+          PKO._seatTableId = t.tableId;
+          PKO._seatEls = {};
+          var _b = $("pokerBoard"), _w = $("ploSeats");
+          if (_b) _b.innerHTML = '';
+          if (_w) _w.innerHTML = '';
         }
+        // Board: the 5 slots are reused in place (keyed by card), so a
+        // table_state does not destroy and recreate every card — that
+        // rebuild is what made the table feel stiff and laggy, and it
+        // killed the card transitions (a new node has no "before" state
+        // to animate from). Only a slot whose card changed is rebuilt;
+        // win/dim classes are updated in place.
+        var board = $("pokerBoard");
+        var boardIsFresh = prev.tableId !== t.tableId;
+        for (var i = 0; i < 5; i++) {
+          var bkey = t.board[i] ? (t.board[i].s + '-' + t.board[i].r) : 'empty';
+          var existing = board.children[i];
+          var rebuilt = false;
+          if (!existing || existing._bkey !== bkey) {
+            var fresh;
+            if (t.board[i]) {
+              fresh = cardEl(t.board[i]);
+            } else {
+              fresh = document.createElement('div');
+              fresh.className = 'pcard'; fresh.style.background = 'rgba(0,0,0,.22)';
+              fresh.style.boxShadow = 'inset 0 0 0 2px rgba(255,255,255,.18)';
+            }
+            fresh._bkey = bkey;
+            if (existing) board.replaceChild(fresh, existing);
+            else board.appendChild(fresh);
+            existing = fresh;
+            rebuilt = true;
+            if (t.board[i] && (boardIsFresh || i >= prev.boardLen)) existing.classList.add('dealt');
+          }
+          var bWin = t.board[i] && winCardSet[t.board[i].s + '-' + t.board[i].r];
+          var bDim = t.board[i] && t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold) && !bWin;
+          existing.classList.toggle('win-card', !!bWin);
+          existing.classList.toggle('dim', !!bDim);
+          if (!rebuilt) existing.classList.remove('dealt');
+        }
+        while (board.children.length > 5) board.removeChild(board.lastChild);
         // Seats around the oval; my seat is always at the bottom.
+        // Seat elements are reused in place (keyed by seat index) and
+        // their inner content is rebuilt only when its signature
+        // changed — so a table_state no longer destroys and recreates
+        // every seat. Position and classes are updated every render.
         var wrap = $("ploSeats");
-        wrap.innerHTML = '';
+        PKO._seatEls = PKO._seatEls || {};
         var winSeatSet = {};
         if (t.lastResult && t.lastResult.winners) t.lastResult.winners.forEach(function(w){ winSeatSet[w.seat] = true; });
+        // Everything about the last result that can change a seat's
+        // cards (which cards glow, which dim) in one string.
+        var resultKey = '';
+        if (t.lastResult) {
+          resultKey = 'stg' + t.stage + '|bf' + (t.lastResult.byFold ? 1 : 0) + '|w' +
+            (t.lastResult.winners || []).map(function(w){
+              var hl = w.scoring || w.hand || [];
+              return w.seat + ':' + hl.map(function(c){ return c.s + '-' + c.r; }).join(',');
+            }).join(';');
+        }
         t.seats.forEach(function(seat){
           var disp = mySeat >= 0 ? (seat.seat - mySeat + 6) % 6 : seat.seat;
           var pos = PLO_SEAT_POS[disp];
-          var el = document.createElement('div');
+          var sig = pkSeatSig(seat, t, mySeat, winSeatSet, revealedHand, resultKey);
+          var el = PKO._seatEls[seat.seat];
+          if (!el) {
+            el = document.createElement('div');
+            PKO._seatEls[seat.seat] = el;
+          }
           el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '') + (winSeatSet[seat.seat] ? ' winner' : '');
           el.style.left = pos.left;
           el.style.top = pos.top;
-          if (seat.empty) {
-            if (mySeat < 0) {
-              var sit = document.createElement('button');
-              sit.className = 'btn gold sit-btn'; sit.type = 'button'; sit.textContent = 'SIT';
-              sit.addEventListener('click', function(){
-                PLO_SND.ensure(); PLO_SND.click();
-                PKO.pendingSeat = seat.seat;
-                pkShowBuyModal();
-                pkStatus('صندلی ' + faNum(seat.seat + 1) + ' را انتخاب کردی — حالا مبلغ ورود را بزن ($0.10 تا $2.00).');
-                toast('مبلغ ورود را انتخاب کن');
-              });
-              el.appendChild(sit);
+          if (el._sig !== sig) {
+            el.innerHTML = '';
+            if (seat.empty) {
+              if (mySeat < 0) {
+                var sit = document.createElement('button');
+                sit.className = 'btn gold sit-btn'; sit.type = 'button'; sit.textContent = 'SIT';
+                sit.addEventListener('click', function(){
+                  PLO_SND.ensure(); PLO_SND.click();
+                  PKO.pendingSeat = seat.seat;
+                  pkShowBuyModal();
+                  pkStatus('صندلی ' + faNum(seat.seat + 1) + ' را انتخاب کردی — حالا مبلغ ورود را بزن ($0.10 تا $2.00).');
+                  toast('مبلغ ورود را انتخاب کن');
+                });
+                el.appendChild(sit);
+              } else {
+                var em = document.createElement('div');
+                em.className = 'oinfo'; em.textContent = 'خالی';
+                el.appendChild(em);
+              }
             } else {
-              var em = document.createElement('div');
-              em.className = 'oinfo'; em.textContent = 'خالی';
-              el.appendChild(em);
-            }
-          } else {
-            var cards = document.createElement('div');
-            cards.className = 'cards';
-            if (seat.hole && seat.hole.length) {
-              var freshHole = (seat.seat === mySeat) && prev.tableId === t.tableId && myHole > prev.myHole;
-              seat.hole.forEach(function(c){
-                var hc = cardEl(c, { small: true });
-                if (winCardSet[c.s + '-' + c.r]) hc.classList.add('win-card');
-                else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) hc.classList.add('dim');
-                if (freshHole) hc.classList.add('dealt');
-                cards.appendChild(hc);
-              });
-            } else {
-              for (var k = 0; k < (seat.holeCount || 0); k++) cards.appendChild(cardBackEl(true));
-              if (!seat.holeCount) cards.innerHTML = '<span style="color:rgba(255,255,255,.5); font-size:11px">—</span>';
-            }
-            el.appendChild(cards);
-            if (seat.seat === mySeat && seat.hole && seat.hole.length === 5 && !seat.folded) {
-              var hint = document.createElement('div');
-              hint.className = 'hand-hint';
-              hint.textContent = pkHandHint(seat.hole, t.board) || '';
-              el.appendChild(hint);
-            }
-            // The seat pill is deliberately minimal — just the name and the
-            // stack. The bet lives as chips in front of the seat (like a
-            // real table), the turn is the gold border + the timer ring,
-            // and a fold is the dimmed seat. With 6 players at the table
-            // that keeps the felt readable instead of crowded.
-            var info = document.createElement('div');
-            info.className = 'oinfo';
-            var avHtml = seat.avatar ? '<img class="oavatar" src="' + seat.avatar + '" alt="">' : '';
-            var dotHtml = '<span class="on-dot ' + (seat.disconnected ? 'off' : 'on') + '" title="' + (seat.disconnected ? 'آفلاین' : 'آنلاین') + '"></span>';
-            info.innerHTML = avHtml + dotHtml + '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
-              (seat.disconnected ? ' <span class="disc">· قطع</span>' : '') +
-              '<br><span class="stack-val">' + fmtUsd(seat.stack) + '</span>';
-            el.appendChild(info);
-            // The player's last action this street, as a small badge under
-            // their name — so everyone at the table can see at a glance
-            // who folded, who checked, and who bet how much.
-            if (seat.lastAction && seat.inHand) {
-              var la = seat.lastAction;
-              var act = document.createElement('div');
-              var actTxt = '', actCls = 'oact';
-              if (la.type === 'fold') { actTxt = 'فولد'; actCls += ' fold'; }
-              else if (la.type === 'check') { actTxt = 'چک'; actCls += ' check'; }
-              else if (la.type === 'call') { actTxt = 'کال ' + fmtUsd(la.amount || 0); actCls += ' call'; }
-              else if (la.type === 'bet') { actTxt = 'شرط ' + fmtUsd(la.amount || 0); actCls += ' bet'; }
-              else if (la.type === 'raise') { actTxt = 'ریز ' + fmtUsd(la.amount || 0); actCls += ' bet'; }
-              else if (la.type === 'allin') { actTxt = 'آل‌این ' + fmtUsd(la.amount || 0); actCls += ' allin'; }
-              if (actTxt) { act.className = actCls; act.textContent = actTxt; el.appendChild(act); }
-            }
-            // At a fresh showdown, a winner's stack counts up from what it
-            // was to what it is now — long and glowing, so the won amount
-            // is seen being added to the balance, casino style.
-            if (t.stage === 'showdown' && prev.stage !== 'showdown' && prev.tableId === t.tableId && prev.stacks) {
-              var prevStack = prev.stacks[seat.seat] || 0;
-              if (seat.stack > prevStack) {
-                var sv = info.querySelector('.stack-val');
-                if (sv) {
-                  sv.classList.add('counting');
-                  pkCountUp(sv, prevStack, seat.stack, 1800);
-                  (function(el){ setTimeout(function(){ el.classList.remove('counting'); }, 2000); })(sv);
+              var cards = document.createElement('div');
+              cards.className = 'cards';
+              if (seat.hole && seat.hole.length) {
+                var freshHole = (seat.seat === mySeat) && prev.tableId === t.tableId && myHole > prev.myHole;
+                seat.hole.forEach(function(c){
+                  var hc = cardEl(c, { small: true });
+                  if (winCardSet[c.s + '-' + c.r]) hc.classList.add('win-card');
+                  else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) hc.classList.add('dim');
+                  if (freshHole) hc.classList.add('dealt');
+                  cards.appendChild(hc);
+                });
+              } else {
+                for (var k = 0; k < (seat.holeCount || 0); k++) cards.appendChild(cardBackEl(true));
+                if (!seat.holeCount) cards.innerHTML = '<span style="color:rgba(255,255,255,.5); font-size:11px">—</span>';
+              }
+              el.appendChild(cards);
+              if (seat.seat === mySeat && seat.hole && seat.hole.length === 5 && !seat.folded) {
+                var hint = document.createElement('div');
+                hint.className = 'hand-hint';
+                hint.textContent = pkHandHint(seat.hole, t.board) || '';
+                el.appendChild(hint);
+              }
+              // The seat pill is deliberately minimal — just the name and the
+              // stack. The bet lives as chips in front of the seat (like a
+              // real table), the turn is the gold border + the timer ring,
+              // and a fold is the dimmed seat. With 6 players at the table
+              // that keeps the felt readable instead of crowded.
+              var info = document.createElement('div');
+              info.className = 'oinfo';
+              var avHtml = seat.avatar ? '<img class="oavatar" src="' + seat.avatar + '" alt="">' : '';
+              var dotHtml = '<span class="on-dot ' + (seat.disconnected ? 'off' : 'on') + '" title="' + (seat.disconnected ? 'آفلاین' : 'آنلاین') + '"></span>';
+              info.innerHTML = avHtml + dotHtml + '<b>' + (seat.seat === mySeat ? 'تو' : seat.name) + '</b>' +
+                (seat.disconnected ? ' <span class="disc">· قطع</span>' : '') +
+                '<br><span class="stack-val">' + fmtUsd(seat.stack) + '</span>';
+              el.appendChild(info);
+              // The player's last action this street, as a small badge under
+              // their name — so everyone at the table can see at a glance
+              // who folded, who checked, and who bet how much.
+              if (seat.lastAction && seat.inHand) {
+                var la = seat.lastAction;
+                var act = document.createElement('div');
+                var actTxt = '', actCls = 'oact';
+                if (la.type === 'fold') { actTxt = 'فولد'; actCls += ' fold'; }
+                else if (la.type === 'check') { actTxt = 'چک'; actCls += ' check'; }
+                else if (la.type === 'call') { actTxt = 'کال ' + fmtUsd(la.amount || 0); actCls += ' call'; }
+                else if (la.type === 'bet') { actTxt = 'شرط ' + fmtUsd(la.amount || 0); actCls += ' bet'; }
+                else if (la.type === 'raise') { actTxt = 'ریز ' + fmtUsd(la.amount || 0); actCls += ' bet'; }
+                else if (la.type === 'allin') { actTxt = 'آل‌این ' + fmtUsd(la.amount || 0); actCls += ' allin'; }
+                if (actTxt) { act.className = actCls; act.textContent = actTxt; el.appendChild(act); }
+              }
+              // At a fresh showdown, a winner's stack counts up from what it
+              // was to what it is now — long and glowing, so the won amount
+              // is seen being added to the balance, casino style.
+              if (t.stage === 'showdown' && prev.stage !== 'showdown' && prev.tableId === t.tableId && prev.stacks) {
+                var prevStack = prev.stacks[seat.seat] || 0;
+                if (seat.stack > prevStack) {
+                  var sv = info.querySelector('.stack-val');
+                  if (sv) {
+                    sv.classList.add('counting');
+                    pkCountUp(sv, prevStack, seat.stack, 1800);
+                    (function(el){ setTimeout(function(){ el.classList.remove('counting'); }, 2000); })(sv);
+                  }
                 }
               }
+              if (t.stage === 'showdown' && revealedHand[seat.seat] && seat.seat !== mySeat) {
+                var sh = document.createElement('div');
+                sh.className = 'showdown-hand';
+                sh.textContent = revealedHand[seat.seat];
+                el.appendChild(sh);
+              }
+              if (seat.dealer) {
+                var d = document.createElement('span');
+                d.className = 'dealer'; d.textContent = 'D';
+                el.appendChild(d);
+              }
+              if (winSeatSet[seat.seat]) {
+                var cr = document.createElement('span');
+                cr.className = 'crown'; cr.textContent = '👑';
+                el.appendChild(cr);
+              }
+              // Circular turn timer above the player whose turn it is.
+              if (seat.turn) {
+                var tt = document.createElement('div');
+                tt.className = 'turn-timer';
+                tt.innerHTML = '<svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="13.5" fill="rgba(0,0,0,.6)" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle class="turn-ring" cx="17" cy="17" r="13.5" fill="none" stroke="#2bff88" stroke-width="3" stroke-linecap="round" stroke-dasharray="84.8" stroke-dashoffset="0" transform="rotate(-90 17 17)"/><text class="turn-secs" x="17" y="21" text-anchor="middle">30</text></svg>';
+                el.appendChild(tt);
+              }
             }
-            if (t.stage === 'showdown' && revealedHand[seat.seat] && seat.seat !== mySeat) {
-              var sh = document.createElement('div');
-              sh.className = 'showdown-hand';
-              sh.textContent = revealedHand[seat.seat];
-              el.appendChild(sh);
-            }
-            if (seat.dealer) {
-              var d = document.createElement('span');
-              d.className = 'dealer'; d.textContent = 'D';
-              el.appendChild(d);
-            }
-            if (winSeatSet[seat.seat]) {
-              var cr = document.createElement('span');
-              cr.className = 'crown'; cr.textContent = '👑';
-              el.appendChild(cr);
-            }
-            // Circular turn timer above the player whose turn it is.
-            if (seat.turn) {
-              var tt = document.createElement('div');
-              tt.className = 'turn-timer';
-              tt.innerHTML = '<svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="13.5" fill="rgba(0,0,0,.6)" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle class="turn-ring" cx="17" cy="17" r="13.5" fill="none" stroke="#2bff88" stroke-width="3" stroke-linecap="round" stroke-dasharray="84.8" stroke-dashoffset="0" transform="rotate(-90 17 17)"/><text class="turn-secs" x="17" y="21" text-anchor="middle">30</text></svg>';
-              el.appendChild(tt);
-            }
+            el._sig = sig;
           }
-          wrap.appendChild(el);
+          if (el.parentNode !== wrap) wrap.appendChild(el);
         });
         // Buy-in modal: only after tapping SIT (or via + شارژ چیپ while seated).
         var buyBar = $("pokerBuyModal");
