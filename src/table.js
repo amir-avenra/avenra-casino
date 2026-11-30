@@ -196,6 +196,9 @@ class Table {
     // First to act preflop: after the big blind (heads-up: the dealer).
     this.turn = dealt.length === 2 ? this.dealer : nextSeat(this.seats, bbSeat, (s) => s.inHand);
     this.emit();
+    // Both players all-in from the blinds: no betting is possible.
+    const canBet = this.seats.filter((s) => s && s.inHand && !s.folded && s.stack > 0).length;
+    if (canBet < 2) { this.runOutBoard(); return; }
     this.armTurnTimer();
   }
 
@@ -371,10 +374,36 @@ class Table {
       const p = (this.turn + k) % MAX_SEATS;
       if (this.needsAction(p)) { nxt = p; break; }
     }
-    if (nxt === -1) { this.nextStreet(); return; }
+    if (nxt === -1) {
+      // Nobody needs to act this street. If fewer than two players in the
+      // hand still have chips, no more betting is possible: deal the rest
+      // of the board and go straight to showdown (heads-up all-in called).
+      const withChips = alive.filter(({ s }) => s.stack > 0).length;
+      if (withChips < 2) { this.runOutBoard(); return; }
+      this.nextStreet();
+      return;
+    }
     this.turn = nxt;
     this.emit();
     this.armTurnTimer();
+  }
+
+  // Deal every remaining street at once (no more betting is possible),
+  // then showdown.
+  runOutBoard() {
+    while (this.stage === 'preflop' || this.stage === 'flop' || this.stage === 'turn') {
+      if (this.stage === 'preflop') {
+        this.stage = 'flop';
+        this.board.push(this.deck.pop(), this.deck.pop(), this.deck.pop());
+      } else if (this.stage === 'flop') {
+        this.stage = 'turn';
+        this.board.push(this.deck.pop());
+      } else {
+        this.stage = 'river';
+        this.board.push(this.deck.pop());
+      }
+    }
+    this.showdown();
   }
 
   nextStreet() {
@@ -445,12 +474,12 @@ class Table {
       const s = this.seats[i];
       s.stack += amount;
       const ev = scored.find((x) => x.i === i).ev;
-      winners.push({ seat: i, name: s.name, amount, handFa: ev.nameFa, hand: ev.hand });
+      winners.push({ seat: i, name: s.name, amount, handFa: ev.nameFa, handEn: ev.nameEn, hand: ev.hand });
     });
     this.lastResult = {
       text: winners.map((w) => `${w.name} با ${w.handFa} ${fmtUsd(w.amount)}`).join(' و ') + ' برد.',
       winners,
-      revealed: scored.map(({ i, s, ev }) => ({ seat: i, name: s.name, hole: s.hole, handFa: ev.nameFa })),
+      revealed: scored.map(({ i, s, ev }) => ({ seat: i, name: s.name, hole: s.hole, handFa: ev.nameFa, handEn: ev.nameEn })),
     };
     this.pot = 0;
     this.finishHand();
