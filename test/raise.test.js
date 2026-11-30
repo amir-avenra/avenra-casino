@@ -69,6 +69,10 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   assert.equal(w.name, 'آ', 'aces win');
   assert.ok(w.handFa, 'hand name is set');
   assert.equal(w.hand.length, 5, 'winning hand has 5 cards');
+  // The highlight is the SCORING cards only: trips Aces = 3 cards,
+  // not the 5-card hand with its 2 kickers.
+  assert.ok(Array.isArray(w.scoring) && w.scoring.length === 3, 'trips highlights 3 scoring cards, got ' + (w.scoring && w.scoring.length));
+  assert.ok(w.scoring.every((c) => c.r === 14), 'trips scoring cards are all Aces');
   console.log('ok (5) showdown winner carries 5 cards:', w.handFa);
 
   // (6) Folding when the call is free is rejected; checking is the move.
@@ -192,6 +196,9 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   const w8 = t8.lastResult.winners[0];
   assert.equal(w8.seat, 0, 'the non-folder (BB) wins');
   assert.ok(Array.isArray(w8.hand) && w8.hand.length === 5, 'winner hand is the 5 hole cards, got ' + (w8.hand && w8.hand.length));
+  // A fold win highlights NOTHING: no hand caused the win (the opponent
+  // folded), so `scoring` is empty and the client lights up no card.
+  assert.ok(Array.isArray(w8.scoring) && w8.scoring.length === 0, 'fold win scoring must be empty, got ' + JSON.stringify(w8.scoring));
   const rev8 = (t8.lastResult.revealed || []).find((r) => r.seat === w8.seat);
   assert.ok(rev8 && Array.isArray(rev8.hole) && rev8.hole.length === 5, 'winner hole is revealed');
   // The loser (viewer) must receive the winner's hole cards in the state,
