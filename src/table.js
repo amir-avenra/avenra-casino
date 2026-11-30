@@ -515,7 +515,7 @@ class Table {
       this.emit();
       rebuyHouseBot(this);
       this.maybeStart();
-    }, 6000);
+    }, 8000);
   }
 
   // Per-viewer state. Hole cards are only ever sent to their owner
