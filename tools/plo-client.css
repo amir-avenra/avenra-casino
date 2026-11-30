@@ -144,6 +144,11 @@
         font-size:22px; line-height:1; color:rgba(255,255,255,.94); text-shadow:0 0 10px rgba(255,255,255,.55);
       }
       .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:4px; z-index:2; transition:opacity .25s ease; }
+      /* Side seats sit on the rim, so their 5-card fan would stick out
+         past the table edge and get cut off. Shift the cards toward
+         the table centre (the seat pill stays on the rim). */
+      .oseat.side-l .cards{ transform:translateX(16px); }
+      .oseat.side-r .cards{ transform:translateX(-16px); }
       .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
       .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
