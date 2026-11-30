@@ -854,57 +854,26 @@
 .pen-coins{font-size:13px;font-weight:800;color:#4ade80;background:rgba(2,12,6,.72);border:1px solid rgba(74,222,128,.35);border-radius:999px;padding:6px 10px;white-space:nowrap}
 .pen-snd{padding:6px 9px;font-size:15px;line-height:1}
 
-/* pitch: a night stadium, Evoplay-style — dark blue sky, floodlight
-   glare, a blurred crowd in the stands, ad boards, and a bright
-   floodlit pitch with white lines and grass blades at the edge. */
+/* pitch: a photorealistic night stadium (rendered image, Evoplay-style).
+   The image is portrait 9:16 and the pitch is the same shape, so
+   background-size 100% 100% keeps the goal at a fixed spot: the goal
+   in the image spans x 8%-92%, y 18%-47%, and the penalty spot is at
+   ~88%. The CSS goal below is only a transparent positioning box
+   that matches the goal in the image — the image draws the goal. */
 .pen-pitch{position:relative;flex:1;min-height:380px;margin:4px 10px 0;border-radius:16px;overflow:hidden;
-  background:
-    radial-gradient(340px 130px at 12% -4%,rgba(190,225,255,.75),rgba(190,225,255,.12) 45%,transparent 70%),
-    radial-gradient(340px 130px at 88% -4%,rgba(190,225,255,.75),rgba(190,225,255,.12) 45%,transparent 70%),
-    linear-gradient(180deg,#0a1a3a 0%,#0d2247 26%,#122c55 40%,#1d6b30 40.5%,#2b8a44 62%,#227636 100%);
+  background-image:url(penalty-stadium.jpg);
+  background-size:100% 100%;
+  background-position:center;
+  background-color:#0d2247;
   border:1px solid rgba(255,255,255,.16);
   box-shadow:inset 0 0 70px rgba(0,0,0,.55)}
-.pen-crowd{position:absolute;left:0;right:0;top:6%;height:26%;pointer-events:none;z-index:0;opacity:.55;
-  background-image:radial-gradient(rgba(255,255,255,.75) 1px,transparent 1.4px),radial-gradient(rgba(160,200,255,.7) 1px,transparent 1.4px),radial-gradient(rgba(255,220,160,.7) 1px,transparent 1.4px);
-  background-size:11px 9px,13px 10px,15px 11px;
-  background-position:0 0,4px 5px,8px 2px;
-  -webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 95%);
-  mask-image:linear-gradient(180deg,#000 30%,transparent 95%);}
-.pen-boards{position:absolute;left:0;right:0;top:33.5%;height:7%;z-index:1;pointer-events:none;
-  display:flex;align-items:center;justify-content:center;gap:14px;
-  background:linear-gradient(90deg,#3b0764,#6d28d9 30%,#4c1d95 55%,#6d28d9 80%,#3b0764);
-  border-top:1px solid rgba(255,255,255,.25);border-bottom:1px solid rgba(0,0,0,.5);
-  box-shadow:0 3px 10px rgba(0,0,0,.45);}
-.pen-boards span{font-size:12px;font-weight:900;letter-spacing:2px;color:#fde68a;text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap}
-.pen-boards i{font-style:normal;font-size:13px;color:#fff;opacity:.9}
-.pen-pitch::before{content:"";position:absolute;left:50%;top:44%;width:78%;height:46%;transform:translateX(-50%);border:2px solid rgba(255,255,255,.6);border-bottom:none;border-radius:6px 6px 0 0;pointer-events:none;z-index:1}
-.pen-pitch::after{content:"";position:absolute;left:50%;top:44%;width:44%;height:22%;transform:translateX(-50%);border:2px solid rgba(255,255,255,.6);border-bottom:none;border-radius:6px 6px 0 0;pointer-events:none;z-index:1}
-.pen-grain{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:.4;mix-blend-mode:overlay;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");}
-.pen-blades{position:absolute;left:0;right:0;bottom:-2px;height:16px;pointer-events:none;z-index:3;
-  background:
-    repeating-linear-gradient(100deg,transparent 0 5px,rgba(6,40,16,.85) 5px 6px,transparent 6px 11px),
-    repeating-linear-gradient(80deg,transparent 0 7px,rgba(10,60,24,.8) 7px 8px,transparent 8px 13px);
-  -webkit-mask-image:linear-gradient(180deg,transparent,#000 55%);
-  mask-image:linear-gradient(180deg,transparent,#000 55%);}
 
-/* goal: big white frame, fine diamond net with depth (darker toward
-   the back + a side wall so it reads as a real 3D goal, not a flat
-   rectangle). It sits on the pitch with the ad boards behind it. */
-.pen-goal{position:absolute;left:50%;top:10%;width:min(84%,440px);height:34%;transform:translateX(-50%);z-index:2;
-  border:7px solid #f8fafc;border-bottom:none;border-radius:10px 10px 0 0;
-  box-shadow:0 0 0 2px rgba(0,0,0,.45),0 6px 22px rgba(0,0,0,.55),0 0 30px rgba(190,225,255,.28),inset 0 0 30px rgba(0,0,0,.42),inset 0 3px 0 rgba(255,255,255,.75);
-  background:linear-gradient(180deg,rgba(10,32,60,.55),rgba(4,16,32,.78))}
-.pen-goal::after{content:"";position:absolute;top:0;bottom:0;right:-16px;width:16px;pointer-events:none;
-  background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,.02));
-  clip-path:polygon(0 0,100% 6%,100% 100%,0 100%);}
-.pen-net{position:absolute;inset:0;
-  background:
-    linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.32) 100%),
-    repeating-linear-gradient(45deg,rgba(255,255,255,.42) 0 1px,transparent 1px 11px),
-    repeating-linear-gradient(-45deg,rgba(255,255,255,.42) 0 1px,transparent 1px 11px);
-  opacity:.95}
-.pen-net.ripple{animation:penNetRipple .55s ease-out}
+/* goal: a transparent positioning box that matches the goal drawn in
+   the stadium image (x 8%-92%, y 18%-47%). The image draws the frame
+   and net; this box only positions the keeper and the zone grid so
+   the ball and the dive land exactly on the pictured goal. */
+.pen-goal{position:absolute;left:8%;top:18%;width:84%;height:29%;z-index:2}
+.pen-net{display:none}
 @keyframes penNetRipple{0%{transform:scale(1)}30%{transform:scale(1.045)}60%{transform:scale(.985)}100%{transform:scale(1)}}
 .pen-zone-grid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;z-index:3}
 .pen-zone{position:relative;background:transparent;border:1px solid rgba(255,255,255,.10);cursor:pointer;padding:0}
@@ -921,31 +890,32 @@
 .pen-zone:disabled{cursor:default}
 .pen-zone:disabled span{color:transparent}
 
-/* keeper: stands centre; dives by setting transform directly in JS
-   (a CSS-variable transform never transitions, so the keeper used to
-   jump or not move at all). Cup Mania style: a big gold keeper,
-   crouched low with arms spread wide. */
+/* keeper: a rendered 3D keeper image (transparent webp). Stands
+   centre; dives by setting transform directly in JS. */
 .pen-keeper{position:absolute;left:50%;top:58%;z-index:4;pointer-events:none;
   transform:translate(-50%,-50%);
   transition:transform .5s cubic-bezier(.2,.75,.3,1);
   filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
+.pen-keeper img{display:block;width:110px;height:155px;object-fit:contain}
 .pen-keeper.idle{animation:penKeeperSway 2.6s ease-in-out infinite}
 @keyframes penKeeperSway{0%,100%{transform:translate(-50%,-50%) translate(0px,0px) rotate(0deg)}50%{transform:translate(-50%,-50%) translate(5px,0px) rotate(0deg)}}
 
-/* ball: big and detailed like Evoplay's foreground ball, sitting in a
-   targeting reticle at the penalty spot. Positioned by JS along a
-   bezier when kicked; starts at the spot. */
-.pen-ball{position:absolute;left:50%;top:82%;z-index:5;pointer-events:none;
+/* ball: a rendered 3D ball image, shown as a circle so the white
+   square corners never show. Positioned by JS along a bezier when
+   kicked; rests on the penalty spot (85% of the pitch, where the
+   spot is painted in the stadium image). */
+.pen-ball{position:absolute;left:50%;top:85%;z-index:5;pointer-events:none;
+  width:46px;height:46px;border-radius:50%;overflow:hidden;
   transform:translate(-50%,-50%);
   filter:drop-shadow(0 6px 6px rgba(0,0,0,.55))}
-.pen-ball svg{width:46px;height:46px}
-.pen-reticle{position:absolute;left:50%;top:82%;width:64px;height:64px;transform:translate(-50%,-50%);z-index:4;pointer-events:none;
+.pen-ball img{display:block;width:46px;height:46px;object-fit:cover}
+.pen-reticle{position:absolute;left:50%;top:85%;width:64px;height:64px;transform:translate(-50%,-50%);z-index:4;pointer-events:none;
   border:2px solid rgba(74,222,128,.75);border-radius:50%;
   box-shadow:0 0 0 3px rgba(74,222,128,.18),0 0 18px rgba(74,222,128,.35)}
 .pen-reticle::before,.pen-reticle::after{content:"";position:absolute;background:rgba(74,222,128,.9)}
 .pen-reticle::before{left:50%;top:-7px;width:2px;height:9px;transform:translateX(-50%);box-shadow:0 62px 0 rgba(74,222,128,.9)}
 .pen-reticle::after{top:50%;left:-7px;height:2px;width:9px;transform:translateY(-50%);box-shadow:62px 0 0 rgba(74,222,128,.9)}
-.pen-spot{position:absolute;left:50%;top:82%;width:9px;height:9px;transform:translate(-50%,-50%);border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+.pen-spot{position:absolute;left:50%;top:85%;width:9px;height:9px;transform:translate(-50%,-50%);border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 3px rgba(255,255,255,.25)}
 .pen-shooter{position:absolute;left:50%;top:88%;z-index:4;pointer-events:none;transform:translateX(-50%);
   filter:drop-shadow(0 4px 5px rgba(0,0,0,.45))}
 .pen-shooter.kicking{animation:penKick .45s ease-out}
@@ -1903,9 +1873,6 @@
     </div>
 
     <div class="pen-pitch" id="penPitch">
-      <div class="pen-crowd" aria-hidden="true"></div>
-      <div class="pen-boards" aria-hidden="true"><span>BLACK BET</span><i>⚽</i><span>PENALTY SHOOT-OUT</span><i>🏆</i><span>BLACK BET</span></div>
-      <div class="pen-grain" aria-hidden="true"></div>
       <div class="pen-goal" id="penGoal">
         <div class="pen-net" id="penNet"></div>
         <div class="pen-zone-grid" id="penZoneGrid">
@@ -1917,83 +1884,14 @@
           <button class="pen-zone" type="button" data-zone="5" aria-label="پایین راست"><span>↘</span></button>
         </div>
         <div class="pen-keeper" id="penKeeper" aria-hidden="true">
-          <svg viewBox="0 0 120 104" width="96" height="84">
-            <defs>
-              <linearGradient id="pkGold" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#fde047"/><stop offset=".55" stop-color="#eab308"/><stop offset="1" stop-color="#a16207"/>
-              </linearGradient>
-              <linearGradient id="pkGoldDark" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#ca8a04"/><stop offset="1" stop-color="#713f12"/>
-              </linearGradient>
-              <linearGradient id="pkSkin" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#fde0c0"/><stop offset="1" stop-color="#e8a06a"/>
-              </linearGradient>
-              <radialGradient id="pkFace" cx=".5" cy=".42" r=".65">
-                <stop offset="0" stop-color="#ffe3c4"/><stop offset="1" stop-color="#eab07c"/>
-              </radialGradient>
-            </defs>
-            <ellipse cx="60" cy="98" rx="34" ry="4" fill="rgba(0,0,0,.4)"/>
-            <g class="pk-body">
-              <!-- legs: wide crouch, knees bent -->
-              <path d="M46 62 L38 88 L46 88 L54 64 Z" fill="#3f2d20"/>
-              <path d="M74 62 L82 88 L74 88 L66 64 Z" fill="#3f2d20"/>
-              <path d="M38 88 L30 96 L44 96 L46 88 Z" fill="#78350f"/>
-              <path d="M82 88 L90 96 L76 96 L74 88 Z" fill="#78350f"/>
-              <!-- socks + boots -->
-              <rect x="30" y="88" width="14" height="6" rx="2.5" fill="#facc15" stroke="#a16207" stroke-width=".8"/>
-              <rect x="76" y="88" width="14" height="6" rx="2.5" fill="#facc15" stroke="#a16207" stroke-width=".8"/>
-              <ellipse cx="34" cy="97" rx="10" ry="4" fill="#111827"/>
-              <ellipse cx="86" cy="97" rx="10" ry="4" fill="#111827"/>
-              <!-- shorts -->
-              <path d="M44 58 L76 58 L78 72 L62 72 L60 66 L58 72 L42 72 Z" fill="url(#pkGoldDark)"/>
-              <!-- jersey: broad chest, gold with shading -->
-              <path d="M40 30 Q60 22 80 30 L84 58 Q60 66 36 58 Z" fill="url(#pkGold)"/>
-              <path d="M40 30 Q60 22 80 30 L84 58 Q60 66 36 58 Z" fill="none" stroke="#713f12" stroke-width="1.2"/>
-              <path d="M52 26 L60 34 L68 26" fill="none" stroke="#713f12" stroke-width="1.6" stroke-linecap="round"/>
-              <text x="60" y="54" text-anchor="middle" font-size="15" font-weight="bold" fill="#713f12">۱</text>
-              <!-- arms spread wide, gloves open -->
-              <path d="M40 32 L14 44 L10 52 L18 56 L38 48 Z" fill="url(#pkGold)" stroke="#713f12" stroke-width="1"/>
-              <path d="M80 32 L106 44 L110 52 L102 56 L82 48 Z" fill="url(#pkGold)" stroke="#713f12" stroke-width="1"/>
-              <g fill="#f8fafc" stroke="#cbd5e1" stroke-width="1">
-                <ellipse cx="11" cy="55" rx="7" ry="8" transform="rotate(-28 11 55)"/>
-                <ellipse cx="109" cy="55" rx="7" ry="8" transform="rotate(28 109 55)"/>
-              </g>
-              <path d="M6 50 L14 54 M6 56 L14 56 M8 62 L15 59" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>
-              <path d="M114 50 L106 54 M114 56 L106 56 M112 62 L105 59" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>
-              <!-- head: face with eyes, brows, nose, mouth, ears, hair -->
-              <circle cx="48" cy="18" r="3" fill="url(#pkSkin)"/>
-              <circle cx="72" cy="18" r="3" fill="url(#pkSkin)"/>
-              <circle cx="60" cy="18" r="12" fill="url(#pkFace)" stroke="#92400e" stroke-width="1"/>
-              <path d="M48.5 15.5 Q60 2 71.5 15.5 Q71.5 8 60 7.5 Q48.5 8 48.5 15.5" fill="#1f2937"/>
-              <path d="M52.5 14.5 Q55 13 57.5 14.5" fill="none" stroke="#1f2937" stroke-width="1.3" stroke-linecap="round"/>
-              <path d="M62.5 14.5 Q65 13 67.5 14.5" fill="none" stroke="#1f2937" stroke-width="1.3" stroke-linecap="round"/>
-              <circle cx="55" cy="17.5" r="1.7" fill="#1f2937"/>
-              <circle cx="65" cy="17.5" r="1.7" fill="#1f2937"/>
-              <circle cx="55.6" cy="17" r=".6" fill="#fff"/>
-              <circle cx="65.6" cy="17" r=".6" fill="#fff"/>
-              <path d="M59.5 18.5 Q60 20.8 61 20.8" fill="none" stroke="#92400e" stroke-width="1" stroke-linecap="round"/>
-              <path d="M56.5 23.5 Q60 25.8 63.5 23.5" fill="none" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round"/>
-            </g>
-          </svg>
+          <img src="penalty-keeper.webp" alt="" width="110" height="155" draggable="false">
         </div>
-        <div class="pen-ball" id="penBall" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="46" height="46">
-            <defs>
-              <radialGradient id="pkBall" cx=".38" cy=".32" r=".85">
-                <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1f5f9"/><stop offset=".85" stop-color="#cbd5e1"/><stop offset="1" stop-color="#94a3b8"/>
-              </radialGradient>
-            </defs>
-            <circle cx="24" cy="24" r="22" fill="url(#pkBall)" stroke="#0f172a" stroke-width="1.6"/>
-            <polygon points="24,15 30,19.5 27.8,26.5 20.2,26.5 18,19.5" fill="#0f172a"/>
-            <path d="M24 15 L24 6.5 M30 19.5 L38 16.5 M27.8 26.5 L32.5 33.5 M20.2 26.5 L15.5 33.5 M18 19.5 L10 16.5" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>
-            <path d="M24 6.5 L30 9.5 M38 16.5 L36 24 M32.5 33.5 L24 36 M15.5 33.5 L24 36 M10 16.5 L12 24 M30 9.5 L38 16.5 M36 24 L32.5 33.5 M12 24 L15.5 33.5" stroke="#0f172a" stroke-width="1" opacity=".55" fill="none"/>
-            <ellipse cx="17" cy="12" rx="7" ry="4.5" fill="#fff" opacity=".65" transform="rotate(-24 17 12)"/>
-          </svg>
-        </div>
-        <div class="pen-reticle" id="penReticle" aria-hidden="true"></div>
       </div>
+      <div class="pen-ball" id="penBall" aria-hidden="true">
+        <img src="penalty-ball.jpg" alt="" width="46" height="46" draggable="false">
+      </div>
+      <div class="pen-reticle" id="penReticle" aria-hidden="true"></div>
       <div class="pen-spot" id="penSpot"></div>
-      <div class="pen-blades" aria-hidden="true"></div>
       <div class="pen-shooter" id="penShooter" aria-hidden="true">
         <svg viewBox="0 0 64 96" width="50" height="76">
           <ellipse cx="32" cy="91" rx="16" ry="3" fill="rgba(0,0,0,.35)"/>
@@ -4437,7 +4335,7 @@
         [1 / 6, 1 / 4], [3 / 6, 1 / 4], [5 / 6, 1 / 4],
         [1 / 6, 3 / 4], [3 / 6, 3 / 4], [5 / 6, 3 / 4],
       ];
-      var PEN_DIVE_ROT = [-35, 0, 35, -65, 0, 65]; // degrees per zone
+      var PEN_DIVE_ROT = [-70, 0, 70, -82, 0, 82]; // degrees per zone: side dives go near-horizontal so the keeper clearly covers the corner
 
       /* ---------- penalty sounds (Web Audio, synthesized) ----------
          The game had no sound at all, which made it feel flat. These
@@ -4750,7 +4648,7 @@
           k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
         }
         var b = penBallEl();
-        if (b) { b.style.left = '50%'; b.style.top = '82%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
+        if (b) { b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
         var net = penEl('penNet');
         if (net) net.classList.remove('ripple');
       }
