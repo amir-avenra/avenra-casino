@@ -692,6 +692,8 @@
         .plo-center{ width:76%; }
       }
       .stack-line{ text-align:center; color:var(--muted); font-size:13px; margin-top:5px; line-height:1.5; }
+      .plo-ver{ text-align:center; color:var(--muted); font-size:11px; margin-top:10px; opacity:.7; }
+      .plo-ver:empty{ display:none; }
       #view-admin input{ background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
       #admResult{ white-space:pre-wrap; }
       .adm-head{ display:flex; align-items:center; gap:10px; margin-top:12px; }
@@ -1526,6 +1528,7 @@
               <summary>قوانین PLO5</summary>
               <p class="stack-line">هر بازیکن ۵ کارت می‌گیرد؛ دست نهایی حتماً ۲ کارت از دست خودت + ۳ کارت از زمین است. رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش.</p>
             </details>
+            <div class="plo-ver" id="ploVer" data-ver="__APP_VERSION__"></div>
           </div>
 
           <div id="pokerTableWrap" class="hidden">
@@ -3597,6 +3600,18 @@
       // 'authed' message, and without this it never arrived for users who
       // opened Profile first.
       pkConnect();
+
+      // Build stamp: the server replaces __APP_VERSION__ in the served HTML
+      // with the git commit (or a start timestamp when git is unavailable),
+      // so the lobby shows exactly which build is live — no more guessing
+      // whether a redeploy took. If the page was opened as a static file
+      // the placeholder survives unreplaced, so the line stays empty.
+      (function(){
+        var vEl = document.getElementById('ploVer');
+        if (!vEl) return;
+        var v = vEl.getAttribute('data-ver') || '';
+        if (v && v.indexOf('__APP_VERSION__') !== 0) vEl.textContent = 'نسخه ' + v;
+      })();
 
       // Enter the poker view: connect and show the lobby.
       (function(){
