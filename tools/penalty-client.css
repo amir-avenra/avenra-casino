@@ -66,11 +66,11 @@
    82% of the goal box puts his feet just below the goal line, in
    front of the goal. There is NO line under his feet: no green
    fringe and no black shadow — the image is keyed so the boots
-   end cleanly and the grass shows through. He does NOT dive or
-   slide away; on a kick he makes one small jump toward the ball
-   (see penDiveKeeper / penHop) — just enough to break the static
-   pose and feel alive, like the real Evoplay keeper who stays
-   planted and only reacts. */
+   end cleanly and the grass shows through. On a kick he makes a
+   serious jump toward the ball (see penDiveKeeper / penJump) —
+   he leaves the line and flies most of the way to the zone with
+   his body rotated, landing at the ball. Same image throughout,
+   so he never turns into a different-looking figure. */
 .pen-keeper{position:absolute;left:50%;top:82%;z-index:4;pointer-events:none;
   transform:translate(-50%,-50%);
   filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
@@ -85,14 +85,18 @@
   50%{transform:translate(-50%,-50%) translate(4px,0px) rotate(2deg)}
   75%{transform:translate(-50%,-50%) translate(0px,-3px) rotate(0deg)}
 }
-/* the small jump toward the ball: a quick hop up and a short step
-   in the ball's direction, then he lands — he never leaves his
-   spot for long and never goes horizontal. */
-.pen-keeper.hopping{animation:penHop .45s ease-out forwards}
-@keyframes penHop{
+/* the serious jump toward the ball: he leaves the goal line and
+   flies most of the way to the zone with a big arc — push-off
+   squash, high mid-air point with the body rotated, then a
+   stretched landing at the ball. Same keeper image throughout
+   (no swap), so he never turns into a different-looking figure;
+   the big committed motion is what makes it a dive. */
+.pen-keeper.jumping{animation:penJump .5s cubic-bezier(.3,.7,.3,1) forwards}
+@keyframes penJump{
   0%{transform:translate(-50%,-50%) translate(0px,0px) rotate(0deg) scale(1,1)}
-  35%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.6),calc(var(--dy,0px)*.6 - 12px)) rotate(calc(var(--rot,0deg)*.7)) scale(1.03,.97)}
-  100%{transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px)) rotate(var(--rot,0deg)) scale(1,1)}
+  20%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.12),6px) rotate(calc(var(--rot,0deg)*.1)) scale(1.06,.9)}
+  55%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.55),calc(var(--dy,0px)*.55 - 26px)) rotate(calc(var(--rot,0deg)*.6)) scale(1.04,.96)}
+  100%{transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px)) rotate(var(--rot,0deg)) scale(1.05,.95)}
 }
 .pen-keeper.caught{filter:drop-shadow(0 0 14px rgba(56,189,248,.9)) drop-shadow(0 5px 7px rgba(0,0,0,.5))}
 
