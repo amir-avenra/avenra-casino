@@ -219,8 +219,10 @@
         },
         // Real clay chips: a short woody clack, never a sine ping. A few
         // of them, slightly spread, so a stack sounds like a stack.
+        // Chips: a soft woody clack, never a jingle. (The recorded coin
+        // purse jingle sounded like a bell and the user disliked it, so
+        // the file is no longer played here — the synth clack only.)
         chip: function(){
-          if (this.playFile('chip', 0.85)) return;
           var n = 2 + Math.floor(Math.random() * 2);
           for (var i = 0; i < n; i++) {
             var f = 900 + Math.random() * 700;
@@ -362,6 +364,9 @@
         if (PKO.ws && PKO.ws.readyState === 1) { PKO.ws.send(JSON.stringify(obj)); return true; }
         var now = Date.now();
         if (!PKO._wsWarnAt || now - PKO._wsWarnAt > 3000) { PKO._wsWarnAt = now; toast('اتصال به سرور قطع است؛ صبر کن وصل شود…'); }
+        // An action that could not be sent because the socket is down:
+        // try to reconnect right away instead of waiting for the timer.
+        if (obj && obj.type === 'action') pkConnect();
         return false;
       }
       // Show the buy-in sheet. A tap that opens it must not also close it:
@@ -447,7 +452,7 @@
           if (PKO.reconnectTimer) clearTimeout(PKO.reconnectTimer);
           PKO.reconnectTimer = setTimeout(function(){
             if (document.getElementById('view-poker').classList.contains('on')) pkConnect();
-          }, 3000);
+          }, 1000);
         };
       }
 
@@ -757,8 +762,11 @@
         if (t.mySeat >= 0) {
           pkSend({ type: 'topup', tableId: t.tableId, amount: amount });
         } else {
-          var seat = PKO.pendingSeat >= 0 ? PKO.pendingSeat : (t.seats.find(function(s){ return s.empty; }) || {}).seat;
-          if (seat == null) { toast('صندلی خالی نیست'); return; }
+          // Sit only on the seat the player tapped. No auto-assign: if
+          // no seat was chosen, tell them to tap one instead of silently
+          // putting them on the first empty seat.
+          if (PKO.pendingSeat < 0) { toast('اول یک صندلی را انتخاب کن'); return; }
+          var seat = PKO.pendingSeat;
           pkSend({ type: 'sit', tableId: t.tableId, seat: seat, buyin: amount });
           PKO.pendingSeat = -1;
         }
