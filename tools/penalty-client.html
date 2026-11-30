@@ -34,7 +34,17 @@
           <button class="pen-zone" type="button" data-zone="5" aria-label="پایین راست"><span><img src="penalty-ball.jpg" alt="" width="30" height="30" draggable="false"></span></button>
         </div>
         <div class="pen-keeper" id="penKeeper" aria-hidden="true">
-          <img class="pen-k-ready" src="penalty-keeper.webp" alt="" width="96" height="103" draggable="false">
+          <!-- Vector puppet keeper: the rendered 3D keeper sliced into
+               5 parts (torso, 2 arms, 2 legs) so each part can move
+               on its own — the arms reach for the ball and the legs
+               trail behind, like a real dive. The parts are from the
+               same rendered keeper, so they reassemble exactly and
+               never turn into a different-looking figure. -->
+          <img class="pen-k-part pen-k-torso" src="penalty-vec/torso.png" alt="" draggable="false">
+          <img class="pen-k-part pen-k-armL" src="penalty-vec/armL.png" alt="" draggable="false">
+          <img class="pen-k-part pen-k-armR" src="penalty-vec/armR.png" alt="" draggable="false">
+          <img class="pen-k-part pen-k-legL" src="penalty-vec/legL.png" alt="" draggable="false">
+          <img class="pen-k-part pen-k-legR" src="penalty-vec/legR.png" alt="" draggable="false">
         </div>
       </div>
       <div class="pen-ball" id="penBall" aria-hidden="true">
