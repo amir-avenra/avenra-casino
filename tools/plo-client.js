@@ -15,12 +15,12 @@
         initData: '',
       };
       var PLO_SEAT_POS = [
-        { left: '50%', top: '83%' },
-        { left: '86%', top: '63%' },
+        { left: '50%', top: '85%' },
+        { left: '86%', top: '61%' },
         { left: '86%', top: '24%' },
         { left: '50%', top: '-2%' },
         { left: '14%', top: '24%' },
-        { left: '14%', top: '63%' },
+        { left: '14%', top: '61%' },
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
