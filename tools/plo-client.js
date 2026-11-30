@@ -15,12 +15,12 @@
         initData: '',
       };
       var PLO_SEAT_POS = [
-        { left: '50%', top: '69%' },
-        { left: '86%', top: '68%' },
-        { left: '86%', top: '18%' },
-        { left: '50%', top: '-1%' },
-        { left: '14%', top: '18%' },
-        { left: '14%', top: '68%' },
+        { left: '50%', top: '70%' },
+        { left: '86%', top: '50%' },
+        { left: '86%', top: '10%' },
+        { left: '50%', top: '-2%' },
+        { left: '14%', top: '10%' },
+        { left: '14%', top: '50%' },
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
@@ -555,6 +555,8 @@
         // Actions
         var showActions = !!(t.myAction && t.stage !== 'showdown');
         $("pokerActions").classList.toggle('hidden', !showActions);
+        var bottomBar = $("pokerBottomBar");
+        if (bottomBar) bottomBar.classList.toggle('my-turn', showActions);
         if (!showActions && $("pkRaiseWrap")) $("pkRaiseWrap").classList.add('hidden');
         // The bottom status always shows the live player count at the table.
         var seatedN = t.seats.filter(function(s){ return !s.empty; }).length;
