@@ -320,7 +320,7 @@
       function penResetScene() {
         var k = penKeeperEl();
         if (k) {
-          k.classList.remove('jumping', 'caught');
+          k.classList.remove('jumping', 'caught', 'flip');
           k.classList.add('idle');
           // Clear any hop animation state so the keeper is back at
           // rest (the idle sway keyframes drive the transform now).
@@ -373,6 +373,10 @@
         else if (zone === 3) rot = -75;
         else if (zone === 2) rot = 55;
         else if (zone === 5) rot = 75;
+        // The puppet's limbs mirror for a right dive (the .flip
+        // class swaps which arm leads and which way the legs trail).
+        if (zone === 2 || zone === 5) k.classList.add('flip');
+        else k.classList.remove('flip');
         k.classList.remove('idle', 'caught', 'jumping');
         k.classList.add('jumping');
         k.style.setProperty('--dx', dx + 'px');
