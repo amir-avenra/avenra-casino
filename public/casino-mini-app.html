@@ -875,7 +875,13 @@
 .pen-goal{position:absolute;left:8%;top:18%;width:84%;height:29%;z-index:2}
 .pen-net{display:none}
 @keyframes penNetRipple{0%{transform:scale(1)}30%{transform:scale(1.045)}60%{transform:scale(.985)}100%{transform:scale(1)}}
-.pen-zone-grid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;z-index:3}
+/* The page is RTL (Persian), which would mirror this grid and put
+   zone 0 (top-left) on the RIGHT — then the ball (which flies to the
+   button's real position) and the keeper (which dives to the zone's
+   logical position) would land on opposite sides. direction:ltr
+   keeps zone 0 top-left, zone 2 top-right, matching the arrows and
+   the dive math. */
+.pen-zone-grid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;z-index:3;direction:ltr}
 .pen-zone{position:relative;background:transparent;border:1px solid rgba(255,255,255,.10);cursor:pointer;padding:0}
 /* target markers: translucent ball icons on the goal, Evoplay-style —
    always faintly visible so the player sees the 6 zones at a glance */
@@ -916,10 +922,6 @@
 .pen-reticle::before{left:50%;top:-7px;width:2px;height:9px;transform:translateX(-50%);box-shadow:0 62px 0 rgba(74,222,128,.9)}
 .pen-reticle::after{top:50%;left:-7px;height:2px;width:9px;transform:translateY(-50%);box-shadow:62px 0 0 rgba(74,222,128,.9)}
 .pen-spot{position:absolute;left:50%;top:85%;width:9px;height:9px;transform:translate(-50%,-50%);border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 3px rgba(255,255,255,.25)}
-.pen-shooter{position:absolute;left:50%;top:88%;z-index:4;pointer-events:none;transform:translateX(-50%);
-  filter:drop-shadow(0 4px 5px rgba(0,0,0,.45))}
-.pen-shooter.kicking{animation:penKick .45s ease-out}
-@keyframes penKick{0%{transform:translateX(-50%) rotate(0deg)}35%{transform:translateX(-50%) rotate(-7deg) translateY(2px)}100%{transform:translateX(-50%) rotate(0deg)}}
 
 /* result banner */
 .pen-banner{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.7);z-index:8;pointer-events:none;
@@ -1892,43 +1894,6 @@
       </div>
       <div class="pen-reticle" id="penReticle" aria-hidden="true"></div>
       <div class="pen-spot" id="penSpot"></div>
-      <div class="pen-shooter" id="penShooter" aria-hidden="true">
-        <svg viewBox="0 0 64 96" width="50" height="76">
-          <ellipse cx="32" cy="91" rx="16" ry="3" fill="rgba(0,0,0,.35)"/>
-          <g class="ps-body">
-            <!-- legs + boots -->
-            <rect x="26" y="60" width="6" height="28" rx="3" fill="#0f172a"/>
-            <rect x="33" y="60" width="6" height="28" rx="3" fill="#0f172a"/>
-            <rect x="24" y="84" width="9" height="5.5" rx="2.5" fill="#f8fafc"/>
-            <rect x="32" y="84" width="9" height="5.5" rx="2.5" fill="#f8fafc"/>
-            <!-- shorts -->
-            <rect x="23" y="52" width="19" height="12" rx="4" fill="#1e3a8a"/>
-            <!-- jersey -->
-            <rect x="20" y="30" width="25" height="26" rx="9" fill="#2563eb"/>
-            <rect x="20" y="30" width="25" height="26" rx="9" fill="none" stroke="#1e40af" stroke-width="1.2"/>
-            <path d="M27 30 L32 35 L37 30" fill="none" stroke="#1e40af" stroke-width="1.4" stroke-linecap="round"/>
-            <text x="32" y="50" text-anchor="middle" font-size="13" font-weight="bold" fill="#dbeafe">۹</text>
-            <!-- arms -->
-            <rect x="12" y="32" width="8.5" height="24" rx="4.5" fill="#2563eb" stroke="#1e40af" stroke-width="1"/>
-            <rect x="44" y="32" width="8.5" height="24" rx="4.5" fill="#2563eb" stroke="#1e40af" stroke-width="1"/>
-            <circle cx="15" cy="58" r="4.5" fill="#fcd9b8" stroke="#92400e" stroke-width=".8"/>
-            <circle cx="49" cy="58" r="4.5" fill="#fcd9b8" stroke="#92400e" stroke-width=".8"/>
-            <!-- head: face with eyes, brows, nose, mouth, ears, hair -->
-            <circle cx="22" cy="19" r="2.6" fill="#fcd9b8"/>
-            <circle cx="42" cy="19" r="2.6" fill="#fcd9b8"/>
-            <circle cx="32" cy="19" r="10.5" fill="#fcd9b8" stroke="#92400e" stroke-width="1"/>
-            <path d="M21.5 16.5 Q32 5 42.5 16.5 Q42.5 10 32 9.5 Q21.5 10 21.5 16.5" fill="#111827"/>
-            <path d="M25.5 15.5 Q27.5 14 29.5 15.5" fill="none" stroke="#111827" stroke-width="1.2" stroke-linecap="round"/>
-            <path d="M34.5 15.5 Q36.5 14 38.5 15.5" fill="none" stroke="#111827" stroke-width="1.2" stroke-linecap="round"/>
-            <circle cx="27.5" cy="18.5" r="1.5" fill="#111827"/>
-            <circle cx="36.5" cy="18.5" r="1.5" fill="#111827"/>
-            <circle cx="28" cy="18" r=".55" fill="#fff"/>
-            <circle cx="37" cy="18" r=".55" fill="#fff"/>
-            <path d="M31.5 19.5 Q32 21.5 32.8 21.5" fill="none" stroke="#92400e" stroke-width="1" stroke-linecap="round"/>
-            <path d="M29 24.5 Q32 26.5 35 24.5" fill="none" stroke="#7c2d12" stroke-width="1.3" stroke-linecap="round"/>
-          </g>
-        </svg>
-      </div>
       <div class="pen-banner hidden" id="penBanner"></div>
     </div>
 
@@ -4653,22 +4618,34 @@
         if (net) net.classList.remove('ripple');
       }
 
-      // Dive the keeper to a zone (offsets computed from the goal box so
-      // it lands on the rim of that zone on any screen size). The
-      // transform is set DIRECTLY on the element: the old code wrote
-      // --dx/--dy/--rot CSS variables and the transform transition
-      // never fired on a variable change, so the keeper did not dive
-      // to the chosen zone.
+      // Dive the keeper to a zone. The target is read from the zone
+      // BUTTON's real position (the same source the ball flies to), so
+      // the keeper and the ball can never disagree about where a zone
+      // is — the old code used a fixed fraction table (PEN_ZONE_POS)
+      // while the page is RTL, which mirrored the grid and sent the
+      // keeper to the opposite side from the ball. The transform is
+      // set DIRECTLY on the element: the old code wrote --dx/--dy/--rot
+      // CSS variables and the transform transition never fired on a
+      // variable change, so the keeper did not dive to the chosen zone.
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
         if (!k || !goal) return;
         var gr = goal.getBoundingClientRect();
-        var pos = PEN_ZONE_POS[zone];
+        var btn = document.querySelector('#penZoneGrid .pen-zone[data-zone="' + zone + '"]');
+        var tx, ty;
+        if (btn) {
+          var br = btn.getBoundingClientRect();
+          tx = (br.left + br.width / 2 - gr.left) / gr.width;
+          ty = (br.top + br.height / 2 - gr.top) / gr.height;
+        } else {
+          var pos = PEN_ZONE_POS[zone] || [0.5, 0.5];
+          tx = pos[0]; ty = pos[1];
+        }
         // Keeper's resting centre (fraction of the goal box).
         var cx = 0.5, cy = 0.58;
-        var dx = (pos[0] - cx) * gr.width;
-        var dy = (pos[1] - cy) * gr.height;
+        var dx = (tx - cx) * gr.width;
+        var dy = (ty - cy) * gr.height;
         k.classList.remove('idle');
         k.classList.add('diving');
         k.style.transform = 'translate(-50%,-50%) translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) rotate(' + PEN_DIVE_ROT[zone] + 'deg)';
@@ -4680,13 +4657,7 @@
       function penPlayKick(lk) {
         var pitch = penEl('penPitch');
         var ball = penBallEl();
-        var shooter = penEl('penShooter');
         if (!pitch || !ball) return;
-        if (shooter) {
-          shooter.classList.remove('kicking');
-          void shooter.offsetWidth; // restart the animation
-          shooter.classList.add('kicking');
-        }
         PEN_SND.kick();
         penDiveKeeper(lk.diveZone);
         var zoneBtn = document.querySelector('#penZoneGrid .pen-zone[data-zone="' + lk.shotZone + '"]');
