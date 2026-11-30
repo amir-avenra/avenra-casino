@@ -70,7 +70,7 @@
       .plo-table .board-row .pcard{ width:46px; height:64px; }
       .plo-table .board-row .pcard .big{ font-size:24px; }
       .plo-table .board-row .pcard .tl, .plo-table .board-row .pcard .br{ font-size:15px; }
-      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:6px; z-index:2; }
+      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:10px; z-index:2; }
       .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
       .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
@@ -90,7 +90,7 @@
       .oseat .showdown-hand{ font-size:11px; font-weight:800; color:#7ef3ff; background:rgba(0,40,50,.75); border:1px solid rgba(0,217,255,.5); border-radius:999px; padding:1px 8px; margin-top:2px; white-space:nowrap; }
       /* Showdown: a winning hole card lifts out of the fan so it is visible. */
       .oseat .cards .pcard.win-card{ transform:translateY(-5px) scale(1.14); z-index:3; }
-      .oseat .oinfo{ background:rgba(5,12,8,.82); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:3px 7px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; }
+      .oseat .oinfo{ background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:3px 7px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; margin-top:2px; }
       .oseat .oinfo .oavatar{ width:22px; height:22px; border-radius:50%; object-fit:cover; vertical-align:-6px; margin-inline-end:4px; border:1px solid rgba(233,189,69,.7); }
       .oseat .oinfo .on-dot{ display:inline-block; width:9px; height:9px; border-radius:50%; vertical-align:1px; margin-inline-end:4px; }
       .oseat .oinfo .on-dot.on{ background:#2bff88; box-shadow:0 0 6px rgba(43,255,136,.9); }
@@ -176,6 +176,14 @@
       /* Winning cards at showdown: the cards that made the hand glow gold */
       .pcard.win-card{ box-shadow:0 0 0 2px #7ef3ff, 0 0 16px rgba(0,217,255,.95) !important; animation:ploWinCard 1.2s ease-in-out infinite; }
       @keyframes ploWinCard{ 0%,100%{ box-shadow:0 0 0 2px #7ef3ff, 0 0 10px rgba(0,217,255,.7); } 50%{ box-shadow:0 0 0 2px #7ef3ff, 0 0 22px rgba(0,217,255,1); } }
+      /* Winning cards lift up with a smooth pop (board + hand). */
+      .plo-table .board-row .pcard, .oseat .cards .pcard{ transition:transform .35s cubic-bezier(.2,.9,.3,1.4), box-shadow .3s ease; }
+      .plo-table .board-row .pcard.win-card{ transform:translateY(-4px) scale(1.08); }
+      /* Money rain on a win + the won amount floating up from the winner. */
+      .plo-money{ position:absolute; top:-30px; z-index:6; pointer-events:none; animation:ploMoneyFall linear forwards; filter:drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+      @keyframes ploMoneyFall{ 0%{ transform:translateY(0) rotate(0deg); opacity:1; } 85%{ opacity:1; } 100%{ transform:translateY(720px) rotate(320deg); opacity:0; } }
+      .plo-win-float{ position:absolute; transform:translate(-50%,-50%); z-index:7; pointer-events:none; font-size:22px; font-weight:900; color:#ffe9a3; text-shadow:0 0 12px rgba(233,189,69,.9), 0 2px 4px rgba(0,0,0,.6); animation:ploWinFloat 2.2s ease-out forwards; white-space:nowrap; }
+      @keyframes ploWinFloat{ 0%{ opacity:0; transform:translate(-50%,-50%) translateY(6px) scale(.8); } 15%{ opacity:1; transform:translate(-50%,-50%) translateY(0) scale(1.1); } 30%{ transform:translate(-50%,-50%) translateY(-4px) scale(1); } 100%{ opacity:0; transform:translate(-50%,-50%) translateY(-46px) scale(1); } }
       /* Winner crown on the winning seat */
       .oseat .crown{ position:absolute; top:-16px; left:50%; transform:translateX(-50%); font-size:22px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); z-index:3; animation:ploCrown .8s ease-in-out infinite alternate; }
       @keyframes ploCrown{ 0%{ transform:translateX(-50%) translateY(0) rotate(-6deg); } 100%{ transform:translateX(-50%) translateY(-3px) rotate(6deg); } }
