@@ -33,7 +33,7 @@
       .pk-bottom-bar .pk-under, .pk-bottom-bar .pk-under-btns, .pk-bottom-bar .action-row, .pk-bottom-bar .raise-row, .pk-bottom-bar .stack-line{ margin-top:0; }
       .stack-line:empty{ display:none; }
       .plo-table{
-        position:relative; flex:1 1 auto; width:100%; max-width:560px; margin:0; aspect-ratio:auto; border-radius:50%;
+        position:relative; flex:0 0 auto; width:100%; max-width:560px; margin:0 auto; aspect-ratio:7/10; max-height:100%; border-radius:50%;
         background:
           radial-gradient(60% 42% at 50% 30%, rgba(255,255,255,.10), rgba(255,255,255,0) 70%),
           radial-gradient(90% 90% at 50% 38%, #14b8a6, #0a7a5c 55%, #021a14 92%);
@@ -67,7 +67,7 @@
         animation:ploWinGlow 1.1s ease-in-out 3, ploRimGlow 3.2s ease-in-out infinite;
         border-color:#00d9ff;
       }
-      .plo-center{ position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); width:76%; text-align:center; }
+      .plo-center{ position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); width:76%; text-align:center; }
       .plo-label{ font-size:12px; letter-spacing:2px; font-weight:800; margin-bottom:10px;
         background:linear-gradient(90deg,#5eead4,#a5f3fc,#ffffff,#a5f3fc);
         -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -81,7 +81,7 @@
       .plo-table .board-row .pcard{ width:46px; height:64px; }
       .plo-table .board-row .pcard .big{ font-size:24px; }
       .plo-table .board-row .pcard .tl, .plo-table .board-row .pcard .br{ font-size:15px; }
-      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:10px; z-index:2; }
+      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:6px; z-index:2; }
       .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
       .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
