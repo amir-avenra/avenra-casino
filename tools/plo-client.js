@@ -27,7 +27,6 @@
       // Current best PLO hand (exactly 2 hole + 3 board), same rules as the
       // server: shown under the player's own cards so they notice what they
       // actually have (e.g. a straight) as the board comes out.
-      function pkRankFa(r){ return r === 14 ? 'آس' : r === 13 ? 'شاه' : r === 12 ? 'بی‌بی' : r === 11 ? 'سرباز' : faNum(r); }
       function pkEval5(cards){
         var ranks = cards.map(function(c){ return c.r; }).sort(function(a,b){ return b-a; });
         var flush = cards.every(function(c){ return c.s === cards[0].s; });
@@ -62,6 +61,10 @@
           }
         return best;
       }
+      // Hand-strength hint under my own cards: just the English category
+      // name ("Straight", "Two Pair", ...). High card shows nothing.
+      var HAND_EN = ['High Card', 'Pair', 'Two Pair', 'Three of a Kind',
+        'Straight', 'Flush', 'Full House', 'Four of a Kind', 'Straight Flush'];
       function pkHandHint(hole, board){
         if (!hole || hole.length !== 5) return '';
         if (!board || board.length === 0) {
@@ -70,22 +73,16 @@
           hole.forEach(function(c){ counts[c.r] = (counts[c.r] || 0) + 1; });
           var groups = Object.keys(counts).map(function(r){ return { r: +r, n: counts[r] }; })
             .sort(function(a,b){ return b.n - a.n || b.r - a.r; });
-          if (groups[0].n === 4) return 'چهارتایی در دست — ' + pkRankFa(groups[0].r);
-          if (groups[0].n === 3) return 'سه‌تایی در دست — ' + pkRankFa(groups[0].r);
-          if (groups[0].n === 2 && groups[1] && groups[1].n === 2) return 'دو جفت در دست — ' + pkRankFa(groups[0].r) + ' و ' + pkRankFa(groups[1].r);
-          if (groups[0].n === 2) return 'یک جفت در دست — ' + pkRankFa(groups[0].r);
+          if (groups[0].n === 4) return 'Four of a Kind';
+          if (groups[0].n === 3) return 'Three of a Kind';
+          if (groups[0].n === 2 && groups[1] && groups[1].n === 2) return 'Two Pair';
+          if (groups[0].n === 2) return 'Pair';
           return '';
         }
         var sc = pkBestHand(hole, board);
         if (!sc || sc[0] < 1) return '';
-        if (sc[0] === 8) return sc[1] === 14 ? 'استریت فلاش رویال!' : 'استریت فلاش!';
-        if (sc[0] === 7) return 'چهارتایی ' + pkRankFa(sc[1]);
-        if (sc[0] === 6) return 'فول‌هاوس — سه‌تایی ' + pkRankFa(sc[1]);
-        if (sc[0] === 5) return 'فلاش (هم‌خال)';
-        if (sc[0] === 4) return 'استریت تا ' + pkRankFa(sc[1]);
-        if (sc[0] === 3) return 'سه‌تایی ' + pkRankFa(sc[1]);
-        if (sc[0] === 2) return 'دو جفت ' + pkRankFa(sc[1]) + ' و ' + pkRankFa(sc[2]);
-        return 'یک جفت ' + pkRankFa(sc[1]);
+        if (sc[0] === 8 && sc[1] === 14) return 'Royal Flush';
+        return HAND_EN[sc[0]];
       }
 
       /* ---------- poker sounds (Web Audio, synthesized — no audio files) ----------
@@ -221,6 +218,35 @@
           (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 3200); })(p);
         }
       }
+      // Win celebration: coins and bills rain over the table, and the won
+      // amount floats up from each winner's seat.
+      function pkMoneyRain(tbl, winners){
+        var pieces = ['🪙','🪙','🪙','💵','🪙','💵','🪙','🪙'];
+        for (var i = 0; i < 26; i++) {
+          var p = document.createElement('div');
+          p.className = 'plo-money';
+          p.textContent = pieces[i % pieces.length];
+          p.style.left = (2 + Math.random() * 96) + '%';
+          p.style.fontSize = (18 + Math.random() * 14) + 'px';
+          p.style.animationDuration = (1.7 + Math.random() * 1.1) + 's';
+          p.style.animationDelay = (Math.random() * 0.7) + 's';
+          tbl.appendChild(p);
+          (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 4200); })(p);
+        }
+        var seats = document.getElementById('ploSeats');
+        winners.forEach(function(w){
+          if (!seats) return;
+          var pos = PLO_SEAT_POS[w.seat];
+          if (!pos) return;
+          var f = document.createElement('div');
+          f.className = 'plo-win-float';
+          f.textContent = '+' + fmtUsd(w.amount);
+          f.style.left = pos.left;
+          f.style.top = pos.top;
+          seats.appendChild(f);
+          (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 2600); })(f);
+        });
+      }
       document.addEventListener('pointerdown', function(){ PLO_SND.ensure(); });
 
       function pkStatus(html){ $("pokerStatus").innerHTML = html; }
@@ -345,7 +371,7 @@
         // see why each hand won or lost, not just the winner's cards).
         var revealedHand = {};
         if (t.stage === 'showdown' && t.lastResult && t.lastResult.revealed) {
-          t.lastResult.revealed.forEach(function(r){ revealedHand[r.seat] = r.handFa; });
+          t.lastResult.revealed.forEach(function(r){ revealedHand[r.seat] = r.handEn || r.handFa; });
         }
         // Sounds + visuals driven by what actually changed since the last state.
         if (prev.tableId === t.tableId) {
@@ -503,11 +529,15 @@
               : 'میز خالی است — برای شروع بازی بنشین.'));
         }
         // Win celebration: gold glow + confetti, only on a fresh showdown win.
+        // Money rains for any winner (not just me) so the won amount is seen.
         var tbl = document.getElementById('ploTable');
         if (tbl) {
-          if (t.stage === 'showdown' && iWon && prev.stage !== 'showdown') {
-            tbl.classList.add('win');
-            pkConfetti(tbl);
+          if (t.stage === 'showdown' && prev.stage !== 'showdown' && t.lastResult && t.lastResult.winners && t.lastResult.winners.length) {
+            pkMoneyRain(tbl, t.lastResult.winners);
+            if (iWon) {
+              tbl.classList.add('win');
+              pkConfetti(tbl);
+            }
           } else if (t.stage !== 'showdown') {
             tbl.classList.remove('win');
           }
