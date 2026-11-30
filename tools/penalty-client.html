@@ -34,24 +34,13 @@
           <button class="pen-zone" type="button" data-zone="5" aria-label="پایین راست"><span><img src="penalty-ball.jpg" alt="" width="30" height="30" draggable="false"></span></button>
         </div>
         <div class="pen-keeper" id="penKeeper" aria-hidden="true">
-          <!-- Vector puppet keeper: the rendered 3D keeper sliced into
-               5 parts (torso, 2 arms, 2 legs) so each part can move
-               on its own — the arms reach for the ball and the legs
-               trail behind, like a real dive. The parts are from the
-               same rendered keeper, so they reassemble exactly and
-               never turn into a different-looking figure. -->
-          <img class="pen-k-part pen-k-torso" src="penalty-vec/torso.png" alt="" draggable="false">
-          <img class="pen-k-part pen-k-armL" src="penalty-vec/armL.png" alt="" draggable="false">
-          <img class="pen-k-part pen-k-armR" src="penalty-vec/armR.png" alt="" draggable="false">
-          <img class="pen-k-part pen-k-legL" src="penalty-vec/legL.png" alt="" draggable="false">
-          <img class="pen-k-part pen-k-legR" src="penalty-vec/legR.png" alt="" draggable="false">
+          <!-- The serious jump with the same photo (owner choice,
+               2026-12-01): a single rendered 3D keeper image. He
+               leaves the goal line and flies most of the way to the
+               zone with a big arc — same image throughout, so he
+               never turns into a different-looking figure. -->
+          <img class="pen-k-ready" src="penalty-keeper.webp" alt="" width="96" height="103" draggable="false">
         </div>
-        <!-- Real dive video sprite: a short chroma-keyed video of a
-             real goalkeeper diving, one sequence per zone. When the
-             keeper dives, the puppet hides and this sprite plays —
-             a real dive, not a puppet being slid around. The last
-             frame stays up until the scene resets. -->
-        <img class="pen-dive-sprite" id="penDiveSprite" src="" alt="" draggable="false">
       </div>
       <div class="pen-ball" id="penBall" aria-hidden="true">
         <img src="penalty-ball.jpg" alt="" width="46" height="46" draggable="false">
