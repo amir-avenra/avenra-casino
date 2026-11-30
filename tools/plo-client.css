@@ -19,21 +19,23 @@
       body.plo-full main{ padding:0; }
       body.plo-full .pk-top{ display:none; }
       body.plo-full .pk-under{ margin-top:8px; }
-      /* Stage around the table: room for the seats that sit ON the rim. The
-         bottom bar floats over the table, so the stage keeps almost the
-         whole screen for the table itself. */
+      /* Stage around the table: room for the seats that sit ON the rim.
+         The table is a bit smaller than the screen on purpose — the freed
+         space below it holds the controls, so the table itself stays
+         clear and nothing floats over it. */
       .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:56px 0 8px; }
-      /* Floating bottom bar: status, lobby buttons, actions and the raise
-         slider float over the table's lower edge instead of taking layout
-         space — the table never resizes and fills the screen. */
-      .pk-bottom-bar{ position:absolute; left:0; right:0; bottom:0; z-index:8; display:flex; flex-direction:column; gap:6px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:linear-gradient(to top, rgba(2,8,6,.92), rgba(2,8,6,.6) 70%, rgba(2,8,6,0)); }
+      /* Bottom controls in their own space below the table (not floating
+         over it): balance, status, lobby buttons, actions and the raise
+         slider. The stage absorbs height changes, so the table never
+         resizes when the bar shows or hides a row. */
+      .pk-bottom-bar{ position:static; z-index:8; display:flex; flex-direction:column; gap:6px; padding:10px 8px calc(10px + env(safe-area-inset-bottom)); background:rgba(2,8,6,.92); border-top:1px solid rgba(255,255,255,.08); }
       /* On my turn the bar shows only the actions (fold/check/bet + raise),
          so it stays short and never covers a seat. */
       .pk-bottom-bar.my-turn .pk-under, .pk-bottom-bar.my-turn .pk-under-btns{ display:none; }
       .pk-bottom-bar .pk-under, .pk-bottom-bar .pk-under-btns, .pk-bottom-bar .action-row, .pk-bottom-bar .raise-row, .pk-bottom-bar .stack-line{ margin-top:0; }
       .stack-line:empty{ display:none; }
       .plo-table{
-        position:relative; flex:0 0 auto; width:100%; max-width:560px; margin:0 auto; aspect-ratio:7/10; max-height:100%; border-radius:50%;
+        position:relative; flex:0 0 auto; width:92%; max-width:480px; margin:0 auto; aspect-ratio:7/10; max-height:100%; border-radius:50%;
         background:
           radial-gradient(60% 42% at 50% 30%, rgba(255,255,255,.10), rgba(255,255,255,0) 70%),
           radial-gradient(90% 90% at 50% 38%, #14b8a6, #0a7a5c 55%, #021a14 92%);
@@ -45,10 +47,14 @@
       }
       /* One slim status line + small buttons under the table: the status is
          its own dark pill so it can never sit behind a seat. */
-      .pk-under{ text-align:center; margin-top:10px; }
+      .pk-under{ display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap; margin-top:10px; }
       .pk-under .status-line{ display:inline-block; max-width:100%; font-size:12.5px; color:var(--muted); background:rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.09); border-radius:999px; padding:5px 12px; line-height:1.6; }
+      /* My balance, always visible in the control area below the table —
+         green and bold so it is never lost among the buttons. */
+      .balance-pill{ display:inline-block; font-size:13px; font-weight:700; color:#d1fae5; background:rgba(16,185,129,.16); border:1px solid rgba(52,211,153,.45); border-radius:999px; padding:5px 14px; line-height:1.6; white-space:nowrap; }
+      .balance-pill b{ color:#6ee7b7; font-size:14px; }
       .pk-under-btns{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
-      .pk-under-btns .btn{ min-height:2.2rem; padding:3px 14px; font-size:12.5px; }
+      .pk-under-btns .btn{ min-height:2rem; padding:3px 11px; font-size:12px; }
       /* Buy-in bottom-sheet modal: opens only after tapping SIT (or + شارژ چیپ). */
       .plo-modal{ position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.62); }
       .plo-modal-card{ width:100%; max-width:480px; background:var(--panel); border:1px solid var(--line); border-bottom:none; border-radius:18px 18px 0 0; padding:16px 16px 22px; text-align:center; }
