@@ -119,15 +119,18 @@
       /* Showdown: a winning hole card lifts out of the fan so it is visible. */
       .oseat .cards .pcard.win-card{ transform:translateY(-9px) scale(1.18); z-index:3; }
       .oseat .oinfo{ background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:2px 6px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; margin-top:2px; }
+      .oseat .oinfo .stack-val{ font-size:12px; font-weight:800; color:#fff; }
+      /* A seat's bet, as chips in front of the seat (not text under the
+         name): a small gold pill between the seat and the board, shown
+         only while a bet stands. Pops when the bet grows. */
+      .obet{ position:absolute; transform:translate(-50%,-50%); z-index:3; background:rgba(5,12,8,.92); border:1px solid rgba(233,189,69,.65); border-radius:999px; padding:2px 9px; font-size:11.5px; font-weight:800; color:#ffe9a3; white-space:nowrap; pointer-events:none; box-shadow:0 2px 8px rgba(0,0,0,.55); }
+      .obet.pop{ animation:ploPotPop .45s ease both; }
       .oseat .oinfo .oavatar{ width:22px; height:22px; border-radius:50%; object-fit:cover; vertical-align:-6px; margin-inline-end:4px; border:1px solid rgba(233,189,69,.7); }
       .oseat .oinfo .on-dot{ display:inline-block; width:9px; height:9px; border-radius:50%; vertical-align:1px; margin-inline-end:4px; }
       .oseat .oinfo .on-dot.on{ background:#2bff88; box-shadow:0 0 6px rgba(43,255,136,.9); }
       .oseat .oinfo .on-dot.off{ background:#5b6472; }
-      .oseat .oinfo .bet{ color:var(--gold); font-weight:800; }
       .oseat.turn .oinfo{ border-color:var(--gold); animation:ploTurnRing 1.1s ease-in-out infinite; }
       .oseat.folded{ opacity:.45; }
-      .oseat .oinfo .bet{ display:inline-block; }
-      .oseat .oinfo .bet.pop{ animation:ploPotPop .45s ease both; }
       .oseat .dealer{ position:absolute; top:-7px; inset-inline-start:-4px; width:20px; height:20px; border-radius:50%; background:linear-gradient(135deg,#ffe9a3,#e9bd45 60%,#b98a1d); color:#241a02; font-weight:900; font-size:11px; display:flex; align-items:center; justify-content:center; box-shadow:0 0 10px rgba(233,189,69,.85), 0 1px 5px rgba(0,0,0,.5); }
       .oseat .sit-btn{ min-height:2.2rem; padding:2px 14px; font-size:12.5px; }
       .oseat .disc{ color:#ffb3b3; }
@@ -192,7 +195,7 @@
         100%{ transform:translateY(420px) rotate(540deg); opacity:0; }
       }
       @media (prefers-reduced-motion: reduce){
-        .plo-table, .plo-table.win, .oseat.turn .oinfo, .plo-table .pcard.dealt, .plo-pot.hot b, .oseat .oinfo .bet.pop, .pcard.win-card, .plo-win-amount{ animation:none !important; }
+        .plo-table, .plo-table.win, .oseat.turn .oinfo, .plo-table .pcard.dealt, .plo-pot.hot b, .obet.pop, .pcard.win-card, .plo-win-amount{ animation:none !important; }
         .plo-table .board-row .pcard, .oseat .cards .pcard{ transition:none !important; }
       }
       /* Custom raise (bet slider) */
