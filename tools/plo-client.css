@@ -178,7 +178,7 @@
       /* Showdown: the hand each revealed player made, under their seat. */
       .oseat .showdown-hand{ font-size:11px; font-weight:800; color:#7ef3ff; background:rgba(0,40,50,.75); border:1px solid rgba(0,217,255,.5); border-radius:999px; padding:1px 8px; margin-top:2px; white-space:nowrap; }
       /* Showdown: a winning hole card lifts out of the fan so it is visible. */
-      .oseat .cards .pcard.win-card{ transform:translateY(-9px) scale(1.18); z-index:3; }
+      .oseat .cards .pcard.win-card{ transform:translateY(-7px); z-index:3; }
       .oseat .oinfo{ background:rgba(0,0,0,.94); border:1px solid rgba(255,255,255,.28); border-radius:10px; padding:2px 6px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; margin-top:2px; }
       .oseat .oinfo .stack-val{ font-size:12px; font-weight:800; color:#fff; }
       /* Last-action badge: what this player did this street (fold /
@@ -275,16 +275,16 @@
       .raise-row input[type=range]{ flex:1; min-width:0; accent-color:#e9bd45; height:28px; }
       .raise-row .btn{ min-height:40px; font-weight:800; white-space:nowrap; }
       .action-row .btn:disabled, .raise-row .btn:disabled{ opacity:.38; filter:saturate(.4); }
-      /* Winning cards at showdown: the cards that made the hand glow —
-         thick bright border + strong pulsing glow + lift, so there is no
-         mistaking which cards caused the win. Every other card dims hard. */
-      .pcard.win-card{ box-shadow:0 0 0 3px #7ef3ff, 0 0 22px rgba(0,217,255,1) !important; animation:ploWinCard 1.2s ease-in-out infinite; }
-      @keyframes ploWinCard{ 0%,100%{ box-shadow:0 0 0 3px #7ef3ff, 0 0 14px rgba(0,217,255,.8); } 50%{ box-shadow:0 0 0 3px #7ef3ff, 0 0 30px rgba(0,217,255,1); } }
-      /* Winning cards at showdown: the cards that made the hand lift up and
-         glow, while every other card dims — so the winners stand apart. */
+      /* Winning cards at showdown: the cards that made the hand lift up
+         and glow with a STEADY light, while every other card dims and
+         steps back slightly — so the winners stand apart in a clean,
+         orderly row. (No growing and no pulsing: scaling the winners
+         made them overlap their neighbours, and the infinite glow
+         pulse made the table look busy and messy.) */
+      .pcard.win-card{ box-shadow:0 0 0 3px #7ef3ff, 0 0 22px rgba(0,217,255,1) !important; }
       .plo-table .board-row .pcard, .oseat .cards .pcard{ transition:transform .35s cubic-bezier(.2,.9,.3,1.4), box-shadow .3s ease, opacity .4s ease; }
-      .plo-table .board-row .pcard.win-card{ transform:translateY(-7px) scale(1.12); }
-      .pcard.dim{ opacity:.28; filter:saturate(.4); }
+      .plo-table .board-row .pcard.win-card{ transform:translateY(-6px); }
+      .pcard.dim{ opacity:.28; filter:saturate(.4); transform:scale(.94); }
       /* Money rain on a win + the won amount floating up from the winner. */
       .stack-val.counting{ color:#4ade80; text-shadow:0 0 12px rgba(74,222,128,.95), 0 0 4px rgba(74,222,128,.6); }
       .plo-win-amount{ position:absolute; transform:translate(-50%,-50%) translateY(-72px); z-index:7; pointer-events:none; font-size:30px; font-weight:900; color:#4ade80; text-shadow:0 0 16px rgba(74,222,128,.95), 0 0 6px rgba(74,222,128,.6), 0 2px 6px rgba(0,0,0,.7); animation:ploWinAmount 3.8s ease-out forwards; white-space:nowrap; }
