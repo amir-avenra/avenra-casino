@@ -903,24 +903,20 @@
 .pen-zone:disabled{cursor:default}
 .pen-zone:disabled span img{opacity:.35}
 
-/* keeper: two stacked images — the ready pose and the horizontal dive
-   pose — crossfaded during the dive, so the body really changes shape
-   (crouch -> airborne stretch) instead of a static figure being slid
-   around. He stands on the GOAL LINE with both feet on the grass —
-   top 82% of the goal box puts his feet just below the goal line, in
-   front of the goal. The dive target (--dx/--dy/--rot) is set in JS
-   from the zone button's real position. */
-.pen-keeper{position:absolute;left:50%;top:82%;width:140px;height:103px;z-index:4;pointer-events:none;
+/* keeper: a single rendered 3D keeper image (transparent webp).
+   He stands on the GOAL LINE with both feet on the grass — top
+   82% of the goal box puts his feet just below the goal line, in
+   front of the goal. There is NO line under his feet: no green
+   fringe and no black shadow — the image is keyed so the boots
+   end cleanly and the grass shows through. He does NOT dive or
+   slide away; on a kick he makes one small jump toward the ball
+   (see penDiveKeeper / penHop) — just enough to break the static
+   pose and feel alive, like the real Evoplay keeper who stays
+   planted and only reacts. */
+.pen-keeper{position:absolute;left:50%;top:82%;z-index:4;pointer-events:none;
   transform:translate(-50%,-50%);
   filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
-.pen-keeper img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);object-fit:contain;transition:opacity .16s ease}
-.pen-keeper img.pen-k-ready{width:96px;height:103px;opacity:1}
-.pen-keeper img.pen-k-dive{height:90px;width:auto;opacity:0}
-.pen-keeper img.pen-k-dive.flip{transform:translate(-50%,-50%) scaleX(-1)}
-/* diving: the ready pose fades out, the dive pose fades in — the body
-   morphs mid-flight, like the real Cup Mania keeper. */
-.pen-keeper.diving img.pen-k-ready{opacity:0}
-.pen-keeper.diving img.pen-k-dive{opacity:1}
+.pen-keeper img{display:block;width:96px;height:103px;object-fit:contain}
 /* lively ready stance: the keeper shifts his weight side to side and
    bounces on his feet, like a real keeper waiting for the kick —
    never a frozen figure. */
@@ -931,12 +927,14 @@
   50%{transform:translate(-50%,-50%) translate(4px,0px) rotate(2deg)}
   75%{transform:translate(-50%,-50%) translate(0px,-3px) rotate(0deg)}
 }
-.pen-keeper.diving{animation:penDive .5s cubic-bezier(.25,.7,.3,1) forwards}
-@keyframes penDive{
+/* the small jump toward the ball: a quick hop up and a short step
+   in the ball's direction, then he lands — he never leaves his
+   spot for long and never goes horizontal. */
+.pen-keeper.hopping{animation:penHop .45s ease-out forwards}
+@keyframes penHop{
   0%{transform:translate(-50%,-50%) translate(0px,0px) rotate(0deg) scale(1,1)}
-  18%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.06),6px) rotate(0deg) scale(1.08,.88)}
-  45%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.45),calc(var(--dy,0px)*.45 - 22px)) rotate(calc(var(--rot,0deg)*.55)) scale(1.05,.97)}
-  100%{transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px)) rotate(var(--rot,0deg)) scale(1.06,.94)}
+  35%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.6),calc(var(--dy,0px)*.6 - 12px)) rotate(calc(var(--rot,0deg)*.7)) scale(1.03,.97)}
+  100%{transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px)) rotate(var(--rot,0deg)) scale(1,1)}
 }
 .pen-keeper.caught{filter:drop-shadow(0 0 14px rgba(56,189,248,.9)) drop-shadow(0 5px 7px rgba(0,0,0,.5))}
 
@@ -1925,7 +1923,6 @@
         </div>
         <div class="pen-keeper" id="penKeeper" aria-hidden="true">
           <img class="pen-k-ready" src="penalty-keeper.webp" alt="" width="96" height="103" draggable="false">
-          <img class="pen-k-dive" src="penalty-dive/d01.png" alt="" draggable="false">
         </div>
       </div>
       <div class="pen-ball" id="penBall" aria-hidden="true">
@@ -4644,18 +4641,12 @@
       function penResetScene() {
         var k = penKeeperEl();
         if (k) {
-          // Stop the dive sprite if it is still running.
-          if (PK._diveTimer) { clearInterval(PK._diveTimer); PK._diveTimer = null; }
-          k.classList.remove('diving', 'caught');
+          k.classList.remove('hopping', 'caught');
           k.classList.add('idle');
-          // Clear any dive animation state so the keeper is back at
+          // Clear any hop animation state so the keeper is back at
           // rest (the idle sway keyframes drive the transform now).
-          // The ready pose fades back in by CSS (.diving removed);
-          // reset the sprite to its first frame for the next dive.
           k.style.animation = '';
           k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
-          var di = k.querySelector('img.pen-k-dive');
-          if (di) di.src = PEN_DIVE_FRAMES[0];
         }
         var b = penBallEl();
         if (b) { b.classList.remove('caught'); b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
@@ -4663,29 +4654,16 @@
         if (net) net.classList.remove('ripple');
       }
 
-      // The dive sprite: 7 real frames of a goalkeeper diving,
-      // taken from a generated dive video (Cup Mania style) and
-      // chroma-keyed. Each frame is cropped to the keeper, so the
-      // keeper stays centred in the frame and only his POSE changes
-      // — the container's arc (penDive) provides the travel to the
-      // zone. d01 crouch -> d02/d03 diagonal -> d04/d05 horizontal
-      // -> d06/d07 fully stretched. For a right dive the sprite is
-      // flipped (CSS .flip), so one set of frames serves both sides.
-      var PEN_DIVE_FRAMES = ['penalty-dive/d01.png','penalty-dive/d02.png','penalty-dive/d03.png','penalty-dive/d04.png','penalty-dive/d05.png','penalty-dive/d06.png','penalty-dive/d07.png'];
-      var PEN_DIVE_FRAME_MS = 80;
-      // Dive the keeper to a zone, Cup Mania style (studied from the
-      // real game on YouTube): he PUSHES OFF and JUMPS — both feet
-      // leave the ground — body going upright -> diagonal (30-45 deg)
-      // -> almost horizontal, arms reaching for the ball, legs
-      // trailing. The pose really changes mid-flight: the sprite
-      // cycles through 7 real dive frames (see PEN_DIVE_FRAMES),
-      // so it is a moving keeper, not a static figure being slid
-      // sideways. The target is read from the zone BUTTON's real
-      // position (the same source the ball flies to), so the keeper
-      // and the ball can never disagree about where a zone is. On a
-      // goal he lands flat on the ground at the zone and stays there
-      // for a beat; on a save he catches it and the ball comes back
-      // to the shooter.
+      // The keeper's reaction to a kick: NO dive, NO sprite, NO
+      // sliding figure. He stays planted on the goal line and makes
+      // ONE small jump toward the ball — a quick hop up and a short
+      // step in the ball's direction with a slight lean — just
+      // enough to break the static pose and feel alive, like the
+      // real Evoplay keeper who never leaves his spot. The target
+      // direction is read from the zone BUTTON's real position (the
+      // same source the ball flies to), but he only covers about a
+      // third of the way there, so he stays near the goal line and
+      // his feet stay on the grass.
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
@@ -4704,44 +4682,15 @@
         // Keeper's resting centre (fraction of the goal box). He
         // stands on the goal line: top 82% of the goal box.
         var cx = 0.5, cy = 0.82;
-        var dx = Math.round((tx - cx) * gr.width);
-        var dy = Math.round((ty - cy) * gr.height);
-        // Pose: side dives play the dive sprite (7 real frames,
-        // flipped for right dives); centre dives keep the ready
-        // pose and jump. Top corners get a steep diagonal
-        // (30-45 deg, like the real dive); bottom corners stay
-        // near-horizontal.
-        var diveImg = k.querySelector('img.pen-k-dive');
+        // Only a third of the way toward the zone: a small hop,
+        // not a dive. Lean a little toward the ball's side.
+        var dx = Math.round((tx - cx) * gr.width * 0.34);
+        var dy = Math.round((ty - cy) * gr.height * 0.34);
         var rot = 0;
-        // Stop any sprite still running from a previous kick.
-        if (PK._diveTimer) { clearInterval(PK._diveTimer); PK._diveTimer = null; }
-        if (diveImg) {
-          if (zone === 0 || zone === 3) {
-            diveImg.classList.remove('flip');
-            rot = zone === 0 ? -38 : 12;
-            diveImg.src = PEN_DIVE_FRAMES[0];
-            var fi = 0;
-            PK._diveTimer = setInterval(function() {
-              fi++;
-              if (fi >= PEN_DIVE_FRAMES.length) { clearInterval(PK._diveTimer); PK._diveTimer = null; return; }
-              diveImg.src = PEN_DIVE_FRAMES[fi];
-            }, PEN_DIVE_FRAME_MS);
-          } else if (zone === 2 || zone === 5) {
-            diveImg.classList.add('flip');
-            rot = zone === 2 ? 38 : -12;
-            diveImg.src = PEN_DIVE_FRAMES[0];
-            var fj = 0;
-            PK._diveTimer = setInterval(function() {
-              fj++;
-              if (fj >= PEN_DIVE_FRAMES.length) { clearInterval(PK._diveTimer); PK._diveTimer = null; return; }
-              diveImg.src = PEN_DIVE_FRAMES[fj];
-            }, PEN_DIVE_FRAME_MS);
-          } else {
-            rot = 0;
-          }
-        }
-        k.classList.remove('idle', 'caught');
-        k.classList.add('diving');
+        if (zone === 0 || zone === 3) rot = zone === 0 ? -11 : 9;
+        else if (zone === 2 || zone === 5) rot = zone === 2 ? 11 : -9;
+        k.classList.remove('idle', 'caught', 'hopping');
+        k.classList.add('hopping');
         k.style.setProperty('--dx', dx + 'px');
         k.style.setProperty('--dy', dy + 'px');
         k.style.setProperty('--rot', rot + 'deg');
