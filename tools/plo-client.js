@@ -15,12 +15,12 @@
         initData: '',
       };
       var PLO_SEAT_POS = [
-        { left: '50%', top: '70%' },
-        { left: '86%', top: '50%' },
-        { left: '86%', top: '10%' },
+        { left: '50%', top: '83%' },
+        { left: '88%', top: '63%' },
+        { left: '88%', top: '24%' },
         { left: '50%', top: '-2%' },
-        { left: '14%', top: '10%' },
-        { left: '14%', top: '50%' },
+        { left: '12%', top: '24%' },
+        { left: '12%', top: '63%' },
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
@@ -279,7 +279,23 @@
         $("pokerCoinsShow").textContent = faNum(n);
         if (typeof balance !== 'undefined') { balance = n; if (typeof renderBalance === 'function') renderBalance(); }
       }
-      function pkSend(obj){ if (PKO.ws && PKO.ws.readyState === 1) PKO.ws.send(JSON.stringify(obj)); }
+      function pkSend(obj){
+        if (PKO.ws && PKO.ws.readyState === 1) { PKO.ws.send(JSON.stringify(obj)); return true; }
+        var now = Date.now();
+        if (!PKO._wsWarnAt || now - PKO._wsWarnAt > 3000) { PKO._wsWarnAt = now; toast('اتصال به سرور قطع است؛ صبر کن وصل شود…'); }
+        return false;
+      }
+      // Show the buy-in sheet. A tap that opens it must not also close it:
+      // on mobile the same tap's click can land on the sheet's backdrop the
+      // moment it appears, so show it after the click has finished, and
+      // ignore backdrop taps for a moment after it opens.
+      function pkShowBuyModal(){
+        PKO._buyShownAt = Date.now();
+        setTimeout(function(){
+          var bar = $("pokerBuyModal");
+          if (bar) bar.classList.remove('hidden');
+        }, 80);
+      }
 
       function pkConnect(){
         if (PKO.ws && (PKO.ws.readyState === 0 || PKO.ws.readyState === 1)) return;
@@ -466,9 +482,8 @@
               sit.addEventListener('click', function(){
                 PLO_SND.ensure(); PLO_SND.click();
                 PKO.pendingSeat = seat.seat;
-                var bar = $("pokerBuyModal");
-                if (bar) bar.classList.remove('hidden');
-                pkStatus('صندلی ' + faNum(seat.seat + 1) + ' را انتخاب کردی — حالا مبلغ ورود را بزن (۲۰۰ تا ۱۰۰۰ چیپ).');
+                pkShowBuyModal();
+                pkStatus('صندلی ' + faNum(seat.seat + 1) + ' را انتخاب کردی — حالا مبلغ ورود را بزن ($0.10 تا $2.00).');
                 toast('مبلغ ورود را انتخاب کن');
               });
               el.appendChild(sit);
@@ -649,6 +664,7 @@
       });
       $("pokerBuyModal").addEventListener('click', function(e){
         if (e.target === this) {
+          if (PKO._buyShownAt && Date.now() - PKO._buyShownAt < 300) return;
           PKO.pendingSeat = -1; PKO.topupOpen = false;
           this.classList.add('hidden');
         }
@@ -656,9 +672,9 @@
       $("pokerTopupBtn").addEventListener('click', function(){
         PKO.topupOpen = !PKO.topupOpen;
         PLO_SND.ensure(); PLO_SND.click();
-        var bar = $("pokerBuyModal");
-        if (bar) bar.classList.toggle('hidden', !PKO.topupOpen);
-        if (PKO.topupOpen) pkStatus('مبلغ شارژ را انتخاب کن (۲۰۰ تا ۱۰۰۰ چیپ).');
+        if (PKO.topupOpen) pkShowBuyModal();
+        else { var bar = $("pokerBuyModal"); if (bar) bar.classList.add('hidden'); }
+        if (PKO.topupOpen) pkStatus('مبلغ شارژ را انتخاب کن ($0.10 تا $2.00).');
       });
       $("pokerLeaveBtn").addEventListener('click', function(){
         if (!PKO.table) return;
