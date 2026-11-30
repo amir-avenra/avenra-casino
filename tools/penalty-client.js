@@ -323,9 +323,13 @@
           k.classList.remove('diving', 'caught');
           k.classList.add('idle');
           // Clear any dive animation state so the keeper is back at
-          // rest (the idle sway keyframes drive the transform now).
+          // rest (the idle sway keyframes drive the transform now),
+          // and restore the ready pose image (a dive may have swapped
+          // it to the horizontal dive image).
           k.style.animation = '';
           k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
+          var img = k.querySelector('img');
+          if (img) { img.src = 'penalty-keeper.webp'; img.classList.remove('dive-img', 'flip'); }
         }
         var b = penBallEl();
         if (b) { b.classList.remove('caught'); b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
@@ -341,6 +345,14 @@
       // keeper to the opposite side from the ball. The dive runs as a
       // keyframe (penDive): a small rise and lean, then a stretched
       // landing at the zone — the target is passed as --dx/--dy/--rot.
+      // The keeper is NOT a static figure being slid around: for a
+      // side dive he swaps to the horizontal dive pose
+      // (penalty-keeper-dive.webp, flipped for right dives) and the
+      // rotation is small, because the pose is already horizontal.
+      // For a centre dive he stays in his ready pose and jumps.
+      // (The real Evoplay keeper never leaves the ground at all — he
+      // stands planted and the save is a banner — but the owner wants
+      // a moving, diving keeper, so we dive for real.)
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
@@ -356,15 +368,36 @@
           var pos = PEN_ZONE_POS[zone] || [0.5, 0.5];
           tx = pos[0]; ty = pos[1];
         }
-        // Keeper's resting centre (fraction of the goal box).
-        var cx = 0.5, cy = 0.58;
+        // Keeper's resting centre (fraction of the goal box). He
+        // stands on the goal line: top 82% of the goal box.
+        var cx = 0.5, cy = 0.82;
         var dx = Math.round((tx - cx) * gr.width);
         var dy = Math.round((ty - cy) * gr.height);
+        // Pose swap: side dives use the horizontal dive image.
+        var img = k.querySelector('img');
+        var rot = PEN_DIVE_ROT[zone];
+        if (img) {
+          if (zone === 0 || zone === 3) {
+            img.src = 'penalty-keeper-dive.webp';
+            img.classList.add('dive-img');
+            img.classList.remove('flip');
+            rot = zone === 0 ? -18 : 10;
+          } else if (zone === 2 || zone === 5) {
+            img.src = 'penalty-keeper-dive.webp';
+            img.classList.add('dive-img');
+            img.classList.add('flip');
+            rot = zone === 2 ? 18 : -10;
+          } else {
+            img.src = 'penalty-keeper.webp';
+            img.classList.remove('dive-img', 'flip');
+            rot = 0;
+          }
+        }
         k.classList.remove('idle', 'caught');
         k.classList.add('diving');
         k.style.setProperty('--dx', dx + 'px');
         k.style.setProperty('--dy', dy + 'px');
-        k.style.setProperty('--rot', PEN_DIVE_ROT[zone] + 'deg');
+        k.style.setProperty('--rot', rot + 'deg');
         // Restart the keyframe if it just played.
         k.style.animation = 'none'; void k.offsetWidth; k.style.animation = '';
       }
@@ -421,10 +454,42 @@
         PK._ballRaf = requestAnimationFrame(step);
       }
 
+      // On a save the keeper catches the ball and throws it back to
+      // the shooter: the ball flies from the keeper's gloves back to
+      // the penalty spot (bottom centre), with a small arc, and rests
+      // there. (In the real Evoplay game the ball just disappears
+      // behind a "NO GOAL" banner — the owner asked for the return
+      // throw instead, so we do it for real.)
+      function penReturnBall() {
+        var ball = penBallEl();
+        var pitch = penEl('penPitch');
+        if (!ball || !pitch) return;
+        if (PK._returnRaf) cancelAnimationFrame(PK._returnRaf);
+        var pr = pitch.getBoundingClientRect();
+        var br = ball.getBoundingClientRect();
+        var sx = br.left + br.width / 2 - pr.left;
+        var sy = br.top + br.height / 2 - pr.top;
+        var ex = pr.width * 0.5;
+        var ey = pr.height * 0.85;
+        var t0 = null, dur = 650;
+        var step = function (ts) {
+          if (!t0) t0 = ts;
+          var p = Math.min(1, (ts - t0) / dur);
+          var e = 1 - Math.pow(1 - p, 2);
+          var x = sx + (ex - sx) * e;
+          var y = sy + (ey - sy) * e - Math.sin(p * Math.PI) * 42;
+          ball.style.left = x + 'px';
+          ball.style.top = y + 'px';
+          ball.style.transform = 'translate(-50%,-50%) scale(' + (0.78 + 0.22 * p) + ')';
+          if (p < 1) { PK._returnRaf = requestAnimationFrame(step); }
+          else { PK._returnRaf = null; }
+        };
+        PK._returnRaf = requestAnimationFrame(step);
+      }
+
       function penKickResult(lk) {
         var b = penEl('penBanner');
         var net = penEl('penNet');
-        var ball = penBallEl();
         var keeper = penKeeperEl();
         var goal = penEl('penGoal');
         if (lk.goal) {
@@ -439,12 +504,11 @@
             setTimeout(function () { b.classList.remove('show'); }, 2200);
           }
         } else {
-          // SAVE: the keeper guessed right — the ball is caught at his
-          // gloves, drops to the ground in front of him and never
-          // reaches the net. The keeper glows blue.
+          // SAVE: the keeper guessed right — he catches the ball at
+          // his gloves (blue glow) and throws it back to the shooter.
           PEN_SND.save();
-          if (ball) { ball.classList.remove('caught'); void ball.offsetWidth; ball.classList.add('caught'); }
           if (keeper) keeper.classList.add('caught');
+          setTimeout(penReturnBall, 220);
           if (b) {
             b.className = 'pen-banner show save';
             b.innerHTML = '🧤 گرفته شد!' + '<small>' + (PK.match && PK.match.players[lk.keeper] ? PK.match.players[lk.keeper].name : '') + ' توپ را گرفت</small>';
