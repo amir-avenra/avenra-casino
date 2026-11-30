@@ -15,12 +15,12 @@
         initData: '',
       };
       var PLO_SEAT_POS = [
-        { left: '50%', top: '101%' },
-        { left: '86%', top: '82%' },
+        { left: '50%', top: '69%' },
+        { left: '86%', top: '68%' },
         { left: '86%', top: '18%' },
         { left: '50%', top: '-1%' },
         { left: '14%', top: '18%' },
-        { left: '14%', top: '82%' },
+        { left: '14%', top: '68%' },
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
@@ -215,6 +215,22 @@
           (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 3200); })(p);
         }
       }
+      // Circular turn timer: drain the ring on the turn player's seat.
+      function pkTickTimer(){
+        var tt = document.querySelector('.turn-timer');
+        if (!tt || !PKO.table || PKO.table.turn < 0 || !PKO._turnDeadline) return;
+        var total = PKO._turnTotal || 30000;
+        var left = Math.max(0, PKO._turnDeadline - Date.now());
+        var frac = total > 0 ? left / total : 0;
+        var ring = tt.querySelector('.turn-ring');
+        var secs = tt.querySelector('.turn-secs');
+        if (ring) ring.style.strokeDashoffset = (97.4 * (1 - frac)).toFixed(1);
+        var s = Math.ceil(left / 1000);
+        if (secs) secs.textContent = s;
+        tt.classList.toggle('low', s <= 10 && s > 5);
+        tt.classList.toggle('crit', s <= 5);
+      }
+      if (!window._pkTimerStarted) { window._pkTimerStarted = true; setInterval(pkTickTimer, 200); }
       // Count a balance up from one value to another (a win being added).
       function pkCountUp(el, from, to, dur){
         var start = null;
@@ -309,6 +325,18 @@
             pkRenderLobby();
           } else if (m.type === 'table_state') {
             PKO.table = m.table;
+            // Turn timer: (re)start the local countdown when a fresh turn
+            // begins (new turn seat, or more time left than we have now).
+            if (m.table && m.table.turn >= 0) {
+              var localLeft = PKO._turnDeadline ? PKO._turnDeadline - Date.now() : 0;
+              if (PKO._turnSeat !== m.table.turn || (m.table.turnMsLeft || 0) > localLeft + 500) {
+                PKO._turnSeat = m.table.turn;
+                PKO._turnDeadline = Date.now() + (m.table.turnMsLeft || 0);
+                PKO._turnTotal = (m.table.turnSeconds || 30) * 1000;
+              }
+            } else if (m.table && m.table.turn < 0) {
+              PKO._turnSeat = -1;
+            }
             if (typeof m.coins === 'number') pkCoins(m.coins);
             pkRenderTable();
           } else if (m.type === 'coins') {
@@ -508,6 +536,13 @@
               var cr = document.createElement('span');
               cr.className = 'crown'; cr.textContent = '👑';
               el.appendChild(cr);
+            }
+            // Circular turn timer on the player whose turn it is.
+            if (seat.turn) {
+              var tt = document.createElement('div');
+              tt.className = 'turn-timer';
+              tt.innerHTML = '<svg viewBox="0 0 38 38" width="38" height="38"><circle cx="19" cy="19" r="15.5" fill="rgba(0,0,0,.6)" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle class="turn-ring" cx="19" cy="19" r="15.5" fill="none" stroke="#00d9ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="0" transform="rotate(-90 19 19)"/><text class="turn-secs" x="19" y="23.5" text-anchor="middle">30</text></svg>';
+              el.appendChild(tt);
             }
           }
           wrap.appendChild(el);
