@@ -457,21 +457,23 @@ class Table {
     const winner = this.seats[winnerIdx];
     winner.stack += this.pot;
     // A fold win still shows the winner's cards: everyone sees what the
-    // winner was holding (revealed). When the board is complete (5 cards)
-    // the winner's made hand is evaluated and its scoring cards are sent,
-    // so the table highlights the hand that was made — the same as at a
-    // real showdown. (On an early fold the board is not complete yet, so
-    // there is no 5-card hand to show and scoring stays empty.)
+    // winner was holding (revealed). When the board has 3+ cards (flop,
+    // turn or river) the winner's made hand is evaluated and its scoring
+    // cards are sent, so the table highlights the hand that was made —
+    // the same as at a real showdown. (On a preflop fold there is no
+    // board yet, so there is no hand to show and scoring stays empty.)
     let winHand = null;
     let winScoring = [];
     let winFa = '';
     let winEn = '';
-    if (this.board.length === 5) {
+    if (this.board.length >= 3) {
       const ev = evalBestPLO(winner.hole, this.board);
-      winHand = ev.hand;
-      winScoring = ev.scoring;
-      winFa = ev.nameFa;
-      winEn = ev.nameEn;
+      if (ev) {
+        winHand = ev.hand;
+        winScoring = ev.scoring;
+        winFa = ev.nameFa;
+        winEn = ev.nameEn;
+      }
     }
     this.lastResult = {
       text: `${winner.name} پات ${fmtUsd(this.pot)} را برد (بقیه فولد کردند).`,
