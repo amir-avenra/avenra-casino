@@ -68,13 +68,20 @@
       function pkHandHint(hole, board){
         if (!hole || hole.length !== 5) return '';
         if (!board || board.length === 0) {
-          // Preflop: no board yet, and PLO lets you use exactly 2 hole
-          // cards in the final hand — so the only made hand you can have
-          // is a pair, even if you hold two pairs or trips in hand.
+          // Preflop: no board yet. Show what you HOLD among the 5 hole
+          // cards — a pair, two pairs, trips or quads. (Straights and
+          // flushes are NOT shown preflop: PLO only lets you use 2 hole
+          // cards in the final hand, so a 5-card straight/flush in hand
+          // is not a made hand. But two pairs in hand IS two pairs —
+          // showing just "Pair" for 9-9-6-6 looked like a bug.)
           var counts = {};
           hole.forEach(function(c){ counts[c.r] = (counts[c.r] || 0) + 1; });
-          var hasPair = Object.keys(counts).some(function(r){ return counts[r] >= 2; });
-          return hasPair ? 'Pair' : '';
+          var groups = Object.keys(counts).map(function(r){ return counts[r]; }).sort(function(a,b){ return b-a; });
+          if (groups[0] === 4) return 'Four of a Kind';
+          if (groups[0] === 3) return 'Three of a Kind';
+          if (groups[0] === 2 && groups[1] === 2) return 'Two Pair';
+          if (groups[0] === 2) return 'Pair';
+          return '';
         }
         var sc = pkBestHand(hole, board);
         if (!sc || sc[0] < 1) return '';
@@ -231,12 +238,16 @@
           this.tone(140, 0.06, 'sine', 0.05, 0.02, 90);
         },
         click: function(){ this.noise(0.04, 0.07, 1600, 0, 0, 2.0); },
-        // Your turn: a soft wooden tap on the felt, like the dealer
-        // nudging you — one low tock, quiet, no chime.
-        // Your turn: no sound. (A two-note bell was tried here and the
-        // user disliked it — "صدای زنگولش اصلا قشنگ نیست برش دار" — so
-        // the turn is shown only visually: the timer ring + gold border.)
-        turn: function(){},
+        // Turn alert: a soft wooden tap on the felt, like the dealer
+        // nudging the table — one low tock, quiet, no chime, no bell.
+        // (A two-note bell was tried here and the user disliked it —
+        // "صدای زنگولش اصلا قشنگ نیست برش دار" — so the bell is gone;
+        // this tap replaces it. It plays whenever the turn moves to a
+        // new player, so the turn is clear by sound, not just visually.)
+        turn: function(){
+          this.noise(0.06, 0.12, 700, 0, 0, 2.5);
+          this.tone(120, 0.10, 'sine', 0.07, 0.02, 70);
+        },
         // Folding: the cards slide away, then a soft muted thud.
         fold: function(){
           this.noise(0.22, 0.09, 1600, 0, 400, 0.9);
@@ -521,18 +532,27 @@
           if (boardLen > prev.boardLen) PLO_SND.deal();
           if (myHole > prev.myHole && myHole > 0) PLO_SND.deal();
           if (t.pot > prev.pot) PLO_SND.chip();
-          if (t.myAction && !prev.myTurn) PLO_SND.turn();
+          // Turn moved to a new player: a soft tap so the turn is clear
+          // by sound, for every player — not just for me. My own turn
+          // gets a double tap so it is unmistakable.
+          if (t.turn >= 0 && t.turn !== prev.turn) {
+            if (t.myAction) { PLO_SND.turn(); setTimeout(function(){ PLO_SND.turn(); }, 140); }
+            else PLO_SND.turn();
+          }
           if (t.stage === 'showdown' && prev.stage !== 'showdown') {
             // Showdown sounds, tight to the visual: the cards are revealed
             // now, so the reveal sound plays now (not 600ms late), and
             // the win sound follows quickly after.
             PLO_SND.drumroll();
             setTimeout(function(){ PLO_SND.reveal(); }, 150);
-            if (iWon) setTimeout(function(){ PLO_SND.win(); }, 700);
+            // A win sound for the winner — whoever it is, not silence.
+            // (It used to play only when I won; when the bot or another
+            // player won, the win was silent.)
+            if (t.lastResult && t.lastResult.winners && t.lastResult.winners.length) setTimeout(function(){ PLO_SND.win(); }, 700);
           }
         }
         PKO.prev = { tableId: t.tableId, stage: t.stage, boardLen: boardLen, pot: t.pot,
-          myTurn: !!t.myAction, myHole: myHole,
+          myTurn: !!t.myAction, myHole: myHole, turn: t.turn,
           bets: t.seats.map(function(s){ return s.bet || 0; }),
           stacks: t.seats.map(function(s){ return s.stack || 0; }) };
         $("pokerPot").textContent = fmtUsd(t.pot);
