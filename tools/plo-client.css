@@ -98,11 +98,12 @@
       .oseat.me .cards .pcard .tl, .oseat.me .cards .pcard .br{ font-size:13px; }
       .oseat.me .hand-hint{ min-height:20px; font-size:12px; font-weight:800; color:#7ef3ff; background:rgba(5,12,8,.82); border:1px solid rgba(0,217,255,.5); border-radius:8px; padding:2px 8px; text-align:center; line-height:1.6; max-width:210px; }
       .oseat.me .hand-hint:empty{ background:transparent; border-color:transparent; }
-      /* Circular turn timer: a ring on the turn player's seat that drains
-         as their time runs out, with the seconds left in the middle. */
-      .turn-timer{ position:absolute; top:-12px; inset-inline-end:-12px; width:38px; height:38px; z-index:4; pointer-events:none; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
+      /* Circular turn timer: a ring ABOVE the turn player's seat that drains
+         as their time runs out, with the seconds left in the middle.
+         It sits above the seat (never on the cards) so the cards stay visible. */
+      .turn-timer{ position:absolute; top:-36px; left:50%; transform:translateX(-50%); width:34px; height:34px; z-index:4; pointer-events:none; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
       .turn-timer svg{ display:block; }
-      .turn-timer .turn-secs{ font-size:13px; font-weight:800; fill:#fff; }
+      .turn-timer .turn-secs{ font-size:12px; font-weight:800; fill:#fff; }
       .turn-timer.low .turn-ring{ stroke:#ff9f43; }
       .turn-timer.crit .turn-ring{ stroke:#ff5b5b; }
       /* Showdown: the hand each revealed player made, under their seat. */
