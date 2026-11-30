@@ -51,7 +51,10 @@
         outline:1px solid rgba(255,255,255,.5);
         outline-offset:5px;
         box-shadow:0 0 34px rgba(255,255,255,.35), 0 0 90px rgba(233,189,69,.14), inset 0 0 70px rgba(0,0,0,.5), inset 0 0 0 10px rgba(0,0,0,.18);
-        animation:ploRimGlow 3.2s ease-in-out infinite;
+        /* No infinite box-shadow animation here on purpose: animating a
+           shadow repaints the whole table 60 times a second on a phone
+           and is what made the page feel laggy. The white rail glow is
+           still there (the static shadow above), it just does not pulse. */
       }
       /* Big faded BLACK BET watermark in the centre of the felt,
          TonPoker-style (theirs says TON POKER) — behind the board,
@@ -84,7 +87,7 @@
       .plo-help summary{ cursor:pointer; color:var(--muted); font-size:12.5px; text-align:center; }
       .plo-help .stack-line{ margin-top:6px; }
       .plo-table.win{
-        animation:ploWinGlow 1.1s ease-in-out 3, ploRimGlow 3.2s ease-in-out infinite;
+        animation:ploWinGlow 1.1s ease-in-out 3;
         border-color:#00d9ff;
       }
       .plo-center{ position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); width:76%; text-align:center; }
@@ -135,7 +138,7 @@
         position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
         font-size:22px; line-height:1; color:rgba(255,255,255,.94); text-shadow:0 0 10px rgba(255,255,255,.55);
       }
-      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:4px; z-index:2; }
+      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:4px; z-index:2; transition:opacity .25s ease; }
       .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
       .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
       .oseat .cards .pcard:first-child{ margin-inline-start:0; }
@@ -230,10 +233,6 @@
       .adm-log-row .act-coins{ color:var(--gold); font-weight:800; }
       .plo-lobby-row{ transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
       .plo-lobby-row:hover{ transform:translateY(-2px); border-color:rgba(233,189,69,.7); box-shadow:0 6px 18px rgba(0,0,0,.35); }
-      @keyframes ploRimGlow{
-        0%,100%{ box-shadow:0 0 30px rgba(255,255,255,.28), 0 0 80px rgba(233,189,69,.12), inset 0 0 70px rgba(0,0,0,.5), inset 0 0 0 10px rgba(0,0,0,.18); }
-        50%{ box-shadow:0 0 46px rgba(255,255,255,.5), 0 0 110px rgba(233,189,69,.22), inset 0 0 70px rgba(0,0,0,.5), inset 0 0 0 10px rgba(0,0,0,.18); }
-      }
       @keyframes ploDealIn{
         from{ transform:translateY(-22px) scale(.65) rotate(-8deg); opacity:0; }
         to{ transform:translateY(0) scale(1) rotate(0); opacity:1; }
