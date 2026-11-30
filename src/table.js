@@ -4,13 +4,16 @@
 // viewer's own hole cards (and, at showdown, the revealed cards of players
 // who reached showdown).
 const { evalBestPLO, cmpScore, newDeck } = require('./plo');
-const { decideBotAction, rebuyHouseBot, botDelayMs } = require('./bot-player');
+const { decideBotAction, rebuyHouseBot, botDelayMs, BOT_USER_ID } = require('./bot-player');
 const { avatarUrlFor } = require('./avatars');
 
 const SB = 1;
 const BB = 2;
 const MIN_BUYIN = 10;
 const MAX_BUYIN = 200;
+// A broke player (stack below the big blind) gets this long to top up
+// before they are stood up from the table.
+const BROKE_TIMEOUT_MS = 30000;
 
 // Money is stored in cents (integers); display it as dollars.
 function fmtUsd(cents) { return '$' + (Number(cents) / 100).toFixed(2); }
@@ -30,6 +33,7 @@ class Table {
     this.name = name;
     this.turnSeconds = opts.turnSeconds || Number(process.env.TURN_SECONDS || 30);
     this.startDelayMs = opts.startDelayMs || 4000;
+    this.brokeTimeoutMs = opts.brokeTimeoutMs || BROKE_TIMEOUT_MS;
     this.seats = Array(MAX_SEATS).fill(null);
     this.stage = 'idle'; // idle | preflop | flop | turn | river | showdown
     this.board = [];
@@ -46,6 +50,7 @@ class Table {
     this.onState = null; // set by server: () => broadcast()
     this._turnTimer = null;
     this._startTimer = null;
+    this._brokeTimers = {}; // userId -> timeout (broke player top-up grace)
   }
 
   seatOf(userId) {
@@ -111,6 +116,17 @@ class Table {
     }
     if (coins < amount) return { ok: false, error: 'دلار کافی نداری' };
     seat.stack += amount;
+    // Topped up enough to play again: clear the broke state and restart
+    // the game if there are now 2 eligible players (this is what was
+    // missing — a top-up used to leave the table stuck waiting).
+    if (seat.stack >= BB) {
+      if (this._brokeTimers[userId]) {
+        clearTimeout(this._brokeTimers[userId]);
+        delete this._brokeTimers[userId];
+      }
+      seat.broke = false;
+    }
+    this.maybeStart();
     this.emit();
     return { ok: true, amount };
   }
@@ -119,6 +135,10 @@ class Table {
   leave(userId) {
     const i = this.seatOf(userId);
     if (i < 0) return { ok: false, error: 'سر میز نیستی' };
+    if (this._brokeTimers[userId]) {
+      clearTimeout(this._brokeTimers[userId]);
+      delete this._brokeTimers[userId];
+    }
     const seat = this.seats[i];
     if (seat.inHand && !seat.folded) this.foldSeat(i, true);
     const back = seat.stack;
@@ -160,6 +180,42 @@ class Table {
         if (this.stage === 'idle' && this.eligible().length >= 2) this.startHand();
       }, this.startDelayMs);
     }
+  }
+
+  // After a hand, a player whose stack fell below the big blind is
+  // broke: they get BROKE_TIMEOUT_MS to top up, then they are stood
+  // up from the table (chips returned). The house bot is exempt — it
+  // rebuys itself. The client shows the broke prompt from seat.broke.
+  checkBroke() {
+    this.seats.forEach((s, i) => {
+      if (!s || s.userId === BOT_USER_ID) return;
+      if (s.stack < BB) {
+        if (!this._brokeTimers[s.userId]) {
+          s.broke = true;
+          this._brokeTimers[s.userId] = setTimeout(() => {
+            delete this._brokeTimers[s.userId];
+            const j = this.seatOf(s.userId);
+            if (j < 0) return;
+            const seat = this.seats[j];
+            if (!seat) return;
+            if (seat.stack >= BB) { seat.broke = false; this.emit(); return; }
+            // Still broke: stand up, chips back.
+            const back = seat.stack;
+            this.seats[j] = null;
+            if (this._onStand) this._onStand(s.userId, back);
+            this.emit();
+            this.maybeStart();
+          }, this.brokeTimeoutMs);
+        }
+      } else {
+        if (this._brokeTimers[s.userId]) {
+          clearTimeout(this._brokeTimers[s.userId]);
+          delete this._brokeTimers[s.userId];
+        }
+        s.broke = false;
+      }
+    });
+    this.emit();
   }
 
   startHand() {
@@ -550,6 +606,7 @@ class Table {
       this.emit();
       rebuyHouseBot(this);
       this.maybeStart();
+      this.checkBroke();
     }, 8000);
   }
 
@@ -586,6 +643,7 @@ class Table {
           stack: s.stack,
           bet: s.bet,
           folded: s.folded,
+          broke: !!s.broke,
           inHand: !!s.inHand,
           lastAction: s.lastAction || null,
           holeCount: s.hole.length,
@@ -602,4 +660,4 @@ class Table {
   }
 }
 
-module.exports = { Table, SB, BB, MIN_BUYIN, MAX_BUYIN, MAX_SEATS };
+module.exports = { Table, SB, BB, MIN_BUYIN, MAX_BUYIN, MAX_SEATS, BROKE_TIMEOUT_MS };
