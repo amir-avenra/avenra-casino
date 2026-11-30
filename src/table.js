@@ -195,11 +195,11 @@ class Table {
     this.currentBet = BB;
     // First to act preflop: after the big blind (heads-up: the dealer).
     this.turn = dealt.length === 2 ? this.dealer : nextSeat(this.seats, bbSeat, (s) => s.inHand);
-    this.emit();
     // Both players all-in from the blinds: no betting is possible.
     const canBet = this.seats.filter((s) => s && s.inHand && !s.folded && s.stack > 0).length;
     if (canBet < 2) { this.runOutBoard(); return; }
     this.armTurnTimer();
+    this.emit();
   }
 
   bet(seatIdx, amount) {
@@ -252,9 +252,11 @@ class Table {
     const seat = this.seats[this.turn];
     if (!seat || seat.disconnected) {
       // Disconnected player: give a short grace, then auto-fold/check.
+      this._turnEndsAt = Date.now() + 5000;
       this._turnTimer = setTimeout(() => this.timeoutTurn(), 5000);
       return;
     }
+    this._turnEndsAt = Date.now() + this.turnSeconds * 1000;
     this._turnTimer = setTimeout(() => this.timeoutTurn(), this.turnSeconds * 1000);
     this.armBot();
   }
@@ -284,6 +286,7 @@ class Table {
 
   clearTurnTimer() {
     this.clearBotTimer();
+    this._turnEndsAt = 0;
     if (this._turnTimer) { clearTimeout(this._turnTimer); this._turnTimer = null; }
   }
 
@@ -384,8 +387,8 @@ class Table {
       return;
     }
     this.turn = nxt;
-    this.emit();
     this.armTurnTimer();
+    this.emit();
   }
 
   // Deal every remaining street at once (no more betting is possible),
@@ -426,8 +429,8 @@ class Table {
     // First to act postflop: first active player after the dealer.
     this.turn = nextSeat(this.seats, this.dealer, (s) => s.inHand && !s.folded && s.stack > 0);
     if (this.turn < 0) { this.showdown(); return; }
-    this.emit();
     this.armTurnTimer();
+    this.emit();
   }
 
   endByFold(winnerIdx) {
@@ -528,6 +531,7 @@ class Table {
       dealer: this.dealer,
       turn: this.turn,
       turnSeconds: this.turnSeconds,
+      turnMsLeft: this._turnEndsAt ? Math.max(0, this._turnEndsAt - Date.now()) : 0,
       mySeat,
       lastResult: this.lastResult,
       seats: this.seats.map((s, i) => {
