@@ -25,6 +25,12 @@
   background-color:#0d2247;
   border:1px solid rgba(255,255,255,.16);
   box-shadow:inset 0 0 70px rgba(0,0,0,.55)}
+/* living stadium: a looping video of the same stadium (crowd swaying,
+   floodlights shimmering, grass breathing) layered over the still
+   image, which stays as the fallback/poster. object-fit:fill keeps
+   the goal in the video at the same spot as in the image, so the
+   keeper, the zones and the ball all still line up. */
+.pen-video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0;pointer-events:none}
 
 /* goal: a transparent positioning box that matches the goal drawn in
    the stadium image (x 8%-92%, y 18%-47%). The image draws the frame
