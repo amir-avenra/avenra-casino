@@ -46,11 +46,23 @@ css_end = find(lambda l: '/* ---------- backgammon ---------- */' in l, css_star
 css = open(TOOLS + '/plo-client.css', encoding='utf-8').read()
 replace_range(css_start, css_end, css)
 
-# 4. HTML poker section -> new HTML.
+# 4. HTML poker section -> new HTML. (The penalty section now sits
+# between POKER and BACKGAMMON, so the poker block ends at PENALTY.)
 h_start = find(lambda l: 'GAME: POKER' in l)
-h_end = find(lambda l: 'GAME: BACKGAMMON' in l, h_start)
+h_end = find(lambda l: 'GAME: PENALTY' in l, h_start)
 html = open(TOOLS + '/plo-client.html', encoding='utf-8').read()
 replace_range(h_start, h_end, html)
+
+# 4b. HTML penalty section -> new HTML.
+pen_h_start = find(lambda l: 'GAME: PENALTY' in l)
+pen_h_end = find(lambda l: 'GAME: BACKGAMMON' in l, pen_h_start)
+pen_html = open(TOOLS + '/penalty-client.html', encoding='utf-8').read()
+replace_range(pen_h_start, pen_h_end, pen_html)
+
+# 4c. Penalty CSS: appended right after the poker CSS block.
+pen_css = open(TOOLS + '/penalty-client.css', encoding='utf-8').read()
+css_end2 = find(lambda l: '/* ---------- backgammon ---------- */' in l, css_start)
+lines.insert(css_end2, pen_css)
 
 # 5. Poker JS script block -> new JS.
 js_anchor = find(lambda l: "POKER (Texas Hold'em)" in l)
@@ -63,6 +75,12 @@ while '</script>' not in lines[js_end]:
 js_end += 1
 js = open(TOOLS + '/plo-client.js', encoding='utf-8').read()
 replace_range(js_start, js_end, '    <script>\n' + js + '    </script>\n')
+
+# 5b. Penalty JS: a new script block right after the poker JS block.
+# (replace_range above collapsed the poker block to one element at
+# js_start, so the insert point is js_start + 1, not the stale js_end.)
+pen_js = open(TOOLS + '/penalty-client.js', encoding='utf-8').read()
+lines.insert(js_start + 1, '    <script>\n' + pen_js + '    </script>\n')
 
 # 6. Economy: NO daily bonus, server-side wheel only.
 # (a) Home texts: no more "daily prize".
@@ -124,6 +142,7 @@ for bad in ["Texas Hold'em", 'پوکر هولدم', 'PK_NAMES', 'pkBotAct', 'pkB
           'claimBonus', 'bonusClaimed', 'data-bonus-btn', 'جایزه روزانه',
           'WHEEL_PRIZES = [50, 25, 150']:
     assert bad not in out, 'leftover: ' + bad
-for good in ['PLO5', 'plo-table', 'pokerTableList', 'initData', 'WebSocket', 'view-admin', 'adminEntryBtn']:
+for good in ['PLO5', 'plo-table', 'pokerTableList', 'initData', 'WebSocket', 'view-admin', 'adminEntryBtn',
+             'penalty', 'view-penalty', 'penGoal', 'penKeeper', 'penBall', 'penJoin', 'penalty_choose']:
     assert good in out, 'missing: ' + good
 print('transform OK:', OUT, len(lines), 'lines')
