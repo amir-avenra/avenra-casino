@@ -154,6 +154,23 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   assert.equal(t6.pot - potBefore6, toCall6, 'pot grows by exactly toCall');
   assert.equal(stackBefore6 - t6.seats[oppIdx6].stack, toCall6, 'opponent stack drops by exactly toCall');
   assert.equal(t6.stage, 'flop', 'after both match the bet the flop is dealt');
-  console.log('ok (9) a bet must be matched in full: fold or call the whole amount');
+  // (10) Turn timer deadline: the state carries the milliseconds left on
+  // the turn (and the turn length), so the client can draw the countdown
+  // ring; a new turn gets a fresh full deadline.
+  const t7 = new Table('t7', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t7.onState = () => {};
+  t7.sit('a', 'امیر', 0, 200, 200);
+  t7.sit('b', 'حریف', 1, 200, 200);
+  await sleep(150);
+  const st7 = t7.stateFor('a');
+  assert.equal(st7.turnSeconds, 30, 'turn length is 30s');
+  assert.ok(st7.turnMsLeft > 0 && st7.turnMsLeft <= 30000, 'turnMsLeft is a fresh countdown, got ' + st7.turnMsLeft);
+  assert.ok(st7.turn >= 0, 'someone has the turn');
+  // After the turn passes, the new turn also has a fresh deadline.
+  const first7 = t7.seats[t7.turn].userId;
+  t7.action(first7, 'call');
+  const st7b = t7.stateFor('a');
+  assert.ok(st7b.turnMsLeft > 0 && st7b.turnMsLeft <= 30000, 'new turn also has a fresh deadline, got ' + st7b.turnMsLeft);
+  console.log('ok (10) turn timer deadline is sent with the state');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
