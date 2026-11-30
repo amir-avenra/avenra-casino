@@ -168,7 +168,9 @@
       }
       /* Custom raise (bet slider) */
       .raise-row{ display:flex; gap:10px; align-items:center; margin-top:10px; padding:0 2px; }
-      .raise-row.hidden{ display:none !important; }
+      /* The action rows keep their space even when hidden, so the table
+         never resizes when it becomes (or stops being) your turn. */
+      #pokerActions.hidden, #pkRaiseWrap.hidden{ display:flex !important; visibility:hidden; pointer-events:none; }
       .raise-label{ font-size:13px; color:rgba(255,255,255,.75); white-space:nowrap; }
       .raise-row input[type=range]{ flex:1; min-width:0; accent-color:#e9bd45; height:32px; }
       .raise-row .btn{ min-height:44px; font-weight:800; white-space:nowrap; }
