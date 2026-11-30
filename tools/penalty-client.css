@@ -61,19 +61,24 @@
 .pen-zone:disabled{cursor:default}
 .pen-zone:disabled span img{opacity:.35}
 
-/* keeper: a rendered 3D keeper image (transparent webp). He stands on
-   the GOAL LINE with both feet on the grass — top 82% of the goal
-   box puts his feet just below the goal line, in front of the goal
-   (like the real Evoplay keeper, who never leaves the ground in his
-   ready stance). The dive swaps the image to the horizontal dive
-   pose (see penDiveKeeper); the dive target (--dx/--dy/--rot) is set
-   in JS from the zone button's real position. */
-.pen-keeper{position:absolute;left:50%;top:82%;z-index:4;pointer-events:none;
+/* keeper: two stacked images — the ready pose and the horizontal dive
+   pose — crossfaded during the dive, so the body really changes shape
+   (crouch -> airborne stretch) instead of a static figure being slid
+   around. He stands on the GOAL LINE with both feet on the grass —
+   top 82% of the goal box puts his feet just below the goal line, in
+   front of the goal. The dive target (--dx/--dy/--rot) is set in JS
+   from the zone button's real position. */
+.pen-keeper{position:absolute;left:50%;top:82%;width:140px;height:103px;z-index:4;pointer-events:none;
   transform:translate(-50%,-50%);
   filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
-.pen-keeper img{display:block;width:96px;height:103px;object-fit:contain}
-.pen-keeper img.dive-img{width:140px;height:52px}
-.pen-keeper img.flip{transform:scaleX(-1)}
+.pen-keeper img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);object-fit:contain;transition:opacity .16s ease}
+.pen-keeper img.pen-k-ready{width:96px;height:103px;opacity:1}
+.pen-keeper img.pen-k-dive{width:140px;height:52px;opacity:0}
+.pen-keeper img.pen-k-dive.flip{transform:translate(-50%,-50%) scaleX(-1)}
+/* diving: the ready pose fades out, the dive pose fades in — the body
+   morphs mid-flight, like the real Cup Mania keeper. */
+.pen-keeper.diving img.pen-k-ready{opacity:0}
+.pen-keeper.diving img.pen-k-dive{opacity:1}
 /* lively ready stance: the keeper shifts his weight side to side and
    bounces on his feet, like a real keeper waiting for the kick —
    never a frozen figure. */
@@ -84,11 +89,12 @@
   50%{transform:translate(-50%,-50%) translate(4px,0px) rotate(2deg)}
   75%{transform:translate(-50%,-50%) translate(0px,-3px) rotate(0deg)}
 }
-.pen-keeper.diving{animation:penDive .55s cubic-bezier(.2,.7,.3,1) forwards}
+.pen-keeper.diving{animation:penDive .5s cubic-bezier(.25,.7,.3,1) forwards}
 @keyframes penDive{
   0%{transform:translate(-50%,-50%) translate(0px,0px) rotate(0deg) scale(1,1)}
-  30%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.25),calc(var(--dy,0px)*.25 - 14px)) rotate(calc(var(--rot,0deg)*.3)) scale(1.04,.96)}
-  100%{transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px)) rotate(var(--rot,0deg)) scale(1.07,.93)}
+  18%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.06),6px) rotate(0deg) scale(1.08,.88)}
+  45%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.45),calc(var(--dy,0px)*.45 - 22px)) rotate(calc(var(--rot,0deg)*.55)) scale(1.05,.97)}
+  100%{transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px)) rotate(var(--rot,0deg)) scale(1.06,.94)}
 }
 .pen-keeper.caught{filter:drop-shadow(0 0 14px rgba(56,189,248,.9)) drop-shadow(0 5px 7px rgba(0,0,0,.5))}
 
