@@ -320,7 +320,7 @@
       function penResetScene() {
         var k = penKeeperEl();
         if (k) {
-          k.classList.remove('hopping', 'caught');
+          k.classList.remove('jumping', 'caught');
           k.classList.add('idle');
           // Clear any hop animation state so the keeper is back at
           // rest (the idle sway keyframes drive the transform now).
@@ -333,16 +333,17 @@
         if (net) net.classList.remove('ripple');
       }
 
-      // The keeper's reaction to a kick: NO dive, NO sprite, NO
-      // sliding figure. He stays planted on the goal line and makes
-      // ONE small jump toward the ball — a quick hop up and a short
-      // step in the ball's direction with a slight lean — just
-      // enough to break the static pose and feel alive, like the
-      // real Evoplay keeper who never leaves his spot. The target
-      // direction is read from the zone BUTTON's real position (the
-      // same source the ball flies to), but he only covers about a
-      // third of the way there, so he stays near the goal line and
-      // his feet stay on the grass.
+      // The keeper's jump toward the ball: a SERIOUS jump, not a
+      // small hop and not a static pose. He leaves the goal line
+      // and flies most of the way to the zone (about 90% of the
+      // way) with his body rotated — diagonal for the top corners,
+      // near-horizontal for the bottom corners — and lands at the
+      // ball. Same keeper image throughout (no swap, no sprite),
+      // so he never turns into a different-looking figure; the
+      // big committed motion is what makes it a dive. The target
+      // direction is read from the zone BUTTON's real position
+      // (the same source the ball flies to), so the keeper and
+      // the ball can never disagree about where a zone is.
       function penDiveKeeper(zone) {
         var k = penKeeperEl();
         var goal = penEl('penGoal');
@@ -361,15 +362,19 @@
         // Keeper's resting centre (fraction of the goal box). He
         // stands on the goal line: top 82% of the goal box.
         var cx = 0.5, cy = 0.82;
-        // Only a third of the way toward the zone: a small hop,
-        // not a dive. Lean a little toward the ball's side.
-        var dx = Math.round((tx - cx) * gr.width * 0.34);
-        var dy = Math.round((ty - cy) * gr.height * 0.34);
+        // Fly 90% of the way to the zone: a real jump, not a hop.
+        // Rotation: top corners diagonal (~55 deg), bottom corners
+        // near-horizontal (~75 deg); centre zones jump straight
+        // up with no lean.
+        var dx = Math.round((tx - cx) * gr.width * 0.9);
+        var dy = Math.round((ty - cy) * gr.height * 0.9);
         var rot = 0;
-        if (zone === 0 || zone === 3) rot = zone === 0 ? -11 : 9;
-        else if (zone === 2 || zone === 5) rot = zone === 2 ? 11 : -9;
-        k.classList.remove('idle', 'caught', 'hopping');
-        k.classList.add('hopping');
+        if (zone === 0) rot = -55;
+        else if (zone === 3) rot = -75;
+        else if (zone === 2) rot = 55;
+        else if (zone === 5) rot = 75;
+        k.classList.remove('idle', 'caught', 'jumping');
+        k.classList.add('jumping');
         k.style.setProperty('--dx', dx + 'px');
         k.style.setProperty('--dy', dy + 'px');
         k.style.setProperty('--rot', rot + 'deg');
