@@ -214,10 +214,22 @@
         },
         // A real card deal on felt (recorded sound). Falls back to
         // the soft synth swish if the file cannot be played.
-        deal: function(){
-          if (this.playFile('deal', 0.9)) return;
-          this.noise(0.14, 0.055, 800, 0, 350, 0.7);
-          this.tone(90, 0.16, 'sine', 0.06, 0.08, 55, true);
+        // The sound matches the number of cards dealt: deal(3) for the
+        // flop plays three card sounds, deal(1) for the turn/river
+        // plays one — so the sound always matches what lands on the
+        // table. Cards land ~120ms apart, like a real quick deal.
+        deal: function(n){
+          var self = this;
+          var count = Math.max(1, Math.min(5, n || 1));
+          for (var i = 0; i < count; i++) {
+            (function(k){
+              setTimeout(function(){
+                if (self.playFile('deal', 0.9)) return;
+                self.noise(0.14, 0.055, 800, 0, 350, 0.7);
+                self.tone(90, 0.16, 'sine', 0.06, 0.08, 55, true);
+              }, k * 120);
+            })(i);
+          }
         },
         // A real deck riffle-shuffle (recorded sound).
         shuffle: function(){
@@ -238,14 +250,13 @@
           this.tone(140, 0.06, 'sine', 0.05, 0.02, 90);
         },
         click: function(){ this.noise(0.04, 0.07, 1600, 0, 0, 2.0); },
-        // Turn alert: a clear wooden knock on the felt — low, warm
-        // and easy to hear on a phone speaker, never a bell. (The first
-        // tap was too quiet to notice, so this one is louder and longer:
-        // a real knock, not a tick.) It plays whenever the turn moves
-        // to a new player, so the turn is clear by sound.
+        // Turn alert: a clear, soft "ding" — one clean note, warm and
+        // easy to notice on a phone speaker. (The wooden tap was too
+        // quiet to notice, so the turn now gets a real ding. This is a
+        // single soft note with reverb — not the two-note bell that was
+        // removed.)
         turn: function(){
-          this.noise(0.09, 0.30, 500, 0, 0, 2.0);
-          this.tone(100, 0.14, 'sine', 0.18, 0.0, 60);
+          this.tone(880, 0.35, 'triangle', 0.14, 0, 0, true);
         },
         // Folding: the cards slide away, then a soft muted thud.
         fold: function(){
@@ -555,8 +566,8 @@
         }
         // Sounds + visuals driven by what actually changed since the last state.
         if (prev.tableId === t.tableId) {
-          if (boardLen > prev.boardLen) PLO_SND.deal();
-          if (myHole > prev.myHole && myHole > 0) PLO_SND.deal();
+          if (boardLen > prev.boardLen) PLO_SND.deal(boardLen - prev.boardLen);
+          if (myHole > prev.myHole && myHole > 0) PLO_SND.deal(myHole - prev.myHole);
           if (t.pot > prev.pot) PLO_SND.chip();
           // Turn moved to a new player: a soft tap so the turn is clear
           // by sound, for every player — not just for me. My own turn
@@ -778,6 +789,12 @@
         if (buyBar) buyBar.classList.toggle('hidden', !((mySeat < 0 && PKO.pendingSeat >= 0) || PKO.topupOpen));
         var topupBtn = $("pokerTopupBtn");
         if (topupBtn) topupBtn.classList.toggle('hidden', mySeat < 0);
+        // Broke prompt: my stack is below the big blind — top up now
+        // or I am stood up from the table after 30 seconds.
+        var mySeatObj = mySeat >= 0 ? t.seats[mySeat] : null;
+        var brokeBar = $("pokerBroke");
+        if (brokeBar) brokeBar.classList.toggle('hidden', !(mySeatObj && mySeatObj.broke));
+        if (mySeatObj && mySeatObj.broke) pkStatus('موجودیت تموم شد! شارژ کن تا ادامه بدی، وگرنه از میز خارج می‌شی.');
         // Actions
         var showActions = !!(t.myAction && t.stage !== 'showdown');
         $("pokerActions").classList.toggle('hidden', !showActions);
@@ -889,6 +906,12 @@
         if (PKO.topupOpen) pkShowBuyModal();
         else { var bar = $("pokerBuyModal"); if (bar) bar.classList.add('hidden'); }
         if (PKO.topupOpen) pkStatus('مبلغ شارژ را انتخاب کن ($0.10 تا $2.00).');
+      });
+      $("pokerBrokeTopupBtn").addEventListener('click', function(){
+        PKO.topupOpen = true;
+        PLO_SND.ensure(); PLO_SND.click();
+        pkShowBuyModal();
+        pkStatus('مبلغ شارژ را انتخاب کن ($0.10 تا $2.00).');
       });
       $("pokerLeaveBtn").addEventListener('click', function(){
         if (!PKO.table) return;
