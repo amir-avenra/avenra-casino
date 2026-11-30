@@ -962,6 +962,15 @@
 .pen-keeper.jumping.flip img.pen-k-legR{transform:rotate(-38deg)}
 .pen-keeper.jumping img.pen-k-part{transition:transform .18s ease-out}
 .pen-keeper.caught{filter:drop-shadow(0 0 14px rgba(56,189,248,.9)) drop-shadow(0 5px 7px rgba(0,0,0,.5))}
+/* Real dive video sprite: a short chroma-keyed video of a real
+   goalkeeper diving, one sequence per zone (public/penalty-dive/).
+   Hidden by default. When the keeper dives, the puppet hides and
+   this sprite plays at the keeper's rest spot (centre of the goal
+   line), wide enough to cover the whole dive across the goal.
+   The last frame stays up until the scene resets. */
+.pen-dive-sprite{display:none;position:absolute;left:50%;top:82%;width:120%;height:auto;z-index:5;pointer-events:none;
+  transform:translate(-50%,-50%);filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
+.pen-dive-sprite.on{display:block}
 
 /* goal flash: the goal area pulses green when the ball goes in. */
 .pen-goal.goal-flash{animation:penGoalFlash .6s ease-out}
@@ -1959,6 +1968,12 @@
           <img class="pen-k-part pen-k-legL" src="penalty-vec/legL.png" alt="" draggable="false">
           <img class="pen-k-part pen-k-legR" src="penalty-vec/legR.png" alt="" draggable="false">
         </div>
+        <!-- Real dive video sprite: a short chroma-keyed video of a
+             real goalkeeper diving, one sequence per zone. When the
+             keeper dives, the puppet hides and this sprite plays —
+             a real dive, not a puppet being slid around. The last
+             frame stays up until the scene resets. -->
+        <img class="pen-dive-sprite" id="penDiveSprite" src="" alt="" draggable="false">
       </div>
       <div class="pen-ball" id="penBall" aria-hidden="true">
         <img src="penalty-ball.jpg" alt="" width="46" height="46" draggable="false">
@@ -4682,25 +4697,60 @@
           // rest (the idle sway keyframes drive the transform now).
           k.style.animation = '';
           k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
+          k.style.visibility = '';
         }
+        penHideDiveSprite();
         var b = penBallEl();
         if (b) { b.classList.remove('caught'); b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
         var net = penEl('penNet');
         if (net) net.classList.remove('ripple');
       }
 
-      // The keeper's jump toward the ball: a SERIOUS jump, not a
-      // small hop and not a static pose. He leaves the goal line
-      // and flies most of the way to the zone (about 90% of the
-      // way) with his body rotated — diagonal for the top corners,
-      // near-horizontal for the bottom corners — and lands at the
-      // ball. Same keeper image throughout (no swap, no sprite),
-      // so he never turns into a different-looking figure; the
-      // big committed motion is what makes it a dive. The target
-      // direction is read from the zone BUTTON's real position
-      // (the same source the ball flies to), so the keeper and
-      // the ball can never disagree about where a zone is.
+      // The keeper's dive: a REAL dive video, one sequence per zone
+      // (public/penalty-dive/<zone>-01..08.png, chroma-keyed frames
+      // of a real goalkeeper diving). The puppet keeper hides and
+      // the sprite plays — a real dive, not a puppet being slid
+      // around. The last frame stays up until the scene resets.
+      // The puppet's jump still runs underneath as a fallback (so
+      // if a sprite frame fails to load, the puppet dive is there).
+      var PEN_DIVE_ZONE_NAMES = ['topleft', 'topcenter', 'topright', 'botleft', 'botcenter', 'botright'];
+      var PEN_DIVE_FRAMES = { topleft: 8, topcenter: 5, topright: 8, botleft: 8, botcenter: 8, botright: 8 };
+      var PEN_DIVE_FRAME_MS = 65;
+      function penDiveSpriteEl() { return penEl('penDiveSprite'); }
+      function penPlayDiveSprite(zone) {
+        var spr = penDiveSpriteEl();
+        var k = penKeeperEl();
+        if (!spr) return;
+        var name = PEN_DIVE_ZONE_NAMES[zone] || 'topleft';
+        var count = PEN_DIVE_FRAMES[name] || 8;
+        // Hide the puppet while the real dive plays.
+        if (k) k.style.visibility = 'hidden';
+        // Stop any previous sprite playback.
+        if (PK._diveTimer) { clearInterval(PK._diveTimer); PK._diveTimer = null; }
+        var i = 0;
+        var show = function (n) {
+          spr.src = 'penalty-dive/' + name + '-' + String(n).padStart(2, '0') + '.png';
+        };
+        show(1);
+        spr.classList.add('on');
+        PK._diveTimer = setInterval(function () {
+          i++;
+          if (i >= count) { clearInterval(PK._diveTimer); PK._diveTimer = null; return; }
+          show(i + 1);
+        }, PEN_DIVE_FRAME_MS);
+      }
+      function penHideDiveSprite() {
+        var spr = penDiveSpriteEl();
+        var k = penKeeperEl();
+        if (PK._diveTimer) { clearInterval(PK._diveTimer); PK._diveTimer = null; }
+        if (spr) { spr.classList.remove('on'); spr.removeAttribute('src'); }
+        if (k) k.style.visibility = '';
+      }
       function penDiveKeeper(zone) {
+        // Play the real dive video for this zone (the puppet hides
+        // while it plays). The puppet's jump below still runs as a
+        // fallback and to land the puppet at the zone.
+        penPlayDiveSprite(zone);
         var k = penKeeperEl();
         var goal = penEl('penGoal');
         if (!k || !goal) return;
