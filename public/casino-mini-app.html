@@ -2850,8 +2850,11 @@
       // Where each seat's bet chips sit: 40% of the way from the seat
       // toward the table centre, so the chips read as "in front of" the
       // player (like a real table) instead of text under their name.
+      // The bottom seat's bet sits higher (56%, not 68.6%): the turn
+      // timer ring hangs above the bottom seat, and at 68.6% the bet
+      // pill landed on top of it.
       var PLO_BET_POS = [
-        { left: '50%', top: '68.6%' },
+        { left: '50%', top: '56%' },
         { left: '71.6%', top: '54.2%' },
         { left: '71.6%', top: '32%' },
         { left: '50%', top: '16.4%' },
@@ -2896,6 +2899,34 @@
             if (!best || pkCmpScore(sc,best) > 0) best = sc;
           }
         return best;
+      }
+      // The cards that actually MAKE a hand (same rule as the server):
+      // pair 2, two pair 4, trips 3, quads 4; straight / flush / full
+      // house / straight flush all 5; high card just its top card.
+      function pkScoringCards(hand, score){
+        var cat = score[0];
+        if (cat === 8 || cat === 6 || cat === 5 || cat === 4) return hand.slice();
+        if (cat === 7) return hand.filter(function(c){ return c.r === score[1]; });
+        if (cat === 3) return hand.filter(function(c){ return c.r === score[1]; });
+        if (cat === 2) return hand.filter(function(c){ return c.r === score[1] || c.r === score[2]; });
+        if (cat === 1) return hand.filter(function(c){ return c.r === score[1]; });
+        var top = score[1];
+        return hand.filter(function(c){ return c.r === top; }).slice(0, 1);
+      }
+      // Full evaluation of my own hand: the score, the best 5 cards, and
+      // the scoring cards that make it. Used to highlight my own made
+      // hand at the end of a hand, so I can see it even when I folded.
+      function pkBestHandFull(hole, board){
+        if (!hole || hole.length !== 5 || !board || board.length !== 5) return null;
+        var best = null, bestHand = null;
+        for (var h1=0;h1<4;h1++) for (var h2=h1+1;h2<5;h2++)
+          for (var b1=0;b1<3;b1++) for (var b2=b1+1;b2<4;b2++) for (var b3=b2+1;b3<5;b3++){
+            var hand = [hole[h1],hole[h2],board[b1],board[b2],board[b3]];
+            var sc = pkEval5(hand);
+            if (!best || pkCmpScore(sc,best) > 0) { best = sc; bestHand = hand; }
+          }
+        if (!best) return null;
+        return { score: best, hand: bestHand, scoring: pkScoringCards(bestHand, best) };
       }
       // Hand-strength hint under my own cards: just the English category
       // name ("Straight", "Two Pair", ...). High card shows nothing.
@@ -3333,14 +3364,22 @@
         // At showdown, ONLY the cards that made the winning hand(s) glow:
         // the scoring cards (a pair is 2, two pair is 4, trips is 3, a
         // flush / full house / straight is all 5) — never the kickers, and
-        // never all the cards. A fold win highlights nothing: no hand
-        // caused it, the winner's hole cards are just revealed.
+        // never all the cards. A fold win highlights the winner's made
+        // hand too when the board is complete (the server sends scoring);
+        // on an early fold there is no 5-card hand yet, so nothing glows.
         var winCardSet = {};
         if (t.stage === 'showdown' && t.lastResult && t.lastResult.winners) {
           t.lastResult.winners.forEach(function(w){
             var hl = w.scoring || w.hand;
             if (hl) hl.forEach(function(c){ winCardSet[c.s + '-' + c.r] = true; });
           });
+          // My own made hand, so I can see it even when I folded: the
+          // cards that form my best hand glow too (my hole cards + the
+          // board cards in it). This is what I see on my own screen.
+          if (mySeat >= 0 && t.seats[mySeat] && t.seats[mySeat].hole && t.seats[mySeat].hole.length === 5 && t.board && t.board.length === 5) {
+            var myBest = pkBestHandFull(t.seats[mySeat].hole, t.board);
+            if (myBest && myBest.scoring) myBest.scoring.forEach(function(c){ winCardSet[c.s + '-' + c.r] = true; });
+          }
         }
         // At showdown, the hand each revealed player made (so everyone can
         // see why each hand won or lost, not just the winner's cards).
@@ -3351,13 +3390,16 @@
         // Sounds + visuals driven by what actually changed since the last state.
         if (prev.tableId === t.tableId) {
           if (boardLen > prev.boardLen) PLO_SND.deal();
-          if (myHole > prev.myHole && myHole > 0) { PLO_SND.shuffle(); setTimeout(function(){ PLO_SND.deal(); }, 650); }
+          if (myHole > prev.myHole && myHole > 0) PLO_SND.deal();
           if (t.pot > prev.pot) PLO_SND.chip();
           if (t.myAction && !prev.myTurn) PLO_SND.turn();
           if (t.stage === 'showdown' && prev.stage !== 'showdown') {
+            // Showdown sounds, tight to the visual: the cards are revealed
+            // now, so the reveal sound plays now (not 600ms late), and
+            // the win sound follows quickly after.
             PLO_SND.drumroll();
-            setTimeout(function(){ PLO_SND.reveal(); }, 600);
-            if (iWon) setTimeout(function(){ PLO_SND.win(); }, 1150);
+            setTimeout(function(){ PLO_SND.reveal(); }, 150);
+            if (iWon) setTimeout(function(){ PLO_SND.win(); }, 700);
           }
         }
         PKO.prev = { tableId: t.tableId, stage: t.stage, boardLen: boardLen, pot: t.pot,
