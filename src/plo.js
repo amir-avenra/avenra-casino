@@ -55,6 +55,22 @@ function cmpScore(a, b) {
   return 0;
 }
 
+// The cards that actually MAKE the hand — the scoring cards, not the
+// kickers. A pair is 2 cards, two pair is 4, trips is 3, quads is 4;
+// a straight, flush, full house or straight flush is all 5. A high
+// card has no made hand, so only its top card decides it. The table
+// highlights exactly these, so a pair never lights up its kickers.
+function scoringCards(hand, score) {
+  const cat = score[0];
+  if (cat === 8 || cat === 6 || cat === 5 || cat === 4) return hand.slice();
+  if (cat === 7) return hand.filter((c) => c.r === score[1]);
+  if (cat === 3) return hand.filter((c) => c.r === score[1]);
+  if (cat === 2) return hand.filter((c) => c.r === score[1] || c.r === score[2]);
+  if (cat === 1) return hand.filter((c) => c.r === score[1]);
+  const top = score[1];
+  return hand.filter((c) => c.r === top).slice(0, 1);
+}
+
 // All 2-card combos of the 5 hole cards x all 3-card combos of the board.
 function evalBestPLO(hole, board) {
   let best = null;
@@ -72,7 +88,7 @@ function evalBestPLO(hole, board) {
       }
     }
   }
-  return { score: best, hand: bestHand, nameFa: HAND_FA[best[0]], nameEn: best[0] === 8 && best[1] === 14 ? 'Royal Flush' : HAND_EN[best[0]] };
+  return { score: best, hand: bestHand, scoring: scoringCards(bestHand, best), nameFa: HAND_FA[best[0]], nameEn: best[0] === 8 && best[1] === 14 ? 'Royal Flush' : HAND_EN[best[0]] };
 }
 
 function newDeck() {
@@ -86,4 +102,4 @@ function newDeck() {
   return deck;
 }
 
-module.exports = { eval5, cmpScore, evalBestPLO, newDeck, HAND_FA, HAND_EN };
+module.exports = { eval5, cmpScore, evalBestPLO, scoringCards, newDeck, HAND_FA, HAND_EN };
