@@ -2824,16 +2824,13 @@
       function pkHandHint(hole, board){
         if (!hole || hole.length !== 5) return '';
         if (!board || board.length === 0) {
-          // Preflop: only pairs in hand matter (you must use exactly 2).
+          // Preflop: no board yet, and PLO lets you use exactly 2 hole
+          // cards in the final hand — so the only made hand you can have
+          // is a pair, even if you hold two pairs or trips in hand.
           var counts = {};
           hole.forEach(function(c){ counts[c.r] = (counts[c.r] || 0) + 1; });
-          var groups = Object.keys(counts).map(function(r){ return { r: +r, n: counts[r] }; })
-            .sort(function(a,b){ return b.n - a.n || b.r - a.r; });
-          if (groups[0].n === 4) return 'Four of a Kind';
-          if (groups[0].n === 3) return 'Three of a Kind';
-          if (groups[0].n === 2 && groups[1] && groups[1].n === 2) return 'Two Pair';
-          if (groups[0].n === 2) return 'Pair';
-          return '';
+          var hasPair = Object.keys(counts).some(function(r){ return counts[r] >= 2; });
+          return hasPair ? 'Pair' : '';
         }
         var sc = pkBestHand(hole, board);
         if (!sc || sc[0] < 1) return '';
