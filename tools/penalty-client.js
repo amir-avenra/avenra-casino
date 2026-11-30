@@ -443,6 +443,16 @@
       function penInit() {
         if (penInit._done) return;
         penInit._done = true;
+        // Living stadium video: muted autoplay usually starts on its
+        // own; if the WebView blocks it, start it on the first tap
+        // anywhere in the penalty view. The still image behind it is
+        // the fallback, so the scene never goes black.
+        var vid = penEl('penVideo');
+        if (vid) {
+          var tryPlay = function () { var p = vid.play(); if (p && p.catch) p.catch(function () {}); };
+          tryPlay();
+          document.getElementById('view-penalty').addEventListener('pointerdown', tryPlay, { once: true });
+        }
         document.querySelectorAll('#penZoneGrid .pen-zone').forEach(function (btn) {
           btn.addEventListener('click', function () {
             penChoose(Number(btn.getAttribute('data-zone')));
