@@ -171,6 +171,34 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   t7.action(first7, 'call');
   const st7b = t7.stateFor('a');
   assert.ok(st7b.turnMsLeft > 0 && st7b.turnMsLeft <= 30000, 'new turn also has a fresh deadline, got ' + st7b.turnMsLeft);
-  console.log('ok (10) turn timer deadline is sent with the state');
+  // (11) A fold win still shows the winning cards: the winner's hole is
+  // revealed to everyone and lit up as the win, and the board is not dimmed
+  // (there is no 5-card showdown hand here).
+  const t8 = new Table('t8', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t8.onState = () => {};
+  t8.sit('a', 'امیر', 0, 200, 200);
+  t8.sit('b', 'حریف', 1, 200, 200);
+  await sleep(150);
+  // Heads-up the dealer is the BB and acts first with nothing to call, so
+  // they check; then the SB faces the BB and can fold.
+  assert.equal(t8.turn, 0, 'dealer/BB acts first');
+  const r8a = t8.action('a', 'call');
+  assert.ok(r8a.ok, 'BB checks, got ' + (r8a.error || ''));
+  assert.equal(t8.turn, 1, 'turn passes to the SB');
+  const r8b = t8.action('b', 'fold');
+  assert.ok(r8b.ok, 'SB folds, got ' + (r8b.error || ''));
+  assert.equal(t8.stage, 'showdown', 'fold ends the hand at showdown stage');
+  assert.ok(t8.lastResult && t8.lastResult.byFold, 'fold win is flagged byFold');
+  const w8 = t8.lastResult.winners[0];
+  assert.equal(w8.seat, 0, 'the non-folder (BB) wins');
+  assert.ok(Array.isArray(w8.hand) && w8.hand.length === 5, 'winner hand is the 5 hole cards, got ' + (w8.hand && w8.hand.length));
+  const rev8 = (t8.lastResult.revealed || []).find((r) => r.seat === w8.seat);
+  assert.ok(rev8 && Array.isArray(rev8.hole) && rev8.hole.length === 5, 'winner hole is revealed');
+  // The loser (viewer) must receive the winner's hole cards in the state,
+  // so the client can show and highlight them.
+  const st8 = t8.stateFor('b');
+  const winSeatState8 = st8.seats[w8.seat];
+  assert.ok(Array.isArray(winSeatState8.hole) && winSeatState8.hole.length === 5, 'loser sees the winner hole cards in stateFor');
+  console.log('ok (11) a fold win reveals and lights up the winner hole cards');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
