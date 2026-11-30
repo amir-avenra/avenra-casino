@@ -224,7 +224,7 @@
         var frac = total > 0 ? left / total : 0;
         var ring = tt.querySelector('.turn-ring');
         var secs = tt.querySelector('.turn-secs');
-        if (ring) ring.style.strokeDashoffset = (97.4 * (1 - frac)).toFixed(1);
+        if (ring) ring.style.strokeDashoffset = (84.8 * (1 - frac)).toFixed(1);
         var s = Math.ceil(left / 1000);
         if (secs) secs.textContent = s;
         tt.classList.toggle('low', s <= 10 && s > 5);
@@ -437,7 +437,7 @@
           if (t.board[i]) {
             var bc = cardEl(t.board[i]);
             if (winCardSet[t.board[i].s + '-' + t.board[i].r]) bc.classList.add('win-card');
-            else if (t.stage === 'showdown') bc.classList.add('dim');
+            else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) bc.classList.add('dim');
             if (i >= prev.boardLen) bc.classList.add('dealt');
             board.appendChild(bc);
           } else {
@@ -485,7 +485,7 @@
               seat.hole.forEach(function(c){
                 var hc = cardEl(c, { small: true });
                 if (winCardSet[c.s + '-' + c.r]) hc.classList.add('win-card');
-                else if (t.stage === 'showdown') hc.classList.add('dim');
+                else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) hc.classList.add('dim');
                 if (freshHole) hc.classList.add('dealt');
                 cards.appendChild(hc);
               });
@@ -537,11 +537,11 @@
               cr.className = 'crown'; cr.textContent = '👑';
               el.appendChild(cr);
             }
-            // Circular turn timer on the player whose turn it is.
+            // Circular turn timer above the player whose turn it is.
             if (seat.turn) {
               var tt = document.createElement('div');
               tt.className = 'turn-timer';
-              tt.innerHTML = '<svg viewBox="0 0 38 38" width="38" height="38"><circle cx="19" cy="19" r="15.5" fill="rgba(0,0,0,.6)" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle class="turn-ring" cx="19" cy="19" r="15.5" fill="none" stroke="#00d9ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="0" transform="rotate(-90 19 19)"/><text class="turn-secs" x="19" y="23.5" text-anchor="middle">30</text></svg>';
+              tt.innerHTML = '<svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="13.5" fill="rgba(0,0,0,.6)" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle class="turn-ring" cx="17" cy="17" r="13.5" fill="none" stroke="#00d9ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="84.8" stroke-dashoffset="0" transform="rotate(-90 17 17)"/><text class="turn-secs" x="17" y="21" text-anchor="middle">30</text></svg>';
               el.appendChild(tt);
             }
           }
