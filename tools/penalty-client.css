@@ -120,6 +120,15 @@
 .pen-keeper.jumping.flip img.pen-k-legR{transform:rotate(-38deg)}
 .pen-keeper.jumping img.pen-k-part{transition:transform .18s ease-out}
 .pen-keeper.caught{filter:drop-shadow(0 0 14px rgba(56,189,248,.9)) drop-shadow(0 5px 7px rgba(0,0,0,.5))}
+/* Real dive video sprite: a short chroma-keyed video of a real
+   goalkeeper diving, one sequence per zone (public/penalty-dive/).
+   Hidden by default. When the keeper dives, the puppet hides and
+   this sprite plays at the keeper's rest spot (centre of the goal
+   line), wide enough to cover the whole dive across the goal.
+   The last frame stays up until the scene resets. */
+.pen-dive-sprite{display:none;position:absolute;left:50%;top:82%;width:120%;height:auto;z-index:5;pointer-events:none;
+  transform:translate(-50%,-50%);filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
+.pen-dive-sprite.on{display:block}
 
 /* goal flash: the goal area pulses green when the ball goes in. */
 .pen-goal.goal-flash{animation:penGoalFlash .6s ease-out}
