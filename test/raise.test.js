@@ -130,6 +130,30 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   assert.equal(t5.stage, 'showdown', 'board runs out to showdown after an all-in call');
   assert.equal(t5.board.length, 5, 'all five board cards are dealt');
   assert.equal(t5.turn, -1, 'nobody has a turn at showdown');
-  console.log('ok (8) all-in called heads-up runs out the board to showdown');
+  // (9) A bet must be matched in full: raising to 4 forces the opponent
+  // to fold or call, and a call puts in exactly the amount that makes
+  // their total bet 4 (not less, and never a free check).
+  const t6 = new Table('t6', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
+  t6.onState = () => {};
+  t6.sit('a', 'امیر', 0, 200, 200);
+  t6.sit('b', 'حریف', 1, 200, 200);
+  await sleep(150);
+  const first6 = t6.seats[t6.turn].userId;
+  const other6 = first6 === 'a' ? 'b' : 'a';
+  let r6 = t6.action(first6, 'raise', 4);
+  assert.equal(r6.ok, true, 'raise to 4 accepted');
+  assert.equal(t6.currentBet, 4, 'bet is now 4');
+  assert.equal(t6.turn, t6.seats.findIndex((s) => s.userId === other6), 'turn passes to the opponent');
+  const oppIdx6 = t6.turn;
+  const toCall6 = t6.toCall(oppIdx6);
+  assert.equal(toCall6, 4 - t6.seats[oppIdx6].bet, 'toCall makes the total 4');
+  const potBefore6 = t6.pot;
+  const stackBefore6 = t6.seats[oppIdx6].stack;
+  r6 = t6.action(other6, 'call');
+  assert.equal(r6.ok, true, 'call accepted');
+  assert.equal(t6.pot - potBefore6, toCall6, 'pot grows by exactly toCall');
+  assert.equal(stackBefore6 - t6.seats[oppIdx6].stack, toCall6, 'opponent stack drops by exactly toCall');
+  assert.equal(t6.stage, 'flop', 'after both match the bet the flop is dealt');
+  console.log('ok (9) a bet must be matched in full: fold or call the whole amount');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
