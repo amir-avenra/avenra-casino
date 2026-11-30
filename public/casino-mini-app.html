@@ -903,20 +903,28 @@
 .pen-zone:disabled{cursor:default}
 .pen-zone:disabled span img{opacity:.35}
 
-/* keeper: a single rendered 3D keeper image (transparent webp).
-   He stands on the GOAL LINE with both feet on the grass — top
-   82% of the goal box puts his feet just below the goal line, in
-   front of the goal. There is NO line under his feet: no green
-   fringe and no black shadow — the image is keyed so the boots
-   end cleanly and the grass shows through. On a kick he makes a
-   serious jump toward the ball (see penDiveKeeper / penJump) —
-   he leaves the line and flies most of the way to the zone with
-   his body rotated, landing at the ball. Same image throughout,
-   so he never turns into a different-looking figure. */
-.pen-keeper{position:absolute;left:50%;top:82%;z-index:4;pointer-events:none;
+/* keeper: a vector puppet — the rendered 3D keeper sliced into 5
+   parts (torso, 2 arms, 2 legs) so each part moves on its own.
+   The parts are from the same rendered keeper, so they reassemble
+   exactly and never turn into a different-looking figure. He
+   stands on the GOAL LINE with both feet on the grass — top 82%
+   of the goal box puts his feet just below the goal line, in front
+   of the goal. There is NO line under his feet: no green fringe
+   and no black shadow — the image is keyed so the boots end
+   cleanly and the grass shows through. On a kick he makes a
+   serious jump toward the ball (see penDiveKeeper / penJump) and
+   his arms reach for it while his legs trail behind — a real
+   dive, not a static figure being slid around. */
+.pen-keeper{position:absolute;left:50%;top:82%;width:96px;height:103px;z-index:4;pointer-events:none;
   transform:translate(-50%,-50%);
   filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
-.pen-keeper img{display:block;width:96px;height:103px;object-fit:contain}
+.pen-keeper img.pen-k-part{position:absolute;display:block;object-fit:contain}
+/* part positions (the 320x338 keeper shown at 96x103, scale ~0.3) */
+.pen-keeper img.pen-k-torso{left:24px;top:0;width:48px;height:75px}
+.pen-keeper img.pen-k-armL{left:0;top:39px;width:32px;height:32px;transform-origin:27px 9px}
+.pen-keeper img.pen-k-armR{left:64px;top:39px;width:32px;height:32px;transform-origin:5px 9px}
+.pen-keeper img.pen-k-legL{left:25px;top:71px;width:22px;height:31px;transform-origin:11px 3px}
+.pen-keeper img.pen-k-legR{left:50px;top:71px;width:21px;height:31px;transform-origin:10px 3px}
 /* lively ready stance: the keeper shifts his weight side to side and
    bounces on his feet, like a real keeper waiting for the kick —
    never a frozen figure. */
@@ -930,9 +938,9 @@
 /* the serious jump toward the ball: he leaves the goal line and
    flies most of the way to the zone with a big arc — push-off
    squash, high mid-air point with the body rotated, then a
-   stretched landing at the ball. Same keeper image throughout
-   (no swap), so he never turns into a different-looking figure;
-   the big committed motion is what makes it a dive. */
+   stretched landing at the ball. While he flies, his leading arm
+   reaches up toward the ball and his trailing arm swings out,
+   and both legs trail behind — the limbs really move. */
 .pen-keeper.jumping{animation:penJump .5s cubic-bezier(.3,.7,.3,1) forwards}
 @keyframes penJump{
   0%{transform:translate(-50%,-50%) translate(0px,0px) rotate(0deg) scale(1,1)}
@@ -940,6 +948,19 @@
   55%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.55),calc(var(--dy,0px)*.55 - 26px)) rotate(calc(var(--rot,0deg)*.6)) scale(1.04,.96)}
   100%{transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px)) rotate(var(--rot,0deg)) scale(1.05,.95)}
 }
+/* limbs during the jump (left dive): leading arm reaches up toward
+   the ball, trailing arm swings out, legs trail behind. The .flip
+   class (right dive) mirrors the limbs: the right arm becomes the
+   leading one and the legs trail the other way. */
+.pen-keeper.jumping img.pen-k-armL{transform:rotate(-55deg)}
+.pen-keeper.jumping img.pen-k-armR{transform:rotate(25deg)}
+.pen-keeper.jumping img.pen-k-legL{transform:rotate(28deg)}
+.pen-keeper.jumping img.pen-k-legR{transform:rotate(38deg)}
+.pen-keeper.jumping.flip img.pen-k-armL{transform:rotate(25deg)}
+.pen-keeper.jumping.flip img.pen-k-armR{transform:rotate(-55deg)}
+.pen-keeper.jumping.flip img.pen-k-legL{transform:rotate(-28deg)}
+.pen-keeper.jumping.flip img.pen-k-legR{transform:rotate(-38deg)}
+.pen-keeper.jumping img.pen-k-part{transition:transform .18s ease-out}
 .pen-keeper.caught{filter:drop-shadow(0 0 14px rgba(56,189,248,.9)) drop-shadow(0 5px 7px rgba(0,0,0,.5))}
 
 /* goal flash: the goal area pulses green when the ball goes in. */
@@ -1926,7 +1947,17 @@
           <button class="pen-zone" type="button" data-zone="5" aria-label="پایین راست"><span><img src="penalty-ball.jpg" alt="" width="30" height="30" draggable="false"></span></button>
         </div>
         <div class="pen-keeper" id="penKeeper" aria-hidden="true">
-          <img class="pen-k-ready" src="penalty-keeper.webp" alt="" width="96" height="103" draggable="false">
+          <!-- Vector puppet keeper: the rendered 3D keeper sliced into
+               5 parts (torso, 2 arms, 2 legs) so each part can move
+               on its own — the arms reach for the ball and the legs
+               trail behind, like a real dive. The parts are from the
+               same rendered keeper, so they reassemble exactly and
+               never turn into a different-looking figure. -->
+          <img class="pen-k-part pen-k-torso" src="penalty-vec/torso.png" alt="" draggable="false">
+          <img class="pen-k-part pen-k-armL" src="penalty-vec/armL.png" alt="" draggable="false">
+          <img class="pen-k-part pen-k-armR" src="penalty-vec/armR.png" alt="" draggable="false">
+          <img class="pen-k-part pen-k-legL" src="penalty-vec/legL.png" alt="" draggable="false">
+          <img class="pen-k-part pen-k-legR" src="penalty-vec/legR.png" alt="" draggable="false">
         </div>
       </div>
       <div class="pen-ball" id="penBall" aria-hidden="true">
@@ -4645,7 +4676,7 @@
       function penResetScene() {
         var k = penKeeperEl();
         if (k) {
-          k.classList.remove('jumping', 'caught');
+          k.classList.remove('jumping', 'caught', 'flip');
           k.classList.add('idle');
           // Clear any hop animation state so the keeper is back at
           // rest (the idle sway keyframes drive the transform now).
@@ -4698,6 +4729,10 @@
         else if (zone === 3) rot = -75;
         else if (zone === 2) rot = 55;
         else if (zone === 5) rot = 75;
+        // The puppet's limbs mirror for a right dive (the .flip
+        // class swaps which arm leads and which way the legs trail).
+        if (zone === 2 || zone === 5) k.classList.add('flip');
+        else k.classList.remove('flip');
         k.classList.remove('idle', 'caught', 'jumping');
         k.classList.add('jumping');
         k.style.setProperty('--dx', dx + 'px');
