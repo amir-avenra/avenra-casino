@@ -640,7 +640,7 @@
         font-family:Georgia,'Times New Roman',serif; font-weight:900; font-size:24px; letter-spacing:4px; white-space:nowrap; color:rgba(255,255,255,.07); text-shadow:0 1px 0 rgba(0,0,0,.25); }
 
       /* centre: pot + deck + board + banner */
-      .plo-center{ position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); width:84%; text-align:center; z-index:4; }
+      .plo-center{ position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); width:84%; text-align:center; z-index:4; }
       .plo-label{ display:none; }
       .plo-potrow{ position:relative; display:flex; align-items:center; justify-content:center; gap:8px; min-height:34px; margin-bottom:8px; }
       .plo-pot{ display:inline-flex; align-items:center; gap:7px; padding:3px 14px 3px 10px; border-radius:999px; background:rgba(0,0,0,.42); border:1px solid rgba(233,189,69,.45); font-size:12px; color:#f5e7b8; box-shadow:0 3px 12px rgba(0,0,0,.4); }
@@ -652,6 +652,10 @@
       .plo-deck i{ position:absolute; inset:0; border-radius:5px; background:linear-gradient(150deg,#1d3a6e,#0a1730); border:1.5px solid #dfe8ff; box-shadow:0 2px 4px rgba(0,0,0,.55); }
       .plo-deck i:nth-child(1){ transform:translate(0,0); } .plo-deck i:nth-child(2){ transform:translate(1.5px,-1.5px); } .plo-deck i:nth-child(3){ transform:translate(3px,-3px); }
       .plo-table .board-row{ display:flex; justify-content:center; gap:7px; min-height:68px; direction:ltr; }
+      /* Empty board slots take no space: the flop/turn cards stay centred
+         instead of drifting left (where they overlapped the side seats'
+         cards), and the row only grows as real cards arrive. */
+      .plo-table .board-row .pk-card.empty{ display:none; }
       .plo-banner{ position:absolute; left:50%; top:-3px; z-index:3; transform:translateX(-50%) scale(.85); opacity:0; white-space:nowrap; pointer-events:none; padding:6px 16px; border-radius:999px; font-weight:900; font-size:14px; color:#1a1200;
         background:linear-gradient(180deg,#fff0b3,#e9bd45); box-shadow:0 6px 22px rgba(0,0,0,.55), 0 0 26px rgba(233,189,69,.8); transition:opacity .25s ease, transform .35s cubic-bezier(.2,.9,.3,1.4); }
       .plo-banner.show{ opacity:1; transform:translateX(-50%) scale(1); }
@@ -3706,11 +3710,11 @@
       };
       var PLO_SEAT_POS = [
         { left: '50%', top: '85%' },
-        { left: '86%', top: '61%' },
+        { left: '86%', top: '67%' },
         { left: '86%', top: '24%' },
         { left: '50%', top: '4%' },
         { left: '14%', top: '24%' },
-        { left: '14%', top: '61%' },
+        { left: '14%', top: '67%' },
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
@@ -3759,16 +3763,16 @@
         if (!hole || hole.length !== 5) return '';
         if (!board || board.length === 0) {
           // Preflop: no board yet. Show what you HOLD among the 5 hole
-          // cards — but PLO only lets you use 2 hole cards in the final
-          // hand, so trips/quads in hand alone are just a Pair (you need
-          // a matching board card to make trips). Two pairs in hand IS
-          // two pairs — showing just "Pair" for 9-9-6-6 looked like a bug.
-          // Straights and flushes are NOT shown preflop.
+          // cards — a pair, two pairs, trips or quads (the owner's choice:
+          // three Queens in hand reads "Three of a Kind" here, even though
+          // the final PLO hand can only use 2 of them). The real hand is
+          // still decided by pkBestHand (exactly 2 hole + 3 board) once
+          // the board is out. Straights and flushes are NOT shown preflop.
           var counts = {};
           hole.forEach(function(c){ counts[c.r] = (counts[c.r] || 0) + 1; });
           var groups = Object.keys(counts).map(function(r){ return counts[r]; }).sort(function(a,b){ return b-a; });
-          if (groups[0] === 4) return 'Pair';
-          if (groups[0] === 3) return 'Pair';
+          if (groups[0] === 4) return 'Four of a Kind';
+          if (groups[0] === 3) return 'Three of a Kind';
           if (groups[0] === 2 && groups[1] === 2) return 'Two Pair';
           if (groups[0] === 2) return 'Pair';
           return '';
@@ -3782,8 +3786,8 @@
 
       /* ================= v2 CLIENT: settings, helpers, effects ================= */
       var PLO_BET_POS = [
-        { left: '50%', top: '58%' }, { left: '66%', top: '59%' }, { left: '67%', top: '27%' },
-        { left: '50%', top: '21%' }, { left: '33%', top: '27%' }, { left: '34%', top: '59%' },
+        { left: '50%', top: '58%' }, { left: '66%', top: '64%' }, { left: '67%', top: '27%' },
+        { left: '50%', top: '21%' }, { left: '33%', top: '27%' }, { left: '34%', top: '64%' },
       ];
       var PLO_STREETS = ['preflop', 'flop', 'turn', 'river'];
       var PLO_ACT_FA = { fold: 'فولد', check: 'چک', call: 'کال', bet: 'شرط', raise: 'ریز', allin: 'آل‌این' };
