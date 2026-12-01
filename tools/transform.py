@@ -25,20 +25,14 @@ ti = find(lambda l: '<title>' in l)
 lines[ti] = '    <title>کازینو — حکم، کرش و پوکر آنلاین</title>\n'
 lines.insert(ti + 1, '    <script src="https://telegram.org/js/telegram-web-app.js"></script>\n')
 
-# 2. Lobby tile: Hold'em -> PLO5 online.
+# 2. Lobby tile: keep the Hold'em name, fix the subtitle/description.
 for i, l in enumerate(lines):
-    if 'data-name="پوکر هولدم poker"' in l:
-        lines[i] = l.replace('پوکر هولدم poker', 'پوکر PLO5 آنلاین poker')
-    if '<span class="play-badge">هولدم</span>' in l:
-        lines[i] = l.replace('هولدم', 'آنلاین · PLO5')
-    if l.strip() == '<h3>پوکر هولدم</h3>':
-        lines[i] = l.replace('پوکر هولدم', 'پوکر PLO5 — آنلاین')
     if 'کارتی · مقابل سه حریف' in l:
         lines[i] = l.replace('کارتی · مقابل سه حریف', 'کارتی · آنلاین با بازیکن‌های واقعی')
     if 'بلایند، فلاپ، ترن و ریور؛ با چیپ‌هایی که با سکه می‌خری.' in l:
         lines[i] = l.replace(
             'بلایند، فلاپ، ترن و ریور؛ با چیپ‌هایی که با سکه می‌خری.',
-            'اوماها ۵ کارته؛ با بازیکن‌های واقعی، با چیپ‌هایی که با سکه می‌خری.')
+            'هولدم؛ با بازیکن‌های واقعی، با چیپ‌هایی که با سکه می‌خری.')
 
 # 3. CSS poker block -> new CSS.
 css_start = find(lambda l: '/* ---------- poker ---------- */' in l)
@@ -128,22 +122,15 @@ p = find(lambda l: 'id="view-profile"' in l)
 p_end = find(lambda l: l.strip() == '</section>', p)
 lines.insert(p_end, '          <button class="btn gold hidden" type="button" id="adminEntryBtn" style="margin-top:14px">🛠 پنل مدیریت</button>\n')
 
-# 7. Other Hold'em references: a category label and the games catalog entry.
-for i, l in enumerate(lines):
-    if '<small>حکم و پوکر هولدم</small>' in l:
-        lines[i] = l.replace('پوکر هولدم', 'پوکر PLO5')
-    if '{ n: "پوکر هولدم"' in l:
-        lines[i] = l.replace('{ n: "پوکر هولدم"', '{ n: "پوکر PLO5 — آنلاین"')
-
 open(OUT, 'w', encoding='utf-8').write(''.join(lines))
 
 # Sanity checks: no trace of the old bot poker may remain.
 out = ''.join(lines)
-for bad in ["Texas Hold'em", 'پوکر هولدم', 'PK_NAMES', 'pkBotAct', 'pkBotStrength',
+for bad in ['PK_NAMES', 'pkBotAct', 'pkBotStrength',
           'claimBonus', 'bonusClaimed', 'data-bonus-btn', 'جایزه روزانه',
           'WHEEL_PRIZES = [50, 25, 150', 'data:audio/mpeg', 'PLO_SND_FILES']:
     assert bad not in out, 'leftover: ' + bad
-for good in ['PLO5', 'plo-table', 'pokerTableList', 'initData', 'WebSocket', 'view-admin', 'adminEntryBtn',
+for good in ["Hold'em", 'پوکر هولدم', 'plo-table', 'pokerTableList', 'initData', 'WebSocket', 'view-admin', 'adminEntryBtn',
              'PLO_SND', 'pokerSettings', 'pkRenderTable',
              'penalty', 'view-penalty', 'penGoal', 'penKeeper', 'penBall', 'penJoin', 'penalty_choose']:
     assert good in out, 'missing: ' + good
