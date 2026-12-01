@@ -127,10 +127,10 @@ async function main() {
     // Each client DID receive its own 5 hole cards during the hand.
     const withHole = a.states.find((s) => {
       const me = s.table.seats[s.table.mySeat];
-      return me && me.hole && me.hole.length === 5;
+      return me && me.hole && me.hole.length === 2;
     });
     if (!withHole) throw new Error('client A never received its own hole cards');
-    console.log('hole-card secrecy: OK (5 own cards received, 0 leaked pre-showdown)');
+    console.log('hole-card secrecy: OK (2 own cards received, 0 leaked pre-showdown)');
     console.log('smoke-ws.js: PASSED');
     a.close(); b.close();
     if (serverProc) serverProc.kill();
