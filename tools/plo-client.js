@@ -107,7 +107,7 @@
           save: function(){ try { localStorage.setItem(K, JSON.stringify(c)); } catch (e) {} },
           apply: function(){
             var t = document.getElementById('ploTable'); if (!t) return;
-            t.setAttribute('data-felt', c.felt); t.setAttribute('data-back', c.back); t.classList.toggle('fc', !!c.four);
+            t.setAttribute('data-felt', c.felt); t.setAttribute('data-cardback', c.back); t.classList.toggle('fc', !!c.four);
           },
         };
       })();
@@ -675,7 +675,8 @@
               if (mySeat < 0) {
                 var sit = document.createElement('button');
                 sit.className = 'sit-btn'; sit.type = 'button'; sit.textContent = 'SIT';
-                sit.addEventListener('click', function(){
+                sit.addEventListener('click', function(ev){
+                  if (ev) ev.stopPropagation();
                   PLO_SND.ensure(); PLO_SND.click();
                   PKO.pendingSeat = seat.seat;
                   pkShowBuyModal();
