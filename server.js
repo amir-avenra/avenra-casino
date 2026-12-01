@@ -15,6 +15,7 @@ const { createStore } = require('./src/store');
 const { Table } = require('./src/table');
 const { attachHouseBot } = require('./src/bot-player');
 const { PenaltyMatch, PENALTY_STAKES, PENALTY_BOT_USER_ID, PENALTY_BOT_NAME } = require('./src/penalty');
+const { RaceMatch, RACE_STAKES, RACE_BOT_USER_ID, RACE_BOT_NAME, trackData } = require('./src/race');
 const { fetchAvatar, avatarRouter } = require('./src/avatars');
 const { startBot, isAdminId } = require('./src/bot');
 const { createAdminRouter } = require('./src/admin');
@@ -65,6 +66,7 @@ app.get('/health', (req, res) => {
     game: 'Holdem online',
     tables: tables.map((t) => t.lobbyInfo()),
     penalty: penaltyLobbyInfo(),
+    race: raceLobbyInfo(),
     guestMode: ALLOW_GUEST,
     // Does the server have any admin Telegram IDs configured? (boolean only — never the IDs.)
     adminConfigured: (process.env.TELEGRAM_ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean).length > 0,
@@ -174,6 +176,112 @@ setInterval(() => {
 // ---- Wheel of fortune (server-side, one spin per user per day) ----
 // Identity: Telegram initData when present; in local test mode only
 // (ALLOW_GUEST=true) a stable guest id from the X-Guest-Id header.
+
+// ---- Car race (1v1, server-authoritative, same shape as penalty) ----
+const raceQueues = new Map(RACE_STAKES.map((s) => [s, []])); // stake -> [{ userId, name, joinedAt }]
+const raceMatches = new Map(); // matchId -> RaceMatch
+let raceBotBusy = false;
+
+function raceLobbyInfo() {
+  return RACE_STAKES.map((s) => ({
+    stake: s,
+    waiting: (raceQueues.get(s) || []).length,
+    playing: [...raceMatches.values()].filter((m) => m.stake === s && m.phase !== 'finished').length,
+  }));
+}
+
+function raceClientMatch(userId) {
+  for (const m of raceMatches.values()) {
+    if (m.players.some((p) => p.userId === userId)) return m;
+  }
+  return null;
+}
+
+function broadcastRace(match) {
+  for (const p of match.players) {
+    if (p.isBot) continue;
+    const c = clients.get(p.userId);
+    if (c) send(c.ws, { type: 'race_state', match: match.stateFor(p.userId), coins: store.getCoins(p.userId) });
+  }
+  broadcastRaceLobby();
+}
+
+function broadcastRaceLobby() {
+  const msg = { type: 'race_lobby', lobbies: raceLobbyInfo() };
+  for (const c of clients.values()) send(c.ws, msg);
+}
+
+// Send the static track once per human player when a match starts, so
+// per-tick race_state messages stay small (positions only).
+function sendRaceTrack(match) {
+  const track = trackData();
+  for (const p of match.players) {
+    if (p.isBot) continue;
+    const c = clients.get(p.userId);
+    if (c) send(c.ws, { type: 'race_track', matchId: match.id, track });
+  }
+}
+
+// Start a match: collect the entry from each human (the bot is the house
+// and pays nothing), then run the 3-2-1 countdown.
+function startRaceMatch(stake, a, b) {
+  const m = new RaceMatch(stake);
+  m.onState = () => broadcastRace(m);
+  m.onTrack = () => sendRaceTrack(m);
+  m.onEnd = (mm) => {
+    if (mm.winner === -2) {
+      // Draw (exact tie on timeout): each human gets their stake back.
+      for (const p of mm.players) {
+        if (!p.isBot) {
+          store.addCoins(p.userId, mm.stake);
+          const c = clients.get(p.userId);
+          if (c) send(c.ws, { type: 'coins', coins: store.getCoins(p.userId) });
+        }
+      }
+    } else {
+      const w = mm.players[mm.winner];
+      if (w && !w.isBot) {
+        store.addCoins(w.userId, mm.pot);
+        const c = clients.get(w.userId);
+        if (c) send(c.ws, { type: 'coins', coins: store.getCoins(w.userId) });
+      }
+    }
+    if (mm.players.some((p) => p.isBot)) raceBotBusy = false;
+    setTimeout(() => raceMatches.delete(mm.id), 30000);
+    broadcastRace(mm);
+    broadcastRaceLobby();
+  };
+  m.addPlayer(a.userId, a.name, !!a.isBot);
+  m.addPlayer(b.userId, b.name, !!b.isBot);
+  if (a.isBot || b.isBot) raceBotBusy = true;
+  raceMatches.set(m.id, m);
+  // Collect the entry from each human player.
+  for (const p of [a, b]) {
+    if (!p.isBot) store.addCoins(p.userId, -stake);
+  }
+  m.start();
+  return m;
+}
+
+// Matchmaker: runs every second. Two humans in a queue race each other;
+// a lone human who waited 5s gets the temporary bot.
+setInterval(() => {
+  for (const stake of RACE_STAKES) {
+    const q = raceQueues.get(stake);
+    if (!q || q.length === 0) continue;
+    if (q.length >= 2) {
+      const a = q.shift();
+      const b = q.shift();
+      startRaceMatch(stake, a, b);
+      continue;
+    }
+    const only = q[0];
+    if (!raceBotBusy && Date.now() - only.joinedAt >= 5000) {
+      q.shift();
+      startRaceMatch(stake, only, { userId: RACE_BOT_USER_ID, name: RACE_BOT_NAME, isBot: true });
+    }
+  }
+}, 1000);
 function resolveUser(req) {
   const initData = req.get('X-Telegram-Init-Data');
   if (initData) {
@@ -300,7 +408,7 @@ wss.on('connection', (ws) => {
     const client = clients.get(me.userId);
     if (!client) return;
     // Banned users can watch the lobby but cannot join, sit, top up or act.
-    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action', 'penalty_join', 'penalty_choose'].includes(msg.type)) {
+    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action', 'penalty_join', 'penalty_choose', 'race_join', 'race_input'].includes(msg.type)) {
       return send(ws, { type: 'error', error: 'حساب شما مسدود شده است.' });
     }
 
@@ -387,6 +495,40 @@ wss.on('connection', (ws) => {
         m.forfeit(me.userId);
         return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
       }
+      case 'race_lobby':
+        return send(ws, { type: 'race_lobby', lobbies: raceLobbyInfo() });
+      case 'race_join': {
+        const stake = Number(msg.stake);
+        if (!RACE_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
+        if (raceClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه مسابقه ماشین هستی' });
+        for (const q of raceQueues.values()) {
+          if (q.some((e) => e.userId === me.userId)) return send(ws, { type: 'error', error: 'الان تو صف مسابقه هستی' });
+        }
+        if (store.getCoins(me.userId) < stake) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        raceQueues.get(stake).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
+        broadcastRaceLobby();
+        return send(ws, { type: 'race_queued', stake });
+      }
+      case 'race_leave_queue': {
+        for (const q of raceQueues.values()) {
+          const i = q.findIndex((e) => e.userId === me.userId);
+          if (i >= 0) q.splice(i, 1);
+        }
+        broadcastRaceLobby();
+        return send(ws, { type: 'race_lobby', lobbies: raceLobbyInfo() });
+      }
+      case 'race_input': {
+        const m = raceClientMatch(me.userId);
+        if (!m) return;
+        m.setInput(me.userId, msg.input || {});
+        return;
+      }
+      case 'race_leave': {
+        const m = raceClientMatch(me.userId);
+        if (!m) return send(ws, { type: 'race_lobby', lobbies: raceLobbyInfo() });
+        m.forfeit(me.userId);
+        return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
+      }
       default:
         return;
     }
@@ -412,6 +554,14 @@ wss.on('connection', (ws) => {
     const pm = penaltyClientMatch(me.userId);
     if (pm) pm.playerDisconnected(me.userId);
     broadcastPenaltyLobby();
+    // Leave a race queue, or forfeit a live race.
+    for (const q of raceQueues.values()) {
+      const i = q.findIndex((e) => e.userId === me.userId);
+      if (i >= 0) q.splice(i, 1);
+    }
+    const rm = raceClientMatch(me.userId);
+    if (rm) rm.playerDisconnected(me.userId);
+    broadcastRaceLobby();
     void client;
   });
 });
