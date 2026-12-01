@@ -1074,7 +1074,7 @@
 .race-hud-item{ flex:1; background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:7px 4px; text-align:center; }
 .race-hud-item span{ display:block; font-size:11px; color:#9a94ad; }
 .race-hud-item b{ font-size:16px; color:#fff; }
-.race-track-wrap{ position:relative; width:100%; aspect-ratio:4/3; border-radius:16px; overflow:hidden;
+.race-track-wrap{ position:relative; width:100%; aspect-ratio:10/7; border-radius:16px; overflow:hidden;
   background:
     radial-gradient(60% 50% at 50% 40%, rgba(46,160,67,.25), transparent 70%),
     repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 14px),
@@ -6018,13 +6018,21 @@ function raceCanvasSize() {
   return { cv: cv, w: w, h: h, dpr: dpr };
 }
 
-function raceDrawTrack(ctx, poly, cam) {
+/* ---------- canvas rendering: the WHOLE track, from above ---------- */
+// The whole map is visible at once (the owner asked for this — the
+// follow camera hid the road ahead and made the race feel too hard).
+// Cars are drawn ~1.9x their physics size with a bright direction
+// arrow, so they stay readable at full-map scale. Everything draws in
+// WORLD coordinates under one fit-to-screen transform.
+var RACE_CAR_DRAW = 1.9; // visual car size vs physics size
+
+function raceDrawTrack(ctx, poly) {
   var pts = RACE.track.points, n = poly.n;
   // Asphalt: filled polygon (left edge forward + right edge backward).
   ctx.beginPath();
-  ctx.moveTo(poly.left[0][0] - cam.x, poly.left[0][1] - cam.y);
-  for (var i = 1; i < n; i++) ctx.lineTo(poly.left[i][0] - cam.x, poly.left[i][1] - cam.y);
-  for (var j = n - 1; j >= 0; j--) ctx.lineTo(poly.right[j][0] - cam.x, poly.right[j][1] - cam.y);
+  ctx.moveTo(poly.left[0][0], poly.left[0][1]);
+  for (var i = 1; i < n; i++) ctx.lineTo(poly.left[i][0], poly.left[i][1]);
+  for (var j = n - 1; j >= 0; j--) ctx.lineTo(poly.right[j][0], poly.right[j][1]);
   ctx.closePath();
   ctx.fillStyle = '#3a3f4a';
   ctx.fill();
@@ -6035,21 +6043,21 @@ function raceDrawTrack(ctx, poly, cam) {
   for (var k = 0; k < n; k += 7) {
     var p = pts[k];
     ctx.beginPath();
-    ctx.arc(p[0] - cam.x + ((k * 37) % 40) - 20, p[1] - cam.y + ((k * 53) % 36) - 18, 14 + (k % 5) * 3, 0, Math.PI * 2);
+    ctx.arc(p[0] + ((k * 37) % 40) - 20, p[1] + ((k * 53) % 36) - 18, 14 + (k % 5) * 3, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
   // Curbs: red/white dashed edges.
-  raceStrokeEdge(ctx, poly.left, cam, '#d23b3b', 0);
-  raceStrokeEdge(ctx, poly.left, cam, '#f2f2f2', 22);
-  raceStrokeEdge(ctx, poly.right, cam, '#d23b3b', 0);
-  raceStrokeEdge(ctx, poly.right, cam, '#f2f2f2', 22);
+  raceStrokeEdge(ctx, poly.left, '#d23b3b', 0);
+  raceStrokeEdge(ctx, poly.left, '#f2f2f2', 22);
+  raceStrokeEdge(ctx, poly.right, '#d23b3b', 0);
+  raceStrokeEdge(ctx, poly.right, '#f2f2f2', 22);
   // Centre dashed line.
   ctx.beginPath();
   for (var m = 0; m < n; m++) {
     var q = pts[m];
-    if (m === 0) ctx.moveTo(q[0] - cam.x, q[1] - cam.y);
-    else ctx.lineTo(q[0] - cam.x, q[1] - cam.y);
+    if (m === 0) ctx.moveTo(q[0], q[1]);
+    else ctx.lineTo(q[0], q[1]);
   }
   ctx.closePath();
   ctx.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -6058,15 +6066,15 @@ function raceDrawTrack(ctx, poly, cam) {
   ctx.stroke();
   ctx.setLineDash([]);
   // Start/finish: checkered line across the track at point 0.
-  raceDrawStartLine(ctx, cam);
+  raceDrawStartLine(ctx);
 }
 
-function raceStrokeEdge(ctx, edge, cam, color, dashOffset) {
+function raceStrokeEdge(ctx, edge, color, dashOffset) {
   ctx.beginPath();
   for (var i = 0; i < edge.length; i++) {
     var p = edge[i];
-    if (i === 0) ctx.moveTo(p[0] - cam.x, p[1] - cam.y);
-    else ctx.lineTo(p[0] - cam.x, p[1] - cam.y);
+    if (i === 0) ctx.moveTo(p[0], p[1]);
+    else ctx.lineTo(p[0], p[1]);
   }
   ctx.closePath();
   ctx.strokeStyle = color;
@@ -6078,7 +6086,7 @@ function raceStrokeEdge(ctx, edge, cam, color, dashOffset) {
   ctx.lineDashOffset = 0;
 }
 
-function raceDrawStartLine(ctx, cam) {
+function raceDrawStartLine(ctx) {
   var t = RACE.track;
   var p0 = t.points[0], p1 = t.points[1], pm = t.points[t.points.length - 1];
   var tx = p1[0] - pm[0], ty = p1[1] - pm[1];
@@ -6089,8 +6097,8 @@ function raceDrawStartLine(ctx, cam) {
   var sq = 10, rows = 2, cols = Math.max(4, Math.round((h * 2) / sq));
   for (var r = 0; r < rows; r++) {
     for (var c = 0; c < cols; c++) {
-      var bx = p0[0] - nx * h + nx * c * sq + ux * r * sq - cam.x;
-      var by = p0[1] - ny * h + ny * c * sq + uy * r * sq - cam.y;
+      var bx = p0[0] - nx * h + nx * c * sq + ux * r * sq;
+      var by = p0[1] - ny * h + ny * c * sq + uy * r * sq;
       ctx.fillStyle = (r + c) % 2 === 0 ? '#111' : '#fff';
       ctx.save();
       ctx.translate(bx, by);
@@ -6101,43 +6109,63 @@ function raceDrawStartLine(ctx, cam) {
   }
 }
 
-function raceDrawCar(ctx, car, color, name, isMe, cam) {
-  var x = car.x - cam.x, y = car.y - cam.y;
+function raceDrawCar(ctx, car, color, name, isMe, scale) {
+  var x = car.x, y = car.y;
+  var k = RACE_CAR_DRAW; // visual scale vs physics size
   ctx.save();
   ctx.translate(x, y);
+  // My car: a pulsing gold ring so it is always easy to find.
+  if (isMe) {
+    var pulse = 1 + 0.12 * Math.sin(Date.now() / 180);
+    ctx.strokeStyle = 'rgba(242,210,122,0.95)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // Shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
-  ctx.ellipse(3, 5, 24, 13, car.angle, 0, Math.PI * 2);
+  ctx.ellipse(3 * k, 5 * k, 24 * k, 13 * k, car.angle, 0, Math.PI * 2);
   ctx.fill();
   ctx.rotate(car.angle);
   // Body.
   ctx.fillStyle = color;
-  raceRoundRect(ctx, -22, -12, 44, 24, 7);
+  raceRoundRect(ctx, -22 * k, -12 * k, 44 * k, 24 * k, 7 * k);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 2;
   ctx.stroke();
   // Roof + windshield.
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  raceRoundRect(ctx, -6, -9, 14, 18, 4);
+  raceRoundRect(ctx, -6 * k, -9 * k, 14 * k, 18 * k, 4 * k);
   ctx.fill();
   ctx.fillStyle = 'rgba(180,220,255,0.85)';
-  raceRoundRect(ctx, 8, -8, 7, 16, 3);
+  raceRoundRect(ctx, 8 * k, -8 * k, 7 * k, 16 * k, 3 * k);
   ctx.fill();
   // Headlights.
   ctx.fillStyle = '#ffe9a3';
-  ctx.fillRect(20, -9, 3, 5);
-  ctx.fillRect(20, 4, 3, 5);
+  ctx.fillRect(20 * k, -9 * k, 3 * k, 5 * k);
+  ctx.fillRect(20 * k, 4 * k, 3 * k, 5 * k);
   // Rear wing.
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(-23, -11, 4, 22);
+  ctx.fillRect(-23 * k, -11 * k, 4 * k, 22 * k);
+  // Direction arrow: a bright chevron in front of the nose, so the
+  // car's facing is obvious at full-map scale.
+  ctx.fillStyle = '#ffe18a';
+  ctx.beginPath();
+  ctx.moveTo(30 * k, 0);
+  ctx.lineTo(20 * k, -7 * k);
+  ctx.lineTo(20 * k, 7 * k);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
-  // Name + lap tag above the car.
-  ctx.font = 'bold 12px Tahoma, sans-serif';
+  // Name + lap tag above the car (font sized in world units so it
+  // renders ~12px on screen at any zoom).
+  ctx.font = 'bold ' + Math.round(13 / scale) + 'px Tahoma, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = isMe ? '#ffe18a' : '#fff';
-  ctx.fillText(name + (car.lap > 0 ? ' · دور ' + (car.lap + 1) : ''), x, y - 22);
+  ctx.fillText(name + (car.lap > 0 ? ' · دور ' + (car.lap + 1) : ''), x, y - 46);
 }
 
 function raceRoundRect(ctx, x, y, w, h, r) {
@@ -6275,25 +6303,18 @@ function raceDraw(m) {
   var s = raceCanvasSize();
   if (!s || !RACE.track) return;
   var ctx = s.cv.getContext('2d');
-  ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
-  ctx.clearRect(0, 0, s.w, s.h);
-  var me = m.players[m.myIdx];
-  var camX = 0, camY = 0;
-  if (me && me.car) {
-    // Follow camera, clamped to the world (with a margin so the track
-    // never shows the void beyond the grass).
-    var bw = RACE.track.bounds.w, bh = RACE.track.bounds.h;
-    camX = Math.max(0, Math.min(bw - s.w, me.car.x - s.w / 2));
-    camY = Math.max(0, Math.min(bh - s.h, me.car.y - s.h / 2));
-    // If the world is smaller than the screen, centre it.
-    if (bw < s.w) camX = (bw - s.w) / 2;
-    if (bh < s.h) camY = (bh - s.h) / 2;
-  }
-  RACE._camX = camX; RACE._camY = camY;
-  var cam = { x: camX, y: camY };
+  // Fit the WHOLE world into the canvas (owner's call): the follow
+  // camera hid the road ahead. Scale to fit, centre the world.
+  var bw = RACE.track.bounds.w, bh = RACE.track.bounds.h;
+  var scale = Math.min(s.w / bw, s.h / bh);
+  var ox = (s.w - bw * scale) / 2;
+  var oy = (s.h - bh * scale) / 2;
+  RACE._viewScale = scale;
+  ctx.setTransform(s.dpr * scale, 0, 0, s.dpr * scale, s.dpr * ox, s.dpr * oy);
+  ctx.clearRect(-ox / scale, -oy / scale, s.w / scale, s.h / scale);
   var poly = raceTrackPoly();
-  if (poly) raceDrawTrack(ctx, poly, cam);
-  // Skid marks (fade with age).
+  if (poly) raceDrawTrack(ctx, poly);
+  // Skid marks (fade with age), drawn bigger so they read at full-map scale.
   var now = Date.now();
   ctx.save();
   for (var i = 0; i < RACE._skids.length; i++) {
@@ -6303,10 +6324,10 @@ function raceDraw(m) {
     ctx.globalAlpha = (1 - age) * 0.5;
     ctx.fillStyle = '#1a1a1a';
     ctx.save();
-    ctx.translate(sk.x - cam.x, sk.y - cam.y);
+    ctx.translate(sk.x, sk.y);
     ctx.rotate(sk.angle);
-    ctx.fillRect(-14, -13, 26, 4);
-    ctx.fillRect(-14, 9, 26, 4);
+    ctx.fillRect(-20, -20, 38, 6);
+    ctx.fillRect(-20, 14, 38, 6);
     ctx.restore();
   }
   ctx.restore();
@@ -6317,7 +6338,7 @@ function raceDraw(m) {
     var p = m.players[order[j]];
     if (!p || !p.car) continue;
     var isMe = order[j] === m.myIdx;
-    raceDrawCar(ctx, p.car, RACE_COLORS[order[j] % 2], isMe ? 'تو' : p.name, isMe, cam);
+    raceDrawCar(ctx, p.car, RACE_COLORS[order[j] % 2], isMe ? 'تو' : p.name, isMe, scale);
   }
 }
 
