@@ -15,7 +15,7 @@
 .race-hud-item{ flex:1; background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:7px 4px; text-align:center; }
 .race-hud-item span{ display:block; font-size:11px; color:#9a94ad; }
 .race-hud-item b{ font-size:16px; color:#fff; }
-.race-track-wrap{ position:relative; width:100%; aspect-ratio:4/3; border-radius:16px; overflow:hidden;
+.race-track-wrap{ position:relative; width:100%; aspect-ratio:10/7; border-radius:16px; overflow:hidden;
   background:
     radial-gradient(60% 50% at 50% 40%, rgba(46,160,67,.25), transparent 70%),
     repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 14px),
