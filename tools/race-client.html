@@ -1,0 +1,48 @@
+<!-- GAME: RACE (online 1v1 car race — injected by transform.py) -->
+<section class="view" id="view-race">
+  <div class="race-wrap">
+    <div class="race-top">
+      <button class="btn ghost" type="button" id="raceBackBtn">‹ لابی</button>
+      <div class="race-title">🏎️ مسابقه ماشین</div>
+      <div class="race-coins" id="raceCoins">$0.00</div>
+      <button class="btn ghost race-snd" type="button" id="raceSoundBtn" aria-label="صدا">🔊</button>
+    </div>
+
+    <div class="race-lobby" id="raceLobby">
+      <h3>مسابقه ماشین — ۳ دور، برنده کل پات را می‌برد</h3>
+      <p class="race-desc">هم‌زمان با یک حریف واقعی مسابقه بده؛ هر کس زودتر ۳ دور پیست را تمام کند برنده‌ست. پیست پیچ‌های تند و یک پل باریک دارد — از چمن کند می‌شوی و به دیوار که بخوری سرعتت کم می‌شود.</p>
+      <div class="race-stakes" id="raceStakes">
+        <button class="btn" type="button" data-stake="10">$0.10</button>
+        <button class="btn" type="button" data-stake="25">$0.25</button>
+        <button class="btn" type="button" data-stake="50">$0.50</button>
+      </div>
+      <div class="race-lobby-info" id="raceLobbyInfo">یک ورودی را انتخاب کن.</div>
+      <button class="btn gold hidden" type="button" id="raceCancelQueue">لغو صف</button>
+    </div>
+
+    <div class="race-game hidden" id="raceGame">
+      <div class="race-hud">
+        <div class="race-hud-item"><span>دور</span><b id="raceLap">۱ / ۳</b></div>
+        <div class="race-hud-item"><span>جایگاه</span><b id="racePos">۱ام</b></div>
+        <div class="race-hud-item"><span>سرعت</span><b id="raceSpeed">۰</b></div>
+        <div class="race-hud-item"><span>زمان</span><b id="raceTime">۲:۳۰</b></div>
+      </div>
+      <div class="race-track-wrap" id="raceTrackWrap">
+        <canvas id="raceCanvas"></canvas>
+        <div class="race-countdown hidden" id="raceCountdown">۳</div>
+        <div class="race-banner hidden" id="raceBanner"></div>
+      </div>
+      <div class="race-controls">
+        <div class="race-steer">
+          <button type="button" id="raceLeft" aria-label="چپ">◀</button>
+          <button type="button" id="raceRight" aria-label="راست">▶</button>
+        </div>
+        <div class="race-pedals">
+          <button type="button" id="raceBrake" aria-label="ترمز">ترمز</button>
+          <button type="button" id="raceGas" aria-label="گاز">گاز</button>
+        </div>
+      </div>
+      <button class="btn ghost race-leave" type="button" id="raceLeaveBtn">ترک مسابقه</button>
+    </div>
+  </div>
+</section>
