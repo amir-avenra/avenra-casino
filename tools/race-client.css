@@ -1,0 +1,50 @@
+/* ===== Car race (v1) — top-down 2D, canvas + hold-to-press controls ===== */
+.race-wrap{ max-width:640px; margin:0 auto; padding:10px 12px 20px; }
+.race-top{ display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+.race-title{ flex:1; text-align:center; font-weight:800; font-size:17px; color:#f2d27a; }
+.race-coins{ font-weight:800; color:#7ef3a0; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.12); border-radius:999px; padding:5px 10px; font-size:13px; }
+.race-lobby{ text-align:center; padding:18px 10px; }
+.race-lobby h3{ margin:0 0 8px; font-size:17px; }
+.race-desc{ color:#b9b3c9; font-size:13px; line-height:1.7; margin:0 0 16px; }
+.race-stakes{ display:flex; gap:10px; justify-content:center; margin-bottom:14px; }
+.race-stakes .btn{ min-width:86px; font-size:16px; padding:12px 8px; }
+.race-stakes .btn.sel{ border-color:#f2d27a; box-shadow:0 0 0 2px rgba(242,210,122,.35), 0 0 18px rgba(242,210,122,.25); }
+.race-lobby-info{ color:#b9b3c9; font-size:13px; min-height:20px; margin-bottom:10px; }
+.race-game.hidden, .race-lobby.hidden{ display:none; }
+.race-hud{ display:flex; gap:8px; margin-bottom:8px; }
+.race-hud-item{ flex:1; background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:7px 4px; text-align:center; }
+.race-hud-item span{ display:block; font-size:11px; color:#9a94ad; }
+.race-hud-item b{ font-size:16px; color:#fff; }
+.race-track-wrap{ position:relative; width:100%; aspect-ratio:4/3; border-radius:16px; overflow:hidden;
+  background:
+    radial-gradient(60% 50% at 50% 40%, rgba(46,160,67,.25), transparent 70%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 14px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 14px),
+    linear-gradient(160deg,#1d5c2e,#0d3318);
+  box-shadow:0 0 0 3px #6b4226, 0 0 0 4px #2b190c, 0 10px 30px rgba(0,0,0,.5); }
+#raceCanvas{ display:block; width:100%; height:100%; touch-action:none; }
+.race-countdown{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font-size:96px; font-weight:900; color:#fff; text-shadow:0 0 24px rgba(242,210,122,.9), 0 4px 18px rgba(0,0,0,.7); pointer-events:none; }
+.race-countdown.hidden{ display:none; }
+.race-countdown.pop{ animation:racePop .9s ease-out; }
+@keyframes racePop{ 0%{ transform:scale(1.6); opacity:0; } 25%{ transform:scale(1); opacity:1; } 80%{ opacity:1; } 100%{ transform:scale(.92); opacity:0; } }
+.race-banner{ position:absolute; left:50%; top:14px; transform:translateX(-50%); background:linear-gradient(180deg,#fff0b3,#e9bd45);
+  color:#241a05; font-weight:900; font-size:16px; padding:9px 18px; border-radius:999px; box-shadow:0 6px 22px rgba(0,0,0,.55), 0 0 26px rgba(233,189,69,.8); white-space:nowrap; }
+.race-banner.hidden{ display:none; }
+.race-controls{ display:flex; gap:12px; margin-top:12px; }
+.race-steer{ flex:1; display:flex; gap:10px; }
+.race-steer button{ flex:1; height:84px; font-size:28px; border-radius:18px; border:1px solid rgba(255,255,255,.16);
+  background:linear-gradient(180deg,#2c2a44,#171624); color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); touch-action:none; user-select:none; -webkit-user-select:none; }
+.race-steer button.on{ background:linear-gradient(180deg,#3d6bff,#1d3a9e); box-shadow:0 0 0 2px rgba(120,160,255,.5), 0 0 18px rgba(80,120,255,.4); }
+.race-pedals{ flex:1; display:flex; gap:10px; }
+.race-pedals button{ flex:1; height:84px; font-size:17px; font-weight:800; border-radius:18px; border:1px solid rgba(255,255,255,.16);
+  color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); touch-action:none; user-select:none; -webkit-user-select:none; }
+#raceGas{ background:linear-gradient(180deg,#2fae5f,#146c31); }
+#raceGas.on{ background:linear-gradient(180deg,#4be07f,#1d8a44); box-shadow:0 0 0 2px rgba(120,255,160,.5), 0 0 18px rgba(60,220,120,.4); }
+#raceBrake{ background:linear-gradient(180deg,#d84a4a,#8f1d1d); }
+#raceBrake.on{ background:linear-gradient(180deg,#ff6b6b,#b32323); box-shadow:0 0 0 2px rgba(255,120,120,.5), 0 0 18px rgba(255,80,80,.4); }
+.race-leave{ width:100%; margin-top:12px; }
+@media (max-width:420px){
+  .race-steer button, .race-pedals button{ height:72px; }
+  .race-countdown{ font-size:72px; }
+}
