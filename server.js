@@ -1,4 +1,4 @@
-// Casino — real online multiplayer PLO5 poker (Telegram Mini App only).
+// Casino — real online multiplayer Texas Hold'em poker (Telegram Mini App only).
 // Serves the casino HTML from /public and runs the poker tables over
 // WebSocket at /ws. No real money: play coins only (server-side balances).
 // Identity: Telegram initData, verified with TELEGRAM_BOT_TOKEN — the same
@@ -62,7 +62,7 @@ app.get('/health', (req, res) => {
     // from curl alone instead of guessing from uptime.
     version: APP_VERSION,
     startedAt: STARTED_AT,
-    game: 'PLO5 online',
+    game: 'Holdem online',
     tables: tables.map((t) => t.lobbyInfo()),
     penalty: penaltyLobbyInfo(),
     guestMode: ALLOW_GUEST,
@@ -418,7 +418,7 @@ wss.on('connection', (ws) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[casino] listening on http://0.0.0.0:${PORT} (guest mode: ${ALLOW_GUEST ? 'ON — test only' : 'off'})`);
-  console.log(`[casino] tables: ${tables.map((t) => t.name).join(', ')} — PLO5 $0.01/$0.02, 6-max`);
+  console.log(`[casino] tables: ${tables.map((t) => t.name).join(', ')} — Holdem $0.01/$0.02, 6-max`);
   if (!BOT_TOKEN) console.log('[casino] WARNING: TELEGRAM_BOT_TOKEN is not set — Telegram login will fail until it is set in .env');
   // Telegram bot: answers /start with the welcome + Mini App button.
   // Long polling, no webhook needed; can never crash the casino.
