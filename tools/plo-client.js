@@ -18,7 +18,7 @@
         { left: '50%', top: '85%' },
         { left: '86%', top: '61%' },
         { left: '86%', top: '24%' },
-        { left: '50%', top: '-2%' },
+        { left: '50%', top: '4%' },
         { left: '14%', top: '24%' },
         { left: '14%', top: '61%' },
       ];
@@ -600,10 +600,6 @@
         if (t.pot > 0) pc.appendChild(pkChipsEl(t.pot, 2));
         var potEl = document.querySelector('.plo-pot');
         if (potEl) potEl.classList.toggle('hot', samePrev && t.pot > prev.pot);
-        var sIdx = PLO_STREETS.indexOf(t.stage);
-        Array.prototype.forEach.call(document.querySelectorAll('#hudStreet i'), function(el, i){
-          el.classList.toggle('on', i === sIdx); el.classList.toggle('done', sIdx >= 0 && i < sIdx);
-        });
 
         // Board: 5 reused slots; a changed slot is rebuilt, flips up and slides in from the deck.
         var board = $("pokerBoard");
