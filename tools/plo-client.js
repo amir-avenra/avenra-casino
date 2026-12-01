@@ -759,6 +759,8 @@
         // Action bar.
         var showActions = !!(t.myAction && t.stage !== 'showdown');
         $("pokerActions").classList.toggle('hidden', !showActions);
+        var justMyTurn = showActions && !PKO.wasMyTurn;
+        PKO.wasMyTurn = showActions;
         var bottomBar = $("pokerBottomBar");
         if (bottomBar) bottomBar.classList.toggle('my-turn', showActions);
         if (!showActions) { $("pkRaiseWrap").classList.add('hidden'); $("pkQuick").classList.add('hidden'); $("pkOdds").classList.add('hidden'); }
@@ -769,6 +771,16 @@
           $("pkCall").innerHTML = toCall > 0 ? 'کال<small>' + fmtUsd(callAmt) + '</small>' : 'چک';
           $("pkFold").disabled = toCall === 0;
           pkUpdateRaise(t);
+          // Turn just started: bring the whole action bar into view so every
+          // button (fold / call / raise, bet sizes, slider) is reachable
+          // without manual scrolling. Only once per turn, so it never fights
+          // the player if they scroll up to look at the table.
+          if (justMyTurn) {
+            setTimeout(function(){
+              var act = $("pokerActions");
+              if (act && !act.classList.contains('hidden')) act.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            }, 120);
+          }
           // Pot odds: what share of the final pot you must put in to call.
           var odds = $("pkOdds");
           if (PLO_UI.cfg.hints) {
