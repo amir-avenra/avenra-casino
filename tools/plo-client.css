@@ -121,6 +121,14 @@
       /* ===== Playing cards (v2) ===== */
       .pk-card{ --cw:44px; position:relative; flex:0 0 auto; width:var(--cw); height:calc(var(--cw)*1.4); border-radius:calc(var(--cw)*.15); perspective:700px; direction:ltr;
         font-family:Georgia,'Times New Roman',serif; color:#161922; transition:transform .35s cubic-bezier(.2,.9,.3,1.4), opacity .4s ease, filter .4s ease; }
+      /* Card collect at showdown end: board + winner hole cards fly toward
+         the winner's seat and fade (0.8s, the server's collecting window).
+         --cx/--cy are set in JS from the winner's seat (clamped 170px). */
+      .pk-card.collect{
+        transition:transform .8s ease-in, opacity .8s ease-in;
+        transform:translate(var(--cx, 0px), var(--cy, 0px)) scale(.45) !important;
+        opacity:0;
+      }
       .pk-card .in{ position:absolute; inset:0; transform-style:preserve-3d; transition:transform .6s cubic-bezier(.3,.8,.25,1); border-radius:inherit; }
       .pk-card.down .in{ transform:rotateY(180deg); }
       .pk-card .face, .pk-card .bk{ position:absolute; inset:0; border-radius:inherit; backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow:hidden; }
