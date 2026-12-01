@@ -58,6 +58,34 @@ async function run() {
     m.clearTimers();
   }
 
+  // 3b. Steering is SCREEN-RELATIVE for humans: LEFT always moves the
+  // car toward the left side of the screen, whichever way it faces.
+  // (Plain car-relative steering sent a southbound car to the
+  // screen-right on LEFT, which felt backwards.)
+  {
+    const m = racingMatch(25);
+    const me = m.players[0];
+    // Heading south (down-screen), LEFT must turn toward west.
+    me.car.angle = Math.PI / 2; me.car.speed = 200;
+    me.input = { gas: true, brake: false, steer: -1 };
+    const a0 = me.car.angle;
+    for (let t = 0; t < 20; t++) m.tick();
+    assert.ok(me.car.angle - a0 > 0.5, 'south + LEFT should turn toward west, got ' + (me.car.angle - a0));
+    // Heading north (up-screen), LEFT must also turn toward west.
+    me.car.angle = -Math.PI / 2; me.car.speed = 200;
+    me.input = { gas: true, brake: false, steer: -1 };
+    const a1 = me.car.angle;
+    for (let t = 0; t < 20; t++) m.tick();
+    assert.ok(me.car.angle - a1 < -0.5, 'north + LEFT should turn toward west, got ' + (me.car.angle - a1));
+    // Heading south, RIGHT must turn toward east.
+    me.car.angle = Math.PI / 2; me.car.speed = 200;
+    me.input = { gas: true, brake: false, steer: 1 };
+    const a2 = me.car.angle;
+    for (let t = 0; t < 20; t++) m.tick();
+    assert.ok(me.car.angle - a2 < -0.5, 'south + RIGHT should turn toward east, got ' + (me.car.angle - a2));
+    m.clearTimers();
+  }
+
   // 4. Off-track (grass) caps the speed well below the asphalt max.
   // (The car drives back onto the track if left alone, so sample the
   // speed only while it is actually off-track.)
