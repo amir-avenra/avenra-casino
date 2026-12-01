@@ -1,9 +1,10 @@
-// Hand-strength hint (client): it must use exactly 2 hole cards + 3 board
-// cards (PLO), never the hole cards alone. Preflop (no board) it shows
-// what you HOLD — a pair, two pairs, trips or quads among the 5 hole
-// cards. Straights/flushes are NOT shown preflop (only 2 hole cards
-// are usable in the final hand), but two pairs in hand IS "Two Pair" —
-// showing just "Pair" for 9-9-6-6 looked like a bug.
+// Hand-strength hint (client): postflop it must use exactly 2 hole cards
+// + 3 board cards (PLO), never the hole cards alone. Preflop (no board)
+// it shows what you HOLD — a pair, two pairs, trips or quads among the 5
+// hole cards (the owner's choice: three of a kind in hand reads
+// "Three of a Kind" preflop). Straights/flushes are NOT shown preflop
+// (only 2 hole cards are usable in the final hand), but two pairs in hand
+// IS "Two Pair" — showing just "Pair" for 9-9-6-6 looked like a bug.
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -40,8 +41,8 @@ assert.equal(pkHandHint([C(0, 14), C(0, 13), C(2, 12), C(3, 11), C(1, 2)], [C(0,
 // so no straight/flush.
 assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 12), C(3, 11), C(1, 2)], []), 'Pair', 'preflop pair');
 assert.equal(pkHandHint([C(0, 9), C(1, 9), C(2, 6), C(3, 6), C(1, 12)], []), 'Two Pair', 'preflop two pairs in hand (9-9-6-6)');
-assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 11), C(1, 2)], []), 'Pair', 'preflop trips in hand is a Pair in PLO (only 2 hole cards count)');
-assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 14), C(1, 2)], []), 'Pair', 'preflop four in hand is a Pair in PLO');
+assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 11), C(1, 2)], []), 'Three of a Kind', 'preflop trips in hand shows Three of a Kind (owner choice)');
+assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 14), C(1, 2)], []), 'Four of a Kind', 'preflop four in hand shows Four of a Kind (owner choice)');
 // The same hand after the flop: trips in hand with no matching board
 // card stays a Pair (no downgrade from "Three of a Kind" to "Pair").
 assert.equal(pkHandHint([C(0, 14), C(1, 14), C(2, 14), C(3, 11), C(1, 2)], [C(0, 5), C(1, 2), C(2, 7)]), 'Pair', 'trips in hand, no board match: Pair');
