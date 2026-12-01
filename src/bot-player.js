@@ -4,27 +4,15 @@
 // labelled "🤖 ربات" so players know it is not a person. It plays with house
 // chips (no Telegram account, no balance in the store) and rebuys itself
 // when it runs low. It only ever sits at table 1.
-const { eval5, cmpScore } = require('./plo');
+const { evalBestHoldem, eval5, cmpScore } = require('./holdem');
 
 // Best current hand from the available board (3 flop / 4 turn / 5 river):
-// every 2 hole cards x every 3 board cards, best by cmpScore.
-// (evalBestPLO assumes a full 5-card board — never use it mid-hand.)
+// the best 5 cards from the 2 hole cards + the board, by cmpScore.
+// (evalBestHoldem works with a partial board, so it is safe mid-hand.)
 function evalCurrent(hole, board) {
-  if (!hole || hole.length !== 5 || !board || board.length < 3) return null;
-  let best = null;
-  for (let h1 = 0; h1 < 4; h1++) {
-    for (let h2 = h1 + 1; h2 < 5; h2++) {
-      for (let b1 = 0; b1 < board.length - 2; b1++) {
-        for (let b2 = b1 + 1; b2 < board.length - 1; b2++) {
-          for (let b3 = b2 + 1; b3 < board.length; b3++) {
-            const sc = eval5([hole[h1], hole[h2], board[b1], board[b2], board[b3]]);
-            if (!best || cmpScore(sc, best) > 0) best = sc;
-          }
-        }
-      }
-    }
-  }
-  return best;
+  if (!hole || hole.length !== 2 || !board || board.length < 3) return null;
+  const ev = evalBestHoldem(hole, board);
+  return ev ? ev.score : null;
 }
 
 const BOT_USER_ID = 'house-bot';
@@ -33,31 +21,19 @@ const BOT_SEAT = 0;
 const BOT_BUYIN = 200;
 const BOT_MIN_STACK = 40;
 
-// Preflop strength of 5 hole cards (no board yet): pairs, suited cards,
-// connectedness and high cards. Roughly 0..12.
+// Preflop strength of 2 hole cards (Hold'em): pocket pairs, suited cards,
+// connectedness and high cards. Roughly 0..10 — strong hands score 7+,
+// medium hands 4..7, weak hands below 4.
 function preflopStrength(hole) {
-  const ranks = hole.map((c) => c.r);
-  const counts = {};
-  ranks.forEach((r) => { counts[r] = (counts[r] || 0) + 1; });
-  let score = 0;
-  Object.values(counts).forEach((n) => {
-    if (n === 2) score += 2;
-    if (n === 3) score += 5;
-    if (n === 4) score += 9;
-  });
-  const suits = {};
-  hole.forEach((c) => { suits[c.s] = (suits[c.s] || 0) + 1; });
-  Object.values(suits).forEach((n) => { if (n >= 3) score += (n - 2); });
-  score += ranks.filter((r) => r >= 11).length * 0.5;
-  const sorted = [...new Set(ranks)].sort((a, b) => a - b);
-  let run = 1;
-  let best = 1;
-  for (let i = 1; i < sorted.length; i++) {
-    run = sorted[i] === sorted[i - 1] + 1 ? run + 1 : 1;
-    best = Math.max(best, run);
-  }
-  if (best >= 4) score += 2;
-  else if (best === 3) score += 1;
+  if (!hole || hole.length !== 2) return 0;
+  const [a, b] = hole;
+  const hi = Math.max(a.r, b.r), lo = Math.min(a.r, b.r);
+  if (a.r === b.r) return 4 + (a.r - 2) * 0.5; // pocket pair: 2s -> 4, Aces -> 10
+  let score = (hi + lo) / 4;
+  if (a.s === b.s) score += 1; // suited
+  const gap = hi - lo;
+  if (gap === 1) score += 1; // connected
+  else if (gap === 2) score += 0.5; // one-gap
   return score;
 }
 
@@ -69,7 +45,7 @@ function decideBotAction(table, seatIdx) {
   const toCall = table.toCall(seatIdx);
   const canPot = table.potRaiseTo(seatIdx) > table.currentBet;
   const rnd = Math.random();
-  if (!seat.hole || seat.hole.length !== 5) return toCall === 0 ? 'call' : 'fold';
+  if (!seat.hole || seat.hole.length !== 2) return toCall === 0 ? 'call' : 'fold';
   if (table.stage === 'preflop' || table.board.length === 0) {
     const s = preflopStrength(seat.hole);
     if (toCall === 0) return (s >= 6 && rnd < 0.25 && canPot) ? 'pot' : 'call';
