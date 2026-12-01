@@ -19,8 +19,8 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
   // (2) decideBotAction never returns an invalid action and never folds
   // a monster when facing a bet — on every street (flop 3 / turn 4 /
-  // river 5 board cards). Regression: evalBestPLO assumes a full 5-card
-  // board and crashed the server mid-hand on the flop.
+  // river 5 board cards). Regression: evalBestHoldem must work with a
+  // partial board and never crash the server mid-hand on the flop.
   const t2 = new Table('tx', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
   t2.onState = () => {};
   attachHouseBot(t2);
@@ -29,7 +29,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   assert.notEqual(t2.stage, 'idle', 'hand should have started');
   const bi = t2.seatOf(BOT_USER_ID);
   t2.seats[bi].hole = [
-    { s: 's', r: 14 }, { s: 'h', r: 14 }, { s: 'd', r: 14 }, { s: 'c', r: 14 }, { s: 's', r: 2 },
+    { s: 's', r: 14 }, { s: 'h', r: 14 },
   ];
   t2.currentBet = 100;
   t2.seats[bi].bet = 20;
@@ -40,11 +40,11 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
     const a = decideBotAction(t2, bi);
     assert.ok(['fold', 'call', 'pot'].includes(a), 'valid action: ' + a);
   }
-  // Flop / turn / river, monster board (four aces): never folds.
+  // Flop / turn / river, monster board (Aces full of Kings): never folds.
   const monsterBoards = [
-    ['flop', [{ s: 'h', r: 14 }, { s: 'd', r: 14 }, { s: 's', r: 9 }]],
-    ['turn', [{ s: 'h', r: 14 }, { s: 'd', r: 14 }, { s: 's', r: 9 }, { s: 'c', r: 5 }]],
-    ['river', [{ s: 'h', r: 14 }, { s: 'd', r: 14 }, { s: 's', r: 9 }, { s: 'c', r: 5 }, { s: 'd', r: 2 }]],
+    ['flop', [{ s: 'd', r: 14 }, { s: 's', r: 13 }, { s: 'd', r: 13 }]],
+    ['turn', [{ s: 'd', r: 14 }, { s: 's', r: 13 }, { s: 'd', r: 13 }, { s: 'c', r: 5 }]],
+    ['river', [{ s: 'd', r: 14 }, { s: 's', r: 13 }, { s: 'd', r: 13 }, { s: 'c', r: 5 }, { s: 'd', r: 2 }]],
   ];
   for (const [stage, board] of monsterBoards) {
     t2.stage = stage;
