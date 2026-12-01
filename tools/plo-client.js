@@ -1,5 +1,5 @@
       "use strict";
-      /* ================= POKER ONLINE (PLO5, real players, server-authoritative) =================
+      /* ================= POKER ONLINE (Texas Hold'em, real players, server-authoritative) =================
          The server deals, enforces the betting rules and decides the winner.
          This client only renders what the server sends — it never sees
          another player's hole cards. Identity comes from the Telegram Mini
@@ -52,11 +52,13 @@
       }
       function pkCmpScore(a,b){ for (var i=0;i<Math.max(a.length,b.length);i++){ var d=(a[i]||0)-(b[i]||0); if(d) return d; } return 0; }
       function pkBestHand(hole, board){
-        if (!hole || hole.length !== 5 || !board || board.length < 3) return null;
-        var best = null;
-        for (var h1=0;h1<4;h1++) for (var h2=h1+1;h2<5;h2++)
-          for (var b1=0;b1<board.length-2;b1++) for (var b2=b1+1;b2<board.length-1;b2++) for (var b3=b2+1;b3<board.length;b3++){
-            var sc = pkEval5([hole[h1],hole[h2],board[b1],board[b2],board[b3]]);
+        // Texas Hold'em: best 5 cards from the 2 hole cards + the board
+        // (3 flop / 4 turn / 5 river) — any combination, no forced 2+3.
+        if (!hole || hole.length !== 2 || !board || board.length < 3) return null;
+        var all = hole.concat(board), n = all.length, best = null;
+        for (var a=0;a<n-4;a++) for (var b=a+1;b<n-3;b++)
+          for (var c=b+1;c<n-2;c++) for (var d=c+1;d<n-1;d++) for (var e=d+1;e<n;e++){
+            var sc = pkEval5([all[a],all[b],all[c],all[d],all[e]]);
             if (!best || pkCmpScore(sc,best) > 0) best = sc;
           }
         return best;
@@ -66,22 +68,11 @@
       var HAND_EN = ['High Card', 'Pair', 'Two Pair', 'Three of a Kind',
         'Straight', 'Flush', 'Full House', 'Four of a Kind', 'Straight Flush'];
       function pkHandHint(hole, board){
-        if (!hole || hole.length !== 5) return '';
+        if (!hole || hole.length !== 2) return '';
         if (!board || board.length === 0) {
-          // Preflop: no board yet. Show what you HOLD among the 5 hole
-          // cards — a pair, two pairs, trips or quads (the owner's choice:
-          // three Queens in hand reads "Three of a Kind" here, even though
-          // the final PLO hand can only use 2 of them). The real hand is
-          // still decided by pkBestHand (exactly 2 hole + 3 board) once
-          // the board is out. Straights and flushes are NOT shown preflop.
-          var counts = {};
-          hole.forEach(function(c){ counts[c.r] = (counts[c.r] || 0) + 1; });
-          var groups = Object.keys(counts).map(function(r){ return counts[r]; }).sort(function(a,b){ return b-a; });
-          if (groups[0] === 4) return 'Four of a Kind';
-          if (groups[0] === 3) return 'Three of a Kind';
-          if (groups[0] === 2 && groups[1] === 2) return 'Two Pair';
-          if (groups[0] === 2) return 'Pair';
-          return '';
+          // Preflop (Texas Hold'em): 2 hole cards — a pocket pair is a
+          // Pair, anything else shows nothing yet.
+          return hole[0].r === hole[1].r ? 'Pair' : '';
         }
         var sc = pkBestHand(hole, board);
         if (!sc || sc[0] < 1) return '';
@@ -428,7 +419,7 @@
             dots += '<i class="' + (k < t.seats ? 'on' : '') + '" style="left:' + (50 + 41 * Math.cos(ang)).toFixed(1) + '%;top:' + (50 + 40 * Math.sin(ang)).toFixed(1) + '%"></i>';
           }
           row.innerHTML = '<div class="mini">' + dots + '</div>' +
-            '<div class="info"><div class="nm">' + pkEsc(t.name) + ' · PLO5</div>' +
+            '<div class="info"><div class="nm">' + pkEsc(t.name) + ' · Hold\'em</div>' +
             '<div class="meta"><span class="badge">' + pkEsc(t.stakes) + '</span><span class="badge ' + (live ? 'live' : '') + '">' + (live ? 'در حال بازی' : 'در انتظار بازیکن') + '</span>' +
             '<br>' + faNum(t.seats) + ' از ' + faNum(t.maxSeats) + ' نفر</div></div>';
           var btn = document.createElement('button');
@@ -449,7 +440,7 @@
         var holeKey = seat.hole ? seat.hole.map(function(c){ return c.s + '-' + c.r; }).join(',') : '';
         var laKey = seat.lastAction ? seat.lastAction.type + ':' + (seat.lastAction.amount || 0) : '';
         var hintKey = '';
-        if (PLO_UI.cfg.hints && seat.seat === mySeat && seat.hole && seat.hole.length === 5 && !seat.folded) hintKey = pkHandHint(seat.hole, t.board) || '';
+        if (PLO_UI.cfg.hints && seat.seat === mySeat && seat.hole && seat.hole.length === 2 && !seat.folded) hintKey = pkHandHint(seat.hole, t.board) || '';
         return [
           's' + seat.seat, 'n' + (seat.seat === mySeat ? 'me' : seat.name), 'av' + (seat.avatar || ''),
           'dc' + (seat.disconnected ? 1 : 0), 'st' + seat.stack,
@@ -594,7 +585,7 @@
 
         // Header + pot.
         $("hudTable").textContent = t.name || 'میز';
-        $("pokerStakesLabel").textContent = 'PLO5 · ' + t.stakes + ' · 6MAX';
+        $("pokerStakesLabel").textContent = 'Hold\'em · ' + t.stakes + ' · 6MAX';
         $("pokerPot").textContent = fmtUsd(t.pot);
         var pc = $("pokerPotChips"); pc.innerHTML = '';
         if (t.pot > 0) pc.appendChild(pkChipsEl(t.pot, 2));
@@ -705,7 +696,7 @@
                 if (!seat.holeCount) cards.style.minHeight = isMe ? '62px' : '34px';
               }
               el.appendChild(cards);
-              if (isMe && seat.hole && seat.hole.length === 5 && !seat.folded && PLO_UI.cfg.hints) {
+              if (isMe && seat.hole && seat.hole.length === 2 && !seat.folded && PLO_UI.cfg.hints) {
                 var hint = document.createElement('div'); hint.className = 'hand-hint';
                 hint.textContent = pkHandHint(seat.hole, t.board) || '';
                 el.appendChild(hint);
