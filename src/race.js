@@ -233,9 +233,23 @@ class RaceMatch {
     const maxSpeed = c.offTrack ? GRASS_MAX : MAX_SPEED;
     if (c.speed > maxSpeed) c.speed = maxSpeed;
     if (c.speed < -REVERSE_MAX) c.speed = -REVERSE_MAX;
-    // Steering: needs motion; a bit less at top speed (stability).
+    // Steering: SCREEN-RELATIVE for human players — LEFT always moves
+    // the car toward the left side of the screen (RIGHT toward the
+    // right side). With plain car-relative steering, pressing LEFT
+    // while the car faces down-screen sends it to the screen-RIGHT,
+    // which is why the buttons felt backwards and confusing. The flip
+    // applies only when the car heads mostly DOWN-screen
+    // (sin(angle) > |cos(angle)|, i.e. between 45° and 135°): near
+    // east/west the car's left is up/down, not left/right, so plain
+    // car-relative steering is unambiguous there and stays. The bot
+    // steers by pure pursuit in world terms, so it is exempt;
+    // reversing still inverts steering for everyone (a real car does).
+    // Needs motion; a bit less at top speed (stability).
     const sf = Math.min(1, Math.abs(c.speed) / MAX_SPEED);
-    const turn = p.input.steer * TURN_RATE * Math.min(1, Math.abs(c.speed) / 60) * (1 - 0.35 * sf) * (c.speed >= 0 ? 1 : -1);
+    let steer = p.input.steer;
+    if (!p.isBot && Math.sin(c.angle) > Math.abs(Math.cos(c.angle))) steer = -steer;
+    if (c.speed < 0) steer = -steer;
+    const turn = steer * TURN_RATE * Math.min(1, Math.abs(c.speed) / 60) * (1 - 0.35 * sf) * (c.speed >= 0 ? 1 : -1);
     c.angle += turn * dt;
     // Move.
     c.x += Math.cos(c.angle) * c.speed * dt;
