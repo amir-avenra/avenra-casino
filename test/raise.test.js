@@ -58,8 +58,8 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   t2.sit('a', 'آ', 0, 200, 200);
   t2.sit('b', 'ب', 1, 200, 200);
   await sleep(150);
-  t2.seats[0].hole = [{ s: 's', r: 14 }, { s: 'h', r: 14 }, { s: 'd', r: 14 }, { s: 'c', r: 14 }, { s: 's', r: 2 }];
-  t2.seats[1].hole = [{ s: 's', r: 13 }, { s: 'h', r: 13 }, { s: 'd', r: 12 }, { s: 'c', r: 12 }, { s: 'h', r: 2 }];
+  t2.seats[0].hole = [{ s: 's', r: 14 }, { s: 'h', r: 14 }];
+  t2.seats[1].hole = [{ s: 's', r: 13 }, { s: 'h', r: 13 }];
   t2.board = [{ s: 'd', r: 14 }, { s: 'd', r: 13 }, { s: 'c', r: 5 }, { s: 'h', r: 7 }, { s: 's', r: 9 }];
   t2.handContrib = [2, 2]; // equal contributions: one pot, one winner
   t2.showdown();
@@ -195,17 +195,17 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
   assert.ok(t8.lastResult && t8.lastResult.byFold, 'fold win is flagged byFold');
   const w8 = t8.lastResult.winners[0];
   assert.equal(w8.seat, 0, 'the non-folder (BB) wins');
-  assert.ok(Array.isArray(w8.hand) && w8.hand.length === 5, 'winner hand is the 5 hole cards, got ' + (w8.hand && w8.hand.length));
+  assert.ok(Array.isArray(w8.hand) && w8.hand.length === 2, 'winner hand is the 2 hole cards, got ' + (w8.hand && w8.hand.length));
   // A fold win highlights NOTHING: no hand caused the win (the opponent
   // folded), so `scoring` is empty and the client lights up no card.
   assert.ok(Array.isArray(w8.scoring) && w8.scoring.length === 0, 'fold win scoring must be empty, got ' + JSON.stringify(w8.scoring));
   const rev8 = (t8.lastResult.revealed || []).find((r) => r.seat === w8.seat);
-  assert.ok(rev8 && Array.isArray(rev8.hole) && rev8.hole.length === 5, 'winner hole is revealed');
+  assert.ok(rev8 && Array.isArray(rev8.hole) && rev8.hole.length === 2, 'winner hole is revealed');
   // The loser (viewer) must receive the winner's hole cards in the state,
   // so the client can show and highlight them.
   const st8 = t8.stateFor('b');
   const winSeatState8 = st8.seats[w8.seat];
-  assert.ok(Array.isArray(winSeatState8.hole) && winSeatState8.hole.length === 5, 'loser sees the winner hole cards in stateFor');
+  assert.ok(Array.isArray(winSeatState8.hole) && winSeatState8.hole.length === 2, 'loser sees the winner hole cards in stateFor');
   console.log('ok (11) a fold win reveals and lights up the winner hole cards');
 
   // (12) Last action: every player's last move is recorded and sent in
@@ -256,8 +256,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
     { s: 's', r: 10 }, { s: 'd', r: 12 },
   ];
   t10.seats[0].hole = [
-    { s: 's', r: 9 }, { s: 'd', r: 2 }, { s: 'h', r: 3 },
-    { s: 'd', r: 3 }, { s: 'h', r: 11 },
+    { s: 'h', r: 11 }, { s: 's', r: 9 },
   ];
   t10.pot = 144;
   t10.endByFold(0);
@@ -270,7 +269,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
   // (14) Fold win on the TURN (4 board cards, not yet a river): the
   // winner's made hand so far is still evaluated and highlighted.
-  // Amir's screenshot: board 5♥ Q♠ J♣ 5♦, hole 9♦ A♣ 5♠ 9♠ 10♥ —
+  // Amir's screenshot: board 5♥ Q♠ J♣ 5♦, hole 5♠ 9♦ —
   // three 5s (trips), and nothing glowed because the board was not 5.
   const t11 = new Table('t11', 'میز تست', { startDelayMs: 30, turnSeconds: 30 });
   t11.onState = () => {};
@@ -281,8 +280,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
     { s: 'h', r: 5 }, { s: 's', r: 12 }, { s: 'c', r: 11 }, { s: 'd', r: 5 },
   ];
   t11.seats[0].hole = [
-    { s: 'd', r: 9 }, { s: 'c', r: 14 }, { s: 's', r: 5 },
-    { s: 's', r: 9 }, { s: 'h', r: 10 },
+    { s: 's', r: 5 }, { s: 'd', r: 9 },
   ];
   t11.pot = 56;
   t11.endByFold(0);
