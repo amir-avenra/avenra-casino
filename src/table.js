@@ -1,9 +1,9 @@
-// Server-authoritative PLO5 table (6-max, pot-limit, blinds 10/20).
+// Server-authoritative Texas Hold'em table (6-max, pot-limit, blinds 10/20).
 // No bots: every seat is a real connected player.
 // The table never leaks hole cards: stateFor(viewerId) only includes the
 // viewer's own hole cards (and, at showdown, the revealed cards of players
 // who reached showdown).
-const { evalBestPLO, cmpScore, newDeck } = require('./plo');
+const { evalBestHoldem, cmpScore, newDeck } = require('./holdem');
 const { decideBotAction, rebuyHouseBot, botDelayMs, BOT_USER_ID } = require('./bot-player');
 const { avatarUrlFor } = require('./avatars');
 
@@ -76,7 +76,7 @@ class Table {
     return {
       id: this.id,
       name: this.name,
-      game: 'PLO5',
+      game: 'Holdem',
       stakes: fmtUsd(SB) + '/' + fmtUsd(BB),
       seats: this.players().length,
       maxSeats: MAX_SEATS,
@@ -246,7 +246,7 @@ class Table {
       s.bet = 0;
       s.contrib = 0;
       s.acted = false;
-      s.hole = s.inHand ? [this.deck.pop(), this.deck.pop(), this.deck.pop(), this.deck.pop(), this.deck.pop()] : [];
+      s.hole = s.inHand ? [this.deck.pop(), this.deck.pop()] : [];
     });
     const sbSeat = nextSeat(this.seats, this.dealer, (s) => s.inHand);
     const bbSeat = nextSeat(this.seats, sbSeat, (s) => s.inHand);
@@ -525,7 +525,7 @@ class Table {
     let winFa = '';
     let winEn = '';
     if (this.board.length >= 3) {
-      const ev = evalBestPLO(winner.hole, this.board);
+      const ev = evalBestHoldem(winner.hole, this.board);
       if (ev) {
         winHand = ev.hand;
         winScoring = ev.scoring;
@@ -547,7 +547,7 @@ class Table {
     this.clearTurnTimer();
     this.stage = 'showdown';
     const alive = this.seats.map((s, i) => ({ s, i })).filter(({ s }) => s && s.inHand && !s.folded);
-    const scored = alive.map(({ s, i }) => ({ i, s, ev: evalBestPLO(s.hole, this.board) }));
+    const scored = alive.map(({ s, i }) => ({ i, s, ev: evalBestHoldem(s.hole, this.board) }));
     // Side pots from contribution tiers (folded / left players' chips are
     // in play; handContrib survives a seat leaving mid-hand).
     const levels = [...new Set(this.handPlayers.map((i) => this.handContrib[i]))].sort((a, b) => a - b);
@@ -631,7 +631,7 @@ class Table {
     return {
       tableId: this.id,
       name: this.name,
-      game: 'PLO5',
+      game: 'Holdem',
       stakes: fmtUsd(SB) + '/' + fmtUsd(BB),
       stage: this.stage,
       board: this.board,
