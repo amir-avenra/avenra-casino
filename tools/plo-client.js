@@ -279,6 +279,38 @@
           pkFlyChips({ x: potPos.x, y: potPos.y }, pkTablePx(pos), w.amount, 350 + idx * 150);
         });
       }
+      // Card collect at showdown end: when the server sets collecting (0.8s
+      // before the board clears), the board cards and the winner's hole cards
+      // fly toward the winner's seat and fade, instead of just vanishing.
+      // Direction is board centre -> winner's seat (table-relative px),
+      // clamped to 170px; --cx/--cy feed the .collect CSS rule.
+      function pkCollect(t, mySeat){
+        if (!t.collecting || t.stage !== 'showdown' || !t.lastResult || !t.lastResult.winners || !t.lastResult.winners.length) return;
+        var board = $("pokerBoard");
+        var wSeat = t.lastResult.winners[0].seat;
+        var disp = pkDisp(wSeat, mySeat), pos = PLO_SEAT_POS[disp];
+        var winEl = PKO._seatEls && PKO._seatEls[wSeat];
+        if (!board || !pos || !winEl) return;
+        var from = pkElPx(board), to = pkTablePx(pos);
+        var dx = to.x - from.x, dy = to.y - from.y;
+        var len = Math.sqrt(dx * dx + dy * dy), max = 170;
+        if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+        if (len < 1) { dx = 0; dy = 0; }
+        Array.prototype.forEach.call(board.children, function(c){
+          if (c.classList && !c.classList.contains('empty')) {
+            c.style.setProperty('--cx', dx.toFixed(0) + 'px');
+            c.style.setProperty('--cy', dy.toFixed(0) + 'px');
+            c.classList.add('collect');
+          }
+        });
+        // The winner's hole cards are already at their seat: they drift a
+        // little toward the seat centre and fade with the board cards.
+        Array.prototype.forEach.call(winEl.querySelectorAll('.ocards .pk-card'), function(c){
+          c.style.setProperty('--cx', (dx * 0.3).toFixed(0) + 'px');
+          c.style.setProperty('--cy', (dy * 0.3).toFixed(0) + 'px');
+          c.classList.add('collect');
+        });
+      }
       function pkBanner(text){
         var b = $("pokerBanner"); if (!b) return;
         clearTimeout(PKO._bannerT);
@@ -807,6 +839,8 @@
             tbl.classList.remove('win'); pkBanner('');
           }
         }
+        // Card collect at showdown end (server's collecting flag).
+        pkCollect(t, mySeat);
       }
 
       /* ---------- bet slider + quick sizes ---------- */
