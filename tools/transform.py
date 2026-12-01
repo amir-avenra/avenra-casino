@@ -47,16 +47,28 @@ h_end = find(lambda l: 'GAME: PENALTY' in l, h_start)
 html = open(TOOLS + '/plo-client.html', encoding='utf-8').read()
 replace_range(h_start, h_end, html)
 
-# 4b. HTML penalty section -> new HTML.
+# 4b. HTML penalty section -> new HTML. (The race section now sits
+# between PENALTY and BACKGAMMON, so the penalty block ends at RACE.)
 pen_h_start = find(lambda l: 'GAME: PENALTY' in l)
-pen_h_end = find(lambda l: 'GAME: BACKGAMMON' in l, pen_h_start)
+pen_h_end = find(lambda l: 'GAME: RACE' in l, pen_h_start)
 pen_html = open(TOOLS + '/penalty-client.html', encoding='utf-8').read()
 replace_range(pen_h_start, pen_h_end, pen_html)
 
-# 4c. Penalty CSS: appended right after the poker CSS block.
+# 4c. HTML race section -> new HTML.
+race_h_start = find(lambda l: 'GAME: RACE' in l)
+race_h_end = find(lambda l: 'GAME: BACKGAMMON' in l, race_h_start)
+race_html = open(TOOLS + '/race-client.html', encoding='utf-8').read()
+replace_range(race_h_start, race_h_end, race_html)
+
+# 4d. Penalty CSS: appended right after the poker CSS block.
 pen_css = open(TOOLS + '/penalty-client.css', encoding='utf-8').read()
 css_end2 = find(lambda l: '/* ---------- backgammon ---------- */' in l, css_start)
 lines.insert(css_end2, pen_css)
+
+# 4e. Race CSS: appended right after the penalty CSS block.
+race_css = open(TOOLS + '/race-client.css', encoding='utf-8').read()
+css_end3 = find(lambda l: '/* ---------- backgammon ---------- */' in l, css_start)
+lines.insert(css_end3, race_css)
 
 # 5. Poker JS script block -> new JS (sound engine first, then the
 # table client, in ONE script block so PLO_SND is in scope).
@@ -76,6 +88,11 @@ replace_range(js_start, js_end, '    <script>\n' + js + '    </script>\n')
 # js_start, so the insert point is js_start + 1, not the stale js_end.)
 pen_js = open(TOOLS + '/penalty-client.js', encoding='utf-8').read()
 lines.insert(js_start + 1, '    <script>\n' + pen_js + '    </script>\n')
+
+# 5c. Race JS: sound engine first, then the race client, in ONE script
+# block (so RACE_SND is in scope), right after the penalty JS block.
+race_js = open(TOOLS + '/race-sound.js', encoding='utf-8').read() + '\n' + open(TOOLS + '/race-client.js', encoding='utf-8').read()
+lines.insert(js_start + 2, '    <script>\n' + race_js + '    </script>\n')
 
 # 6. Economy: NO daily bonus, server-side wheel only.
 # (a) Home texts: no more "daily prize".
@@ -132,6 +149,7 @@ for bad in ['PK_NAMES', 'pkBotAct', 'pkBotStrength',
     assert bad not in out, 'leftover: ' + bad
 for good in ["Hold'em", 'پوکر هولدم', 'plo-table', 'pokerTableList', 'initData', 'WebSocket', 'view-admin', 'adminEntryBtn',
              'PLO_SND', 'pokerSettings', 'pkRenderTable',
-             'penalty', 'view-penalty', 'penGoal', 'penKeeper', 'penBall', 'penJoin', 'penalty_choose']:
+             'penalty', 'view-penalty', 'penGoal', 'penKeeper', 'penBall', 'penJoin', 'penalty_choose',
+             'race', 'view-race', 'raceCanvas', 'raceGas', 'raceJoin', 'race_input', 'RACE_SND', 'raceCountdown']:
     assert good in out, 'missing: ' + good
 print('transform OK:', OUT, len(lines), 'lines')
