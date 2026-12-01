@@ -1,231 +1,319 @@
       /* ---------- poker online (PLO5) ---------- */
-      /* Full-page table (TonPoker-style): the view fills the viewport, the stage
-         takes all free space, the table fills the stage. */
+      /* v2 — "private card room": wooden rail + leather bumper + textured felt,
+         avatar seats with a ring timer, chip stacks that fly to the pot,
+         flip-cards, a pro action bar (quick-bet sizes, slider, pot odds)
+         and a settings sheet (felt colour, card back, four-colour deck). */
       main{ display:flex; flex-direction:column; }
       #view-poker.on{ display:flex; flex-direction:column; flex:1; min-height:0; }
       #pokerTableWrap:not(.hidden){ flex:1; display:flex; flex-direction:column; min-height:0; position:relative; }
+
+      /* ===== Lobby ===== */
+      .plo-hero{ position:relative; overflow:hidden; margin-top:12px; padding:16px 16px 14px; border-radius:18px; border:1px solid rgba(233,189,69,.35);
+        background:
+          radial-gradient(120% 140% at 85% -20%, rgba(233,189,69,.28), transparent 55%),
+          radial-gradient(90% 120% at 0% 120%, rgba(30,158,74,.30), transparent 60%),
+          linear-gradient(160deg,#1b1330,#0e0a1a); box-shadow:0 10px 30px rgba(0,0,0,.45); }
+      .plo-hero .suits{ position:absolute; inset-inline-end:10px; top:-6px; font-size:74px; line-height:1; letter-spacing:-8px; color:rgba(255,255,255,.06); pointer-events:none; direction:ltr; }
+      .plo-hero h3{ margin:0; font-size:19px; letter-spacing:.3px; }
+      .plo-hero p{ margin:4px 0 0; color:var(--muted); font-size:12.5px; line-height:1.8; }
+      .plo-hero .hero-row{ display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+      .plo-chip-pill{ display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; font-size:12.5px; font-weight:800; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.12); }
+      .plo-chip-pill.gold{ color:#ffe9a3; border-color:rgba(233,189,69,.55); background:rgba(233,189,69,.1); }
+      .plo-chip-pill.green{ color:#a7f3c4; border-color:rgba(52,211,153,.5); background:rgba(16,185,129,.12); }
       .plo-lobby{ display:flex; flex-direction:column; gap:10px; margin-top:12px; }
-      .plo-lobby-row{ display:flex; align-items:center; gap:10px; background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:12px; }
-      .plo-lobby-row .nm{ font-weight:800; }
-      .plo-lobby-row .meta{ color:var(--muted); font-size:12.5px; line-height:1.8; }
-      .plo-lobby-row .spacer{ flex:1; }
-      /* Slim top bar: back, title, coins, sound — nothing else above the table. */
+      .plo-lobby-row{ position:relative; display:flex; align-items:center; gap:12px; padding:12px; border-radius:16px; border:1px solid var(--line);
+        background:linear-gradient(160deg,var(--panel2),var(--panel)); transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+      .plo-lobby-row:hover{ transform:translateY(-2px); border-color:rgba(233,189,69,.7); box-shadow:0 8px 22px rgba(0,0,0,.4); }
+      .plo-lobby-row .mini{ flex:0 0 auto; width:62px; height:44px; border-radius:50%; position:relative;
+        background:radial-gradient(80% 80% at 50% 35%, #25a954, #0d6b32 70%, #06361a); box-shadow:0 0 0 3px #6b4226, 0 0 0 4px #2b190c, 0 4px 10px rgba(0,0,0,.5); }
+      .plo-lobby-row .mini i{ position:absolute; width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.2); border:1px solid rgba(255,255,255,.35); transform:translate(-50%,-50%); }
+      .plo-lobby-row .mini i.on{ background:#ffd25a; border-color:#fff0b3; box-shadow:0 0 6px rgba(255,210,90,.9); }
+      .plo-lobby-row .info{ flex:1; min-width:0; }
+      .plo-lobby-row .nm{ font-weight:800; font-size:14.5px; }
+      .plo-lobby-row .meta{ color:var(--muted); font-size:12px; line-height:1.9; }
+      .plo-lobby-row .badge bdi{ direction:ltr; unicode-bidi:isolate; }
+      .plo-lobby-row .badge{ display:inline-block; margin-inline-end:6px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:800; color:#ffe9a3; background:rgba(233,189,69,.12); border:1px solid rgba(233,189,69,.45); }
+      .plo-lobby-row .badge.live{ color:#a7f3c4; background:rgba(16,185,129,.14); border-color:rgba(52,211,153,.5); }
+      .plo-lobby-row .btn{ flex:0 0 auto; min-height:2.3rem; }
       .pk-top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; }
       .pk-top h2{ font-size:16px; margin:0; }
       .pk-top .btn{ min-height:2.2rem; padding:3px 10px; font-size:12.5px; }
-      /* When seated at a table, the page is cleared for the table only: no app
-         header, no top bar — just the table and the game controls. */
       body.plo-full .appbar{ display:none; }
       body.plo-full main{ padding:0; }
       body.plo-full .pk-top{ display:none; }
-      body.plo-full .pk-under{ margin-top:8px; }
-      /* Stage around the table: room for the seats that sit ON the rim.
-         The table is a bit smaller than the screen on purpose — the freed
-         space below it holds the controls, so the table itself stays
-         clear and nothing floats over it. */
-      /* Stage around the table: TonPoker-style dark purple room with a
-         subtle diamond pattern, so the green table sits in a real
-         casino room instead of flat black. */
-      .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:56px 0 8px;
-        background:
-          repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 16px),
-          repeating-linear-gradient(-45deg, rgba(255,255,255,.028) 0 2px, transparent 2px 16px),
-          radial-gradient(120% 100% at 50% 0%, #2e1c40 0%, #1a0f28 55%, #0b0614 100%);
-      }
-      /* Bottom controls in their own space below the table (not floating
-         over it): balance, status, lobby buttons, actions and the raise
-         slider. The stage absorbs height changes, so the table never
-         resizes when the bar shows or hides a row. */
-      .pk-bottom-bar{ position:static; z-index:8; display:flex; flex-direction:column; gap:6px; padding:10px 8px calc(10px + env(safe-area-inset-bottom)); background:rgba(2,8,6,.92); border-top:1px solid rgba(255,255,255,.08); }
-      /* On my turn the bar shows only the actions (fold/check/bet + raise),
-         so it stays short and never covers a seat. */
-      .pk-bottom-bar.my-turn .pk-under, .pk-bottom-bar.my-turn .pk-under-btns{ display:none; }
-      .pk-bottom-bar .pk-under, .pk-bottom-bar .pk-under-btns, .pk-bottom-bar .action-row, .pk-bottom-bar .raise-row, .pk-bottom-bar .stack-line{ margin-top:0; }
-      .stack-line:empty{ display:none; }
-      .plo-table{
-        position:relative; flex:0 0 auto; width:92%; max-width:480px; margin:0 auto; aspect-ratio:7/10; max-height:100%; border-radius:50%;
-        background:
-          radial-gradient(60% 42% at 50% 30%, rgba(255,255,255,.10), rgba(255,255,255,0) 70%),
-          radial-gradient(90% 90% at 50% 38%, #1e9e4a, #0d6b32 55%, #041f10 92%);
-        border:2px solid rgba(233,189,69,.85);
-        outline:1px solid rgba(255,255,255,.5);
-        outline-offset:5px;
-        box-shadow:0 0 34px rgba(255,255,255,.35), 0 0 90px rgba(233,189,69,.14), inset 0 0 70px rgba(0,0,0,.5), inset 0 0 0 10px rgba(0,0,0,.18);
-        /* No infinite box-shadow animation here on purpose: animating a
-           shadow repaints the whole table 60 times a second on a phone
-           and is what made the page feel laggy. The white rail glow is
-           still there (the static shadow above), it just does not pulse. */
-      }
-      /* Big faded BLACK BET watermark in the centre of the felt,
-         TonPoker-style (theirs says TON POKER) — behind the board,
-         never over the cards. */
-      .plo-watermark{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-8deg); z-index:0; pointer-events:none;
-        font-family:Georgia, 'Times New Roman', serif; font-weight:900; font-size:30px; letter-spacing:4px; white-space:nowrap;
-        color:rgba(255,255,255,.08); text-shadow:0 0 24px rgba(255,255,255,.06); }
-      /* One slim status line + small buttons under the table: the status is
-         its own dark pill so it can never sit behind a seat. */
-      .pk-under{ display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap; margin-top:10px; }
-      .pk-under .status-line{ display:inline-block; max-width:100%; font-size:12.5px; color:var(--muted); background:rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.09); border-radius:999px; padding:5px 12px; line-height:1.6; }
-      /* My balance, always visible in the control area below the table —
-         green and bold so it is never lost among the buttons. */
-      .balance-pill{ display:inline-block; font-size:13px; font-weight:700; color:#d1fae5; background:rgba(16,185,129,.16); border:1px solid rgba(52,211,153,.45); border-radius:999px; padding:5px 14px; line-height:1.6; white-space:nowrap; }
-      .balance-pill b{ color:#6ee7b7; font-size:14px; }
-      .pk-under-btns{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
-      .pk-under-btns .btn{ min-height:2rem; padding:3px 11px; font-size:12px; }
-      /* Broke prompt: when your stack is below the big blind, a clear
-         red banner forces the choice — top up now, or you are stood
-         up from the table after 30 seconds. */
-      .plo-broke{ display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; background:rgba(120,20,20,.55); border:1px solid rgba(255,93,93,.7); border-radius:12px; padding:8px 12px; font-size:13px; font-weight:700; color:#ffd9d9; }
-      .plo-broke .btn{ min-height:2.2rem; padding:3px 14px; font-size:13px; }
-      /* Buy-in bottom-sheet modal: opens only after tapping SIT (or + شارژ چیپ). */
-      .plo-modal{ position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.62); }
-      .plo-modal-card{ width:100%; max-width:480px; background:var(--panel); border:1px solid var(--line); border-bottom:none; border-radius:18px 18px 0 0; padding:16px 16px 22px; text-align:center; }
-      .plo-modal-card h3{ margin:0 0 4px; }
-      .plo-modal-card .plo-buybar{ margin:12px 0; }
-      .plo-modal-card .btn{ min-height:2.6rem; }
-      .plo-buybar{ display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap;
-        margin-top:10px; padding:8px; background:var(--panel2); border:1px solid rgba(233,189,69,.55); border-radius:12px; }
-      .plo-buybar .buy-label{ font-weight:800; font-size:13px; color:var(--gold); }
-      .plo-buybar .btn{ min-height:2.4rem; padding:4px 16px; }
-      /* Rules collapsed by default so the table stays clean. */
       .plo-help{ margin-top:8px; }
       .plo-help summary{ cursor:pointer; color:var(--muted); font-size:12.5px; text-align:center; }
       .plo-help .stack-line{ margin-top:6px; }
-      .plo-table.win{
-        animation:ploWinGlow 1.1s ease-in-out 3;
-        border-color:#00d9ff;
-      }
-      .plo-center{ position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); width:76%; text-align:center; }
-      .plo-label{ font-size:12px; letter-spacing:2px; font-weight:800; margin-bottom:10px;
-        background:linear-gradient(90deg,#5eead4,#a5f3fc,#ffffff,#a5f3fc);
-        -webkit-background-clip:text; background-clip:text; color:transparent; }
-      .plo-pot{ font-size:14.5px; margin-bottom:10px; }
-      .plo-pot .pot-coin{ display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; margin-inline-end:6px; vertical-align:-4px;
-        background:radial-gradient(circle at 35% 30%, #fff3b0, #e9bd45 55%, #b98a1d); color:#241a02; font-weight:900; font-size:12px;
-        box-shadow:0 0 10px rgba(233,189,69,.85), inset 0 0 0 1px rgba(120,90,10,.5); }
-      .plo-pot b{ color:var(--gold); font-size:19px; display:inline-block; }
-      .plo-pot.hot b{ animation:ploPotPop .5s ease both; text-shadow:0 0 14px rgba(233,189,69,.9); }
-      .plo-table .pcard.dealt{ animation:ploDealIn .45s cubic-bezier(.25,.8,.35,1.15) both; }
-      /* Hokm-style pick-up: the card flies toward the winner's seat
-         (--cx/--cy are set per card by pkCollectTo), shrinks and fades,
-         like a trick being collected. The !important beats the win-card
-         lift so the card actually travels instead of just lifting. */
-      .plo-table .pcard.collect{ transform:translate(var(--cx,0), var(--cy,0)) scale(.45) !important; opacity:0; transition:transform .7s cubic-bezier(.3,.7,.4,1), opacity .7s ease; }
-      .plo-confetti{ position:absolute; top:-8px; width:8px; height:13px; border-radius:2px; z-index:5; pointer-events:none;
-        animation:ploConfettiFall 2.2s cubic-bezier(.3,.6,.6,1) forwards; }
-      .plo-table .board-row{ display:flex; justify-content:center; gap:8px; min-height:68px; }
-      .plo-table .board-row .pcard{ width:46px; height:64px; }
-      .plo-table .board-row .pcard .big{ font-size:24px; }
-      .plo-table .board-row .pcard .tl, .plo-table .board-row .pcard .br{ font-size:15px; }
-      /* ---- Premium playing cards: like a real deck, not a flat box. ----
-         Serif ranks (the classic card typeface), a thin double border
-         like a printed card edge, a soft top sheen, and a big elegant
-         centre suit. The back gets an ornate lattice instead of plain
-         stripes. */
-      .pcard{
-        font-family:Georgia, 'Times New Roman', serif;
-        background:linear-gradient(160deg,#fffdf6 0%, #fdf8ec 45%, #f3ead2 78%, #e9dcba 100%);
-        border-radius:9px;
-        box-shadow:0 4px 12px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.35), inset 0 0 0 1px rgba(60,45,20,.28), inset 0 0 0 4px #fffdf6, inset 0 0 0 5px rgba(120,96,40,.35), inset 0 10px 14px rgba(255,255,255,.65);
-      }
-      .pcard .tl, .pcard .br{ font-family:Georgia, 'Times New Roman', serif; font-weight:900; letter-spacing:.2px; }
-      .pcard .big{ font-size:30px; text-shadow:0 1px 0 rgba(255,255,255,.8), 0 3px 6px rgba(0,0,0,.22); }
-      .pcard.red{ color:#c8102e; }
-      .pcard.back{
-        position:relative;
+
+      /* ===== Room (the stage around the table) ===== */
+      .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:92px 0 14px; overflow:hidden;
         background:
-          radial-gradient(circle at 50% 50%, rgba(255,255,255,.14) 0 12%, transparent 13%),
-          repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 2px, transparent 2px 10px),
-          repeating-linear-gradient(-45deg, rgba(255,255,255,.06) 0 2px, transparent 2px 10px),
-          linear-gradient(150deg,#1d3a6e 0%, #14264d 55%, #0a1730 100%);
-        border:2px solid #dfe8ff;
-        box-shadow:0 4px 12px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.35), inset 0 0 0 3px #eaf0ff, inset 0 0 0 5px rgba(20,38,77,.6), inset 0 0 18px rgba(0,0,0,.4);
-      }
-      /* White club emblem in the centre of the dark-blue back,
-         TonPoker-style (theirs is a white ace/club on dark blue). */
-      .pcard.back::after{
-        content:"♣";
-        position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
-        font-size:22px; line-height:1; color:rgba(255,255,255,.94); text-shadow:0 0 10px rgba(255,255,255,.55);
-      }
-      .oseat{ position:absolute; transform:translate(-50%,-50%); width:92px; display:flex; flex-direction:column; align-items:center; gap:4px; z-index:2; transition:opacity .25s ease; }
-      /* Side seats sit on the rim, so their 5-card fan would stick out
-         past the table edge and get cut off. Shift the cards toward
-         the table centre (the seat pill stays on the rim). */
-      .oseat.side-l .cards{ transform:translateX(16px); }
-      .oseat.side-r .cards{ transform:translateX(-16px); }
-      .oseat .cards{ display:flex; min-height:48px; align-items:center; justify-content:center; }
-      .oseat .cards .pcard{ width:34px; height:48px; margin-inline-start:-12px; }
-      .oseat .cards .pcard:first-child{ margin-inline-start:0; }
-      .oseat .cards .pcard .big{ font-size:17px; }
-      .oseat .cards .pcard .tl, .oseat .cards .pcard .br{ font-size:11px; }
-      /* My own hole cards are a touch smaller than the board now (40x56):
-         five 46px cards were so wide they crowded the side seats' info
-         pills. They still sit side by side with a real gap — never
-         overlapping, or the bottom corner of one card visually merges
-         into the next card. */
-      .oseat.me .cards{ min-height:56px; }
-      .oseat.me .cards .pcard{ width:40px; height:56px; margin-inline-start:4px; }
-      .oseat.me .oinfo{ max-width:130px; }
-      .oseat.me .cards .pcard:first-child{ margin-inline-start:0; }
-      .oseat.me .cards .pcard .big{ font-size:21px; }
-      .oseat.me .cards .pcard .tl, .oseat.me .cards .pcard .br{ font-size:12px; }
-      .oseat.me .hand-hint{ min-height:20px; font-size:12px; font-weight:800; color:#7ef3ff; background:rgba(5,12,8,.82); border:1px solid rgba(0,217,255,.5); border-radius:8px; padding:2px 8px; text-align:center; line-height:1.6; max-width:210px; }
-      .oseat.me .hand-hint:empty{ background:transparent; border-color:transparent; }
-      /* Circular turn timer: a ring ABOVE the turn player's seat that drains
-         as their time runs out, with the seconds left in the middle.
-         It sits above the seat (never on the cards) so the cards stay visible. */
-      .turn-timer{ position:absolute; top:-36px; left:50%; transform:translateX(-50%); width:34px; height:34px; z-index:4; pointer-events:none; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
-      .turn-timer svg{ display:block; }
-      .turn-timer .turn-secs{ font-size:12px; font-weight:800; fill:#fff; }
-      .turn-timer.low .turn-ring{ stroke:#ff9f43; }
-      .turn-timer.crit .turn-ring{ stroke:#ff5b5b; }
-      /* Showdown: the hand each revealed player made, under their seat. */
-      .oseat .showdown-hand{ font-size:11px; font-weight:800; color:#7ef3ff; background:rgba(0,40,50,.75); border:1px solid rgba(0,217,255,.5); border-radius:999px; padding:1px 8px; margin-top:2px; white-space:nowrap; }
-      /* Showdown: a winning hole card lifts out of the fan so it is visible. */
-      .oseat .cards .pcard.win-card{ transform:translateY(-7px); z-index:3; }
-      .oseat .oinfo{ background:rgba(0,0,0,.94); border:1px solid rgba(255,255,255,.28); border-radius:10px; padding:2px 6px; font-size:11px; color:#e6f2ea; text-align:center; line-height:1.6; max-width:96px; margin-top:2px; }
-      .oseat .oinfo .stack-val{ font-size:12px; font-weight:800; color:#fff; }
-      /* Last-action badge: what this player did this street (fold /
-         check / call / bet / raise / all-in, with the amount), so the
-         whole table can follow the action at a glance. */
-      .oseat .oact{ display:inline-block; margin-top:3px; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:800; line-height:1.7; white-space:nowrap; background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.25); color:#dfe7ea; box-shadow:0 2px 6px rgba(0,0,0,.45); }
+          radial-gradient(40% 22% at 15% 8%, rgba(255,196,110,.16), transparent 70%),
+          radial-gradient(40% 22% at 85% 8%, rgba(255,196,110,.16), transparent 70%),
+          repeating-linear-gradient(45deg, rgba(255,255,255,.022) 0 2px, transparent 2px 16px),
+          repeating-linear-gradient(-45deg, rgba(255,255,255,.022) 0 2px, transparent 2px 16px),
+          radial-gradient(120% 100% at 50% 0%, #2c1b3d 0%, #170d25 55%, #070310 100%); }
+      .pk-stage::after{ content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(110% 90% at 50% 45%, transparent 55%, rgba(0,0,0,.55)); }
+
+      /* ===== HUD (back, table name, street dots, sound, settings) ===== */
+      .pk-hud{ position:absolute; z-index:9; top:max(8px, env(safe-area-inset-top)); left:8px; right:8px; display:flex; align-items:center; gap:8px; direction:rtl; }
+      .hud-btn{ flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:4px; min-width:36px; height:36px; padding:0 11px; border-radius:12px; font:inherit; font-size:12.5px; font-weight:800; cursor:pointer;
+        color:#f2f5fa; background:rgba(10,8,20,.72); border:1px solid rgba(255,255,255,.16); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); transition:transform .12s ease, background .12s ease; }
+      .hud-btn:active{ transform:scale(.94); }
+      .hud-btn.off{ color:#ff9d9d; border-color:rgba(255,120,120,.4); }
+      .hud-title{ flex:1; min-width:0; text-align:center; line-height:1.25; }
+      .hud-title b{ display:block; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 6px rgba(0,0,0,.7); }
+      .hud-title span{ display:block; font-size:10.5px; letter-spacing:1.2px; color:#bfe8cf; opacity:.9; }
+      .hud-street{ display:flex; gap:5px; justify-content:center; align-items:center; margin-top:9px; direction:rtl; }
+      .hud-street i{ display:flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px; font-style:normal; font-size:10.5px; font-weight:800; color:rgba(255,255,255,.45); background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.1); transition:all .25s ease; }
+      .hud-street i.done{ color:rgba(255,255,255,.75); }
+      .hud-street i.on{ color:#1a1200; background:linear-gradient(180deg,#ffe18a,#e9bd45); border-color:#fff0b3; box-shadow:0 0 12px rgba(233,189,69,.7); }
+      .conn-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; background:#2bff88; box-shadow:0 0 6px rgba(43,255,136,.9); }
+      .conn-dot.off{ background:#ff5b5b; box-shadow:0 0 6px rgba(255,91,91,.9); animation:ploBlink 1s ease-in-out infinite; }
+      @keyframes ploBlink{ 50%{ opacity:.35; } }
+
+      /* ===== Table: wood rail, leather bumper, textured felt ===== */
+      .plo-table{
+        --felt1:#23a652; --felt2:#0f7036; --felt3:#052712;
+        position:relative; z-index:1; flex:0 0 auto; width:86%; max-width:470px; margin:0 auto; aspect-ratio:7/10; max-height:100%; border-radius:50%;
+        box-shadow:0 22px 50px 22px rgba(0,0,0,.65), 0 0 90px 24px rgba(233,189,69,.10); }
+      .plo-table::before{ /* wooden rail: a grained ring around the felt */
+        content:""; position:absolute; inset:-21px; border-radius:50%; z-index:0; pointer-events:none;
+        background:
+          repeating-conic-gradient(from 12deg, rgba(255,255,255,.05) 0 2deg, rgba(0,0,0,.09) 2deg 5deg),
+          radial-gradient(70% 60% at 30% 10%, #93603a, #5b3519 60%, #2b180a);
+        box-shadow:0 0 0 1px #2a180b, 0 0 0 3px rgba(233,189,69,.6), inset 0 2px 3px rgba(255,255,255,.25), inset 0 -3px 6px rgba(0,0,0,.5); }
+      .plo-felt{ position:absolute; inset:0; border-radius:50%; z-index:1; pointer-events:none;
+        background:
+          url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.55'/></svg>"),
+          radial-gradient(60% 42% at 50% 30%, rgba(255,255,255,.14), rgba(255,255,255,0) 70%),
+          radial-gradient(90% 90% at 50% 38%, var(--felt1), var(--felt2) 58%, var(--felt3) 96%);
+        background-blend-mode:soft-light, normal, normal;
+        box-shadow:inset 0 0 70px rgba(0,0,0,.55), inset 0 0 0 3px rgba(0,0,0,.35), 0 0 0 7px #17100c, 0 0 0 8px #3b2a20; }
+      .plo-felt::after{ /* soft spot light */
+        content:""; position:absolute; inset:0; border-radius:50%; background:radial-gradient(55% 38% at 50% 34%, rgba(255,255,255,.10), transparent 70%); }
+      .plo-table[data-felt=blue]{ --felt1:#2f78e0; --felt2:#174e9f; --felt3:#06183a; }
+      .plo-table[data-felt=red]{ --felt1:#c02a43; --felt2:#7e1529; --felt3:#2a050d; }
+      .plo-table[data-felt=black]{ --felt1:#444a55; --felt2:#222730; --felt3:#06070a; }
+      .plo-table[data-felt=purple]{ --felt1:#7a3fc4; --felt2:#4a1f86; --felt3:#16062e; }
+      .plo-table.win .plo-felt{ animation:ploWinGlow 1.1s ease-in-out 3; }
+      @keyframes ploWinGlow{ 50%{ filter:brightness(1.18) saturate(1.2); } }
+      .plo-watermark{ position:absolute; left:50%; top:77%; transform:translate(-50%,-50%) rotate(-8deg); z-index:2; pointer-events:none;
+        font-family:Georgia,'Times New Roman',serif; font-weight:900; font-size:24px; letter-spacing:4px; white-space:nowrap; color:rgba(255,255,255,.07); text-shadow:0 1px 0 rgba(0,0,0,.25); }
+
+      /* centre: pot + deck + board + banner */
+      .plo-center{ position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); width:84%; text-align:center; z-index:4; }
+      .plo-label{ display:none; }
+      .plo-potrow{ position:relative; display:flex; align-items:center; justify-content:center; gap:8px; min-height:34px; margin-bottom:8px; }
+      .plo-pot{ display:inline-flex; align-items:center; gap:7px; padding:3px 14px 3px 10px; border-radius:999px; background:rgba(0,0,0,.42); border:1px solid rgba(233,189,69,.45); font-size:12px; color:#f5e7b8; box-shadow:0 3px 12px rgba(0,0,0,.4); }
+      .plo-pot b{ color:#ffd868; font-size:17px; display:inline-block; direction:ltr; }
+      .plo-pot.hot b{ animation:ploPotPop .5s ease both; text-shadow:0 0 14px rgba(233,189,69,.9); }
+      @keyframes ploPotPop{ 0%{ transform:scale(1); } 40%{ transform:scale(1.35); } 100%{ transform:scale(1); } }
+      .plo-potchips{ display:flex; align-items:flex-end; gap:2px; height:26px; }
+      .plo-deck{ position:absolute; left:calc(50% - 98px); top:-2px; width:30px; height:42px; pointer-events:none; }
+      .plo-deck i{ position:absolute; inset:0; border-radius:5px; background:linear-gradient(150deg,#1d3a6e,#0a1730); border:1.5px solid #dfe8ff; box-shadow:0 2px 4px rgba(0,0,0,.55); }
+      .plo-deck i:nth-child(1){ transform:translate(0,0); } .plo-deck i:nth-child(2){ transform:translate(1.5px,-1.5px); } .plo-deck i:nth-child(3){ transform:translate(3px,-3px); }
+      .plo-table .board-row{ display:flex; justify-content:center; gap:7px; min-height:68px; direction:ltr; }
+      .plo-banner{ position:absolute; left:50%; top:-3px; z-index:3; transform:translateX(-50%) scale(.85); opacity:0; white-space:nowrap; pointer-events:none; padding:6px 16px; border-radius:999px; font-weight:900; font-size:14px; color:#1a1200;
+        background:linear-gradient(180deg,#fff0b3,#e9bd45); box-shadow:0 6px 22px rgba(0,0,0,.55), 0 0 26px rgba(233,189,69,.8); transition:opacity .25s ease, transform .35s cubic-bezier(.2,.9,.3,1.4); }
+      .plo-banner.show{ opacity:1; transform:translateX(-50%) scale(1); }
+
+      /* ===== Playing cards (v2) ===== */
+      .pk-card{ --cw:44px; position:relative; flex:0 0 auto; width:var(--cw); height:calc(var(--cw)*1.4); border-radius:calc(var(--cw)*.15); perspective:700px; direction:ltr;
+        font-family:Georgia,'Times New Roman',serif; color:#161922; transition:transform .35s cubic-bezier(.2,.9,.3,1.4), opacity .4s ease, filter .4s ease; }
+      .pk-card .in{ position:absolute; inset:0; transform-style:preserve-3d; transition:transform .6s cubic-bezier(.3,.8,.25,1); border-radius:inherit; }
+      .pk-card.down .in{ transform:rotateY(180deg); }
+      .pk-card .face, .pk-card .bk{ position:absolute; inset:0; border-radius:inherit; backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow:hidden; }
+      .pk-card .face{ background:linear-gradient(158deg,#ffffff 0%,#fbf7ea 55%,#ece3cb 100%);
+        box-shadow:0 4px 10px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.4), inset 0 0 0 1px rgba(50,38,12,.28), inset 0 0 0 calc(var(--cw)*.07) #fffdf6, inset 0 0 0 calc(var(--cw)*.075) rgba(120,96,40,.25); }
+      .pk-card .face::after{ content:""; position:absolute; inset:0; background:linear-gradient(115deg, rgba(255,255,255,.55) 0%, transparent 38%); pointer-events:none; }
+      .pk-card .ix{ position:absolute; left:9%; top:5%; display:flex; flex-direction:column; align-items:center; line-height:.92; font-weight:800; font-size:calc(var(--cw)*.4); letter-spacing:-.02em; }
+      .pk-card .ix small{ font-size:.78em; margin-top:1px; font-weight:400; }
+      .pk-card .ix.b{ left:auto; right:9%; top:auto; bottom:5%; transform:rotate(180deg); }
+      .pk-card .pip{ position:absolute; left:50%; top:56%; transform:translate(-50%,-50%); font-size:calc(var(--cw)*.72); line-height:1; text-shadow:0 1px 0 rgba(255,255,255,.9), 0 3px 6px rgba(0,0,0,.18); }
+      .pk-card.s-h .face, .pk-card.s-d .face{ color:#c8102e; }
+      .plo-table.fc .pk-card.s-d .face{ color:#1d5fd1; }
+      .plo-table.fc .pk-card.s-c .face{ color:#16803a; }
+      .pk-card .bk{ transform:rotateY(180deg); border:calc(var(--cw)*.06) solid #eaf0ff;
+        background:
+          radial-gradient(circle at 50% 50%, rgba(255,255,255,.18) 0 14%, transparent 15%),
+          repeating-linear-gradient(45deg, rgba(255,255,255,.07) 0 2px, transparent 2px 9px),
+          repeating-linear-gradient(-45deg, rgba(255,255,255,.07) 0 2px, transparent 2px 9px),
+          linear-gradient(150deg,#244a8c 0%,#14264d 55%,#0a1730 100%);
+        box-shadow:0 4px 10px rgba(0,0,0,.55), inset 0 0 0 1px rgba(10,20,50,.6), inset 0 0 14px rgba(0,0,0,.45); }
+      .pk-card .bk::after{ content:"♣"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:calc(var(--cw)*.5); line-height:1; color:rgba(255,255,255,.93); text-shadow:0 0 8px rgba(255,255,255,.5); }
+      .plo-table[data-back=crimson] .pk-card .bk{ background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.18) 0 14%, transparent 15%), repeating-linear-gradient(45deg, rgba(255,255,255,.09) 0 2px, transparent 2px 9px), repeating-linear-gradient(-45deg, rgba(255,255,255,.09) 0 2px, transparent 2px 9px), linear-gradient(150deg,#b3263e,#6e1124 60%,#3a0713); }
+      .plo-table[data-back=crimson] .pk-card .bk::after{ content:"♦"; }
+      .plo-table[data-back=gold] .pk-card .bk{ border-color:#f2d27a; background:radial-gradient(circle at 50% 50%, rgba(233,189,69,.35) 0 14%, transparent 15%), repeating-linear-gradient(45deg, rgba(233,189,69,.18) 0 2px, transparent 2px 9px), repeating-linear-gradient(-45deg, rgba(233,189,69,.18) 0 2px, transparent 2px 9px), linear-gradient(150deg,#26211a,#0d0b08); }
+      .plo-table[data-back=gold] .pk-card .bk::after{ content:"♠"; color:#f2d27a; text-shadow:0 0 8px rgba(233,189,69,.6); }
+      .plo-table .board-row .pk-card{ --cw:46px; }
+      .pk-card.dim{ opacity:.3; filter:saturate(.35); }
+      .pk-card.win-card{ transform:translateY(-8px) scale(1.12); z-index:3; }
+      .pk-card.win-card .face{ box-shadow:0 0 0 3px #7ef3ff, 0 0 22px rgba(0,217,255,.95), 0 4px 10px rgba(0,0,0,.5); animation:ploWinCard 1.2s ease-in-out infinite; }
+      @keyframes ploWinCard{ 50%{ box-shadow:0 0 0 3px #bff8ff, 0 0 34px rgba(0,217,255,1), 0 4px 10px rgba(0,0,0,.5); } }
+      .pk-card.empty{ background:rgba(0,0,0,.2); box-shadow:inset 0 0 0 2px rgba(255,255,255,.14); }
+      .pk-card.empty .in{ display:none; }
+
+      /* ===== Seats ===== */
+      .oseat{ position:absolute; transform:translate(-50%,-50%); width:96px; display:flex; flex-direction:column; align-items:center; gap:0; z-index:5; transition:opacity .3s ease, filter .3s ease; }
+      .oseat .ocards{ display:flex; align-items:flex-end; justify-content:center; direction:ltr; min-height:34px; margin-bottom:-2px; }
+      .oseat .ocards .pk-card{ --cw:24px; margin-inline-start:-13px; }
+      .oseat .ocards .pk-card:first-child{ margin-inline-start:0; }
+      .oseat.me .ocards{ min-height:62px; margin-bottom:2px; }
+      .oseat.me .ocards .pk-card{ --cw:42px; margin-inline-start:-5px; transform-origin:50% 100%; }
+      .oseat.me .ocards .pk-card:first-child{ margin-inline-start:0; }
+      .oseat .ocards .pk-card.win-card{ transform:translateY(-9px) scale(1.18); }
+      .oseat .ocards .pk-card.deal-in{ animation:ploCardIn .42s cubic-bezier(.25,.8,.35,1.1) both; }
+      @keyframes ploCardIn{ from{ transform:translateY(-40px) scale(.5) rotate(-14deg); opacity:0; } to{ opacity:1; } }
+      .oseat .hand-hint{ margin:0 0 3px; min-height:19px; padding:1px 10px; font-size:11.5px; font-weight:900; color:#7ef3ff; text-align:center; white-space:nowrap; background:rgba(4,14,20,.85); border:1px solid rgba(0,217,255,.55); border-radius:999px; box-shadow:0 0 12px rgba(0,217,255,.25); }
+      .oseat .hand-hint:empty{ display:none; }
+      .oseat .oplate{ position:relative; display:flex; flex-direction:column; align-items:center; }
+      .oseat .av{ position:relative; width:50px; height:50px; border-radius:50%; flex:0 0 auto; }
+      .oseat .av .face-img, .oseat .av .init{ position:absolute; inset:4px; width:calc(100% - 8px); height:calc(100% - 8px); border-radius:50%; object-fit:cover; }
+      .oseat .av .init{ display:flex; align-items:center; justify-content:center; font-weight:900; font-size:19px; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+      .oseat .av::before{ content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(from 200deg,#8c6a1f,#ffe18a,#b98a1d,#ffe18a,#8c6a1f); box-shadow:0 3px 10px rgba(0,0,0,.6); }
+      .oseat .av .face-img, .oseat .av .init{ z-index:1; box-shadow:0 0 0 2px rgba(0,0,0,.55); }
+      .oseat.me .av::before{ background:conic-gradient(from 200deg,#0aa,#7ef3ff,#0aa,#7ef3ff,#0aa); }
+      .oseat .av .turn-timer{ position:absolute; inset:-5px; width:calc(100% + 10px); height:calc(100% + 10px); z-index:2; pointer-events:none; }
+      .oseat .av .turn-timer .turn-ring{ stroke:#2bff88; filter:drop-shadow(0 0 4px rgba(43,255,136,.8)); }
+      .oseat .av .turn-timer .track{ stroke:rgba(255,255,255,.14); }
+      .oseat .av .turn-timer.low .turn-ring{ stroke:#ff9f43; filter:drop-shadow(0 0 4px rgba(255,159,67,.9)); }
+      .oseat .av .turn-timer.crit .turn-ring{ stroke:#ff5b5b; filter:drop-shadow(0 0 5px rgba(255,91,91,1)); }
+      .oseat .av .turn-secs{ position:absolute; z-index:3; bottom:2px; right:-12px; min-width:20px; text-align:center; font-size:11px; font-weight:900; color:#fff; padding:0 5px; border-radius:999px; background:rgba(0,0,0,.8); border:1px solid rgba(255,255,255,.3); line-height:1.5; }
+      .oseat .av .on-dot{ position:absolute; z-index:3; top:1px; inset-inline-end:1px; width:11px; height:11px; border-radius:50%; border:2px solid #0b0715; }
+      .oseat .av .on-dot.on{ background:#2bff88; box-shadow:0 0 6px rgba(43,255,136,.9); }
+      .oseat .av .on-dot.off{ background:#5b6472; }
+      .oseat .meta{ position:relative; z-index:2; margin-top:-9px; min-width:76px; max-width:96px; padding:2px 8px 3px; text-align:center; line-height:1.35; border-radius:11px;
+        background:linear-gradient(180deg,rgba(26,20,40,.96),rgba(8,5,16,.96)); border:1px solid rgba(255,255,255,.22); box-shadow:0 4px 10px rgba(0,0,0,.55); }
+      .oseat .meta .nm{ display:block; font-size:10.5px; font-weight:800; color:#e9eef5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .oseat .meta .disc{ color:#ffb3b3; font-weight:700; }
+      .oseat .meta .stack-val{ display:block; font-size:12px; font-weight:900; color:#ffd868; direction:ltr; }
+      .oseat.me .meta{ border-color:rgba(126,243,255,.7); }
+      .oseat.turn .meta{ border-color:#2bff88; animation:ploTurnGreen 1.1s ease-in-out infinite; }
+      @keyframes ploTurnGreen{ 0%,100%{ box-shadow:0 0 6px rgba(43,255,136,.4); } 50%{ box-shadow:0 0 18px rgba(43,255,136,.95); } }
+      .oseat.folded{ opacity:.42; filter:grayscale(.5); }
+      .oseat.winner .meta{ box-shadow:0 0 0 2px #00d9ff, 0 0 20px rgba(0,217,255,.9); }
+      .oseat.winner .av::before{ box-shadow:0 0 0 3px #00d9ff, 0 0 22px rgba(0,217,255,.95); }
+      .oseat .stack-val.counting{ color:#4ade80; text-shadow:0 0 12px rgba(74,222,128,.95); }
+      .oseat .oact{ margin-top:4px; max-width:92px; overflow:hidden; text-overflow:ellipsis; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:900; line-height:1.7; white-space:nowrap; background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.25); color:#dfe7ea; box-shadow:0 2px 6px rgba(0,0,0,.45); }
       .oseat .oact.fold{ color:#f2a5a5; border-color:rgba(242,120,120,.55); }
-      .oseat .oact.check{ color:#c9d4d8; }
       .oseat .oact.call{ color:#9fd8ff; border-color:rgba(120,190,255,.5); }
       .oseat .oact.bet{ color:#ffe9a3; border-color:rgba(233,189,69,.65); }
-      .oseat .oact.allin{ color:#ff5d5d; border-color:rgba(255,93,93,.7); animation:ploTurnRing 1.1s ease-in-out infinite; }
-      .oseat .oinfo .oavatar{ width:22px; height:22px; border-radius:50%; object-fit:cover; vertical-align:-6px; margin-inline-end:4px; border:1px solid rgba(233,189,69,.7); }
-      .oseat .oinfo .on-dot{ display:inline-block; width:9px; height:9px; border-radius:50%; vertical-align:1px; margin-inline-end:4px; }
-      .oseat .oinfo .on-dot.on{ background:#2bff88; box-shadow:0 0 6px rgba(43,255,136,.9); }
-      .oseat .oinfo .on-dot.off{ background:#5b6472; }
-      /* Turn: TonPoker-style green glow on the acting player's pill
-         (was gold) — green reads as "your turn" at a glance. */
-      .oseat.turn .oinfo{ border-color:#2bff88; animation:ploTurnGreen 1.1s ease-in-out infinite; }
-      @keyframes ploTurnGreen{
-        0%,100%{ box-shadow:0 0 6px rgba(43,255,136,.45); }
-        50%{ box-shadow:0 0 18px rgba(43,255,136,.95); }
-      }
-      .oseat.folded{ opacity:.45; }
-      .oseat .dealer{ position:absolute; top:-7px; inset-inline-start:-4px; width:20px; height:20px; border-radius:50%; background:linear-gradient(135deg,#ffffff,#e8e8e8 60%,#c9c9c9); color:#1a1a1a; font-weight:900; font-size:11px; display:flex; align-items:center; justify-content:center; box-shadow:0 0 10px rgba(255,255,255,.7), 0 1px 5px rgba(0,0,0,.5); }
-      /* Empty-seat SIT: translucent, TonPoker-style (was solid gold). */
-      .oseat .sit-btn{ min-height:2.2rem; padding:2px 14px; font-size:12.5px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.55); color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.4); }
-      .oseat .disc{ color:#ffb3b3; }
-      .action-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; justify-content:center; }
-      .action-row .btn{ flex:1 1 30%; min-height:46px; font-weight:800; font-size:16px; }
-      @media (max-width:480px){
-        .pk-stage{ padding:52px 0 8px; }
-        .oseat{ width:84px; }
-        .oseat .oinfo{ font-size:10.5px; max-width:84px; }
-        .oseat .cards .pcard{ width:30px; height:42px; margin-inline-start:-10px; }
-        .oseat .cards .pcard .big{ font-size:15px; }
-        .oseat.me .cards .pcard{ width:38px; height:52px; margin-inline-start:3px; }
-        .oseat.me .cards .pcard:first-child{ margin-inline-start:0; }
-        .oseat.me .cards .pcard .big{ font-size:22px; }
-        .plo-table .board-row .pcard{ width:42px; height:58px; }
-        .plo-table .board-row .pcard .big{ font-size:22px; }
-        .plo-center{ width:76%; }
-      }
+      .oseat .oact.allin{ color:#ff6a6a; border-color:rgba(255,93,93,.8); animation:ploTurnRing 1.1s ease-in-out infinite; }
+      @keyframes ploTurnRing{ 0%,100%{ box-shadow:0 0 6px rgba(255,93,93,.45); } 50%{ box-shadow:0 0 18px rgba(255,93,93,.95); } }
+      .oseat .showdown-hand{ margin-top:3px; max-width:96px; text-align:center; white-space:normal; line-height:1.3; font-size:9.5px; font-weight:900; color:#7ef3ff; background:rgba(0,40,50,.8); border:1px solid rgba(0,217,255,.5); border-radius:10px; padding:1px 8px; }
+      .oseat .dealer{ position:absolute; z-index:4; top:0; inset-inline-start:-2px; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:11px; color:#1a1a1a;
+        background:radial-gradient(circle at 35% 30%,#fff,#e6e6e6 60%,#bdbdbd); box-shadow:0 0 0 2px #e9bd45, 0 0 12px rgba(255,255,255,.7), 0 2px 5px rgba(0,0,0,.6); }
+      .oseat .crown{ position:absolute; z-index:5; top:-12px; left:78%; transform:translateX(-50%); font-size:22px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); animation:ploCrown .8s ease-in-out infinite alternate; }
+      @keyframes ploCrown{ 0%{ transform:translateX(-50%) translateY(0) rotate(-6deg); } 100%{ transform:translateX(-50%) translateY(-3px) rotate(6deg); } }
+      .oseat .sit-btn{ min-height:2.4rem; padding:2px 16px; font-size:12.5px; font-weight:900; letter-spacing:.5px; color:#fff; background:rgba(255,255,255,.12); border:1px dashed rgba(255,255,255,.6); border-radius:999px; box-shadow:0 2px 10px rgba(0,0,0,.4); animation:ploSitPulse 2.2s ease-in-out infinite; }
+      @keyframes ploSitPulse{ 50%{ background:rgba(233,189,69,.25); border-color:rgba(233,189,69,.9); } }
+      .oseat .vacant{ width:46px; height:46px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10.5px; color:rgba(255,255,255,.45); border:1px dashed rgba(255,255,255,.25); background:rgba(0,0,0,.2); }
+
+      /* ===== Chips (bets in front of seats, pot, flying chips) ===== */
+      .chipstack{ display:inline-flex; align-items:flex-end; gap:1px; direction:ltr; }
+      .chipcol{ display:flex; flex-direction:column-reverse; }
+      .chip{ --c:#d63b3b; width:17px; height:8px; margin-top:-5px; border-radius:50%/45%; position:relative;
+        background:
+          repeating-conic-gradient(from 0deg, rgba(255,255,255,.9) 0 14deg, transparent 14deg 45deg),
+          radial-gradient(ellipse at 50% 40%, color-mix(in srgb,var(--c) 70%, white), var(--c) 70%);
+        box-shadow:0 1px 0 rgba(0,0,0,.55), 0 2px 2px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.3); }
+      .chip::after{ content:""; position:absolute; inset:2px 4px; border-radius:50%; background:var(--c); box-shadow:inset 0 0 0 1px rgba(255,255,255,.35); }
+      .chip.c1{ --c:#e9e9e9; } .chip.c5{ --c:#d63b3b; } .chip.c25{ --c:#1f9d55; } .chip.c100{ --c:#2b2f3a; } .chip.c500{ --c:#7b3fb0; }
+      .plo-potchips .chip{ width:15px; height:7px; margin-top:-4px; }
+      #ploBets{ position:absolute; inset:0; z-index:3; pointer-events:none; }
+      .betspot{ position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:2px; transition:opacity .3s ease; }
+      .betspot .amt{ padding:0 7px; border-radius:999px; font-size:10.5px; font-weight:900; color:#ffe9a3; background:rgba(0,0,0,.6); border:1px solid rgba(233,189,69,.5); direction:ltr; }
+      #ploFx{ position:absolute; inset:0; z-index:9; pointer-events:none; }
+      .fly-chip{ position:absolute; z-index:7; will-change:transform,opacity; }
+      .fly-card{ position:absolute; z-index:7; width:20px; height:28px; border-radius:4px; border:1.5px solid #dfe8ff; background:linear-gradient(150deg,#244a8c,#0a1730); box-shadow:0 2px 5px rgba(0,0,0,.6); will-change:transform,opacity; }
+      .pk-pop{ position:absolute; transform:translate(-50%,-50%); padding:3px 11px; border-radius:999px; font-size:12px; font-weight:900; white-space:nowrap; color:#fff; background:rgba(8,5,16,.92); border:1px solid rgba(255,255,255,.35);
+        box-shadow:0 6px 16px rgba(0,0,0,.6); animation:ploPop 1.7s cubic-bezier(.2,.8,.3,1) forwards; z-index:8; }
+      .pk-pop.fold{ color:#f2a5a5; border-color:rgba(242,120,120,.7); } .pk-pop.check{ color:#d7e3e8; } .pk-pop.call{ color:#9fd8ff; border-color:rgba(120,190,255,.7); }
+      .pk-pop.bet{ color:#ffe9a3; border-color:rgba(233,189,69,.8); } .pk-pop.allin{ color:#fff; background:linear-gradient(180deg,#ff6a6a,#c21b1b); border-color:#ffd0d0; box-shadow:0 0 22px rgba(255,80,80,.9); }
+      @keyframes ploPop{ 0%{ opacity:0; margin-top:10px; scale:.6; } 14%{ opacity:1; margin-top:-6px; scale:1.1; } 25%{ scale:1; } 80%{ opacity:1; margin-top:-16px; } 100%{ opacity:0; margin-top:-30px; } }
+      .plo-win-amount{ position:absolute; transform:translate(-50%,-50%) translateY(-72px); z-index:9; pointer-events:none; font-size:28px; font-weight:900; color:#4ade80; direction:ltr; white-space:nowrap;
+        text-shadow:0 0 16px rgba(74,222,128,.95), 0 0 6px rgba(74,222,128,.6), 0 2px 6px rgba(0,0,0,.7); animation:ploWinAmount 3.8s ease-out forwards; }
+      @keyframes ploWinAmount{ 0%{ opacity:0; transform:translate(-50%,-50%) translateY(-58px) scale(.7); } 12%{ opacity:1; transform:translate(-50%,-50%) translateY(-72px) scale(1.12); } 22%{ transform:translate(-50%,-50%) translateY(-72px) scale(1); } 78%{ opacity:1; } 100%{ opacity:0; transform:translate(-50%,-50%) translateY(-92px) scale(1); } }
+      .plo-confetti{ position:absolute; top:-8px; width:8px; height:13px; border-radius:2px; z-index:9; pointer-events:none; animation:ploConfettiFall 2.4s cubic-bezier(.3,.6,.6,1) forwards; }
+      @keyframes ploConfettiFall{ 0%{ transform:translateY(-10px) rotate(0deg); opacity:1; } 100%{ transform:translateY(520px) rotate(640deg); opacity:0; } }
+
+      /* ===== Bottom bar: status, lobby buttons, action panel ===== */
+      .pk-bottom-bar{ position:relative; z-index:8; display:flex; flex-direction:column; gap:7px; padding:10px 10px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(16,10,28,.96),rgba(5,3,10,.98)); border-top:1px solid rgba(233,189,69,.28); box-shadow:0 -10px 30px rgba(0,0,0,.45); }
+      .pk-bottom-bar.my-turn .pk-under, .pk-bottom-bar.my-turn .pk-under-btns{ display:none; }
+      .pk-bottom-bar .pk-under, .pk-bottom-bar .pk-under-btns, .pk-bottom-bar .stack-line{ margin-top:0; }
+      .stack-line:empty{ display:none; }
+      .pk-under{ display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap; }
+      .pk-under .status-line{ display:inline-block; max-width:100%; font-size:12.5px; color:var(--muted); background:rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.09); border-radius:999px; padding:5px 12px; line-height:1.6; }
+      .balance-pill{ display:inline-block; font-size:13px; font-weight:700; color:#d1fae5; background:rgba(16,185,129,.16); border:1px solid rgba(52,211,153,.45); border-radius:999px; padding:5px 14px; line-height:1.6; white-space:nowrap; }
+      .balance-pill b{ color:#6ee7b7; font-size:14px; direction:ltr; display:inline-block; }
+      .pk-under-btns{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
+      .pk-under-btns .btn{ min-height:2rem; padding:3px 11px; font-size:12px; }
+      .plo-broke{ display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; background:rgba(120,20,20,.55); border:1px solid rgba(255,93,93,.7); border-radius:12px; padding:8px 12px; font-size:13px; font-weight:700; color:#ffd9d9; }
+      .plo-broke .btn{ min-height:2.2rem; padding:3px 14px; font-size:13px; }
+
+      .pk-odds{ display:flex; justify-content:center; gap:6px; flex-wrap:wrap; font-size:11.5px; }
+      .pk-odds span{ padding:2px 10px; border-radius:999px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12); color:#dbe4ee; white-space:nowrap; }
+      .pk-odds b{ color:#ffd868; direction:ltr; display:inline-block; }
+      .pk-odds .need b{ color:#7ef3ff; }
+      .pk-odds.hidden{ display:none !important; }
+      .pk-quick{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+      .pk-quick.hidden{ display:none !important; }
+      .pk-quick button{ min-height:34px; padding:0 2px; border-radius:10px; font:inherit; font-size:12px; font-weight:800; color:#e8eef6; cursor:pointer;
+        background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03)); border:1px solid rgba(255,255,255,.18); transition:transform .1s ease, background .15s ease; }
+      .pk-quick button small{ display:block; font-size:9.5px; font-weight:700; opacity:.8; direction:ltr; line-height:1.1; }
+      .pk-quick button{ min-height:40px; }
+      .fly-chip .chip{ margin:0; }
+      .pk-quick button:active{ transform:scale(.94); }
+      .pk-quick button.sel{ color:#1a1200; background:linear-gradient(180deg,#ffe18a,#e9bd45); border-color:#fff0b3; }
+      .pk-quick button.allin{ color:#ffb3b3; border-color:rgba(255,100,100,.55); }
+      .pk-quick button.allin.sel{ color:#fff; background:linear-gradient(180deg,#ff6a6a,#c21b1b); border-color:#ffd0d0; }
+      .raise-row{ display:flex; gap:8px; align-items:center; padding:0 2px; direction:ltr; }
+      .raise-row.hidden{ display:none !important; }
+      .raise-row input[type=range]{ flex:1; min-width:0; accent-color:#e9bd45; height:30px; }
+      .raise-row .step{ flex:0 0 auto; width:38px; height:38px; border-radius:50%; font:inherit; font-size:20px; font-weight:900; line-height:1; color:#ffe9a3; cursor:pointer; background:rgba(233,189,69,.12); border:1px solid rgba(233,189,69,.55); }
+      .raise-row .step:active{ transform:scale(.92); }
+      .raise-label{ display:none; }
+      .action-row{ display:flex; gap:8px; justify-content:center; }
+      .action-row.hidden{ display:none !important; }
+      .action-row .btn{ flex:1 1 30%; min-height:52px; border-radius:14px; font-weight:900; font-size:16px; letter-spacing:.2px; line-height:1.25; border:1px solid rgba(255,255,255,.18); box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.22); transition:transform .1s ease, filter .15s ease; }
+      .action-row .btn small{ display:block; font-size:11px; font-weight:700; opacity:.85; direction:ltr; }
+      .action-row .btn:active{ transform:translateY(2px) scale(.98); }
+      .action-row .btn.danger{ color:#ffe3e3; background:linear-gradient(180deg,#9c2a2a,#5e1111); border-color:rgba(255,120,120,.5); }
+      #pkCall{ color:#e9f6ff; background:linear-gradient(180deg,#2a6f9c,#123c5e); border-color:rgba(120,190,255,.5); }
+      .action-row .btn.gold{ color:#241a02; background:linear-gradient(180deg,#ffe18a,#e9bd45 55%,#c79a22); border-color:#fff0b3; }
+      .action-row .btn:disabled{ opacity:.38; filter:saturate(.4); }
+      .pk-hotkeys{ display:none; text-align:center; font-size:10.5px; color:var(--muted); direction:ltr; }
+      @media (hover:hover) and (pointer:fine){ .pk-bottom-bar.my-turn .pk-hotkeys{ display:block; } }
+
+      /* ===== Modals: buy-in + settings ===== */
+      .plo-modal{ position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.62); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+      .plo-modal.hidden{ display:none; }
+      .plo-modal-card{ width:100%; max-width:480px; max-height:88vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-bottom:none; border-radius:20px 20px 0 0; padding:16px 16px 24px; text-align:center; animation:ploSheet .28s cubic-bezier(.2,.9,.3,1) both; }
+      @keyframes ploSheet{ from{ transform:translateY(40px); opacity:0; } }
+      .plo-modal-card h3{ margin:0 0 4px; }
+      .plo-modal-card .plo-buybar{ margin:12px 0; }
+      .plo-modal-card .btn{ min-height:2.6rem; }
+      .plo-buybar{ display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; margin-top:10px; padding:8px; background:var(--panel2); border:1px solid rgba(233,189,69,.55); border-radius:12px; }
+      .plo-buybar .btn{ min-height:2.4rem; padding:4px 16px; }
+      .set-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 2px; border-bottom:1px solid var(--line); text-align:start; }
+      .set-row:last-of-type{ border-bottom:none; }
+      .set-row .lbl{ font-size:13.5px; font-weight:700; }
+      .set-row .lbl small{ display:block; font-weight:400; color:var(--muted); font-size:11.5px; margin-top:2px; }
+      .set-row input[type=range]{ width:140px; accent-color:#e9bd45; }
+      .sw{ position:relative; flex:0 0 auto; width:46px; height:26px; border-radius:999px; background:#2a3142; border:1px solid var(--line); cursor:pointer; transition:background .2s ease; }
+      .sw::after{ content:""; position:absolute; top:2px; inset-inline-start:2px; width:20px; height:20px; border-radius:50%; background:#cfd6e4; transition:transform .2s ease, background .2s ease; }
+      .sw.on{ background:#1d7a45; border-color:#34d399; }
+      .sw.on::after{ background:#fff; transform:translateX(-20px); }
+      [dir=ltr] .sw.on::after, html:not([dir=rtl]) .sw.on::after{ transform:translateX(20px); }
+      .swatches{ display:flex; gap:9px; }
+      .swatches button{ width:34px; height:34px; border-radius:50%; cursor:pointer; border:2px solid rgba(255,255,255,.25); transition:transform .12s ease; }
+      .swatches button.sel{ border-color:#ffe18a; box-shadow:0 0 0 2px rgba(233,189,69,.5); transform:scale(1.1); }
+      .swatches.backs button{ border-radius:7px; width:28px; height:38px; }
+      .set-test{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+      .set-test .btn{ min-height:2.1rem; padding:2px 12px; font-size:12px; }
+
+      /* ===== Admin (unchanged look) ===== */
       .stack-line{ text-align:center; color:var(--muted); font-size:13px; margin-top:5px; line-height:1.5; }
       .plo-ver{ text-align:center; color:var(--muted); font-size:11px; margin-top:10px; opacity:.7; }
       .plo-ver:empty{ display:none; }
@@ -246,55 +334,18 @@
       .adm-log-row .when{ color:var(--muted); font-size:11px; }
       .adm-log-row .act-ban{ color:#ff9d9d; font-weight:800; }
       .adm-log-row .act-coins{ color:var(--gold); font-weight:800; }
-      .plo-lobby-row{ transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
-      .plo-lobby-row:hover{ transform:translateY(-2px); border-color:rgba(233,189,69,.7); box-shadow:0 6px 18px rgba(0,0,0,.35); }
-      @keyframes ploDealIn{
-        from{ transform:translateY(-22px) scale(.65) rotate(-8deg); opacity:0; }
-        to{ transform:translateY(0) scale(1) rotate(0); opacity:1; }
-      }
-      @keyframes ploTurnRing{
-        0%,100%{ box-shadow:0 0 6px rgba(233,189,69,.45); }
-        50%{ box-shadow:0 0 18px rgba(233,189,69,.95); }
-      }
-      @keyframes ploPotPop{
-        0%{ transform:scale(1); }
-        40%{ transform:scale(1.35); }
-        100%{ transform:scale(1); }
-      }
-      @keyframes ploWinGlow{
-        0%,100%{ box-shadow:0 0 30px rgba(0,217,255,.35), 0 0 90px rgba(0,217,255,.15), inset 0 0 70px rgba(0,0,0,.5); }
-        50%{ box-shadow:0 0 60px rgba(0,217,255,.95), 0 0 150px rgba(0,217,255,.45), inset 0 0 70px rgba(0,0,0,.5); }
-      }
-      @keyframes ploConfettiFall{
-        0%{ transform:translateY(-10px) rotate(0deg); opacity:1; }
-        100%{ transform:translateY(420px) rotate(540deg); opacity:0; }
+
+      @media (max-width:420px){
+        .pk-stage{ padding:88px 0 12px; }
+        .plo-table{ width:86%; }
+        .oseat{ width:88px; }
+        .oseat .av{ width:46px; height:46px; }
+        .oseat .meta{ min-width:70px; }
+        .oseat.me .ocards .pk-card{ --cw:40px; }
+        .plo-table .board-row .pk-card{ --cw:42px; }
+        .plo-table .board-row{ gap:5px; }
       }
       @media (prefers-reduced-motion: reduce){
-        .plo-table, .plo-table.win, .oseat.turn .oinfo, .plo-table .pcard.dealt, .plo-pot.hot b, .pcard.win-card, .plo-win-amount{ animation:none !important; }
-        .plo-table .board-row .pcard, .oseat .cards .pcard{ transition:none !important; }
+        .plo-table, .plo-table.win, .oseat.turn .meta, .plo-pot.hot b, .pk-card.win-card .face, .plo-win-amount, .oseat .oact.allin, .oseat .sit-btn, .conn-dot.off, .oseat .crown{ animation:none !important; }
+        .pk-card, .pk-card .in{ transition:none !important; }
       }
-      /* Custom raise (bet slider) */
-      .raise-row{ display:flex; gap:10px; align-items:center; margin-top:10px; padding:0 2px; }
-      .raise-row.hidden{ display:none !important; }
-      .raise-label{ font-size:13px; color:rgba(255,255,255,.75); white-space:nowrap; }
-      .raise-row input[type=range]{ flex:1; min-width:0; accent-color:#e9bd45; height:28px; }
-      .raise-row .btn{ min-height:40px; font-weight:800; white-space:nowrap; }
-      .action-row .btn:disabled, .raise-row .btn:disabled{ opacity:.38; filter:saturate(.4); }
-      /* Winning cards at showdown: the cards that made the hand lift up
-         and glow with a STEADY light, while every other card dims and
-         steps back slightly — so the winners stand apart in a clean,
-         orderly row. (No growing and no pulsing: scaling the winners
-         made them overlap their neighbours, and the infinite glow
-         pulse made the table look busy and messy.) */
-      .pcard.win-card{ box-shadow:0 0 0 3px #7ef3ff, 0 0 22px rgba(0,217,255,1) !important; }
-      .plo-table .board-row .pcard, .oseat .cards .pcard{ transition:transform .35s cubic-bezier(.2,.9,.3,1.4), box-shadow .3s ease, opacity .4s ease; }
-      .plo-table .board-row .pcard.win-card{ transform:translateY(-6px); }
-      .pcard.dim{ opacity:.28; filter:saturate(.4); transform:scale(.94); }
-      /* Money rain on a win + the won amount floating up from the winner. */
-      .stack-val.counting{ color:#4ade80; text-shadow:0 0 12px rgba(74,222,128,.95), 0 0 4px rgba(74,222,128,.6); }
-      .plo-win-amount{ position:absolute; transform:translate(-50%,-50%) translateY(-72px); z-index:7; pointer-events:none; font-size:30px; font-weight:900; color:#4ade80; text-shadow:0 0 16px rgba(74,222,128,.95), 0 0 6px rgba(74,222,128,.6), 0 2px 6px rgba(0,0,0,.7); animation:ploWinAmount 3.8s ease-out forwards; white-space:nowrap; }
-      @keyframes ploWinAmount{ 0%{ opacity:0; transform:translate(-50%,-50%) translateY(-58px) scale(.7); } 12%{ opacity:1; transform:translate(-50%,-50%) translateY(-72px) scale(1.12); } 22%{ transform:translate(-50%,-50%) translateY(-72px) scale(1); } 78%{ opacity:1; } 100%{ opacity:0; transform:translate(-50%,-50%) translateY(-92px) scale(1); } }
-      /* Winner crown on the winning seat */
-      .oseat .crown{ position:absolute; top:-16px; left:50%; transform:translateX(-50%); font-size:22px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); z-index:3; animation:ploCrown .8s ease-in-out infinite alternate; }
-      @keyframes ploCrown{ 0%{ transform:translateX(-50%) translateY(0) rotate(-6deg); } 100%{ transform:translateX(-50%) translateY(-3px) rotate(6deg); } }
-      .oseat.winner .oinfo{ box-shadow:0 0 0 2px #00d9ff, 0 0 18px rgba(0,217,255,.85); }
