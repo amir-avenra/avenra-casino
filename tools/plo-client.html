@@ -1,10 +1,10 @@
-        <!-- ======= GAME: POKER (PLO5 online, real players) ======= -->
+        <!-- ======= GAME: POKER (Texas Hold'em online, real players) ======= -->
         <section class="view" id="view-poker">
           <div class="pk-top">
             <button class="back-btn" type="button" data-back aria-label="بازگشت">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
             </button>
-            <h2>پوکر PLO5</h2>
+            <h2>پوکر هولدم</h2>
             <span class="tag dim">بلایند ۱۰ / ۲۰</span>
             <div class="spacer"></div>
             <span class="tag dim">$: <b id="pokerCoinsShow">۰</b></span>
@@ -13,8 +13,8 @@
           <div id="pokerLobby">
             <div class="plo-hero">
               <div class="suits" aria-hidden="true">♠♥♦♣</div>
-              <h3>پوکر اوماها ۵ کارته</h3>
-              <p>۵ کارت می‌گیری، دقیقاً ۲ تا از دستت + ۳ تا از زمین. بازی آنلاین با بازیکن‌های واقعی.</p>
+              <h3>پوکر تگزاس هولدم</h3>
+              <p>۲ کارت می‌گیری؛ دست نهایی بهترین ۵ کارت از دستت + زمین است. بازی آنلاین با بازیکن‌های واقعی.</p>
               <div class="hero-row">
                 <span class="plo-chip-pill green">موجودی <b id="pokerHeroBalance">$0.00</b></span>
                 <span class="plo-chip-pill gold">ورود $0.10 تا $2.00</span>
@@ -28,8 +28,8 @@
               <button class="btn" type="button" id="pokerLobbySettingsBtn">⚙ تنظیمات صدا و ظاهر</button>
             </div>
             <details class="plo-help">
-              <summary>قوانین PLO5</summary>
-              <p class="stack-line">هر بازیکن ۵ کارت می‌گیرد؛ دست نهایی حتماً ۲ کارت از دست خودت + ۳ کارت از زمین است. رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش. بازی پات‌لیمیت است: بیشترین شرط (ریز) به اندازه‌ی پات است.</p>
+              <summary>قوانین هولدم</summary>
+              <p class="stack-line">هر بازیکن ۲ کارت می‌گیرد؛ دست نهایی بهترین ۵ کارت از دست خودت + زمین است (می‌توانی ۰، ۱ یا ۲ کارت از دستت استفاده کنی). رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش. بازی پات‌لیمیت است: بیشترین شرط (ریز) به اندازه‌ی پات است.</p>
             </details>
             <div class="plo-ver" id="ploVer" data-ver="__APP_VERSION__"></div>
           </div>
@@ -38,7 +38,7 @@
             <div class="pk-stage">
               <div class="pk-hud">
                 <button class="hud-btn" type="button" id="pokerBackLobbyBtn" aria-label="بازگشت به لابی">‹ لابی</button>
-                <div class="hud-title"><b id="hudTable">میز</b><span id="pokerStakesLabel">PLO5 · $0.01/$0.02 · 6MAX</span></div>
+                <div class="hud-title"><b id="hudTable">میز</b><span id="pokerStakesLabel">Hold'em · $0.01/$0.02 · 6MAX</span></div>
                 <span class="hud-btn" id="pokerConn" title="اتصال" style="min-width:30px;padding:0"><i class="conn-dot" id="pokerConnDot"></i></span>
                 <button class="hud-btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊</button>
                 <button class="hud-btn" type="button" id="pokerSettingsBtn" aria-label="تنظیمات">⚙</button>
