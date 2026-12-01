@@ -64,7 +64,8 @@ pen_css = open(TOOLS + '/penalty-client.css', encoding='utf-8').read()
 css_end2 = find(lambda l: '/* ---------- backgammon ---------- */' in l, css_start)
 lines.insert(css_end2, pen_css)
 
-# 5. Poker JS script block -> new JS.
+# 5. Poker JS script block -> new JS (sound engine first, then the
+# table client, in ONE script block so PLO_SND is in scope).
 js_anchor = find(lambda l: "POKER (Texas Hold'em)" in l)
 js_start = js_anchor
 while not lines[js_start].strip().startswith('<script'):
@@ -73,7 +74,7 @@ js_end = js_anchor
 while '</script>' not in lines[js_end]:
     js_end += 1
 js_end += 1
-js = open(TOOLS + '/plo-client.js', encoding='utf-8').read()
+js = open(TOOLS + '/plo-sound.js', encoding='utf-8').read() + '\n' + open(TOOLS + '/plo-client.js', encoding='utf-8').read()
 replace_range(js_start, js_end, '    <script>\n' + js + '    </script>\n')
 
 # 5b. Penalty JS: a new script block right after the poker JS block.
@@ -140,9 +141,10 @@ open(OUT, 'w', encoding='utf-8').write(''.join(lines))
 out = ''.join(lines)
 for bad in ["Texas Hold'em", 'پوکر هولدم', 'PK_NAMES', 'pkBotAct', 'pkBotStrength',
           'claimBonus', 'bonusClaimed', 'data-bonus-btn', 'جایزه روزانه',
-          'WHEEL_PRIZES = [50, 25, 150']:
+          'WHEEL_PRIZES = [50, 25, 150', 'data:audio/mpeg', 'PLO_SND_FILES']:
     assert bad not in out, 'leftover: ' + bad
 for good in ['PLO5', 'plo-table', 'pokerTableList', 'initData', 'WebSocket', 'view-admin', 'adminEntryBtn',
+             'PLO_SND', 'pokerSettings', 'pkRenderTable',
              'penalty', 'view-penalty', 'penGoal', 'penKeeper', 'penBall', 'penJoin', 'penalty_choose']:
     assert good in out, 'missing: ' + good
 print('transform OK:', OUT, len(lines), 'lines')
