@@ -98,7 +98,7 @@
         font-family:Georgia,'Times New Roman',serif; font-weight:900; font-size:24px; letter-spacing:4px; white-space:nowrap; color:rgba(255,255,255,.07); text-shadow:0 1px 0 rgba(0,0,0,.25); }
 
       /* centre: pot + deck + board + banner */
-      .plo-center{ position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); width:84%; text-align:center; z-index:4; }
+      .plo-center{ position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); width:84%; text-align:center; z-index:4; }
       .plo-label{ display:none; }
       .plo-potrow{ position:relative; display:flex; align-items:center; justify-content:center; gap:8px; min-height:34px; margin-bottom:8px; }
       .plo-pot{ display:inline-flex; align-items:center; gap:7px; padding:3px 14px 3px 10px; border-radius:999px; background:rgba(0,0,0,.42); border:1px solid rgba(233,189,69,.45); font-size:12px; color:#f5e7b8; box-shadow:0 3px 12px rgba(0,0,0,.4); }
@@ -110,6 +110,10 @@
       .plo-deck i{ position:absolute; inset:0; border-radius:5px; background:linear-gradient(150deg,#1d3a6e,#0a1730); border:1.5px solid #dfe8ff; box-shadow:0 2px 4px rgba(0,0,0,.55); }
       .plo-deck i:nth-child(1){ transform:translate(0,0); } .plo-deck i:nth-child(2){ transform:translate(1.5px,-1.5px); } .plo-deck i:nth-child(3){ transform:translate(3px,-3px); }
       .plo-table .board-row{ display:flex; justify-content:center; gap:7px; min-height:68px; direction:ltr; }
+      /* Empty board slots take no space: the flop/turn cards stay centred
+         instead of drifting left (where they overlapped the side seats'
+         cards), and the row only grows as real cards arrive. */
+      .plo-table .board-row .pk-card.empty{ display:none; }
       .plo-banner{ position:absolute; left:50%; top:-3px; z-index:3; transform:translateX(-50%) scale(.85); opacity:0; white-space:nowrap; pointer-events:none; padding:6px 16px; border-radius:999px; font-weight:900; font-size:14px; color:#1a1200;
         background:linear-gradient(180deg,#fff0b3,#e9bd45); box-shadow:0 6px 22px rgba(0,0,0,.55), 0 0 26px rgba(233,189,69,.8); transition:opacity .25s ease, transform .35s cubic-bezier(.2,.9,.3,1.4); }
       .plo-banner.show{ opacity:1; transform:translateX(-50%) scale(1); }
