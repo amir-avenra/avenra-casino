@@ -1,8 +1,8 @@
 // Full hand-rules audit (owner's request, 2026-11-30): verify every
-// category, the flush rule, the PLO 2-hole + 3-board rule, and the
+// category, the flush rule, the Hold'em best-5-of-7 rule, and the
 // ranking order. Three Aces must be Three of a Kind, never a flush.
 const assert = require('node:assert');
-const { eval5, evalBestPLO, cmpScore, HAND_EN } = require('../src/plo');
+const { eval5, evalBestHoldem, cmpScore, HAND_EN } = require('../src/holdem');
 
 // Card helper: 'As' = Ace of spades, 'Kh' = King of hearts, 'Td' = Ten of diamonds.
 function C(str) {
@@ -34,8 +34,8 @@ function check(cond, msg) { n++; assert.ok(cond, msg); }
 
   // (3) Straight flush and royal flush.
   check(cat(hand('Th', 'Jh', 'Qh', 'Kh', 'Ah')) === 8, 'T-J-Q-K-A hearts is a Straight Flush');
-  const rf = evalBestPLO(hand('Th', 'Jh', 'Qh', 'Kh', 'Ah'), hand('2c', '3d'));
-  check(rf === null, 'evalBestPLO returns null when the board has fewer than 3 cards');
+  const rf = evalBestHoldem(hand('Th', 'Jh'), hand('2c', '3d'));
+  check(rf === null, 'evalBestHoldem returns null when the board has fewer than 3 cards');
   check(cat(hand('9s', 'Ts', 'Js', 'Qs', 'Ks')) === 8, '9-T-J-Q-K spades is a Straight Flush');
   check(cat(hand('5h', '6h', '7h', '8h', '9h')) === 8, '5-6-7-8-9 hearts is a Straight Flush');
 
@@ -77,44 +77,56 @@ function check(cond, msg) { n++; assert.ok(cond, msg); }
   check(cmpScore(eval5(hand('2h', '5h', '7h', '9h', 'Kh')), eval5(hand('As', 'Ah', 'Ad', 'Kd', 'Qh'))) > 0, 'Flush beats Three of a Kind');
   check(cmpScore(eval5(hand('2h', '5h', '7h', '9h', 'Kh')), eval5(hand('As', 'Ah', 'Ad', 'Kd', 'Kh'))) < 0, 'Flush loses to Full House');
 
-  // (7) PLO rule: exactly 2 hole + 3 board. A flush that would need
-  // 3 hole cards must NOT count.
-  // Hole has 3 hearts, board has 2 hearts: using 3 hole hearts + 2
-  // board hearts would be a flush, but PLO forbids it (max 2 hole).
-  // Best legal hand: 2 hole hearts + 3 board (only 2 hearts on board
-  // + 1 non-heart) = at most 4 hearts, so NO flush.
-  const ploNoFlush = evalBestPLO(
-    hand('Ah', 'Kh', 'Qh', '2c', '3d'),   // 3 hearts in hand
-    hand('Jh', 'Th', '9s', '8c', '7d')    // 2 hearts on board
+  // (7) Hold'em rule: best 5 cards from the 2 hole + the board, any
+  // combination — 0, 1 or 2 hole cards may be used. A flush that uses
+  // 1 hole card + 4 board cards DOES count, and a flush (or better)
+  // on the board alone plays with 0 hole cards.
+  // 1 hole heart + 4 board hearts IS a flush.
+  const heFlush1 = evalBestHoldem(
+    hand('Ah', '2c'),   // 1 heart in hand
+    hand('Kh', 'Qh', 'Jh', '9h', '5d')    // 4 hearts on board
   );
-  check(ploNoFlush.score[0] !== 5, '3 hole hearts + 2 board hearts is NOT a flush in PLO (needs exactly 2 hole), got ' + HAND_EN[ploNoFlush.score[0]]);
-  // But 2 hole hearts + 3 board hearts IS a flush.
+  check(heFlush1.score[0] === 5, '1 hole heart + 4 board hearts IS a flush in Holdem, got ' + HAND_EN[heFlush1.score[0]]);
+  // 0 hole cards: the board's royal flush plays.
+  const heBoard = evalBestHoldem(
+    hand('2c', '3d'),   // rags in hand
+    hand('Ah', 'Kh', 'Qh', 'Jh', 'Th')    // royal flush on board
+  );
+  check(heBoard.score[0] === 8 && heBoard.score[1] === 14, 'board royal flush plays with 0 hole cards, got ' + HAND_EN[heBoard.score[0]]);
+  check(heBoard.nameEn === 'Royal Flush', 'board royal is named Royal Flush');
+  // 2 hole hearts + 3 board hearts IS a flush.
   // (Hearts chosen so they do NOT also make a straight: A-9 + Q-7-5.)
-  const ploFlush = evalBestPLO(
-    hand('Ah', '9h', '2c', '3d', '4s'),   // 2 hearts in hand
+  const heFlush = evalBestHoldem(
+    hand('Ah', '9h'),   // 2 hearts in hand
     hand('Qh', '7h', '5h', 'Ks', '8c')    // 3 hearts on board
   );
-  check(ploFlush.score[0] === 5, '2 hole hearts + 3 board hearts IS a flush, got ' + HAND_EN[ploFlush.score[0]]);
-  check(ploFlush.nameEn === 'Flush', 'PLO flush name is Flush');
+  check(heFlush.score[0] === 5, '2 hole hearts + 3 board hearts IS a flush, got ' + HAND_EN[heFlush.score[0]]);
+  check(heFlush.nameEn === 'Flush', 'Holdem flush name is Flush');
 
   // (8) Royal Flush name: A-high straight flush is called Royal Flush.
   const royal5 = eval5(hand('Th', 'Jh', 'Qh', 'Kh', 'Ah'));
   check(royal5[0] === 8 && royal5[1] === 14, 'royal straight flush scores [8,14]');
-  const ploSF = evalBestPLO(
-    hand('Th', 'Jh', '2c', '3d', '4s'),
+  const heSF = evalBestHoldem(
+    hand('Th', 'Jh'),
     hand('Qh', 'Kh', 'Ah', '9s', '8c')
   );
-  check(ploSF.score[0] === 8 && ploSF.score[1] === 14, 'PLO royal straight flush scores [8,14]');
-  check(ploSF.nameEn === 'Royal Flush', 'PLO royal is named Royal Flush, got ' + ploSF.nameEn);
+  check(heSF.score[0] === 8 && heSF.score[1] === 14, 'Holdem royal straight flush scores [8,14]');
+  check(heSF.nameEn === 'Royal Flush', 'Holdem royal is named Royal Flush, got ' + heSF.nameEn);
 
-  // (9) Three Aces in a real PLO hand: hole has 2 Aces, board has 1 Ace.
-  const ploTrips = evalBestPLO(
-    hand('As', 'Ah', '2c', '3d', '4s'),
+  // (9) Three Aces in a real Hold'em hand: 2 hole Aces + 1 board Ace,
+  // and 1 hole Ace + 2 board Aces (Hold'em allows either).
+  const heTrips = evalBestHoldem(
+    hand('As', 'Ah'),
     hand('Ad', 'Kd', 'Qh', '9s', '8c')
   );
-  check(ploTrips.score[0] === 3, 'PLO three Aces is Three of a Kind, got ' + HAND_EN[ploTrips.score[0]]);
-  check(ploTrips.nameEn === 'Three of a Kind', 'PLO three Aces name is Three of a Kind');
+  check(heTrips.score[0] === 3, 'Holdem three Aces is Three of a Kind, got ' + HAND_EN[heTrips.score[0]]);
+  check(heTrips.nameEn === 'Three of a Kind', 'Holdem three Aces name is Three of a Kind');
+  const heTrips1 = evalBestHoldem(
+    hand('As', '2c'),
+    hand('Ah', 'Ad', 'Kd', 'Qh', '9s')
+  );
+  check(heTrips1.score[0] === 3, 'Holdem three Aces via 1 hole + 2 board is Three of a Kind, got ' + HAND_EN[heTrips1.score[0]]);
 
-  console.log('ok rules-audit: ' + n + ' checks, flush/trips/straight-flush/royal/PLO 2+3 all correct');
+  console.log('ok rules-audit: ' + n + ' checks, flush/trips/straight-flush/royal/Holdem best-5-of-7 all correct');
   process.exit(0);
 })();
