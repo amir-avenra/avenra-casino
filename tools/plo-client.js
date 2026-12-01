@@ -16,11 +16,11 @@
       };
       var PLO_SEAT_POS = [
         { left: '50%', top: '85%' },
-        { left: '86%', top: '61%' },
+        { left: '86%', top: '67%' },
         { left: '86%', top: '24%' },
         { left: '50%', top: '4%' },
         { left: '14%', top: '24%' },
-        { left: '14%', top: '61%' },
+        { left: '14%', top: '67%' },
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
@@ -69,16 +69,16 @@
         if (!hole || hole.length !== 5) return '';
         if (!board || board.length === 0) {
           // Preflop: no board yet. Show what you HOLD among the 5 hole
-          // cards — but PLO only lets you use 2 hole cards in the final
-          // hand, so trips/quads in hand alone are just a Pair (you need
-          // a matching board card to make trips). Two pairs in hand IS
-          // two pairs — showing just "Pair" for 9-9-6-6 looked like a bug.
-          // Straights and flushes are NOT shown preflop.
+          // cards — a pair, two pairs, trips or quads (the owner's choice:
+          // three Queens in hand reads "Three of a Kind" here, even though
+          // the final PLO hand can only use 2 of them). The real hand is
+          // still decided by pkBestHand (exactly 2 hole + 3 board) once
+          // the board is out. Straights and flushes are NOT shown preflop.
           var counts = {};
           hole.forEach(function(c){ counts[c.r] = (counts[c.r] || 0) + 1; });
           var groups = Object.keys(counts).map(function(r){ return counts[r]; }).sort(function(a,b){ return b-a; });
-          if (groups[0] === 4) return 'Pair';
-          if (groups[0] === 3) return 'Pair';
+          if (groups[0] === 4) return 'Four of a Kind';
+          if (groups[0] === 3) return 'Three of a Kind';
           if (groups[0] === 2 && groups[1] === 2) return 'Two Pair';
           if (groups[0] === 2) return 'Pair';
           return '';
@@ -92,8 +92,8 @@
 
       /* ================= v2 CLIENT: settings, helpers, effects ================= */
       var PLO_BET_POS = [
-        { left: '50%', top: '58%' }, { left: '66%', top: '59%' }, { left: '67%', top: '27%' },
-        { left: '50%', top: '21%' }, { left: '33%', top: '27%' }, { left: '34%', top: '59%' },
+        { left: '50%', top: '58%' }, { left: '66%', top: '64%' }, { left: '67%', top: '27%' },
+        { left: '50%', top: '21%' }, { left: '33%', top: '27%' }, { left: '34%', top: '64%' },
       ];
       var PLO_STREETS = ['preflop', 'flop', 'turn', 'river'];
       var PLO_ACT_FA = { fold: 'فولد', check: 'چک', call: 'کال', bet: 'شرط', raise: 'ریز', allin: 'آل‌این' };
