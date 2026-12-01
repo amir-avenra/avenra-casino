@@ -11,27 +11,55 @@
           </div>
 
           <div id="pokerLobby">
+            <div class="plo-hero">
+              <div class="suits" aria-hidden="true">♠♥♦♣</div>
+              <h3>پوکر اوماها ۵ کارته</h3>
+              <p>۵ کارت می‌گیری، دقیقاً ۲ تا از دستت + ۳ تا از زمین. بازی آنلاین با بازیکن‌های واقعی.</p>
+              <div class="hero-row">
+                <span class="plo-chip-pill green">موجودی <b id="pokerHeroBalance">$0.00</b></span>
+                <span class="plo-chip-pill gold">ورود $0.10 تا $2.00</span>
+                <span class="plo-chip-pill" id="pokerOnlineCount">—</span>
+              </div>
+            </div>
             <div class="plo-lobby" id="pokerTableList"></div>
             <div class="bet-row">
-              <button class="btn" type="button" id="pokerRefreshBtn">تازه‌کردن لیست میزها</button>
+              <button class="btn gold" type="button" id="pokerQuickBtn">⚡ نشستن سر شلوغ‌ترین میز</button>
+              <button class="btn" type="button" id="pokerRefreshBtn">تازه‌کردن لیست</button>
+              <button class="btn" type="button" id="pokerLobbySettingsBtn">⚙ تنظیمات صدا و ظاهر</button>
             </div>
             <details class="plo-help">
               <summary>قوانین PLO5</summary>
-              <p class="stack-line">هر بازیکن ۵ کارت می‌گیرد؛ دست نهایی حتماً ۲ کارت از دست خودت + ۳ کارت از زمین است. رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش.</p>
+              <p class="stack-line">هر بازیکن ۵ کارت می‌گیرد؛ دست نهایی حتماً ۲ کارت از دست خودت + ۳ کارت از زمین است. رتبه دست‌ها از ضعیف به قوی: کارت بالا، یک جفت، دو جفت، سه‌تایی، استریت، فلاش، فول‌هاوس، چهارتایی، استریت فلاش. بازی پات‌لیمیت است: بیشترین شرط (ریز) به اندازه‌ی پات است.</p>
             </details>
             <div class="plo-ver" id="ploVer" data-ver="__APP_VERSION__"></div>
           </div>
 
           <div id="pokerTableWrap" class="hidden">
             <div class="pk-stage">
-              <div class="plo-table" id="ploTable">
+              <div class="pk-hud">
+                <button class="hud-btn" type="button" id="pokerBackLobbyBtn" aria-label="بازگشت به لابی">‹ لابی</button>
+                <div class="hud-title"><b id="hudTable">میز</b><span id="pokerStakesLabel">PLO5 · $0.01/$0.02 · 6MAX</span></div>
+                <span class="hud-btn" id="pokerConn" title="اتصال" style="min-width:30px;padding:0"><i class="conn-dot" id="pokerConnDot"></i></span>
+                <button class="hud-btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊</button>
+                <button class="hud-btn" type="button" id="pokerSettingsBtn" aria-label="تنظیمات">⚙</button>
+              </div>
+              <div class="plo-table" id="ploTable" data-felt="green" data-back="navy">
+                <div class="plo-felt"></div>
                 <div class="plo-watermark">BLACK BET</div>
                 <div class="plo-center">
-                  <div class="plo-label" id="pokerStakesLabel">PLO5 · $0.01/$0.02 · 6MAX</div>
-                  <div class="plo-pot"><span class="pot-coin">$</span>پات: <b id="pokerPot">$0.00</b></div>
+                  <div class="plo-potrow">
+                    <div class="plo-pot"><span class="plo-potchips" id="pokerPotChips"></span>پات <b id="pokerPot">$0.00</b></div>
+                    <div class="plo-deck" id="ploDeck"><i></i><i></i><i></i></div>
+                  </div>
                   <div class="board-row" id="pokerBoard"></div>
+                  <div class="hud-street" id="hudStreet">
+                    <i data-s="preflop">پری‌فلاپ</i><i data-s="flop">فلاپ</i><i data-s="turn">ترن</i><i data-s="river">ریور</i>
+                  </div>
+                  <div class="plo-banner" id="pokerBanner"></div>
                 </div>
+                <div id="ploBets"></div>
                 <div id="ploSeats"></div>
+                <div id="ploFx"></div>
               </div>
             </div>
 
@@ -45,22 +73,30 @@
                 <button class="btn gold" type="button" id="pokerBrokeTopupBtn">＋ شارژ چیپ</button>
               </div>
               <div class="pk-under-btns">
-                <button class="btn" type="button" id="pokerBackLobbyBtn">‹ لابی</button>
-                <button class="btn" type="button" id="pokerLeaveBtn">خروج</button>
-                <button class="btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا">🔊 صدا</button>
+                <button class="btn" type="button" id="pokerLeaveBtn">خروج از میز</button>
                 <button class="btn gold hidden" type="button" id="pokerTopupBtn">＋ شارژ چیپ</button>
               </div>
 
+              <div class="pk-odds hidden" id="pkOdds"></div>
+              <div class="pk-quick hidden" id="pkQuick">
+                <button type="button" data-q="min">حداقل</button>
+                <button type="button" data-q="0.5">½ پات</button>
+                <button type="button" data-q="0.75">¾ پات</button>
+                <button type="button" data-q="1">پات</button>
+                <button type="button" data-q="max" class="allin">آل‌این</button>
+              </div>
+              <div class="raise-row hidden" id="pkRaiseWrap">
+                <button class="step" type="button" id="pkMinus" aria-label="کمتر">−</button>
+                <input type="range" id="pkRaiseRange" min="2" max="100" step="1" value="2" aria-label="مبلغ شرط">
+                <button class="step" type="button" id="pkPlus" aria-label="بیشتر">+</button>
+                <button class="btn" type="button" id="pkAllinBtn" style="display:none">آل‌این</button>
+              </div>
               <div class="action-row hidden" id="pokerActions">
                 <button class="btn danger" type="button" id="pkFold">فولد</button>
                 <button class="btn" type="button" id="pkCall">چک</button>
                 <button class="btn gold" type="button" id="pkRaiseBtn">شرط $0.02</button>
               </div>
-              <div class="raise-row hidden" id="pkRaiseWrap">
-                <span class="raise-label">مبلغ شرط:</span>
-                <input type="range" id="pkRaiseRange" min="2" max="100" step="1" value="2" aria-label="مبلغ شرط">
-                <button class="btn" type="button" id="pkAllinBtn">آل‌این</button>
-              </div>
+              <div class="pk-hotkeys">F فولد · C چک/کال · R شرط · ↑↓ مبلغ · A آل‌این</div>
               <p class="stack-line" id="pokerResult"></p>
             </div>
           </div>
@@ -75,6 +111,42 @@
                 <button class="btn gold" type="button" id="pokerBuy200">$2.00</button>
               </div>
               <button class="btn" type="button" id="pokerBuyCancel">انصراف</button>
+            </div>
+          </div>
+
+          <div class="plo-modal hidden" id="pokerSettings">
+            <div class="plo-modal-card">
+              <h3>تنظیمات میز</h3>
+              <div class="set-row"><div class="lbl">بلندی صدا</div><input type="range" id="setVol" min="0" max="100" step="1" value="85" aria-label="بلندی صدا"></div>
+              <div class="set-row"><div class="lbl">صداهای بازی<small>کارت، چیپ، نوبت، برد</small></div><div class="sw on" id="setFx" role="switch" aria-checked="true" tabindex="0"></div></div>
+              <div class="set-row"><div class="lbl">فضای سالن<small>همهمه‌ی ملایم و صدای چیپ‌های دور</small></div><div class="sw on" id="setAmb" role="switch" aria-checked="true" tabindex="0"></div></div>
+              <div class="set-row"><div class="lbl">موسیقی لانج<small>پیانوی آرام که خودش ساخته می‌شود</small></div><div class="sw" id="setMusic" role="switch" aria-checked="false" tabindex="0"></div></div>
+              <div class="set-row"><div class="lbl">لرزش<small>موقع نوبت تو و برد</small></div><div class="sw on" id="setHaptic" role="switch" aria-checked="true" tabindex="0"></div></div>
+              <div class="set-row"><div class="lbl">رنگ میز</div>
+                <div class="swatches" id="setFelt">
+                  <button type="button" data-v="green" style="background:#1e9e4a" aria-label="سبز"></button>
+                  <button type="button" data-v="blue" style="background:#2f78e0" aria-label="آبی"></button>
+                  <button type="button" data-v="red" style="background:#c02a43" aria-label="قرمز"></button>
+                  <button type="button" data-v="purple" style="background:#7a3fc4" aria-label="بنفش"></button>
+                  <button type="button" data-v="black" style="background:#444a55" aria-label="مشکی"></button>
+                </div></div>
+              <div class="set-row"><div class="lbl">پشت کارت</div>
+                <div class="swatches backs" id="setBack">
+                  <button type="button" data-v="navy" style="background:linear-gradient(150deg,#244a8c,#0a1730)" aria-label="سرمه‌ای"></button>
+                  <button type="button" data-v="crimson" style="background:linear-gradient(150deg,#b3263e,#3a0713)" aria-label="زرشکی"></button>
+                  <button type="button" data-v="gold" style="background:linear-gradient(150deg,#3a3224,#0d0b08);border-color:#f2d27a" aria-label="طلایی"></button>
+                </div></div>
+              <div class="set-row"><div class="lbl">کارت چهاررنگ<small>خاج سبز، خشت آبی؛ تشخیص فلاش راحت‌تر</small></div><div class="sw" id="setFour" role="switch" aria-checked="false" tabindex="0"></div></div>
+              <div class="set-row"><div class="lbl">راهنمای دست و شانس لازم<small>اسم دستت و درصد لازم برای کال</small></div><div class="sw on" id="setHints" role="switch" aria-checked="true" tabindex="0"></div></div>
+              <div class="set-test">
+                <button class="btn" type="button" data-t="deal">کارت</button>
+                <button class="btn" type="button" data-t="chip">چیپ</button>
+                <button class="btn" type="button" data-t="check">چک</button>
+                <button class="btn" type="button" data-t="allin">آل‌این</button>
+                <button class="btn" type="button" data-t="turn">نوبت تو</button>
+                <button class="btn" type="button" data-t="win">برد</button>
+              </div>
+              <button class="btn gold" type="button" id="pokerSettingsClose" style="margin-top:14px;width:100%">تمام</button>
             </div>
           </div>
         </section>
