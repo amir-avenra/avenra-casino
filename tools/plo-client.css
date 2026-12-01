@@ -142,10 +142,10 @@
           linear-gradient(150deg,#244a8c 0%,#14264d 55%,#0a1730 100%);
         box-shadow:0 4px 10px rgba(0,0,0,.55), inset 0 0 0 1px rgba(10,20,50,.6), inset 0 0 14px rgba(0,0,0,.45); }
       .pk-card .bk::after{ content:"♣"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:calc(var(--cw)*.5); line-height:1; color:rgba(255,255,255,.93); text-shadow:0 0 8px rgba(255,255,255,.5); }
-      .plo-table[data-back=crimson] .pk-card .bk{ background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.18) 0 14%, transparent 15%), repeating-linear-gradient(45deg, rgba(255,255,255,.09) 0 2px, transparent 2px 9px), repeating-linear-gradient(-45deg, rgba(255,255,255,.09) 0 2px, transparent 2px 9px), linear-gradient(150deg,#b3263e,#6e1124 60%,#3a0713); }
-      .plo-table[data-back=crimson] .pk-card .bk::after{ content:"♦"; }
-      .plo-table[data-back=gold] .pk-card .bk{ border-color:#f2d27a; background:radial-gradient(circle at 50% 50%, rgba(233,189,69,.35) 0 14%, transparent 15%), repeating-linear-gradient(45deg, rgba(233,189,69,.18) 0 2px, transparent 2px 9px), repeating-linear-gradient(-45deg, rgba(233,189,69,.18) 0 2px, transparent 2px 9px), linear-gradient(150deg,#26211a,#0d0b08); }
-      .plo-table[data-back=gold] .pk-card .bk::after{ content:"♠"; color:#f2d27a; text-shadow:0 0 8px rgba(233,189,69,.6); }
+      .plo-table[data-cardback=crimson] .pk-card .bk{ background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.18) 0 14%, transparent 15%), repeating-linear-gradient(45deg, rgba(255,255,255,.09) 0 2px, transparent 2px 9px), repeating-linear-gradient(-45deg, rgba(255,255,255,.09) 0 2px, transparent 2px 9px), linear-gradient(150deg,#b3263e,#6e1124 60%,#3a0713); }
+      .plo-table[data-cardback=crimson] .pk-card .bk::after{ content:"♦"; }
+      .plo-table[data-cardback=gold] .pk-card .bk{ border-color:#f2d27a; background:radial-gradient(circle at 50% 50%, rgba(233,189,69,.35) 0 14%, transparent 15%), repeating-linear-gradient(45deg, rgba(233,189,69,.18) 0 2px, transparent 2px 9px), repeating-linear-gradient(-45deg, rgba(233,189,69,.18) 0 2px, transparent 2px 9px), linear-gradient(150deg,#26211a,#0d0b08); }
+      .plo-table[data-cardback=gold] .pk-card .bk::after{ content:"♠"; color:#f2d27a; text-shadow:0 0 8px rgba(233,189,69,.6); }
       .plo-table .board-row .pk-card{ --cw:46px; }
       .pk-card.dim{ opacity:.3; filter:saturate(.35); }
       .pk-card.win-card{ transform:translateY(-8px) scale(1.12); z-index:3; }
