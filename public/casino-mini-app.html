@@ -588,7 +588,7 @@
       .plo-help .stack-line{ margin-top:6px; }
 
       /* ===== Room (the stage around the table) ===== */
-      .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:92px 0 14px; overflow:hidden;
+      .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:100px 0 14px; overflow:hidden;
         background:
           radial-gradient(40% 22% at 15% 8%, rgba(255,196,110,.16), transparent 70%),
           radial-gradient(40% 22% at 85% 8%, rgba(255,196,110,.16), transparent 70%),
@@ -606,10 +606,6 @@
       .hud-title{ flex:1; min-width:0; text-align:center; line-height:1.25; }
       .hud-title b{ display:block; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 6px rgba(0,0,0,.7); }
       .hud-title span{ display:block; font-size:10.5px; letter-spacing:1.2px; color:#bfe8cf; opacity:.9; }
-      .hud-street{ display:flex; gap:5px; justify-content:center; align-items:center; margin-top:9px; direction:rtl; }
-      .hud-street i{ display:flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px; font-style:normal; font-size:10.5px; font-weight:800; color:rgba(255,255,255,.45); background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.1); transition:all .25s ease; }
-      .hud-street i.done{ color:rgba(255,255,255,.75); }
-      .hud-street i.on{ color:#1a1200; background:linear-gradient(180deg,#ffe18a,#e9bd45); border-color:#fff0b3; box-shadow:0 0 12px rgba(233,189,69,.7); }
       .conn-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; background:#2bff88; box-shadow:0 0 6px rgba(43,255,136,.9); }
       .conn-dot.off{ background:#ff5b5b; box-shadow:0 0 6px rgba(255,91,91,.9); animation:ploBlink 1s ease-in-out infinite; }
       @keyframes ploBlink{ 50%{ opacity:.35; } }
@@ -878,7 +874,7 @@
       .adm-log-row .act-coins{ color:var(--gold); font-weight:800; }
 
       @media (max-width:420px){
-        .pk-stage{ padding:88px 0 12px; }
+        .pk-stage{ padding:96px 0 12px; }
         .plo-table{ width:86%; }
         .oseat{ width:88px; }
         .oseat .av{ width:46px; height:46px; }
@@ -1855,9 +1851,6 @@
                     <div class="plo-deck" id="ploDeck"><i></i><i></i><i></i></div>
                   </div>
                   <div class="board-row" id="pokerBoard"></div>
-                  <div class="hud-street" id="hudStreet">
-                    <i data-s="preflop">پری‌فلاپ</i><i data-s="flop">فلاپ</i><i data-s="turn">ترن</i><i data-s="river">ریور</i>
-                  </div>
                   <div class="plo-banner" id="pokerBanner"></div>
                 </div>
                 <div id="ploBets"></div>
@@ -3715,7 +3708,7 @@
         { left: '50%', top: '85%' },
         { left: '86%', top: '61%' },
         { left: '86%', top: '24%' },
-        { left: '50%', top: '-2%' },
+        { left: '50%', top: '4%' },
         { left: '14%', top: '24%' },
         { left: '14%', top: '61%' },
       ];
@@ -4297,10 +4290,6 @@
         if (t.pot > 0) pc.appendChild(pkChipsEl(t.pot, 2));
         var potEl = document.querySelector('.plo-pot');
         if (potEl) potEl.classList.toggle('hot', samePrev && t.pot > prev.pot);
-        var sIdx = PLO_STREETS.indexOf(t.stage);
-        Array.prototype.forEach.call(document.querySelectorAll('#hudStreet i'), function(el, i){
-          el.classList.toggle('on', i === sIdx); el.classList.toggle('done', sIdx >= 0 && i < sIdx);
-        });
 
         // Board: 5 reused slots; a changed slot is rebuilt, flips up and slides in from the deck.
         var board = $("pokerBoard");
