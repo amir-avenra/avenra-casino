@@ -1,151 +1,104 @@
 /* ---------- penalty shootout ---------- */
-.pen-wrap{display:flex;flex-direction:column;min-height:100%;background:linear-gradient(180deg,#04140a,#071f10 55%,#04140a);color:#e8f5e9}
-.pen-top{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
-.pen-score{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(2,12,6,.72);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:7px 10px}
-.pen-p{display:flex;flex-direction:column;align-items:center;min-width:0}
-.pen-pname{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
-.pen-pgoals{font-size:22px;font-weight:800;line-height:1;color:#fff}
-.pen-p.shooting .pen-pgoals{color:#facc15}
-.pen-mid{display:flex;flex-direction:column;align-items:center;gap:1px}
-.pen-round{font-size:11px;color:#bbf7d0}
-.pen-pot{font-size:12px;font-weight:800;color:#fde68a}
-.pen-coins{font-size:13px;font-weight:800;color:#4ade80;background:rgba(2,12,6,.72);border:1px solid rgba(74,222,128,.35);border-radius:999px;padding:6px 10px;white-space:nowrap}
+.pen-wrap{overflow-x:hidden;max-width:100%;display:flex;flex-direction:column;min-height:100%;background:radial-gradient(120% 60% at 50% 0%,#0d2a1a 0%,#05150b 60%,#030c06 100%);color:#e8f5e9}
+.pen-top{display:flex;align-items:center;gap:6px;padding:10px 10px 6px}
+.pen-top>.btn{flex:none;padding-inline:10px;min-height:40px}
+.pen-score{flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;background:linear-gradient(180deg,rgba(6,20,12,.92),rgba(2,10,6,.92));border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px 8px;min-width:0;box-shadow:0 4px 14px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.06);direction:ltr}
+.pen-p{display:flex;flex-direction:column;align-items:center;min-width:0;flex:1;gap:2px}
+.pen-pname{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px;opacity:.9}
+.pen-pgoals{font-size:24px;font-weight:900;line-height:1;color:#fff;font-variant-numeric:tabular-nums;transition:transform .25s cubic-bezier(.2,1.6,.4,1),color .2s}
+.pen-pgoals.bump{transform:scale(1.5);color:#4ade80}
+.pen-p.shooting .pen-pname{color:#facc15;opacity:1}
+.pen-p.shooting .pen-pname::before{content:"⚽ ";font-size:10px}
+.pen-dots{display:flex;gap:3px;min-height:11px;align-items:center;justify-content:center;direction:ltr}
+.pen-dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);transition:background .3s,transform .3s}
+.pen-dot.g{background:#4ade80;border-color:#bbf7d0;box-shadow:0 0 6px rgba(74,222,128,.7)}
+.pen-dot.s{background:#f87171;border-color:#fecaca;box-shadow:0 0 6px rgba(248,113,113,.6)}
+.pen-dot.cur{border-color:#facc15;animation:penDotPulse 1s ease-in-out infinite}
+.pen-dot.pop{animation:penDotPop .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes penDotPulse{50%{box-shadow:0 0 0 3px rgba(250,204,21,.28)}}
+@keyframes penDotPop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+.pen-mid{display:flex;flex-direction:column;align-items:center;gap:1px;direction:rtl;min-width:74px}
+.pen-round{font-size:10.5px;color:#bbf7d0;white-space:nowrap}
+.pen-pot{font-size:12px;font-weight:800;color:#fde68a;white-space:nowrap}
+.pen-coins{display:none;font-size:13px;font-weight:800;color:#4ade80;background:rgba(2,12,6,.72);border:1px solid rgba(74,222,128,.35);border-radius:999px;padding:6px 10px;white-space:nowrap}
 .pen-snd{padding:6px 9px;font-size:15px;line-height:1}
 
-/* pitch: a photorealistic night stadium (rendered image, Evoplay-style).
-   The image is portrait 9:16 and the pitch is the same shape, so
-   background-size 100% 100% keeps the goal at a fixed spot: the goal
-   in the image spans x 8%-92%, y 18%-47%, and the penalty spot is at
-   ~88%. The CSS goal below is only a transparent positioning box
-   that matches the goal in the image — the image draws the goal. */
-.pen-pitch{position:relative;flex:1;min-height:380px;margin:4px 10px 0;border-radius:16px;overflow:hidden;
-  background-image:url(penalty-stadium.jpg);
-  background-size:100% 100%;
-  background-position:center;
-  background-color:#0d2247;
-  border:1px solid rgba(255,255,255,.16);
-  box-shadow:inset 0 0 70px rgba(0,0,0,.55)}
-/* living stadium: a looping video of the same stadium (crowd swaying,
-   floodlights shimmering, grass breathing) layered over the still
-   image, which stays as the fallback/poster. object-fit:fill keeps
-   the goal in the video at the same spot as in the image, so the
-   keeper, the zones and the ball all still line up. */
-.pen-video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0;pointer-events:none}
+/* pitch: ONE canvas draws the stadium, ball, net and keeper (penalty-scene.js).
+   The DOM only adds the 6 tap targets over the goal, a role chip and the banners. */
+.pen-pitch{position:relative;flex:none;width:calc(100% - 20px);height:clamp(380px,min(calc((100vw - 20px) * 1.43),calc(100vh - 290px)),720px);margin:4px 10px 0;border-radius:18px;overflow:hidden;background:#07142b;
+  border:1px solid rgba(255,255,255,.16);box-shadow:0 8px 26px rgba(0,0,0,.5)}
+.pen-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pen-chip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;pointer-events:none;
+  max-width:92%;padding:7px 14px;border-radius:999px;font-size:13px;font-weight:800;white-space:nowrap;
+  background:rgba(3,10,20,.72);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  transition:opacity .25s,transform .25s}
+.pen-chip.off{opacity:0;transform:translateX(-50%) translateY(8px)}
+.pen-chip .you{color:#facc15}
+.pen-chip .ok{color:#4ade80}
 
-/* goal: a transparent positioning box that matches the goal drawn in
-   the stadium image (x 8%-92%, y 18%-47%). The image draws the frame
-   and net; this box only positions the keeper and the zone grid so
-   the ball and the dive land exactly on the pictured goal. */
-.pen-goal{position:absolute;left:8%;top:18%;width:84%;height:29%;z-index:2}
-.pen-net{display:none}
-@keyframes penNetRipple{0%{transform:scale(1)}30%{transform:scale(1.045)}60%{transform:scale(.985)}100%{transform:scale(1)}}
-/* The page is RTL (Persian), which would mirror this grid and put
-   zone 0 (top-left) on the RIGHT — then the ball (which flies to the
-   button's real position) and the keeper (which dives to the zone's
-   logical position) would land on opposite sides. direction:ltr
-   keeps zone 0 top-left, zone 2 top-right, matching the arrows and
-   the dive math. */
-.pen-zone-grid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;z-index:3;direction:ltr}
-.pen-zone{position:relative;background:transparent;border:none;cursor:pointer;padding:0}
-/* target markers: a small ball in each zone, Evoplay-style — no
-   rectangles, so the goal stays a real goal. The ball is the
-   selector: tap the ball where you want the shot / the dive. */
-.pen-zone span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transition:transform .15s}
-.pen-zone span img{width:30px;height:30px;border-radius:50%;object-fit:cover;opacity:.55;
-  filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));transition:opacity .15s,transform .15s,box-shadow .15s}
-.pen-zone:hover span img,.pen-zone:focus-visible span img{opacity:.95;transform:scale(1.18)}
-.pen-zone.sel span img{opacity:1;transform:scale(1.22);box-shadow:0 0 0 3px #22d3ee,0 0 18px rgba(34,211,238,.8)}
-.pen-zone.shot span img{opacity:1;transform:scale(1.22);box-shadow:0 0 0 3px #facc15,0 0 18px rgba(250,204,21,.75)}
-.pen-zone.dive span img{opacity:1;transform:scale(1.22);box-shadow:0 0 0 3px #38bdf8,0 0 18px rgba(56,189,248,.75)}
-.pen-zone.shot.dive span img{opacity:1;transform:scale(1.22);box-shadow:0 0 0 3px #4ade80,0 0 20px rgba(74,222,128,.8)}
+/* the six aim zones. direction:ltr keeps zone 0 top-left, 2 top-right,
+   matching the canvas (the page itself is RTL). */
+.pen-zone-grid{position:absolute;z-index:4;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;direction:ltr;
+  left:0;top:0;width:100%;height:100%;transition:opacity .25s}
+.pen-zone-grid.off{opacity:0;pointer-events:none}
+.pen-zone{position:relative;background:transparent;border:none;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pen-zone i{position:absolute;left:50%;top:50%;width:44%;aspect-ratio:1;max-width:58px;transform:translate(-50%,-50%);border-radius:50%;
+  border:2.5px solid rgba(255,255,255,.9);background:rgba(255,255,255,.14);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 14px rgba(255,255,255,.4);animation:penRing 1.8s ease-in-out infinite;transition:all .18s}
+.pen-zone b{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;max-width:44px;transform:translate(-50%,-50%) scale(0);border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff,#5eead4 55%,#0891b2);box-shadow:0 0 0 3px rgba(34,211,238,.9),0 0 22px rgba(34,211,238,.9);
+  transition:transform .22s cubic-bezier(.2,1.7,.4,1);display:flex;align-items:center;justify-content:center;font-size:20px;font-style:normal}
+.pen-zone:active i{transform:translate(-50%,-50%) scale(.88)}
+.pen-zone.sel i{opacity:0}
+.pen-zone.sel b{transform:translate(-50%,-50%) scale(1)}
+.pen-zone.sel.shooter b{background:radial-gradient(circle at 35% 30%,#fff,#fde68a 55%,#d97706);box-shadow:0 0 0 3px rgba(250,204,21,.95),0 0 22px rgba(250,204,21,.9)}
 .pen-zone:disabled{cursor:default}
-.pen-zone:disabled span img{opacity:.35}
+.pen-zone:disabled i{opacity:.0;animation:none}
+.pen-zone.sel:disabled i{opacity:0}
+@keyframes penRing{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.85}50%{transform:translate(-50%,-50%) scale(1.14);opacity:.45}}
 
-/* keeper: a single rendered 3D keeper image (transparent webp).
-   He stands on the GOAL LINE with both feet on the grass — top
-   82% of the goal box puts his feet just below the goal line, in
-   front of the goal. There is NO line under his feet: no green
-   fringe and no black shadow — the image is keyed so the boots
-   end cleanly and the grass shows through. On a kick he makes a
-   serious jump toward the ball (see penDiveKeeper / penJump) —
-   he leaves the line and flies most of the way to the zone with
-   his body rotated, landing at the ball. Same image throughout,
-   so he never turns into a different-looking figure. */
-.pen-keeper{position:absolute;left:50%;top:82%;z-index:4;pointer-events:none;
-  transform:translate(-50%,-50%);
-  filter:drop-shadow(0 5px 7px rgba(0,0,0,.5))}
-.pen-keeper img{display:block;width:96px;height:103px;object-fit:contain}
-/* lively ready stance: the keeper shifts his weight side to side and
-   bounces on his feet, like a real keeper waiting for the kick —
-   never a frozen figure. */
-.pen-keeper.idle{animation:penKeeperReady 1.8s ease-in-out infinite}
-@keyframes penKeeperReady{
-  0%,100%{transform:translate(-50%,-50%) translate(-4px,0px) rotate(-2deg)}
-  25%{transform:translate(-50%,-50%) translate(0px,-3px) rotate(0deg)}
-  50%{transform:translate(-50%,-50%) translate(4px,0px) rotate(2deg)}
-  75%{transform:translate(-50%,-50%) translate(0px,-3px) rotate(0deg)}
-}
-/* the serious jump toward the ball: he leaves the goal line and
-   flies most of the way to the zone with a big arc — push-off
-   squash, high mid-air point with the body rotated, then a
-   stretched landing at the ball. Same keeper image throughout
-   (no swap), so he never turns into a different-looking figure;
-   the big committed motion is what makes it a dive. */
-.pen-keeper.jumping{animation:penJump .5s cubic-bezier(.3,.7,.3,1) forwards}
-@keyframes penJump{
-  0%{transform:translate(-50%,-50%) translate(0px,0px) rotate(0deg) scale(1,1)}
-  20%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.12),6px) rotate(calc(var(--rot,0deg)*.1)) scale(1.06,.9)}
-  55%{transform:translate(-50%,-50%) translate(calc(var(--dx,0px)*.55),calc(var(--dy,0px)*.55 - 26px)) rotate(calc(var(--rot,0deg)*.6)) scale(1.04,.96)}
-  100%{transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px)) rotate(var(--rot,0deg)) scale(1.05,.95)}
-}
-.pen-keeper.caught{filter:drop-shadow(0 0 14px rgba(56,189,248,.9)) drop-shadow(0 5px 7px rgba(0,0,0,.5))}
-
-/* goal flash: the goal area pulses green when the ball goes in. */
-.pen-goal.goal-flash{animation:penGoalFlash .6s ease-out}
-@keyframes penGoalFlash{
-  0%{box-shadow:inset 0 0 0 0 rgba(74,222,128,0)}
-  30%{box-shadow:inset 0 0 0 4px rgba(74,222,128,.85),inset 0 0 40px rgba(74,222,128,.5)}
-  100%{box-shadow:inset 0 0 0 0 rgba(74,222,128,0)}
-}
-.pen-ball{position:absolute;left:50%;top:85%;z-index:5;pointer-events:none;
-  width:46px;height:46px;border-radius:50%;overflow:hidden;
-  transform:translate(-50%,-50%);
-  filter:drop-shadow(0 6px 6px rgba(0,0,0,.55))}
-.pen-ball img{display:block;width:46px;height:46px;object-fit:cover}
-.pen-reticle{position:absolute;left:50%;top:85%;width:64px;height:64px;transform:translate(-50%,-50%);z-index:4;pointer-events:none;
-  border:2px solid rgba(74,222,128,.75);border-radius:50%;
-  box-shadow:0 0 0 3px rgba(74,222,128,.18),0 0 18px rgba(74,222,128,.35)}
-.pen-reticle::before,.pen-reticle::after{content:"";position:absolute;background:rgba(74,222,128,.9)}
-.pen-reticle::before{left:50%;top:-7px;width:2px;height:9px;transform:translateX(-50%);box-shadow:0 62px 0 rgba(74,222,128,.9)}
-.pen-reticle::after{top:50%;left:-7px;height:2px;width:9px;transform:translateY(-50%);box-shadow:62px 0 0 rgba(74,222,128,.9)}
-.pen-spot{position:absolute;left:50%;top:85%;width:9px;height:9px;transform:translate(-50%,-50%);border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 3px rgba(255,255,255,.25)}
-
-/* result banner */
-.pen-banner{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.7);z-index:8;pointer-events:none;
-  font-size:44px;font-weight:900;letter-spacing:.5px;text-align:center;opacity:0;
-  text-shadow:0 3px 0 rgba(0,0,0,.35),0 0 26px rgba(0,0,0,.55);transition:opacity .22s,transform .28s cubic-bezier(.2,1.4,.4,1)}
+/* banner */
+.pen-banner{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) scale(.6);z-index:8;pointer-events:none;
+  font-size:46px;font-weight:900;text-align:center;opacity:0;white-space:nowrap;
+  text-shadow:0 3px 0 rgba(0,0,0,.4),0 0 28px rgba(0,0,0,.65);transition:opacity .2s,transform .35s cubic-bezier(.2,1.5,.4,1)}
 .pen-banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .pen-banner.goal{color:#4ade80}
 .pen-banner.save{color:#38bdf8}
-.pen-banner.win{color:#facc15;font-size:36px}
+.pen-banner.wood{color:#fde68a}
 .pen-banner small{display:block;font-size:15px;font-weight:700;color:#fff;margin-top:2px}
 
+/* end-of-match card */
+.pen-result{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(2,8,16,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:penFade .4s}
+.pen-result-card{width:min(86%,320px);text-align:center;padding:20px 16px 16px;border-radius:20px;background:linear-gradient(180deg,rgba(14,34,22,.96),rgba(4,14,8,.96));border:1px solid rgba(250,204,21,.5);box-shadow:0 14px 40px rgba(0,0,0,.6),0 0 40px rgba(250,204,21,.18);animation:penPop .5s cubic-bezier(.2,1.5,.4,1)}
+.pen-result-ico{font-size:54px;line-height:1;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.pen-result-title{font-size:24px;font-weight:900;margin-top:6px}
+.pen-result-card.win .pen-result-title{color:#facc15}
+.pen-result-card.lose .pen-result-title{color:#fca5a5}
+.pen-result-score{font-size:30px;font-weight:900;margin:6px 0 2px;direction:ltr;font-variant-numeric:tabular-nums}
+.pen-result-money{font-size:15px;font-weight:800;color:#fde68a;min-height:20px;margin-bottom:12px}
+.pen-result-btns{display:flex;gap:8px;justify-content:center}
+.pen-result-btns .btn{flex:1;max-width:140px}
+@keyframes penFade{from{opacity:0}to{opacity:1}}
+@keyframes penPop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+
 /* bottom bar */
-.pen-bar{padding:10px 12px 12px;text-align:center}
-.pen-role{font-size:15px;font-weight:800;margin-bottom:6px}
+.pen-bar{padding:8px 12px 12px;text-align:center}
+.pen-role{font-size:15px;font-weight:800;margin-bottom:6px;min-height:22px}
 .pen-role .you{color:#facc15}
-.pen-timer{display:flex;align-items:center;gap:8px;margin:0 auto 8px;max-width:420px}
+.pen-timer{display:flex;align-items:center;gap:8px;margin:0 auto 6px;max-width:420px}
 .pen-timer-track{flex:1;height:8px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
 .pen-timer-fill{height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#4ade80);border-radius:999px;transition:width .2s linear}
 .pen-timer-fill.low{background:linear-gradient(90deg,#f97316,#facc15)}
-.pen-timer-fill.crit{background:linear-gradient(90deg,#ef4444,#f87171)}
+.pen-timer-fill.crit{background:linear-gradient(90deg,#ef4444,#f87171);animation:penBeat .5s ease-in-out infinite}
+@keyframes penBeat{50%{opacity:.55}}
 .pen-timer-txt{font-size:13px;font-weight:800;min-width:22px;text-align:center}
-.pen-hint{font-size:12px;color:#bbf7d0;opacity:.9}
+.pen-hint{font-size:12px;color:#bbf7d0;opacity:.85;min-height:16px}
 
 /* lobby */
-.pen-lobby{margin:12px 10px 0;background:rgba(2,12,6,.72);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;text-align:center}
+.pen-lobby{margin:12px 10px 0;background:rgba(2,12,6,.72);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:16px 14px;text-align:center}
+.pen-lobby-hero{font-size:44px;line-height:1;margin-bottom:4px;animation:penBounce 1.6s ease-in-out infinite}
+@keyframes penBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 .pen-lobby h2{font-size:17px;margin:0 0 6px}
-.pen-lobby p{font-size:13px;line-height:1.7;color:#d1fae5;margin:0 0 12px}
+.pen-lobby p{font-size:13px;line-height:1.8;color:#d1fae5;margin:0 0 12px}
 .pen-stakes{display:flex;gap:8px;justify-content:center}
 .pen-stake{flex:1;max-width:150px;display:flex;flex-direction:column;gap:2px;align-items:center;padding:11px 6px;border-radius:12px;border:1px solid rgba(250,204,21,.5);background:linear-gradient(180deg,rgba(250,204,21,.16),rgba(250,204,21,.05));color:#fef3c7;cursor:pointer}
 .pen-stake b{font-size:18px}
