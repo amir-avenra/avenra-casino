@@ -1,4 +1,4 @@
-<!-- GAME: PENALTY (online 1v1 shootout — injected by transform.py) -->
+<!-- GAME: PENALTY (online 1v1 shootout — injected by rebuild.py) -->
 <section class="view" id="view-penalty">
   <div class="pen-wrap">
     <div class="pen-top">
@@ -6,6 +6,7 @@
       <div class="pen-score" id="penScore">
         <div class="pen-p" id="penP0">
           <span class="pen-pname">—</span>
+          <span class="pen-dots"></span>
           <span class="pen-pgoals">۰</span>
         </div>
         <div class="pen-mid">
@@ -14,6 +15,7 @@
         </div>
         <div class="pen-p" id="penP1">
           <span class="pen-pname">—</span>
+          <span class="pen-dots"></span>
           <span class="pen-pgoals">۰</span>
         </div>
       </div>
@@ -22,32 +24,29 @@
     </div>
 
     <div class="pen-pitch" id="penPitch">
-      <video class="pen-video" id="penVideo" autoplay muted loop playsinline preload="auto" poster="penalty-stadium.jpg" aria-hidden="true"><source src="penalty-stadium.mp4" type="video/mp4"></video>
-      <div class="pen-goal" id="penGoal">
-        <div class="pen-net" id="penNet"></div>
-        <div class="pen-zone-grid" id="penZoneGrid">
-          <button class="pen-zone" type="button" data-zone="0" aria-label="بالا چپ"><span><img src="penalty-ball.jpg" alt="" width="30" height="30" draggable="false"></span></button>
-          <button class="pen-zone" type="button" data-zone="1" aria-label="بالا وسط"><span><img src="penalty-ball.jpg" alt="" width="30" height="30" draggable="false"></span></button>
-          <button class="pen-zone" type="button" data-zone="2" aria-label="بالا راست"><span><img src="penalty-ball.jpg" alt="" width="30" height="30" draggable="false"></span></button>
-          <button class="pen-zone" type="button" data-zone="3" aria-label="پایین چپ"><span><img src="penalty-ball.jpg" alt="" width="30" height="30" draggable="false"></span></button>
-          <button class="pen-zone" type="button" data-zone="4" aria-label="پایین وسط"><span><img src="penalty-ball.jpg" alt="" width="30" height="30" draggable="false"></span></button>
-          <button class="pen-zone" type="button" data-zone="5" aria-label="پایین راست"><span><img src="penalty-ball.jpg" alt="" width="30" height="30" draggable="false"></span></button>
-        </div>
-        <div class="pen-keeper" id="penKeeper" aria-hidden="true">
-          <!-- The serious jump with the same photo (owner choice,
-               2026-12-01): a single rendered 3D keeper image. He
-               leaves the goal line and flies most of the way to the
-               zone with a big arc — same image throughout, so he
-               never turns into a different-looking figure. -->
-          <img class="pen-k-ready" src="penalty-keeper.webp" alt="" width="96" height="103" draggable="false">
+      <canvas class="pen-canvas" id="penCanvas"></canvas>
+      <div class="pen-chip" id="penChip"></div>
+      <div class="pen-zone-grid" id="penZoneGrid">
+        <button class="pen-zone" type="button" data-zone="0" aria-label="بالا چپ"><i></i><b></b></button>
+        <button class="pen-zone" type="button" data-zone="1" aria-label="بالا وسط"><i></i><b></b></button>
+        <button class="pen-zone" type="button" data-zone="2" aria-label="بالا راست"><i></i><b></b></button>
+        <button class="pen-zone" type="button" data-zone="3" aria-label="پایین چپ"><i></i><b></b></button>
+        <button class="pen-zone" type="button" data-zone="4" aria-label="پایین وسط"><i></i><b></b></button>
+        <button class="pen-zone" type="button" data-zone="5" aria-label="پایین راست"><i></i><b></b></button>
+      </div>
+      <div class="pen-banner" id="penBanner"></div>
+      <div class="pen-result hidden" id="penResult">
+        <div class="pen-result-card">
+          <div class="pen-result-ico" id="penResultIco">🏆</div>
+          <div class="pen-result-title" id="penResultTitle">—</div>
+          <div class="pen-result-score" id="penResultScore">—</div>
+          <div class="pen-result-money" id="penResultMoney"></div>
+          <div class="pen-result-btns">
+            <button class="btn green" type="button" id="penRematch">بازی دوباره</button>
+            <button class="btn ghost" type="button" id="penToLobby">لابی</button>
+          </div>
         </div>
       </div>
-      <div class="pen-ball" id="penBall" aria-hidden="true">
-        <img src="penalty-ball.jpg" alt="" width="46" height="46" draggable="false">
-      </div>
-      <div class="pen-reticle" id="penReticle" aria-hidden="true"></div>
-      <div class="pen-spot" id="penSpot"></div>
-      <div class="pen-banner hidden" id="penBanner"></div>
     </div>
 
     <div class="pen-bar">
@@ -56,12 +55,13 @@
         <div class="pen-timer-track"><div class="pen-timer-fill" id="penTimerFill"></div></div>
         <span class="pen-timer-txt" id="penTimerTxt">۱۵</span>
       </div>
-      <div class="pen-hint" id="penHint">روی یکی از ۶ ناحیه‌ی دروازه بزن؛ می‌توانی تا پایان وقت نظرت را عوض کنی.</div>
+      <div class="pen-hint" id="penHint"></div>
     </div>
 
     <div class="pen-lobby" id="penLobby">
-      <h2>⚽ پنالتی — دوئل ۱ به ۱</h2>
-      <p>هر نفر ۵ پنالتی می‌زند و ۵ بار دروازه‌بان می‌شود. شوت‌زن و دروازه‌بان همزمان انتخاب می‌کنند؛ اگر دروازه‌بان همان ناحیه را حدس بزند توپ گرفته می‌شود، وگرنه گل است. برنده کل پات را می‌برد.</p>
+      <div class="pen-lobby-hero">⚽</div>
+      <h2>پنالتی — دوئل ۱ به ۱</h2>
+      <p>هر نفر ۵ پنالتی می‌زند و ۵ بار دروازه‌بان می‌شود. شوت‌زن و دروازه‌بان <b>همزمان</b> انتخاب می‌کنند؛ اگر دروازه‌بان همان ناحیه را حدس بزند توپ گرفته می‌شود، وگرنه گل است. برنده کل پات را می‌برد.</p>
       <div class="pen-stakes" id="penStakes">
         <button class="pen-stake" type="button" data-stake="10"><b>$0.10</b><span>پات $0.20</span></button>
         <button class="pen-stake" type="button" data-stake="25"><b>$0.25</b><span>پات $0.50</span></button>
