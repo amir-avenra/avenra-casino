@@ -607,6 +607,23 @@
         if (bal) bal.textContent = "موجودی " + fmtUsd(balance);
         var tb = $("hkTable1Bet");
         if (tb) tb.textContent = fmtUsd(HK.bet);
+        hkPaintLobbySeats();
+      }
+      /* lobby seat dots, like the poker lobby: a filled dot is a taken
+         seat, a hollow dot is an empty one. Table 1 always has its 3 bots;
+         the 4th dot is you (filled while a match runs). Table 2 is empty
+         until real players arrive. Repainted whenever the lobby shows, so
+         any change in who is seated shows up at once. */
+      function hkPaintLobbySeats(){
+        var seated1 = HK.matchActive ? 4 : 3;   /* you + 3 bots while a match runs */
+        var seated2 = 0;                        /* table 2: no bots, no players yet */
+        [ [$("hkMiniTable1"), seated1, "hkTable1Seats"], [$("hkMiniTable2"), seated2, "hkTable2Seats"] ].forEach(function(row){
+          var box = row[0]; if (!box) return;
+          var dots = box.querySelectorAll("i");
+          for (var i = 0; i < dots.length; i++) dots[i].classList.toggle("on", i < row[1]);
+          var s = $(row[2]);
+          if (s) s.textContent = faNum(row[1]) + " از ۴ نفر";
+        });
       }
       function hkHideLobby(){
         var lb = $("hkLobby"), gm = $("hkGame");
