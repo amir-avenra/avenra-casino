@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build public/casino-mini-app.html from the original single file:
-- replace ONLY the poker game (tile, CSS, HTML section, JS) with the
-  online PLO5 version; Hokm, Crash, Backgammon and the rest are untouched.
+- replace the poker game (tile, CSS, HTML section, JS) with the online
+  Hold'em version, the penalty game with the canvas scene, the race game
+  with the 2D top-down client, and the Hokm game with the upgraded
+  trick-taking client; Crash, Backgammon and the rest are untouched.
 """
 import sys
 
@@ -34,6 +36,16 @@ for i, l in enumerate(lines):
             'بلایند، فلاپ، ترن و ریور؛ با چیپ‌هایی که با سکه می‌خری.',
             'هولدم؛ با بازیکن‌های واقعی، با چیپ‌هایی که با سکه می‌خری.')
 
+# 2b. Hokm CSS: the old table CSS block (from the hokm marker to the
+# poker marker) -> the upgraded hokm-client.css. The ace-draw ceremony
+# + exit-modal CSS (later in the file, after the crash CSS) is NOT
+# touched: the new client still uses those classes (.hk-ace, .ace-pile,
+# .exit-modal, @keyframes aceIn) and the new CSS only tweaks two of them.
+hk_css_start = find(lambda l: '/* ---------- hokm table ---------- */' in l)
+hk_css_end = find(lambda l: '/* ---------- poker ---------- */' in l, hk_css_start)
+hk_css = open(TOOLS + '/hokm-client.css', encoding='utf-8').read()
+replace_range(hk_css_start, hk_css_end, hk_css)
+
 # 3. CSS poker block -> new CSS.
 css_start = find(lambda l: '/* ---------- poker ---------- */' in l)
 css_end = find(lambda l: '/* ---------- backgammon ---------- */' in l, css_start)
@@ -59,6 +71,12 @@ race_h_start = find(lambda l: 'GAME: RACE' in l)
 race_h_end = find(lambda l: 'GAME: BACKGAMMON' in l, race_h_start)
 race_html = open(TOOLS + '/race-client.html', encoding='utf-8').read()
 replace_range(race_h_start, race_h_end, race_html)
+
+# 4d. HTML hokm section -> new HTML (ends at CRASH, which follows HOKM).
+hk_h_start = find(lambda l: 'GAME: HOKM' in l)
+hk_h_end = find(lambda l: 'GAME: CRASH' in l, hk_h_start)
+hk_html = open(TOOLS + '/hokm-client.html', encoding='utf-8').read()
+replace_range(hk_h_start, hk_h_end, hk_html)
 
 # 4d. Penalty CSS: appended right after the poker CSS block.
 pen_css = open(TOOLS + '/penalty-client.css', encoding='utf-8').read()
@@ -94,6 +112,22 @@ lines.insert(js_start + 1, '    <script>\n' + pen_js + '    </script>\n')
 # block (so RACE_SND is in scope), right after the penalty JS block.
 race_js = open(TOOLS + '/race-sound.js', encoding='utf-8').read() + '\n' + open(TOOLS + '/race-client.js', encoding='utf-8').read()
 lines.insert(js_start + 2, '    <script>\n' + race_js + '    </script>\n')
+
+# 5d. Hokm JS script block -> the upgraded client (in place, like the
+# poker JS). Its sounds delegate to PLO_SND through a null-safe snd()
+# helper, so it is fine that this block runs before the poker script
+# block defines PLO_SND (all sound calls happen during play, after
+# every script has loaded).
+hk_js_anchor = find(lambda l: 'HOKM — match of 7 hands' in l)
+hk_js_start = hk_js_anchor
+while not lines[hk_js_start].strip().startswith('<script'):
+    hk_js_start -= 1
+hk_js_end = hk_js_anchor
+while '</script>' not in lines[hk_js_end]:
+    hk_js_end += 1
+hk_js_end += 1
+hk_js = open(TOOLS + '/hokm-client.js', encoding='utf-8').read()
+replace_range(hk_js_start, hk_js_end, '    <script>\n' + hk_js + '    </script>\n')
 
 # 6. Economy: NO daily bonus, server-side wheel only.
 # (a) Home texts: no more "daily prize".
@@ -151,6 +185,7 @@ for bad in ['PK_NAMES', 'pkBotAct', 'pkBotStrength',
 for good in ["Hold'em", 'پوکر هولدم', 'plo-table', 'pokerTableList', 'initData', 'WebSocket', 'view-admin', 'adminEntryBtn',
              'PLO_SND', 'pokerSettings', 'pkRenderTable',
              'penalty', 'view-penalty', 'penCanvas', 'penResult', 'PenScene', 'penJoin', 'penalty_choose',
-             'race', 'view-race', 'raceCanvas', 'raceGas', 'raceJoin', 'race_input', 'RACE_SND', 'raceCountdown']:
+             'race', 'view-race', 'raceCanvas', 'raceGas', 'raceJoin', 'race_input', 'RACE_SND', 'raceCountdown',
+             'view-hokm', 'hkTable', 'hkStartBtn', 'hkTrumpFx', 'hkSndBtn', 'hkSlap', 'hkAceRace', 'hkExitModal']:
     assert good in out, 'missing: ' + good
 print('transform OK:', OUT, len(lines), 'lines')
