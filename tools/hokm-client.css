@@ -134,8 +134,9 @@
 .lead-chip.show{ display:inline-flex; gap:4px; align-items:center; } .lead-chip .rs{ color:#ff8f98; }
 
 /* trick: cards on felt, subtle shadow, winner glow */
-.tslot{ width:56px; height:80px; margin:-40px 0 0 -28px; transition:transform .6s cubic-bezier(.5,0,.3,1), opacity .5s ease; }
-.tslot.p0{ transform:translateY(44px); } .tslot.p2{ transform:translateY(-44px); } .tslot.p1{ transform:translateX(44px); } .tslot.p3{ transform:translateX(-44px); }
+.tslot{ width:48px; height:68px; margin:-34px 0 0 -24px; transition:transform .6s cubic-bezier(.5,0,.3,1), opacity .5s ease; }
+.tslot .pcard{ width:48px; height:68px; --fs:12px; }
+.tslot.p0{ transform:translateY(30px); } .tslot.p2{ transform:translateY(-30px); } .tslot.p1{ transform:translateX(34px); } .tslot.p3{ transform:translateX(-34px); }
 .tslot .pcard{ animation:none; box-shadow:0 10px 18px rgba(0,0,0,.5), 0 2px 3px rgba(0,0,0,.4), inset 0 0 0 1px rgba(29,35,41,.22), inset 0 0 0 3px rgba(255,255,255,.7); }
 .tslot.win .pcard{ box-shadow:0 0 0 3px var(--hk-gold), 0 0 28px rgba(240,200,90,.9), 0 10px 20px rgba(0,0,0,.55); }
 .tslot.win{ z-index:3; } .tslot:not(.win).lose .pcard{ filter:brightness(.78); }
