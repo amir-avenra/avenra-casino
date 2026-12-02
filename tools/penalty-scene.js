@@ -797,18 +797,17 @@
             if (S.flash > 0.01) { ctx.fillStyle = 'rgba(255,255,240,' + (S.flash * 0.45).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
           };
           function drawVideo() {
-            // crowd above the bar and the two side strips, softly blended
+            // crowd above the bar only, softly blended. The goal frame and
+            // posts stay purely the photo: the video's goal sits a few px
+            // off the photo's, so the side strips doubled the posts
+            // (the right post looked shadowed/repeated).
             var vw = vid.videoWidth || 432, vh = vid.videoHeight || 766;
             ctx.save();
             ctx.globalAlpha = 0.9;
             var r1 = new Path2D(); r1.rect(0, 120, 768, 166); // above the crossbar (stands + roof)
-            var r2 = new Path2D(); r2.rect(0, 286, 82, 360);   // left of the goal
-            var r3 = new Path2D(); r3.rect(688, 286, 80, 360); // right of the goal
             ctx.clip(r1);
             ctx.drawImage(vid, 0, 0, vw, vh, 0, 0, IMG_W, IMG_H);
             ctx.restore();
-            ctx.save(); ctx.globalAlpha = 0.9; ctx.clip(r2); ctx.drawImage(vid, 0, 0, vw, vh, 0, 0, IMG_W, IMG_H); ctx.restore();
-            ctx.save(); ctx.globalAlpha = 0.9; ctx.clip(r3); ctx.drawImage(vid, 0, 0, vw, vh, 0, 0, IMG_W, IMG_H); ctx.restore();
           }
           function drawKeeperShadow(K) {
             var h = clamp((665 - 20 - K.y) / 140, 0, 1);
