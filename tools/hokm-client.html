@@ -11,14 +11,44 @@
             <button class="btn danger small hidden" id="hkExitBtn" type="button">خروج از بازی</button>
             <button class="back-btn" id="hkSndBtn" type="button" aria-label="روشن و خاموش کردن صدا"></button>
           </div>
-          <div class="status-line" id="hkStatus">شرط مسابقه را انتخاب کن و «شروع مسابقه» را بزن. مسابقه ۷ دست است؛ با حاضر شدن هر ۴ بازیکن، حاکم دست اول با پخش کارت مشخص می‌شود: از یک بازیکنِ شانسی شروع می‌کنیم و جلوی هر بازیکن یکی از ۵۲ کارت را می‌گذاریم تا به اولین آس برسیم — هرکس اولین آس را بگیرد حاکم است. از دست دوم به بعد، اگر تیم حاکم دست را ببازد حاکمی پادساعتگرد به نفر سمت راستش می‌رسد، وگرنه حاکم سر جایش می‌ماند. هر وقت هم بخواهی می‌توانی از بازی خارج شوی، ولی خروج وسط مسابقه امتیاز منفی دارد و ربات جای تو بازی را ادامه می‌دهد.</div>
-          <div class="bet-row" id="hkBetRow">
-            <span class="lbl">شرط مسابقه:</span>
-            <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
-            <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
-            <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
-            <button class="btn gold" id="hkStartBtn" type="button">شروع مسابقه</button>
+          <div id="hkLobby">
+            <div class="hk-lobby-hero">
+              <h3>حکم — مسابقه ۷ دستی تیمی ۲ به ۲</h3>
+              <p>تو + آرش در برابر رامین + سامان. حاکم دست اول با پخش کارت تا اولین آس مشخص می‌شود؛ بعد حاکمی طبق قانون چرخش ادامه پیدا می‌کند.</p>
+            </div>
+            <div class="bet-row" id="hkBetRow">
+              <span class="lbl">شرط مسابقه:</span>
+              <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
+              <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
+              <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
+              <button class="btn gold" id="hkStartBtn" type="button">شروع مسابقه</button>
+            </div>
+            <div class="hk-tables">
+              <div class="hk-table-card">
+                <div class="hk-tc-head"><b>میز ۱</b><span class="hk-tc-tag">۴ نفره · ۳ ربات + تو</span></div>
+                <div class="hk-tc-seats">
+                  <span class="hk-seat-chip bot">🤖 آرش · یار</span>
+                  <span class="hk-seat-chip bot">🤖 رامین</span>
+                  <span class="hk-seat-chip bot">🤖 سامان</span>
+                  <span class="hk-seat-chip you">🪑 جای تو</span>
+                </div>
+                <button class="btn gold block hk-sit-btn" type="button">نشستن و شروع</button>
+              </div>
+              <div class="hk-table-card">
+                <div class="hk-tc-head"><b>میز ۲</b><span class="hk-tc-tag">۴ نفره · ۳ ربات + تو</span></div>
+                <div class="hk-tc-seats">
+                  <span class="hk-seat-chip bot">🤖 آرش · یار</span>
+                  <span class="hk-seat-chip bot">🤖 رامین</span>
+                  <span class="hk-seat-chip bot">🤖 سامان</span>
+                  <span class="hk-seat-chip you">🪑 جای تو</span>
+                </div>
+                <button class="btn gold block hk-sit-btn" type="button">نشستن و شروع</button>
+              </div>
+            </div>
           </div>
+
+          <div id="hkGame" class="hidden">
+          <div class="status-line" id="hkStatus">شرط مسابقه را انتخاب کن و «شروع مسابقه» را بزن. مسابقه ۷ دست است؛ با حاضر شدن هر ۴ بازیکن، حاکم دست اول با پخش کارت مشخص می‌شود: از یک بازیکنِ شانسی شروع می‌کنیم و جلوی هر بازیکن یکی از ۵۲ کارت را می‌گذاریم تا به اولین آس برسیم — هرکس اولین آس را بگیرد حاکم است. از دست دوم به بعد، اگر تیم حاکم دست را ببازد حاکمی پادساعتگرد به نفر سمت راستش می‌رسد، وگرنه حاکم سر جایش می‌ماند. هر وقت هم بخواهی می‌توانی از بازی خارج شوی، ولی خروج وسط مسابقه امتیاز منفی دارد و ربات جای تو بازی را ادامه می‌دهد.</div>
 
           <div class="hk-score" id="hkScore">
             <div class="hk-team us">
@@ -115,6 +145,7 @@
                 <button type="button" data-em="😎 حالا ببین">😎</button>
               </span>
             </div>
+          </div>
           </div>
         </section>
 
