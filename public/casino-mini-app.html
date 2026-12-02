@@ -782,7 +782,9 @@
   background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),var(--panel);
   border:1px solid var(--line); border-radius:16px; padding:12px;
 }
-/* mini oval table: green felt, wooden rail, 4 seat dots */
+/* mini oval table: green felt, wooden rail, 4 seat dots — a dot is filled
+   (gold) when its seat is taken and hollow when it is empty, like the
+   poker lobby */
 .hk-mini-table{
   width:64px; height:46px; border-radius:50%; flex-shrink:0; position:relative;
   background:radial-gradient(70% 60% at 50% 45%, #14a757, #0a7a3c 60%, #04361a);
@@ -791,7 +793,10 @@
 }
 .hk-mini-table i{
   position:absolute; width:7px; height:7px; border-radius:50%;
-  background:#f0c85a; box-shadow:0 0 4px rgba(240,200,90,.9);
+  background:transparent; border:1px solid rgba(255,255,255,.4);
+}
+.hk-mini-table i.on{
+  background:#f0c85a; border-color:#f0c85a; box-shadow:0 0 4px rgba(240,200,90,.9);
 }
 .hk-mini-table i:nth-child(1){ top:-5px; left:50%; margin-left:-3px; }
 .hk-mini-table i:nth-child(2){ top:50%; right:-5px; margin-top:-3px; }
@@ -1978,26 +1983,26 @@
             <!-- tables, like the poker lobby: mini table, stakes + status, seats, enter button -->
             <div class="hk-tables">
               <div class="hk-table-card">
-                <div class="hk-mini-table" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div class="hk-mini-table" id="hkMiniTable1" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
                 <div class="hk-tc-info">
                   <div class="hk-tc-head"><b>میز ۱ • حکم</b></div>
                   <div class="hk-tc-pills">
                     <span class="hk-pill" id="hkTable1Bet">$0.50</span>
                     <span class="hk-pill">۳ ربات + تو</span>
                   </div>
-                  <div class="hk-tc-seats">۳ از ۴ نفر</div>
+                  <div class="hk-tc-seats" id="hkTable1Seats">۳ از ۴ نفر</div>
                 </div>
                 <button class="btn gold hk-tc-enter hk-sit-btn" type="button">ورود به میز</button>
               </div>
               <div class="hk-table-card">
-                <div class="hk-mini-table" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div class="hk-mini-table" id="hkMiniTable2" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
                 <div class="hk-tc-info">
                   <div class="hk-tc-head"><b>میز ۲ • حکم</b></div>
                   <div class="hk-tc-pills">
                     <span class="hk-pill">بدون ربات</span>
                     <span class="hk-pill">به‌زودی</span>
                   </div>
-                  <div class="hk-tc-seats">۰ از ۴ نفر</div>
+                  <div class="hk-tc-seats" id="hkTable2Seats">۰ از ۴ نفر</div>
                 </div>
                 <button class="btn hk-tc-enter" type="button" disabled>به‌زودی</button>
               </div>
@@ -3534,6 +3539,23 @@
         if (bal) bal.textContent = "موجودی " + fmtUsd(balance);
         var tb = $("hkTable1Bet");
         if (tb) tb.textContent = fmtUsd(HK.bet);
+        hkPaintLobbySeats();
+      }
+      /* lobby seat dots, like the poker lobby: a filled dot is a taken
+         seat, a hollow dot is an empty one. Table 1 always has its 3 bots;
+         the 4th dot is you (filled while a match runs). Table 2 is empty
+         until real players arrive. Repainted whenever the lobby shows, so
+         any change in who is seated shows up at once. */
+      function hkPaintLobbySeats(){
+        var seated1 = HK.matchActive ? 4 : 3;   /* you + 3 bots while a match runs */
+        var seated2 = 0;                        /* table 2: no bots, no players yet */
+        [ [$("hkMiniTable1"), seated1, "hkTable1Seats"], [$("hkMiniTable2"), seated2, "hkTable2Seats"] ].forEach(function(row){
+          var box = row[0]; if (!box) return;
+          var dots = box.querySelectorAll("i");
+          for (var i = 0; i < dots.length; i++) dots[i].classList.toggle("on", i < row[1]);
+          var s = $(row[2]);
+          if (s) s.textContent = faNum(row[1]) + " از ۴ نفر";
+        });
       }
       function hkHideLobby(){
         var lb = $("hkLobby"), gm = $("hkGame");
