@@ -863,11 +863,16 @@
         if (cel) HK.fromRect = cel.getBoundingClientRect();
         HK.hands[0].splice(idx, 1);
         hkPlayCard(0, card);
-        /* after I play, once, gently bring the table into view so I can
-           watch the trick play out and see who wins / loses it. One scroll
-           per play only — the page stays free afterwards, no lock. */
+        /* after I play, once, gently scroll UP to the score panels so the
+           score is clear (who leads how many hands, which hand, the pot),
+           with the table right below them — the view Amir's screenshot
+           shows. One scroll per play only — the page stays free afterwards,
+           no lock. */
         setTimeout(function(){
-          if (HK.matchActive && !HK.left) hkScrollToTable();
+          if (HK.matchActive && !HK.left){
+            var sc = $("hkScore");
+            if (sc && sc.scrollIntoView) sc.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
         }, 150);
       }
       function hkPlayCard(p, card){
