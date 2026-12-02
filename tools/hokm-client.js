@@ -1,0 +1,1132 @@
+      "use strict";
+      /* ================= HOKM — match of 7 hands, hand = first to 7 tricks ================= */
+      var HK = {
+        bet: 50, matchActive: false, phase: "idle", /* idle | trump | play | between | done */
+        hands: [[],[],[],[]], trump: null, hakem: 0, leader: 0, turn: 0,
+        trick: [],            /* [{p, card, slot}] */
+        tricksUs: 0, tricksThem: 0,
+        handNo: 0,            /* 1..7 */
+        handsUs: 0, handsThem: 0, handResults: [],
+        busy: false, deck: null, gen: 0,
+        left: false, botForYou: false,   /* player left mid-match: a bot plays seat 0 to the end */
+        aceDeck: null, aceTurn: 0, aceDealt: 0, aceWinner: -1,
+        nextHakem: null, hakemHow: "random",   /* hakem rotation, decided at each hand's end */
+        mem: null, lastTrick: null, fromRect: null, emoteAt: 0, timerId: null, timerPlayer: -1, timerDeadline: 0, timerToken: 0, timerDur: 7000, lastPlayAt: 0
+      };
+      var HK_NAMES = ["تو", "رامین", "آرش", "سامان"];
+      var HK_FLY = { /* where each player's card flies in FROM, and its resting tilt —
+                        cards land upright like on a real table, with a slight natural tilt */
+        0: { dx: "0px",    dy: "170px",  rot: "-3deg" },
+        1: { dx: "185px",  dy: "0px",    rot: "5deg"  },
+        2: { dx: "0px",    dy: "-170px", rot: "3deg"  },
+        3: { dx: "-185px", dy: "0px",    rot: "-5deg" }
+      };
+      var HK_COLLECT = { 0: ["0px","230px"], 1: ["230px","0px"], 2: ["0px","-230px"], 3: ["-230px","0px"] };
+
+      /* ---------- cards: real pip layouts, court cards, indices (overrides the base renderers) ---------- */
+      var HK_PIPS = {
+        2:[[50,13],[50,87]], 3:[[50,13],[50,50],[50,87]],
+        4:[[30,13],[70,13],[30,87],[70,87]], 5:[[30,13],[70,13],[50,50],[30,87],[70,87]],
+        6:[[30,13],[70,13],[30,50],[70,50],[30,87],[70,87]],
+        7:[[30,13],[70,13],[50,31],[30,50],[70,50],[30,87],[70,87]],
+        8:[[30,13],[70,13],[50,31],[30,50],[70,50],[50,69],[30,87],[70,87]],
+        9:[[30,11],[70,11],[30,37],[70,37],[50,50],[30,63],[70,63],[30,89],[70,89]],
+        10:[[30,11],[70,11],[50,24],[30,37],[70,37],[30,63],[70,63],[50,76],[30,89],[70,89]]
+      };
+      var HK_COURT = { 11:"♞", 12:"♛", 13:"♚" };
+      function cardEl(card, opts){
+        opts = opts || {};
+        var d = document.createElement(opts.button ? "button" : "div");
+        d.className = "pcard" + ((card.s === "h" || card.s === "d") ? " red" : "") + (opts.small ? " small" : "");
+        if (opts.button) d.type = "button";
+        var rt = rankTxt(card.r), sym = SUIT_SYM[card.s];
+        var idx = '<span class="idx-r">' + rt + '</span><span class="idx-s">' + sym + '</span>';
+        var face = "";
+        if (card.r === 14) face = '<span class="pip ace" style="left:50%;top:50%">' + sym + '</span>';
+        else if (card.r >= 11) face = '<div class="court"><span class="cg">' + HK_COURT[card.r] + '</span><span class="cs">' + sym + '</span></div>';
+        else (HK_PIPS[card.r] || []).forEach(function(q){
+          face += '<span class="pip' + (q[1] > 50 ? " flip" : "") + '" style="left:' + q[0] + '%;top:' + q[1] + '%">' + sym + '</span>';
+        });
+        d.innerHTML = '<span class="tl">' + idx + '</span><div class="face">' + face + '</div><span class="big">' + sym + '</span><span class="br">' + idx + '</span>';
+        return d;
+      }
+      function cardBackEl(tiny){
+        var d = document.createElement("div");
+        d.className = "pcard back" + (tiny ? " tiny" : " small");
+        return d;
+      }
+
+      /* ---------- sound kit: delegates to the shared PLO_SND engine (synthesized, no files) ---------- */
+      var SFX = (function(){
+        var PAN = { 0: 0, 1: 0.55, 2: 0, 3: -0.55 };
+        function snd(){ return (typeof PLO_SND !== "undefined") ? PLO_SND : null; }
+        function call(fn){
+          var s = snd(); if (!s || !s[fn]) return;
+          try { s[fn].apply(s, Array.prototype.slice.call(arguments, 1)); } catch (e) {}
+        }
+        return {
+          isMuted: function(){ var s = snd(); return !!(s && s.cfg && s.cfg.mute); },
+          toggle: function(){
+            var s = snd(); if (!s) return false;
+            if (s.setCfg) s.setCfg("mute", !s.cfg.mute); else s.cfg.mute = !s.cfg.mute;
+            if (!s.cfg.mute){ call("ensure"); call("hkPick"); }
+            return !!s.cfg.mute;
+          },
+          unlock: function(){ call("ensure"); },
+          room: function(on){ call(on ? "ambientStart" : "ambientStop"); },
+          card: function(p){ call("hkSlap", PAN[p] || 0, p === 0 ? 1.1 : 0.95); },
+          sweep: function(p){ call("hkSweep", PAN[p] || 0); },
+          deal: function(n){ call("hkDeal", n || 5, [0, 0.55, 0, -0.55]); },
+          shuffle: function(){ call("shuffle"); },
+          pick: function(){ call("hkPick"); },
+          turn: function(){ call("myTurn"); },
+          tick: function(sec){ call("tick", sec); },
+          deny: function(){ call("hkDeny"); },
+          trump: function(red){ call("hkTrump", !!red); },
+          crown: function(){ call("hkCrown"); },
+          ace: function(){ call("hkAce"); },
+          ruff: function(){ call("hkRuff"); },
+          emote: function(p){ call("hkEmote", PAN[p] || 0); },
+          trickWin: function(){ call("hkTrickWin", false); },
+          trickLose: function(){ call("hkTrickLose"); },
+          handWin: function(kot){ call("hkHandWin", !!kot); },
+          handLose: function(){ call("hkHandLose"); },
+          matchWin: function(){ call("hkMatchWin"); },
+          matchLose: function(){ call("hkMatchLose"); }
+        };
+      })();
+      var HK_SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
+      var HK_SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>';
+      (function(){
+        var b = $("hkSndBtn");
+        if (!b) return;
+        b.innerHTML = SFX.isMuted() ? HK_SND_OFF : HK_SND_ON;
+        b.addEventListener("click", function(){
+          var m = SFX.toggle();
+          b.innerHTML = m ? HK_SND_OFF : HK_SND_ON;
+          b.classList.toggle("muted", m);
+          toast(m ? "صدا قطع شد" : "صدا روشن شد");
+        });
+      })();
+      function hkScrollToTable(){
+        var rim = document.querySelector(".hk-rim");
+        if (rim && rim.scrollIntoView) rim.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      function hkStatus(html){ $("hkStatus").innerHTML = html; }
+      /* the card-place sound must land WITH the card: it fires only when the
+         card's flight animation ends and the card settles on the table —
+         never at the moment the card is chosen or thrown */
+      function hkCardLandSound(p, delayMs){
+        var g = HK.gen;
+        setTimeout(function(){ if (g === HK.gen) SFX.card(p); }, delayMs);
+      }
+      function hkDelay(fn, ms){
+        var g = HK.gen;
+        /* once the player has left, the bot finishes the match in the
+           background with nobody watching — run it fast so the table frees up */
+        if (HK.left) ms = Math.min(ms, 320);
+        setTimeout(function(){
+          if (g !== HK.gen) return;   /* stale timer left over from a previous hand/match */
+          if (HK.matchActive || HK.phase === "done") fn();
+        }, ms);
+      }
+
+      /* ---------- 7-second turn timer: whoever is to act (card play or the
+         hakem's trump pick) gets 7s; on timeout a card is auto-played ---------- */
+      var HK_TURN_MS = 7000;
+      var HK_TRUMP_MS = 30000;   /* the human hakem gets a real window to choose trump */
+      var HK_PACE_MS = 950;      /* minimum pause after each card lands before the next player acts */
+      function hkStopTimer(){
+        if (HK.timerId){ clearInterval(HK.timerId); HK.timerId = null; }
+        HK.timerPlayer = -1; HK.timerToken++; HK._tickSec = -1;
+        for (var q = 0; q < 4; q++){ var a = $("av" + q); if (a){ a.style.removeProperty("--p"); a.classList.remove("lowt"); } }
+        var bar = $("hkTimer"); if (bar) bar.classList.remove("show");
+      }
+      function hkStartTimer(p){
+        hkStopTimer();
+        if (!HK.matchActive) return;
+        if (HK.phase !== "play" && HK.phase !== "trump") return;
+        var dur = (HK.phase === "trump" && p === 0) ? HK_TRUMP_MS : HK_TURN_MS;
+        HK.timerDur = dur;
+        var token = ++HK.timerToken;
+        HK.timerPlayer = p;
+        HK.timerDeadline = Date.now() + dur;
+        $("hkTimer").classList.add("show");
+        hkPaintTimer(dur, p);
+        HK.timerId = setInterval(function(){
+          if (HK.timerToken !== token) return;
+          var left = HK.timerDeadline - Date.now();
+          if (left <= 0){ hkStopTimer(); hkOnTimeout(p); return; }
+          hkPaintTimer(left, p);
+        }, 100);
+      }
+      function hkPaintTimer(left, p){
+        var fill = $("hkTimerFill"), sec = $("hkTimerSec"), lbl = $("hkTimerLbl");
+        if (!fill) return;
+        fill.style.width = Math.max(0, Math.min(100, left / (HK.timerDur || HK_TURN_MS) * 100)) + "%";
+        fill.classList.toggle("low", left <= 2500);
+        sec.textContent = faNum(Math.ceil(left / 1000)) + " ثانیه";
+        sec.classList.toggle("low", left <= 2500);
+        var av = $("av" + p);
+        if (av){
+          av.style.setProperty("--p", Math.max(0, Math.min(100, left / (HK.timerDur || HK_TURN_MS) * 100)).toFixed(1));
+          av.classList.toggle("lowt", left <= 2500);
+        }
+        if (p === 0 && !HK.botForYou && left <= 3000){
+          var sc = Math.ceil(left / 1000);
+          if (sc !== HK._tickSec){ HK._tickSec = sc; SFX.tick(sc); }
+        }
+        lbl.textContent = HK.phase === "trump"
+          ? (p === 0 ? (HK.botForYou ? "ربات (جای تو) در حال انتخاب حکم" : "تو حاکمی — انتخاب حکم") : "حاکم (" + HK_NAMES[p] + ") در حال انتخاب حکم")
+          : (p === 0 ? (HK.botForYou ? "نوبت ربات (جای تو)" : "نوبت توست") : "نوبت " + HK_NAMES[p]);
+      }
+      function hkAutoCard(){
+        var legal = HK.hands[0].filter(function(c){ return hkLegal(c); });
+        if (!legal.length) return null;
+        legal.sort(function(a, b){
+          var at = a.s === HK.trump ? 1 : 0, bt = b.s === HK.trump ? 1 : 0;
+          if (at !== bt) return at - bt;   /* shed non-trump first */
+          return a.r - b.r;                /* and the lowest of them */
+        });
+        return legal[0];
+      }
+      function hkOnTimeout(p){
+        if (!HK.matchActive) return;
+        if (HK.phase === "trump"){
+          if (HK.hakem === p) hkSetTrump(hkBotTrump(p));   /* auto-pick the hakem's strongest suit */
+          return;
+        }
+        if (HK.phase !== "play" || HK.turn !== p || HK.busy) return;
+        if (p === 0 && HK.botForYou){ hkAiTurn(); return; }
+        if (p === 0){
+          var card = hkAutoCard();
+          if (!card) return;
+          toast("وقتت تموم شد؛ یک کارت خودکار بازی شد");
+          HK.hands[0].splice(HK.hands[0].indexOf(card), 1);
+          hkPlayCard(0, card);
+        } else {
+          hkAiTurn();
+        }
+      }
+
+      document.querySelectorAll("[data-hk-bet]").forEach(function(b){
+        b.addEventListener("click", function(){
+          if (HK.matchActive) return;
+          document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.classList.remove("sel"); });
+          b.classList.add("sel"); HK.bet = +b.getAttribute("data-hk-bet");
+        });
+      });
+
+      function hkSetNum(el, txt){
+        if (el.textContent === txt) return;
+        var first = el.getAttribute("data-set") !== "1";
+        el.textContent = txt; el.setAttribute("data-set", "1");
+        if (!first){ el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+      }
+      function hkPips(id, n){
+        var box = $(id);
+        if (!box.firstChild){ for (var i = 0; i < 7; i++) box.appendChild(document.createElement("i")); }
+        for (var j = 0; j < 7; j++) box.children[j].classList.toggle("on", j < n);
+      }
+      /* the hand is laid out as a real fan: overlap fits the width, outer
+         cards tilt and sink a little */
+      function hkFan(){
+        var mine = $("hkHand0"), els = Array.prototype.slice.call(mine.children), n = els.length;
+        if (!n) return;
+        var W = mine.clientWidth || 340, cw = 56;
+        var step = n > 1 ? Math.min(40, (W - 44 - cw) / (n - 1)) : 0;
+        mine.style.setProperty("--ov", (step - cw).toFixed(1) + "px");
+        var dir = (getComputedStyle(mine).direction === "rtl") ? -1 : 1;
+        var spread = Math.min(9, 0.7 * n);
+        els.forEach(function(el, i){
+          var t = n > 1 ? (i / (n - 1)) * 2 - 1 : 0;
+          t *= dir;
+          el.style.setProperty("--r", (t * spread).toFixed(2) + "deg");
+          el.style.setProperty("--y", (t * t * 13).toFixed(1) + "px");
+        });
+      }
+      /* new cards fly from the table centre (where the dealer's deck is) into the fan */
+      function hkDealIn(els){
+        var tb = $("hkTable").getBoundingClientRect();
+        var cx = tb.left + tb.width / 2, cy = tb.top + tb.height / 2;
+        els.forEach(function(el, i){
+          if (!el.animate) return;
+          var r = el.getBoundingClientRect();
+          var dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+          var fin = "translateY(" + (el.style.getPropertyValue("--y") || "0px") + ") rotate(" + (el.style.getPropertyValue("--r") || "0deg") + ")";
+          el.animate([
+            { transform: "translate(" + dx + "px," + dy + "px) rotate(-25deg) scale(.5)", opacity: 0 },
+            { opacity: 1, offset: 0.18 },
+            { transform: fin }
+          ], { duration: 520, delay: i * 70, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" });
+        });
+      }
+      function hkRender(){
+        /* opponent card backs — rebuilt only when a count actually changes,
+           so the table never flickers between turns */
+        for (var p = 1; p < 4; p++){
+          var box = $("hkBacks" + p);
+          var n = HK.hands[p].length;
+          if (box.getAttribute("data-n") === String(n)) continue;
+          box.setAttribute("data-n", String(n));
+          box.innerHTML = "";
+          var show = Math.min(n, 6);
+          for (var i = 0; i < show; i++) box.appendChild(cardBackEl(true));
+          if (n){
+            var chip = document.createElement("span");
+            chip.className = "cnt-chip"; chip.textContent = faNum(n);
+            box.appendChild(chip);
+          }
+        }
+        /* my hand — STABLE rendering: a card's element is created once when the
+           card is dealt and removed once when it is played; between turns only
+           its state classes change, so the hand never re-deals or refreshes */
+        var mine = $("hkHand0");
+        var myTurn = HK.phase === "play" && HK.turn === 0 && !HK.busy && !HK.botForYou;
+        /* exit is offered at any moment while a match is running; once the
+           player has left, the seat is the bot's and the button goes away */
+        $("hkExitBtn").classList.toggle("hidden", !(HK.matchActive && !HK.left));
+        $("hkMeLabel").textContent = HK.botForYou ? "تو (ربات جای تو بازی می‌کند)" : "تو";
+        var inHand = {}, freshEls = [];
+        HK.hands[0].forEach(function(card){ inHand[card.id] = true; });
+        Array.prototype.slice.call(mine.children).forEach(function(el){
+          if (!inHand[el.getAttribute("data-cid")]) el.parentNode.removeChild(el);
+        });
+        HK.hands[0].forEach(function(card, idx){
+          var el = mine.querySelector('[data-cid="' + card.id + '"]');
+          if (!el){
+            el = cardEl(card, { button: true });
+            el.setAttribute("data-cid", card.id);
+            freshEls.push(el);
+            el.addEventListener("click", function(){
+              var i = HK.hands[0].indexOf(card);
+              if (i >= 0) hkHumanPlay(i);
+            });
+          }
+          if (mine.children[idx] !== el) mine.insertBefore(el, mine.children[idx] || null);
+          el.disabled = !myTurn;
+          el.classList.toggle("trumpc", !!(HK.trump && card.s === HK.trump && HK.phase !== "idle"));
+          el.classList.toggle("playable", !!(myTurn && hkLegal(card)));
+          el.classList.toggle("dim", !!(myTurn && !hkLegal(card)));
+        });
+        hkFan();
+        if (freshEls.length) hkDealIn(freshEls);
+        $("hkMyCount").textContent = HK.hands[0].length ? faNum(HK.hands[0].length) + " کارت" : "";
+        $("hkHand0").classList.toggle("myturn", myTurn);
+        /* avatars: turn ring + hakem badge — the badge exists ONLY on the one
+           player who is this hand's hakem; every other seat's
+           badge is emptied and hidden, never just covered up */
+        for (p = 0; p < 4; p++){
+          var isTurn = HK.phase === "play" && HK.turn === p;
+          var whoT = $("av" + p).closest(".who");
+          if (whoT){ whoT.classList.add(p % 2 === 0 ? "team-us" : "team-them"); }
+          $("av" + p).classList.toggle("turn", isTurn);
+          var whoEl = $("av" + p).closest(".who");
+          if (whoEl) whoEl.classList.toggle("turn", isTurn);
+          var badge = $("hakem" + p);
+          var isHakem = HK.matchActive && HK.phase !== "done" && HK.hakem === p;
+          badge.textContent = isHakem ? "حاکم" : "";
+          badge.classList.toggle("hidden", !isHakem);
+        }
+        /* timer slot: reserved for the whole match, so the page never shifts
+           when the per-turn timer bar fades in and out between players */
+        $("hkTimer").classList.toggle("reserved", !!(HK.matchActive || HK.phase === "between" || HK.phase === "done"));
+        /* scoreboard */
+        $("hkHandNo").textContent = HK.matchActive ? faNum(HK.handNo) + " از ۷" : "— از ۷";
+        hkSetNum($("hkHandsUs"), String(HK.handsUs));
+        hkSetNum($("hkHandsThem"), String(HK.handsThem));
+        $("hkTricksUs").textContent = faNum(HK.tricksUs);
+        $("hkTricksThem").textContent = faNum(HK.tricksThem);
+        hkPips("hkPipsUs", HK.tricksUs); hkPips("hkPipsThem", HK.tricksThem);
+        $("hkPot").textContent = HK.matchActive ? "پات " + fmtUsd(HK.bet * 2) : "";
+        var tl = $("hkTools"); if (tl) tl.classList.toggle("show", !!(HK.matchActive && !HK.left));
+        var dots = $("hkDots").children;
+        for (var d = 0; d < 7; d++){
+          dots[d].className = "";
+          if (HK.handResults[d] === "us") dots[d].className = "us";
+          else if (HK.handResults[d] === "them") dots[d].className = "them";
+          if (HK.matchActive && d === HK.handNo - 1 && HK.phase !== "done") dots[d].className += " now";
+        }
+        /* trump chip */
+        var tc = $("hkTrumpChip");
+        if (HK.trump){
+          tc.classList.add("show");
+          tc.innerHTML = "حکم: " + SUIT_FA[HK.trump] + ' <span class="ts ' + ((HK.trump === "h" || HK.trump === "d") ? "rs" : "") + '">' + SUIT_SYM[HK.trump] + "</span>";
+        } else tc.classList.remove("show");
+        var tb = $("hkTable");
+        ["s", "h", "d", "c"].forEach(function(x){ tb.classList.toggle("suit-" + x, HK.trump === x && HK.phase !== "idle"); });
+        var lc = $("hkLeadChip");
+        if (lc){
+          if (HK.trick.length && HK.phase === "play"){
+            var ls = HK.trick[0].card.s;
+            lc.classList.add("show");
+            lc.innerHTML = "خال دست: <span class=\"" + ((ls === "h" || ls === "d") ? "rs" : "") + "\">" + SUIT_SYM[ls] + "</span>";
+          } else lc.classList.remove("show");
+        }
+      }
+
+      /* trick rendering is STABLE, like the hand: a slot is created once when
+         its card lands and is never rebuilt while the trick is on the table —
+         a later play only appends its own new slot, and the winner highlight
+         just toggles a class. Cards already down never re-fly or flicker. */
+      var hkTrickSlots = {};
+      function hkSeatCenter(p){
+        var box = p === 0 ? $("hkHand0") : $("hkBacks" + p);
+        var r = box.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      function hkFlyCard(el, slot, p, rot){
+        if (!el.animate) return;
+        var sr = slot.getBoundingClientRect();
+        var to = { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 };
+        var from = (p === 0 && HK.fromRect) ? { x: HK.fromRect.left + HK.fromRect.width / 2, y: HK.fromRect.top + HK.fromRect.height / 2 } : hkSeatCenter(p);
+        HK.fromRect = null;
+        var dx = from.x - to.x, dy = from.y - to.y;
+        var spin = (p % 2 ? 1 : -1) * (14 + Math.random() * 10);
+        el.animate([
+          { transform: "translate(" + dx + "px," + dy + "px) rotate(" + spin + "deg) scale(" + (p === 0 ? 1.05 : 0.72) + ")", opacity: p === 0 ? 1 : 0.2, offset: 0 },
+          { transform: "translate(" + (dx * 0.35) + "px," + (dy * 0.35 - 22) + "px) rotate(" + (spin * 0.35) + "deg) scale(1.14)", opacity: 1, offset: 0.55 },
+          { transform: "translate(0,0) rotate(" + rot + ") scale(1)", opacity: 1, offset: 1 }
+        ], { duration: 460, easing: "cubic-bezier(.25,.75,.3,1)" });
+        /* a soft shadow ripple where the card lands */
+        var ring = document.createElement("span");
+        ring.style.cssText = "position:absolute;inset:-4px;border-radius:12px;border:2px solid rgba(255,255,255,.35);opacity:0;pointer-events:none";
+        slot.appendChild(ring);
+        ring.animate([{ opacity: 0, transform: "scale(.9)", offset: 0 }, { opacity: 0, offset: 0.85 }, { opacity: 0.6, transform: "scale(1)", offset: 0.9 }, { opacity: 0, transform: "scale(1.35)", offset: 1 }], { duration: 620 });
+        setTimeout(function(){ if (ring.parentNode) ring.parentNode.removeChild(ring); }, 700);
+      }
+      function hkRenderTrick(winner){
+        var zone = $("hkTrick");
+        if (!HK.trick.length){
+          zone.innerHTML = "";
+          zone.classList.remove("collect");
+          hkTrickSlots = {};
+          return;
+        }
+        zone.classList.remove("collect");
+        HK.trick.forEach(function(t){
+          var slot = hkTrickSlots[t.card.id];
+          if (!slot){
+            slot = document.createElement("div");
+            slot.className = "tslot p" + t.p;
+            var el = cardEl(t.card);
+            var f = HK_FLY[t.p];
+            el.style.transform = "rotate(" + f.rot + ")";
+            slot.appendChild(el);
+            hkTrickSlots[t.card.id] = slot;
+            zone.appendChild(slot);
+            hkFlyCard(el, slot, t.p, f.rot);
+          }
+          slot.classList.toggle("win", winner === t.p);
+          slot.classList.toggle("lose", winner != null && winner !== t.p);
+        });
+      }
+      function hkCollectTrick(winner){
+        var zone = $("hkTrick");
+        zone.style.setProperty("--cx", HK_COLLECT[winner][0]);
+        zone.style.setProperty("--cy", HK_COLLECT[winner][1]);
+        zone.classList.add("collect");
+      }
+
+      function hkLegal(card){
+        if (!HK.trick.length) return true;
+        var led = HK.trick[0].card.s;
+        if (card.s === led) return true;
+        return !HK.hands[0].some(function(c){ return c.s === led; });
+      }
+
+      /* ====================== table effects: deal, shuffle, trump, chat, confetti ====================== */
+      function hkShuffleFx(done){
+        var deck = $("hkDeck"); deck.innerHTML = "";
+        SFX.shuffle();
+        for (var i = 0; i < 14; i++){
+          (function(i){
+            var el = cardBackEl(false); el.classList.add("fly"); deck.appendChild(el);
+            if (!el.animate) return;
+            var side = (i % 2) ? 1 : -1, y = -i * 0.8;
+            el.animate([
+              { transform: "translate(" + side * 50 + "px," + y + "px) rotate(" + side * 7 + "deg)", offset: 0 },
+              { transform: "translate(" + side * 50 + "px," + y + "px) rotate(" + side * 7 + "deg)", offset: 0.22 },
+              { transform: "translate(" + side * 12 + "px," + (y - 7) + "px) rotate(" + side * 2 + "deg)", offset: 0.55 },
+              { transform: "translate(0px," + y + "px) rotate(0deg)", offset: 0.78 },
+              { transform: "translate(0px," + y + "px) rotate(0deg)", offset: 1 }
+            ], { duration: 1250, delay: i * 18, fill: "both", easing: "ease-in-out" });
+          })(i);
+        }
+        hkDelay(function(){ deck.innerHTML = ""; done(); }, 1450);
+      }
+      function hkDealFx(n){
+        var deck = $("hkDeck"), tb = $("hkTable").getBoundingClientRect();
+        var cx = tb.left + tb.width / 2, cy = tb.top + tb.height / 2, k = 0;
+        for (var i = 0; i < n; i++) for (var p = 1; p < 4; p++){
+          (function(p, k){
+            var r = $("hkBacks" + p).getBoundingClientRect();
+            var dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+            var el = cardBackEl(false); el.classList.add("fly"); deck.appendChild(el);
+            if (!el.animate){ el.remove(); return; }
+            var a = el.animate([
+              { transform: "translate(0,0) rotate(0deg) scale(1)", opacity: 1, offset: 0 },
+              { transform: "translate(" + dx + "px," + dy + "px) rotate(" + ((Math.random() - 0.5) * 50) + "deg) scale(.7)", opacity: 0.95, offset: 0.85 },
+              { transform: "translate(" + dx + "px," + dy + "px) scale(.6)", opacity: 0, offset: 1 }
+            ], { duration: 430, delay: k * 55, easing: "cubic-bezier(.3,.7,.3,1)", fill: "backwards" });
+            a.onfinish = function(){ if (el.parentNode) el.parentNode.removeChild(el); };
+          })(p, k++);
+        }
+      }
+      function hkCrownFx(p){
+        SFX.crown();
+        var b = $("hakem" + p);
+        if (b && b.animate) b.animate([{ transform: "scale(1)" }, { transform: "scale(1.6)", offset: 0.3 }, { transform: "scale(1)" }], { duration: 900, delay: 300 });
+        hkToast("us", "👑 حاکم: " + HK_NAMES[p]);
+      }
+      function hkTrumpReveal(s){
+        var fx = $("hkTrumpFx"), suit = $("hkTrumpFxSuit"), red = (s === "h" || s === "d");
+        suit.textContent = SUIT_SYM[s]; suit.className = "tf-suit " + (red ? "red" : "blk");
+        $("hkTrumpFxTxt").textContent = "حکم: " + SUIT_FA[s];
+        fx.classList.remove("show"); void fx.offsetWidth; fx.classList.add("show");
+        SFX.trump(red);
+        clearTimeout(HK._trumpTo);
+        HK._trumpTo = setTimeout(function(){ fx.classList.remove("show"); }, 1700);
+      }
+      function hkSay(p, text, ms){
+        var b = $("hkBub" + p); if (!b || HK.left) return;
+        b.textContent = text; b.classList.add("show");
+        SFX.emote(p);
+        clearTimeout(b._t);
+        b._t = setTimeout(function(){ b.classList.remove("show"); }, ms || 1900);
+      }
+      function hkToast(kind, text){
+        var t = $("hkToast"); if (!t) return;
+        if (HK.phase === "done" || $("hkBanner").classList.contains("show")) return;
+        t.textContent = text; t.className = "hk-toast " + kind;
+        void t.offsetWidth; t.classList.add("show");
+      }
+      /* the bots have a little personality: a quip now and then, never spammy */
+      function hkReactTrick(winner){
+        if (HK.left || Math.random() > 0.3) return;
+        var win = HK.lastTrick && HK.lastTrick.cards ? HK.lastTrick.cards.filter(function(t){ return t.p === winner; })[0] : null;
+        if (winner === 0){
+          var o = Math.random() < 0.5 ? 1 : 3;
+          hkSay(o, ["آخ 😅", "نه بابا!", "خوب بود 👀"][Math.floor(Math.random() * 3)]);
+        } else if (winner === 2){
+          hkSay(2, ["بزن بریم 💪", "خوب بود 👌", "دمت گرم 🤝"][Math.floor(Math.random() * 3)]);
+        } else {
+          hkSay(winner, ["ایول 😏", "مال من!", "یه دست دیگه 😎"][Math.floor(Math.random() * 3)]);
+        }
+      }
+      function hkConfetti(ms){
+        var cv = $("hkConfetti"); if (!cv) return;
+        var r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+        cv.width = r.width * dpr; cv.height = r.height * dpr;
+        var ctx = cv.getContext("2d"), cols = ["#f0c85a", "#2fd37a", "#4da3ff", "#ff6b63", "#ffffff", "#f472b6"], ps = [];
+        for (var i = 0; i < 90; i++) ps.push({ x: Math.random() * r.width, y: -20 - Math.random() * 160, vx: (Math.random() - 0.5) * 120, vy: 90 + Math.random() * 160, w: 5 + Math.random() * 5, h: 3 + Math.random() * 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 12, c: cols[i % cols.length] });
+        var t0 = performance.now(), last = t0, g = HK.gen;
+        (function frame(now){
+          var dt = Math.min(0.05, (now - last) / 1000); last = now;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
+          var fade = Math.max(0, Math.min(1, (t0 + ms - now) / 600));
+          ps.forEach(function(q){ q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.va * dt; ctx.save(); ctx.globalAlpha = fade; ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.fillStyle = q.c; ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); ctx.restore(); });
+          if (now - t0 < ms) requestAnimationFrame(frame); else ctx.clearRect(0, 0, r.width, r.height);
+        })(t0);
+      }
+      /* "last trick" popover */
+      $("hkLastBtn").addEventListener("click", function(){
+        var box = $("hkLast");
+        if (box.classList.contains("show")){ box.classList.remove("show"); return; }
+        if (!HK.lastTrick){ toast("هنوز دستی بازی نشده"); return; }
+        box.innerHTML = '<div class="lt">دست قبل — برنده: ' + HK_NAMES[HK.lastTrick.winner] + "</div>";
+        HK.lastTrick.cards.forEach(function(t){
+          var c = document.createElement("div"); c.className = "lc" + (t.p === HK.lastTrick.winner ? " w" : "");
+          c.appendChild(cardEl(t.card)); var n = document.createElement("span"); n.textContent = HK_NAMES[t.p]; c.appendChild(n);
+          box.appendChild(c);
+        });
+        box.classList.add("show");
+        clearTimeout(HK._lastTo);
+        HK._lastTo = setTimeout(function(){ box.classList.remove("show"); }, 4500);
+      });
+      $("hkLast").addEventListener("click", function(){ $("hkLast").classList.remove("show"); });
+      /* quick emotes: partner and opponents may answer */
+      $("hkEmotes").addEventListener("click", function(e){
+        var b = e.target.closest("button[data-em]");
+        if (!b || !HK.matchActive || HK.left) return;
+        if (Date.now() - HK.emoteAt < 2500) return;
+        HK.emoteAt = Date.now();
+        hkSay(0, b.getAttribute("data-em"), 2000);
+        var em = b.getAttribute("data-em");
+        setTimeout(function(){
+          if (!HK.matchActive || HK.left) return;
+          if (Math.random() < 0.55){
+            var who = Math.random() < 0.5 ? 2 : (Math.random() < 0.5 ? 1 : 3);
+            var rp = who === 2 ? ["🤝", "😄 ممنون", "👍"] : ["😏", "😅", "👀", "حالا ببینیم"];
+            hkSay(who, rp[Math.floor(Math.random() * rp.length)], 1800);
+          }
+        }, 700 + Math.random() * 700);
+      });
+
+      /* ambient card-room sound only while the hokm table is on screen */
+      (function(){
+        var _sv = showView;
+        showView = function(name){
+          _sv(name);
+          if (name === "hokm"){ HK._inView = true; SFX.room(true); }
+          else if (HK._inView){ HK._inView = false; SFX.room(false); }
+        };
+      })();
+
+      /* ---------- match flow ---------- */
+      $("hkStartBtn").addEventListener("click", function(){
+        if (HK.matchActive) return;
+        SFX.unlock();   /* browsers only allow audio after a user gesture */
+        if (balance < HK.bet){ toast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
+        changeBalance(-HK.bet, "شرط مسابقه حکم");
+        HK.matchActive = true;
+        HK.left = false; HK.botForYou = false;
+        HK.handNo = 0; HK.handsUs = 0; HK.handsThem = 0; HK.handResults = [];
+        HK.nextHakem = null; HK.hakemHow = "ace";
+        $("hkStartBtn").disabled = true;
+        document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = true; });
+        $("hkBanner").classList.remove("show");
+        hkRender();
+        hkStatus("هر ۴ بازیکن حاضرند. اول حاکمِ دست اول مشخص می‌شود: از یک بازیکنِ شانسی شروع می‌کنیم و جلوی هر بازیکن یکی از ۵۲ کارت را می‌گذاریم تا به <b>اولین آس</b> برسیم؛ هرکس اولین آس را بگیرد حاکم است. این پخش کارت فقط برای دست اول است — از دست دوم به بعد حاکم طبق قانون چرخش ادامه پیدا می‌کند.");
+        hkStartAceRace();
+      });
+
+      /* ---------- hakem draw: at the very start of a match ONLY (hand 1),
+         cards are dealt face-up one at a time in front of each player,
+         starting from a random player, until the first Ace of the 52-card
+         deck appears — whoever receives that first Ace is the hakem of
+         hand 1. From hand 2 on, the rotation rule takes over (hakem's
+         team wins the hand → he stays; loses → hakem passes to his right). ---------- */
+      function hkStartAceRace(){
+        hkStopTimer();
+        HK.gen++;
+        HK.phase = "ace"; HK.busy = true;
+        HK.aceDeck = newDeck();
+        HK.aceTurn = Math.floor(Math.random() * 4);   /* random starting player */
+        HK.aceDealt = 0; HK.aceWinner = -1;
+        for (var p = 0; p < 4; p++){
+          var pile = $("acePile" + p);
+          pile.querySelectorAll(".pcard").forEach(function(el){ el.remove(); });
+        }
+        $("hkAceCenter").classList.remove("show");
+        $("hkAceCenter").innerHTML = "";
+        $("hkAceSub").textContent = "شروع پخش از «" + HK_NAMES[HK.aceTurn] + "» — کارت‌ها یکی‌یکی جلوی بازیکن‌ها گذاشته می‌شود؛ اولین آس، حاکم را مشخص می‌کند.";
+        $("hkAceRace").classList.add("show");
+        hkRenderTrick(null);
+        hkRender();
+        hkScrollToTable();
+        /* calm opening: the ceremony title sits for a moment before the
+           first card is placed, so the draw never starts in a rush */
+        hkDelay(hkAceDealStep, 1600);
+      }
+      function hkAceDealStep(){
+        if (HK.phase !== "ace" || !HK.aceDeck || !HK.aceDeck.length) return;
+        var p = HK.aceTurn;
+        var card = HK.aceDeck.pop();
+        HK.aceDealt++;
+        var el = cardEl(card);
+        el.classList.add("tiny");
+        $("acePile" + p).appendChild(el);
+        hkCardLandSound(p, 480);   /* aceIn runs .55s — sound fires as the card settles, not as it is dealt */
+        $("hkAceSub").textContent = "کارت " + faNum(HK.aceDealt) + " از ۵۲ به «" + HK_NAMES[p] + "» رسید: " + rankTxt(card.r) + " " + SUIT_SYM[card.s] + " — هنوز آسی نیامده، پخش ادامه دارد…";
+        if (card.r === 14){
+          /* first Ace — dealing stops right here */
+          HK.aceWinner = p;
+          el.classList.add("ace-hit");
+          HK.nextHakem = p; HK.hakemHow = "ace";
+          SFX.ace();
+          var center = $("hkAceCenter");
+          center.innerHTML = "اولین آس آمد! <b>" + HK_NAMES[p] + "</b> حاکمِ دست اول شد ♠";
+          center.classList.add("show");
+          hkStatus("پخش کارت متوقف شد — کارت " + faNum(HK.aceDealt) + "ام، <b>اولین آس</b> بازی بود و به <b>" + HK_NAMES[p] + "</b> رسید؛ پس حاکمِ دست اول <b>" + HK_NAMES[p] + "</b> است. حالا دست اول شروع می‌شود.");
+          /* the Ace moment breathes: the winner stays highlighted and the
+             announcement stays up for a few calm seconds before hand 1
+             is dealt — no rush into the game */
+          hkDelay(function(){
+            $("hkAceRace").classList.remove("show");
+            HK.busy = false;
+            hkNextHand();
+          }, 5000);
+          return;
+        }
+        HK.aceTurn = (p + 1) % 4;
+        /* one card at a time, in turn, at a calm steady pace — each card
+           lands, settles and is read before the next player's card comes */
+        hkDelay(hkAceDealStep, 1250);
+      }
+
+      function hkNextHand(){
+        hkStopTimer();
+        HK.gen++;
+        HK.phase = "shuffle"; HK.busy = true;
+        $("hkBanner").classList.remove("show");
+        hkRenderTrick(null);
+        hkStatus("دست " + faNum(HK.handNo + 1) + " — کارت‌ها دارد بُر می‌خورد…");
+        hkShuffleFx(function(){ hkNextHand2(); });
+      }
+      function hkNextHand2(){
+        hkStopTimer();
+        HK.gen++;   /* invalidate every pending timer left over from the previous hand */
+        HK.handNo++;
+        HK.tricksUs = 0; HK.tricksThem = 0; HK.trick = [];
+        HK.trump = null; HK.phase = "trump"; HK.busy = true;
+        /* hakem rule: hand 1 comes from the ace draw (nextHakem set there;
+           the random fallback below only fires if a hand ever starts with
+           no draw result). After that the hakem KEEPS the seat while his
+           team wins hands, and when his team loses a hand the hakem passes
+           to the player on his right — (hakem+1)%4.
+           Direction verified against the seat layout: seats are 0 bottom,
+           1 right, 2 top, 3 left, and every player faces the table centre,
+           so each player's physical right-hand neighbour is exactly the
+           next index — bottom's right is the right seat, the right seat's
+           right is the top, the top's right is the left seat, the left
+           seat's right is the bottom. That is also the counterclockwise
+           order the cards are played in (turn = (p+1)%4 everywhere:
+           ace draw, card play, and this rotation all agree). */
+        if (HK.nextHakem === null) HK.hakem = Math.floor(Math.random() * 4);
+        else HK.hakem = HK.nextHakem;
+        HK.leader = HK.hakem; HK.turn = HK.hakem;
+        /* clean slate: no leftover banner, trump panel or table cards */
+        $("hkBanner").classList.remove("show");
+        $("hkTrumpPick").classList.remove("show");
+        HK.deck = newDeck();
+        HK.hands = [[],[],[],[]];
+        /* deal phase 1: exactly 5 cards each — the hakem picks trump from these 5 */
+        for (var i = 0; i < 5; i++) for (var p = 0; p < 4; p++) HK.hands[p].push(HK.deck.pop());
+        sortHand(HK.hands[0], null);
+        hkMemReset();
+        hkRenderTrick(null);
+        hkRender();
+        SFX.deal(20);
+        hkDealFx(5);
+        hkCrownFx(HK.hakem);
+        hkScrollToTable();
+        hkStartTimer(HK.hakem);
+        var howTxt = HK.hakemHow === "moved" ? "تیم حاکم دست قبل را باخت، پس حاکمی پادساعتگرد به نفر سمت راستش رسید"
+          : HK.hakemHow === "stayed" ? "تیم حاکم دست قبل را برد، پس حاکم سر جایش ماند"
+          : "در پخش کارتِ ابتدای مسابقه اولین آس را گرفت و حاکم شد";
+        if (HK.hakem === 0 && !HK.botForYou){
+          hkStatus("دست " + faNum(HK.handNo) + " از ۷ — این دست <b>تو حاکمی</b> (" + howTxt + "). این ۵ کارت اول توست؛ از روی همین‌ها خال حکم را انتخاب کن، بعد بقیه کارت‌ها پخش می‌شود.");
+          hkShowTrumpPick();
+        } else {
+          hkStatus("دست " + faNum(HK.handNo) + " از ۷ — حاکم این دست: <b>" + HK_NAMES[HK.hakem] + "</b> (" + howTxt + "). ۵ کارت اولش را گرفته و دارد از روی آن‌ها خال حکم را انتخاب می‌کند…");
+          hkDelay(function(){
+            if (HK.phase === "trump") hkSetTrump(hkBotTrump(HK.hakem));
+          }, 2800 + Math.random() * 900);
+        }
+      }
+
+      /* hakem's choice from his first 5 cards: length, honours and sure winners */
+      function hkBotTrump(p){
+        var best = "s", bestScore = -1;
+        var honor = { 14: 6, 13: 4, 12: 2.5, 11: 1.5, 10: 0.8 };
+        SUITS.forEach(function(s){
+          var cards = HK.hands[p].filter(function(c){ return c.s === s; });
+          var score = cards.length * 4.5 + cards.reduce(function(a, c){ return a + (honor[c.r] || 0.15); }, 0);
+          if (cards.length >= 3) score += 2;
+          if (cards.some(function(c){ return c.r === 14; }) && cards.length >= 2) score += 2;
+          score += Math.random() * 0.6;
+          if (score > bestScore){ bestScore = score; best = s; }
+        });
+        return best;
+      }
+
+      function hkShowTrumpPick(){
+        /* only ever called when the user (player 0) is this hand's hakem */
+        $("hkTrumpPickTitle").textContent = "تو حاکمی — خال حکم را انتخاب کن";
+        $("hkTrumpPickSub").textContent = "از روی همین ۵ کارت اولت انتخاب کن؛ بعد بقیه کارت‌ها پخش می‌شود. ۳۰ ثانیه وقت داری.";
+        var rec = hkBotTrump(0);   /* strongest suit, marked as a suggestion only */
+        var row = $("hkTrumpRow"); row.innerHTML = "";
+        SUITS.forEach(function(s){
+          var mine = HK.hands[0].filter(function(c){ return c.s === s; });
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "suit-btn" + ((s === "h" || s === "d") ? " red" : "") + (s === rec ? " rec" : "");
+          var bestTxt = mine.length ? "<br>بهترین: " + rankTxt(Math.max.apply(null, mine.map(function(c){ return c.r; }))) : "";
+          btn.innerHTML = SUIT_SYM[s] + "<small>" + SUIT_FA[s] + " · " + faNum(mine.length) + " کارت" + bestTxt + "</small>" + (s === rec ? '<span class="rec-tag">پیشنهاد</span>' : "");
+          btn.addEventListener("click", function(){
+            $("hkTrumpPick").classList.remove("show");
+            hkSetTrump(s);
+          });
+          row.appendChild(btn);
+        });
+        $("hkTrumpPick").classList.add("show");
+      }
+
+      function hkSetTrump(s){
+        if (HK.phase !== "trump") return;   /* one trump per hand — ignore any duplicate or stale call */
+        hkStopTimer();
+        $("hkTrumpPick").classList.remove("show");
+        $("hkTrumpPickTitle").textContent = "";
+        HK.trump = s;
+        HK.phase = "deal2"; HK.busy = true;   /* ceremony: nobody may act yet */
+        hkRender();
+        hkTrumpReveal(s);
+        hkStatus("حکم این دست: <b>" + SUIT_FA[s] + " " + SUIT_SYM[s] + "</b> — حالا بقیه‌ی کارت‌ها پخش می‌شود…");
+        if (HK.hakem !== 0) hkSay(HK.hakem, HK.hakem === 2 ? "حکم " + SUIT_FA[s] + " 👌" : "حکم " + SUIT_FA[s] + " 😏", 2200);
+        hkDelay(function(){
+          /* deal phase 2: top everyone up to exactly 13 cards */
+          for (var p = 0; p < 4; p++) while (HK.hands[p].length < 13 && HK.deck.length) HK.hands[p].push(HK.deck.pop());
+          for (p = 0; p < 4; p++) sortHand(HK.hands[p], HK.trump);
+          HK.phase = "play"; HK.busy = false;
+          HK.leader = HK.hakem; HK.turn = HK.hakem;
+          hkRender();
+          SFX.deal(24);
+          hkDealFx(8);
+          hkStatus("حکم این دست: <b>" + SUIT_FA[s] + " " + SUIT_SYM[s] + "</b> · حاکم: <b>" + HK_NAMES[HK.hakem] + "</b> شروع می‌کند.");
+          hkStartTimer(HK.turn);
+          if (HK.turn !== 0 || HK.botForYou) hkDelay(hkAiTurn, 1400 + hkThinkMs(HK.turn));
+          else SFX.turn();
+        }, 1900);
+      }
+
+      /* ---------- play ---------- */
+      function hkHumanPlay(idx){
+        if (HK.phase !== "play" || HK.turn !== 0 || HK.busy) return;
+        var card = HK.hands[0][idx];
+        if (!hkLegal(card)){ SFX.deny(); toast("باید از خالِ کارتِ اول بازی کنی، اگر از آن خال داری"); return; }
+        var cel = $("hkHand0").querySelector('[data-cid="' + card.id + '"]');
+        if (cel) HK.fromRect = cel.getBoundingClientRect();
+        HK.hands[0].splice(idx, 1);
+        hkPlayCard(0, card);
+      }
+      function hkPlayCard(p, card){
+        hkStopTimer();
+        hkRemember(p, card);
+        HK.trick.push({ p: p, card: card });
+        HK.lastPlayAt = Date.now();
+        HK.busy = true;   /* stays busy through the pace pause, so nobody can rush */
+        hkCardLandSound(p, 430);   /* the slap sounds exactly when the card lands and settles on the table */
+        if (HK.trick.length > 1 && card.s === HK.trump && HK.trick[0].card.s !== HK.trump){
+          /* a trump cuts a side suit: an accent, and the bot may gloat */
+          var gg = HK.gen;
+          setTimeout(function(){ if (gg === HK.gen) SFX.ruff(); }, 470);
+          if (p !== 0 && Math.random() < 0.5) hkSay(p, p === 2 ? "حکم بود ✂️" : ["بُریدم ✂️", "حکم زدم 😎", "ببخشید 😏"][Math.floor(Math.random() * 3)]);
+        }
+        hkRender(); hkRenderTrick(null);
+        if (HK.trick.length === 4){ hkDelay(hkFinishTrick, HK_PACE_MS + 150); return; }
+        HK.turn = (p + 1) % 4;
+        hkRender();
+        /* pace rule: the card sits on the table for at least HK_PACE_MS
+           before the turn actually passes to the next player */
+        hkDelay(function(){
+          HK.busy = false;
+          hkRender();
+          hkStartTimer(HK.turn);
+          if (HK.turn !== 0 || HK.botForYou) hkDelay(hkAiTurn, hkThinkMs(HK.turn));
+          else { hkStatus("نوبت توست؛ یک کارت بازی کن."); SFX.turn(); }
+        }, HK_PACE_MS);
+      }
+      function hkCurrentWinner(){
+        var led = HK.trick[0].card.s, best = HK.trick[0];
+        HK.trick.forEach(function(t){
+          var c = t.card, b = best.card;
+          if (c.s === HK.trump && b.s !== HK.trump) best = t;
+          else if (c.s === b.s && c.r > b.r) best = t;
+        });
+        return best.p;
+      }
+      /* ---------- bot memory: what has been played, who is void in which suit ---------- */
+      function hkMemReset(){
+        HK.mem = { played: {}, bySuit: { s: [], h: [], d: [], c: [] }, voidOf: [{}, {}, {}, {}], count: 0 };
+      }
+      function hkRemember(p, card){
+        if (!HK.mem) hkMemReset();
+        HK.mem.played[card.id] = true;
+        HK.mem.bySuit[card.s].push(card.r);
+        HK.mem.count++;
+        if (HK.trick.length){
+          var led = HK.trick[0].card.s;
+          if (card.s !== led) HK.mem.voidOf[p][led] = true;   /* could not follow suit */
+        }
+      }
+      /* highest rank of a suit that nobody has shown yet and the bot does not hold */
+      function hkTopUnseen(s, hand){
+        var seen = {};
+        (HK.mem ? HK.mem.bySuit[s] : []).forEach(function(r){ seen[r] = true; });
+        hand.forEach(function(c){ if (c.s === s) seen[c.r] = true; });
+        HK.trick.forEach(function(t){ if (t.card.s === s) seen[t.card.r] = true; });
+        for (var r = 14; r >= 2; r--) if (!seen[r]) return r;
+        return 0;
+      }
+      function hkIsMaster(card, hand){ return card.r > hkTopUnseen(card.s, hand); }
+      function hkAiLead(p, hand){
+        var T = HK.trump, partner = (p + 2) % 4;
+        var trumps = hand.filter(function(c){ return c.s === T; }).sort(function(a, b){ return b.r - a.r; });
+        var sides = hand.filter(function(c){ return c.s !== T; });
+        var hakemTeam = (HK.hakem % 2) === (p % 2);
+        var bySuit = {};
+        sides.forEach(function(c){ (bySuit[c.s] = bySuit[c.s] || []).push(c); });
+        var opp = [(p + 1) % 4, (p + 3) % 4];
+        /* opponents known void in a side suit will cut it: avoid leading it unless we hold the master and they are not both short of trump */
+        var risky = function(s){ return opp.some(function(o){ return HK.mem && HK.mem.voidOf[o][s]; }); };
+        /* 1) pull trumps with a strong holding (esp. as hakem) */
+        if (trumps.length >= 3 && hkIsMaster(trumps[0], hand) && hakemTeam) return trumps[0];
+        if (trumps.length >= 4 && hakemTeam && trumps[0].r >= 13) return trumps[0];
+        /* 2) cash a master (sure winner) in a side suit that cannot be cut */
+        var masters = sides.filter(function(c){ return hkIsMaster(c, hand) && !risky(c.s); });
+        if (masters.length){
+          masters.sort(function(a, b){ return (bySuit[b.s].length - bySuit[a.s].length) || (b.r - a.r); });
+          return masters[0];
+        }
+        /* 3) lead low from a long side suit; keep honours guarded */
+        var suits = Object.keys(bySuit).filter(function(s){ return !risky(s); });
+        if (!suits.length) suits = Object.keys(bySuit);
+        if (suits.length){
+          suits.sort(function(a, b){
+            var ha = bySuit[a].some(function(c){ return c.r >= 13; }) ? 1 : 0, hb = bySuit[b].some(function(c){ return c.r >= 13; }) ? 1 : 0;
+            return (hb - ha) * 0 || (bySuit[b].length - bySuit[a].length);
+          });
+          var list = bySuit[suits[0]].slice().sort(function(a, b){ return a.r - b.r; });
+          /* partner is known void there? lead low so they can ruff */
+          return list[0];
+        }
+        /* only trumps left: lead the highest */
+        return trumps[0];
+      }
+      function hkAiDiscard(hand){
+        var T = HK.trump;
+        var sides = hand.filter(function(c){ return c.s !== T; });
+        if (!sides.length) return hand.slice().sort(function(a, b){ return a.r - b.r; })[0];
+        var by = {};
+        sides.forEach(function(c){ (by[c.s] = by[c.s] || []).push(c); });
+        var best = null, bestScore = 1e9;
+        Object.keys(by).forEach(function(s){
+          var l = by[s].slice().sort(function(a, b){ return a.r - b.r; });
+          var guard = l.some(function(c){ return c.r >= 13; }) ? 40 : 0;   /* keep suits headed by an A or K */
+          var sc = l.length * 3 + guard + l[0].r * 0.5;
+          if (sc < bestScore){ bestScore = sc; best = l[0]; }
+        });
+        return best;
+      }
+      function hkAiChoose(p){
+        var hand = HK.hands[p], T = HK.trump, partner = (p + 2) % 4;
+        var led = HK.trick.length ? HK.trick[0].card.s : null;
+        var byRank = function(a, b){ return a.r - b.r; };
+        var follow = led ? hand.filter(function(c){ return c.s === led; }).sort(byRank) : [];
+        if (led && follow.length === 1) return follow[0];
+        if (!led) return hkAiLead(p, hand);
+        var pos = HK.trick.length, last = pos === 3;
+        var winner = hkCurrentWinner();
+        var winCard = HK.trick.filter(function(t){ return t.p === winner; })[0].card;
+        var partnerWinning = winner === partner;
+        if (follow.length){
+          if (winCard.s !== led) return follow[0];                 /* already cut: nothing to win here */
+          if (partnerWinning){
+            /* partner is winning; only overtake nothing — feed a point card only when it is safe */
+            if (last || hkIsMaster(winCard, hand)) return follow[0];
+            /* partner's card might be beaten by the player(s) still to act */
+            var topU = hkTopUnseen(led, hand);
+            if (winCard.r < topU && pos === 2){
+              var over = follow.filter(function(c){ return c.r > winCard.r && c.r > topU; });
+              if (over.length) return over[0];
+            }
+            return follow[0];
+          }
+          var beaters = follow.filter(function(c){ return c.r > winCard.r; });
+          if (!beaters.length) return follow[0];
+          if (last) return beaters[0];                             /* cheapest sure winner */
+          var masters = beaters.filter(function(c){ return hkIsMaster(c, hand); });
+          if (masters.length) return masters[0];
+          if (pos === 1) return follow[0];                         /* second hand low */
+          return beaters[beaters.length - 1];                      /* third hand high */
+        }
+        /* void in the led suit: cut or discard */
+        var trumps = hand.filter(function(c){ return c.s === T; }).sort(byRank);
+        if (winCard.s === T){
+          var higher = trumps.filter(function(c){ return c.r > winCard.r; });
+          if (!partnerWinning && higher.length) return higher[0];  /* over-cut as cheaply as possible */
+          return hkAiDiscard(hand);
+        }
+        if (partnerWinning && (last || hkIsMaster(winCard, hand))) return hkAiDiscard(hand);
+        if (trumps.length){
+          /* cut with the lowest trump; with the last seat nothing can overtake */
+          return trumps[0];
+        }
+        return hkAiDiscard(hand);
+      }
+      /* bots do not answer instantly: forced plays are quick, real decisions take a beat */
+      function hkThinkMs(p){
+        if (HK.left) return 120;
+        var hand = HK.hands[p] || [];
+        var led = HK.trick.length ? HK.trick[0].card.s : null;
+        var n = led ? (hand.some(function(c){ return c.s === led; }) ? hand.filter(function(c){ return c.s === led; }).length : hand.length) : hand.length;
+        if (n <= 1) return 420 + Math.random() * 200;
+        return 600 + Math.random() * 700 + Math.min(500, n * 40);
+      }
+      function hkAiTurn(){
+        if (HK.phase !== "play" || HK.busy) return;
+        if (HK.turn === 0 && !HK.botForYou) return;   /* seat 0 is the human — unless he left and the bot took over */
+        var p = HK.turn;
+        var card = hkAiChoose(p);
+        HK.hands[p].splice(HK.hands[p].indexOf(card), 1);
+        hkPlayCard(p, card);
+      }
+      function hkFinishTrick(){
+        var winner = hkCurrentWinner();
+        if (winner % 2 === 0) HK.tricksUs++; else HK.tricksThem++;
+        HK.lastTrick = { cards: HK.trick.slice(), winner: winner };
+        hkToast(winner % 2 === 0 ? "us" : "them", (winner === 0 ? "تو" : HK_NAMES[winner]) + " دست را برد");
+        hkReactTrick(winner);
+        /* 1) highlight the winning card on the table */
+        hkRenderTrick(winner);
+        hkRender();
+        if (winner % 2 === 0) SFX.trickWin(); else SFX.trickLose();
+        /* 2) cards glide off toward the winner's seat */
+        hkDelay(function(){
+          SFX.sweep(winner);
+          hkCollectTrick(winner);
+          /* 3) clear and move on */
+          hkDelay(function(){
+            HK.trick = [];
+            hkRenderTrick(null);
+            if (HK.tricksUs >= 7 || HK.tricksThem >= 7){ hkFinishHand(); return; }
+            HK.leader = winner; HK.turn = winner; HK.busy = false;
+            hkRender();
+            hkStartTimer(HK.turn);
+            hkStatus("<b>" + HK_NAMES[winner] + "</b> دست را برد و شروع می‌کند. (این دست: شما " + faNum(HK.tricksUs) + " — حریف " + faNum(HK.tricksThem) + " از ۷)");
+            if (winner !== 0 || HK.botForYou) hkDelay(hkAiTurn, 300 + hkThinkMs(winner));
+            else SFX.turn();
+          }, 560);
+        }, 750);
+      }
+      function hkFinishHand(){
+        hkStopTimer();
+        var usWon = HK.tricksUs >= 7;
+        var kot = HK.tricksThem === 0 || HK.tricksUs === 0;
+        if (usWon) HK.handsUs++; else HK.handsThem++;
+        HK.handResults.push(usWon ? "us" : "them");
+        /* hakem rotation for the next hand: the hakem's team is hakem%2
+           (seats 0,2 = your team · 1,3 = the opponents). His team won the
+           hand → he stays hakem; his team lost → the hakem passes to the
+           player on his right, (hakem+1)%4, counterclockwise */
+        var hakemTeamWon = (usWon === (HK.hakem % 2 === 0));
+        HK.nextHakem = hakemTeamWon ? HK.hakem : (HK.hakem + 1) % 4;
+        HK.hakemHow = hakemTeamWon ? "stayed" : "moved";
+        HK.phase = "between"; HK.busy = true;
+        hkRender();
+        if (usWon) SFX.handWin(kot); else SFX.handLose();
+        if (usWon && kot) hkConfetti(2600);
+        var rb = usWon ? [2, 2, 1, 3] : [1, 3, 3, 1];
+        hkSay(rb[Math.floor(Math.random() * 4)], usWon ? (Math.random() < 0.5 ? "آفرین، خوب بازی کردید 👏" : "این دست مال شما 👌") : (kot ? "کُت! 😎" : "این دست مال ما 😏"), 2400);
+        var title = usWon ? "دست " + faNum(HK.handNo) + " را تیم شما برد" : "دست " + faNum(HK.handNo) + " را حریف برد";
+        var text = "نتیجه این دست: <b>" + faNum(HK.tricksUs) + " — " + faNum(HK.tricksThem) + "</b>" + (kot ? " · <b>کُت!</b>" : "") +
+          "<br>دست‌های برده تا اینجا: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>";
+        if (HK.handNo >= 7){ hkDelay(function(){ hkFinishMatch(usWon); }, 1600); return; }
+        var nextTxt = HK.hakemHow === "moved"
+          ? "<br>دست بعد: حاکمی به <b>" + HK_NAMES[HK.nextHakem] + "</b> می‌رسد (نفر سمت راست حاکم)."
+          : "<br>دست بعد: <b>" + HK_NAMES[HK.nextHakem] + "</b> دوباره حاکم است.";
+        hkShowBanner(title, text + nextTxt + "<br>دست بعد خودکار شروع می‌شود…", false);
+        hkDelay(function(){
+          $("hkBanner").classList.remove("show");
+          hkNextHand();
+        }, 3000);
+      }
+      function hkShowBanner(title, text, showBtn){
+        $("hkBannerTitle").textContent = title;
+        $("hkBannerText").innerHTML = text;
+        $("hkBannerBtn").classList.toggle("hidden", !showBtn);
+        $("hkBanner").classList.add("show");
+      }
+      function hkFinishMatch(lastHandUs){
+        hkStopTimer();
+        HK.phase = "done"; HK.matchActive = false; HK.gen++;
+        if (HK.left){
+          /* the player already left and took the loss + negative point at
+             exit time; the bot merely played the match out so it would not
+             stay unfinished. No winnings are credited and no result banner
+             is shown — just free the table for a new match. */
+          HK.left = false; HK.botForYou = false;
+          $("hkBanner").classList.remove("show");
+          $("hkStartBtn").disabled = false;
+          document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
+          hkStatus("مسابقه‌ای که ترک کرده بودی با بازیِ ربات جای تو به پایان رسید (نتیجه: شما " + faNum(HK.handsUs) + " · حریف " + faNum(HK.handsThem) + "). شرط جدیدی انتخاب کن و مسابقه تازه‌ای شروع کن.");
+          hkRender();
+          return;
+        }
+        var usWon = HK.handsUs > HK.handsThem;
+        hkRender();
+        if (usWon){
+          SFX.matchWin(); hkConfetti(4200);
+          var gain = HK.bet * 2;
+          changeBalance(gain, "برد مسابقه حکم (" + HK.handsUs + "–" + HK.handsThem + ")");
+          recordResult(true, gain - HK.bet);
+          hkShowBanner("🏆 مسابقه را بردید!",
+            "نتیجه نهایی ۷ دست: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>" +
+            "<br>مبلغ <b>" + fmtUsd(gain) + "</b> به موجودی برگشت (سود خالص: " + fmtUsd(gain - HK.bet) + ").", true);
+          hkStatus("مسابقه تمام شد و تیم شما <b>" + faNum(HK.handsUs) + " به " + faNum(HK.handsThem) + "</b> برد.");
+        } else {
+          SFX.matchLose();
+          recordResult(false, 0);
+          addLog("باخت مسابقه حکم (" + HK.handsUs + "–" + HK.handsThem + ")", 0);
+          hkShowBanner("مسابقه را حریف برد",
+            "نتیجه نهایی ۷ دست: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>" +
+            "<br>شرط <b>" + fmtUsd(HK.bet) + "</b> از دست رفت. مسابقه بعدی جبرانش کن.", true);
+          hkStatus("مسابقه تمام شد؛ حریف <b>" + faNum(HK.handsThem) + " به " + faNum(HK.handsUs) + "</b> برد.");
+        }
+      }
+      /* ---------- leave the match at any time ----------
+         Leaving is always possible, but the player is warned first: it
+         counts as a loss, the bet is not returned, and a negative point is
+         recorded. On confirm, a bot takes over seat 0 and plays the match
+         out to the end so the other three players' game is never left
+         unfinished. */
+      function hkOpenExit(){
+        if (!HK.matchActive || HK.left){ showView("games"); return; }
+        $("hkExitModal").classList.add("show");
+      }
+      function hkCloseExit(){ $("hkExitModal").classList.remove("show"); }
+      function hkConfirmExit(){
+        hkCloseExit();
+        if (!HK.matchActive || HK.left) return;
+        stats.negatives++;
+        recordResult(false, 0);
+        addLog("خروج از مسابقه حکم — امتیاز منفی", 0);
+        toast("از مسابقه خارج شدی؛ امتیاز منفی ثبت شد و ربات جای تو بازی را تا پایان ادامه می‌دهد");
+        /* The bot takes seat 0 and plays that match out for the other three
+           players — but entirely off-screen. For the player who left, the
+           abandoned match is gone for good: every pending step of it is
+           cancelled, the table is wiped back to the pre-match state and the
+           start controls are free again, so he never sees that game again
+           and can start a brand-new match right away. */
+        hkStopTimer();
+        HK.gen++;   /* cancels every scheduled step of the abandoned match */
+        HK.matchActive = false;
+        HK.left = false; HK.botForYou = false;
+        HK.phase = "idle"; HK.busy = false;
+        HK.hands = [[],[],[],[]]; HK.trick = []; HK.trump = null;
+        HK.deck = null; HK.aceDeck = null; HK.aceWinner = -1;
+        HK.handNo = 0; HK.handsUs = 0; HK.handsThem = 0; HK.handResults = [];
+        HK.tricksUs = 0; HK.tricksThem = 0; HK.nextHakem = null; HK.hakemHow = "ace";
+        $("hkAceRace").classList.remove("show");
+        $("hkTrumpPick").classList.remove("show");
+        $("hkBanner").classList.remove("show");
+        $("hkDeck").innerHTML = ""; $("hkTrumpFx").classList.remove("show");
+        $("hkStartBtn").disabled = false;
+        document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
+        hkRenderTrick(null);
+        hkRender();
+        hkStatus("از آن مسابقه خارج شدی و <b>یک امتیاز منفی</b> برایت ثبت شد؛ ربات جای تو آن بازی را برای سه بازیکن دیگر تا پایان ادامه می‌دهد و آن مسابقه دیگر به تو نشان داده نمی‌شود. هر وقت آماده بودی، شرط را انتخاب کن و <b>مسابقه تازه‌ای</b> شروع کن.");
+        showView("games");
+      }
+      $("hkExitBtn").addEventListener("click", hkOpenExit);
+      $("hkExitStay").addEventListener("click", hkCloseExit);
+      $("hkExitConfirm").addEventListener("click", hkConfirmExit);
+      $("hkBackBtn").addEventListener("click", function(){
+        /* the back arrow mid-match is an exit too — same warning, no loophole */
+        if (HK.matchActive && !HK.left) hkOpenExit();
+        else showView("games");
+      });
+
+      $("hkBannerBtn").addEventListener("click", function(){
+        hkStopTimer();
+        $("hkBanner").classList.remove("show");
+        $("hkStartBtn").disabled = false;
+        document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
+        HK.hands = [[],[],[],[]]; HK.trick = []; HK.trump = null; HK.phase = "idle";
+        HK.left = false; HK.botForYou = false;
+        hkRenderTrick(null);
+        hkRender();
+        hkStatus("شرط مسابقه را انتخاب کن و «شروع مسابقه» را بزن. مسابقه ۷ دست است؛ حاکم دست اول با پخش کارت تا اولین آس مشخص می‌شود و بعد، اگر تیم حاکم دست را ببازد حاکمی به نفر سمت راستش می‌رسد، وگرنه سر جایش می‌ماند. خروج وسط مسابقه هم ممکن است، ولی امتیاز منفی دارد و ربات جای تو ادامه می‌دهد.");
+      });
+      hkRender();
