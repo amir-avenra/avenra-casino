@@ -444,6 +444,154 @@
         };
         S.musicStop = function(){ S._mus = null; clearInterval(S._musTimer); };
 
+        /* ---------- penalty shootout: stadium sounds ----------
+           Same engine, so the poker volume / mute / haptics settings apply.
+           Built like a real broadcast: a living crowd bed that hushes
+           before the kick and swells on the result, a pea-whistle, the
+           boot striking the ball, net / post / glove contact, the keeper
+           hitting the turf, and the crowd's cheer or groan. */
+        S._crowd = null;
+        S.penCrowdStart = function(){
+          S.ensure(); if (!S.ctx || S._crowd) return;
+          try {
+            var ctx = S.ctx, out = ctx.createGain(); out.gain.value = 0;
+            out.gain.linearRampToValueAtTime(0.5, now() + 2);
+            out.connect(S.ambBus);
+            var nodes = [];
+            function bed(fc, q, vol, lfoHz, depth){
+              var src = ctx.createBufferSource(); src.buffer = S.pinkBuf; src.loop = true; src.loopStart = Math.random() * 2;
+              var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fc; f.Q.value = q;
+              var g = ctx.createGain(); g.gain.value = vol;
+              var lfo = ctx.createOscillator(); lfo.frequency.value = lfoHz;
+              var ld = ctx.createGain(); ld.gain.value = vol * depth; lfo.connect(ld); ld.connect(g.gain);
+              src.connect(f); f.connect(g); g.connect(out); src.start(); lfo.start(); nodes.push(src, lfo);
+            }
+            bed(260, 0.7, 0.16, 0.08, 0.5); bed(620, 0.8, 0.12, 0.13, 0.55); bed(1500, 0.9, 0.05, 0.19, 0.6); bed(95, 0.6, 0.12, 0.05, 0.2);
+            S._crowd = { out: out, nodes: nodes, base: 0.5 };
+          } catch (e) {}
+        };
+        S.penCrowdLevel = function(v, secs){ // 0..1.6 : 0.5 = normal murmur
+          if (!S._crowd || !S.ctx) return;
+          S._crowd.out.gain.cancelScheduledValues(now());
+          S._crowd.out.gain.setTargetAtTime(v, now(), secs || 0.4);
+        };
+        S.penCrowdStop = function(){
+          var c = S._crowd; if (!c || !S.ctx) return; S._crowd = null;
+          try { c.out.gain.cancelScheduledValues(now()); c.out.gain.setTargetAtTime(0, now(), 0.3); setTimeout(function(){ c.nodes.forEach(function(n){ try { n.stop(); } catch (e) {} }); try { c.out.disconnect(); } catch (e) {} }, 1800); } catch (e) {}
+        };
+        // Pea whistle: a ~3.3 kHz tone with the rapid amplitude "trill" of the pea.
+        S.penWhistle = function(n, long){
+          S.ensure(); if (!can()) return;
+          n = n || 1;
+          for (var i = 0; i < n; i++) {
+            var t0 = now() + i * (long ? 0.7 : 0.38), dur = long ? 0.62 : 0.26;
+            var o1 = S.ctx.createOscillator(), o2 = S.ctx.createOscillator(), am = S.ctx.createOscillator();
+            var amg = S.ctx.createGain(), g = S.ctx.createGain(), bp = S.ctx.createBiquadFilter();
+            o1.type = 'sine'; o2.type = 'sine'; o1.frequency.setValueAtTime(3180, t0); o2.frequency.setValueAtTime(3330, t0);
+            o1.frequency.linearRampToValueAtTime(3260, t0 + dur); o2.frequency.linearRampToValueAtTime(3410, t0 + dur);
+            am.frequency.value = 31; amg.gain.value = 0.45;
+            var base = S.ctx.createGain(); base.gain.value = 0.55;
+            am.connect(amg); amg.connect(base.gain);
+            bp.type = 'bandpass'; bp.frequency.value = 3300; bp.Q.value = 2.2;
+            o1.connect(base); o2.connect(base); base.connect(bp); bp.connect(g);
+            g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+            g.gain.setValueAtTime(0.16, t0 + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            out(g, 0, 0.25);
+            o1.start(t0); o2.start(t0); am.start(t0); o1.stop(t0 + dur + .05); o2.stop(t0 + dur + .05); am.stop(t0 + dur + .05);
+            nz({ t: i * (long ? 0.7 : 0.38), f: 4200, q: 1.5, dur: dur, gain: 0.02, type: 'highpass' });
+          }
+        };
+        S.penFootstep = function(pan, vol){
+          S.ensure(); if (!can()) return;
+          var v = vol || 1;
+          tn({ f: 90, f2: 55, dur: 0.09, gain: 0.1 * v, pan: pan, lp: 300 });
+          nz({ f: 1400, f2: 500, q: 0.8, dur: 0.07, gain: 0.05 * v, pan: pan, type: 'lowpass' });
+        };
+        // The strike: a deep leather thump, the snap of the boot, a short air rush.
+        S.penKick = function(power){
+          S.ensure(); if (!can()) return;
+          var p = power || 1;
+          tn({ f: 135, f2: 48, dur: 0.17, gain: 0.34 * p, send: 0.15, lp: 500 });
+          nz({ f: 1800, f2: 700, q: 0.9, dur: 0.07, gain: 0.2 * p });
+          nz({ t: 0.01, f: 4200, q: 1.5, dur: 0.03, gain: 0.07 });
+          nz({ t: 0.05, f: 900, f2: 2600, q: 0.7, dur: 0.4, gain: 0.04, attack: 0.1, pan: 0.0 });
+          S.haptic('medium');
+        };
+        // Ball into the net: a soft slap, then the strands rattling out.
+        S.penNet = function(pan){
+          S.ensure(); if (!can()) return;
+          nz({ f: 700, q: 0.8, dur: 0.12, gain: 0.2, type: 'lowpass', pan: pan });
+          tn({ f: 105, f2: 60, dur: 0.14, gain: 0.16, lp: 300 });
+          nz({ t: 0.02, f: 5200, f2: 2200, q: 0.7, dur: 0.55, gain: 0.07, type: 'highpass', attack: 0.01, send: 0.3, pan: pan });
+          for (var i = 0; i < 9; i++) nz({ t: 0.05 + i * 0.045 + Math.random() * 0.03, f: rnd(3500, 7000), q: 4, dur: 0.02, gain: 0.03 * (1 - i / 11), pan: pan });
+        };
+        S.penPost = function(){
+          S.ensure(); if (!can()) return;
+          nz({ f: 3000, q: 2, dur: 0.03, gain: 0.25 });
+          [1180, 2310, 3470, 4710].forEach(function(f, i){ tn({ f: f, dur: 0.9 - i * 0.15, gain: 0.12 / (i + 1), send: 0.5 }); });
+          tn({ f: 190, f2: 120, dur: 0.12, gain: 0.12, lp: 600 });
+          S.haptic('heavy');
+        };
+        S.penGlove = function(){
+          S.ensure(); if (!can()) return;
+          nz({ f: 1900, q: 0.9, dur: 0.06, gain: 0.26 });
+          tn({ f: 150, f2: 75, dur: 0.13, gain: 0.3, lp: 400, send: 0.1 });
+          nz({ t: 0.02, f: 700, q: 0.6, dur: 0.12, gain: 0.08, type: 'lowpass' });
+          S.haptic('heavy');
+        };
+        S.penBodyFall = function(){
+          S.ensure(); if (!can()) return;
+          tn({ f: 78, f2: 40, dur: 0.22, gain: 0.26, lp: 250 });
+          nz({ f: 1000, f2: 280, q: 0.6, dur: 0.45, gain: 0.1, type: 'lowpass', attack: 0.02 });
+        };
+        S.penRoll = function(){ S.ensure(); if (!can()) return; nz({ f: 600, f2: 300, q: 0.7, dur: 0.7, gain: 0.04, type: 'lowpass', attack: 0.1 }); };
+        // Crowd voices: detuned saws through a vowel-ish low-pass make a choir
+        // "aaah" that rises for a cheer and falls for a groan.
+        function choir(t0, dur, f0, f1, gain, pan){
+          for (var i = 0; i < 6; i++) {
+            var o = S.ctx.createOscillator(), g = S.ctx.createGain(), lp = S.ctx.createBiquadFilter();
+            o.type = 'sawtooth'; o.detune.value = rnd(-35, 35);
+            o.frequency.setValueAtTime(f0 * rnd(0.97, 1.03), now() + t0);
+            o.frequency.exponentialRampToValueAtTime(f1 * rnd(0.97, 1.03), now() + t0 + dur);
+            lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 2;
+            g.gain.setValueAtTime(0.0001, now() + t0);
+            g.gain.exponentialRampToValueAtTime(gain / 6, now() + t0 + dur * 0.25);
+            g.gain.exponentialRampToValueAtTime(0.0001, now() + t0 + dur);
+            o.connect(lp); lp.connect(g); out(g, pan || 0, 0.5);
+            o.start(now() + t0); o.stop(now() + t0 + dur + 0.1);
+          }
+        }
+        S.penCheer = function(big){
+          S.ensure(); if (!can()) return;
+          var m = big ? 1.4 : 1;
+          S.penCrowdLevel(1.5 * m, 0.12); setTimeout(function(){ S.penCrowdLevel(0.55, 1.6); }, big ? 3000 : 2200);
+          nz({ f: 900, f2: 1500, q: 0.7, dur: 2.6, gain: 0.2 * m, attack: 0.18, pan: -0.2, send: 0.3 });
+          nz({ f: 2400, f2: 1800, q: 0.8, dur: 2.2, gain: 0.1 * m, attack: 0.15, pan: 0.2 });
+          nz({ f: 380, f2: 300, q: 0.8, dur: 2.8, gain: 0.16 * m, attack: 0.2 });
+          choir(0.0, 2.2, 190, 260, 0.14 * m, -0.3); choir(0.08, 2.4, 240, 330, 0.12 * m, 0.3);
+          S.haptic('win');
+        };
+        S.penGroan = function(){
+          S.ensure(); if (!can()) return;
+          S.penCrowdLevel(1.0, 0.15); setTimeout(function(){ S.penCrowdLevel(0.5, 1.2); }, 1300);
+          choir(0.0, 1.5, 290, 150, 0.13, -0.2); choir(0.05, 1.6, 240, 130, 0.11, 0.25);
+          nz({ f: 1100, f2: 420, q: 0.8, dur: 1.4, gain: 0.1, attack: 0.1 });
+        };
+        S.penGasp = function(){ // the "oooh" as the ball leaves the foot
+          S.ensure(); if (!can()) return;
+          nz({ f: 1300, f2: 2400, q: 0.9, dur: 0.5, gain: 0.06, attack: 0.25 });
+        };
+        S.penTension = function(){ // heartbeat in the last seconds of a decision
+          S.ensure(); if (!can()) return;
+          tn({ f: 62, f2: 44, dur: 0.12, gain: 0.2, lp: 200 }); tn({ t: 0.16, f: 56, f2: 40, dur: 0.12, gain: 0.14, lp: 200 });
+          S.haptic('light');
+        };
+        S.penResult = function(won){
+          S.ensure(); if (!can()) return;
+          if (won) { S.penWhistle(3, true); S.win(true); S.penCheer(true); }
+          else { S.penWhistle(3, true); S.lose(); }
+        };
+
         /* ---------- legacy API used elsewhere ---------- */
         S.toggle = function(){
           S.cfg.mute = !S.cfg.mute; save();
