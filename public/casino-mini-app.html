@@ -346,199 +346,208 @@
       button.pcard{ border:none; cursor:pointer; font-family:inherit; padding:0; }
       button.pcard:disabled{ cursor:default; }
 
-      /* ---------- hokm table ---------- */
-      .hk-scorebar{ display:flex; gap:8px; margin-top:11px; }
-      .hk-scorebar .sb{
-        flex:1; background:var(--panel); border:1px solid var(--line); border-radius:12px;
-        padding:8px 10px; font-size:12px; color:var(--muted); text-align:center; line-height:1.8;
-      }
-      .hk-scorebar .sb b{ color:var(--text); font-size:15px; }
-      .hk-dots{ display:flex; gap:5px; justify-content:center; margin-top:9px; }
-      .hk-dots i{
-        width:22px; height:8px; border-radius:99px; background:#223528; display:block;
-      }
-      .hk-dots i.us{ background:var(--green); }
-      .hk-dots i.them{ background:var(--red); }
-      .hk-dots i.now{ box-shadow:0 0 0 2px var(--neon); }
-      .hk-timer{
-        display:none; align-items:center; gap:9px; margin-top:10px; height:40px; box-sizing:border-box;
-        background:var(--panel); border:1px solid var(--line); border-radius:11px; padding:7px 12px;
-        transition:opacity .15s ease;
-      }
-      /* while a match is running, the bar's slot stays reserved at a fixed
-         height and only its opacity changes — the table and the hand below
-         never jump up or down when the turn timer appears for each player */
-      .hk-timer.reserved{ display:flex; visibility:hidden; opacity:0; }
-      .hk-timer.show{ display:flex; visibility:visible; opacity:1; }
-      .hk-timer-lbl{ font-size:12px; font-weight:700; white-space:nowrap; }
-      .hk-timer-track{ flex:1; height:8px; border-radius:99px; background:#0d2013; overflow:hidden; }
-      .hk-timer-fill{ height:100%; width:100%; border-radius:99px; background:linear-gradient(90deg, var(--neon-deep), var(--neon-hi)); transition:width .12s linear; }
-      .hk-timer-fill.low{ background:linear-gradient(90deg, #d33f35, #ff9d5c); }
-      .hk-timer-sec{ font-size:13px; font-weight:900; color:var(--neon-hi); white-space:nowrap; }
-      .hk-timer-sec.low{ color:#ff9d8a; }
-      .hk-rim{
-        margin-top:12px; border-radius:26px; padding:10px;
-        background:
-          radial-gradient(120% 90% at 20% 0%, rgba(255,205,130,.20), transparent 50%),
-          linear-gradient(155deg,#6b4c2c,#4a3319 42%,#2c1d0c 78%,#1c1106);
-        box-shadow:0 18px 38px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,220,160,.35), inset 0 -2px 6px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.5);
-      }
-      .hk-table{
-        position:relative; border-radius:19px; height:392px; overflow:hidden;
-        background:
-          radial-gradient(90% 75% at 50% 36%, rgba(120,255,175,.20), transparent 60%),
-          repeating-linear-gradient(0deg, rgba(255,255,255,.014) 0 2px, transparent 2px 4px),
-          radial-gradient(95% 90% at 50% 38%, #18b861, var(--felt) 55%, var(--felt-dark));
-        box-shadow:inset 0 0 0 2px rgba(0,0,0,.30), inset 0 0 64px rgba(0,0,0,.5), inset 0 0 0 5px rgba(233,189,69,.14);
-      }
-      .hk-table::before{
-        content:""; position:absolute; inset:52px 30px; border-radius:50%;
-        border:1.5px solid rgba(255,255,255,.13); pointer-events:none;
-      }
-      .hk-table::after{
-        content:"♠"; position:absolute; left:50%; top:50%; z-index:1;
-        width:118px; height:118px; transform:translate(-50%,-50%);
-        border-radius:50%; border:1.5px solid rgba(255,255,255,.10);
-        color:rgba(255,255,255,.08); font-size:54px; line-height:1;
-        display:flex; align-items:center; justify-content:center; pointer-events:none;
-        background:radial-gradient(circle, rgba(0,0,0,.10), transparent 70%);
-      }
-      .seat{ position:absolute; z-index:3; display:flex; flex-direction:column; align-items:center; gap:4px; }
-      .seat-top{ top:9px; left:50%; transform:translateX(-50%); }
-      .seat-right{ right:7px; top:50%; transform:translateY(-50%); }
-      .seat-left{ left:7px; top:50%; transform:translateY(-50%); }
-      .seat .who{
-        display:flex; align-items:center; gap:6px;
-        background:rgba(4,10,6,.62); border:1px solid rgba(255,255,255,.16);
-        padding:3px 9px 3px 4px; border-radius:999px; font-size:11.5px; font-weight:700;
-      }
-      [dir="rtl"] .seat .who{ padding:3px 4px 3px 9px; }
-      .savatar{
-        width:30px; height:30px; border-radius:50%; flex:none;
-        display:flex; align-items:center; justify-content:center;
-        font-weight:900; font-size:13px; color:#0d1a12;
-        background:linear-gradient(160deg,#bfe3c8,#7fb894); border:2px solid rgba(255,255,255,.55);
-        box-shadow:0 3px 8px rgba(0,0,0,.45), inset 0 1px 2px rgba(255,255,255,.6);
-      }
-      #av0{ background:linear-gradient(160deg,#a8d4ff,#5b93d6); color:#0a1c33; }
-      #av2{ background:linear-gradient(160deg,#b8f0d2,#4fae7d); color:#08231a; }
-      #av1{ background:linear-gradient(160deg,#ffd3c2,#d98a68); color:#33150a; }
-      #av3{ background:linear-gradient(160deg,#ffe9a8,#d9a83e); color:#33230a; }
-      .savatar.turn{ animation:pulseGold 1.1s ease-in-out infinite; }
-      @keyframes pulseGold{
-        0%,100%{ box-shadow:0 0 0 2px var(--gold), 0 0 0 0 rgba(233,189,69,.55), 0 3px 8px rgba(0,0,0,.45); }
-        50%{ box-shadow:0 0 0 2px var(--gold), 0 0 0 8px rgba(233,189,69,0), 0 3px 8px rgba(0,0,0,.45); }
-      }
-      .seat .who, .my-seat-row .who{ transition:border-color .3s ease, box-shadow .3s ease; }
-      .seat .who.turn, .my-seat-row .who.turn{
-        border-color:rgba(233,189,69,.85);
-        box-shadow:0 0 0 1px rgba(233,189,69,.45), 0 0 16px rgba(233,189,69,.30);
-      }
-      .hakem-badge{
-        background:linear-gradient(180deg,#ffe89a,var(--gold) 60%,var(--gold-deep)); color:#4d3803;
-        font-size:9.5px; font-weight:900; border-radius:99px; padding:1px 7px;
-        box-shadow:0 2px 6px rgba(0,0,0,.4);
-      }
-      .backs{ display:flex; justify-content:center; min-height:43px; }
-      .backs .pcard{ margin-inline-start:-19px; box-shadow:0 2px 5px rgba(0,0,0,.4); }
-      .backs .pcard:first-child{ margin-inline-start:0; }
-      .backs-v{ flex-direction:column; min-height:0; }
-      .backs-v .pcard{ margin-inline-start:0; margin-top:-31px; }
-      .backs-v .pcard:first-child{ margin-top:0; }
-      .cnt-chip{
-        background:rgba(4,10,6,.65); border:1px solid rgba(255,255,255,.2); color:#e6f2ea;
-        font-size:10px; font-weight:700; border-radius:99px; padding:0 7px; line-height:1.9;
-      }
-      .trump-chip{
-        position:absolute; top:10px; inset-inline-start:10px; z-index:4;
-        background:rgba(4,10,6,.66); border:1px solid var(--neon-deep); color:#b8ffd2;
-        border-radius:999px; padding:3px 11px; font-size:12px; font-weight:800;
-        display:none; align-items:center; gap:5px;
-      }
-      .trump-chip.show{ display:inline-flex; }
-      .trump-chip .rs{ color:#ff8f98; }
+/* ====================== HOKM PRO (overrides the base hokm styles above) ====================== */
+:root{ --hk-gold:#f0c85a; --hk-us:#2fd37a; --hk-them:#ff6b63; }
 
-      /* trick: cards fly in from each seat and settle rotated toward their player */
-      .trick{ position:absolute; inset:0; z-index:2; pointer-events:none; }
-      .tslot{
-        position:absolute; left:50%; top:50%; width:54px; height:76px;
-        margin:-38px 0 0 -27px;
-        transition:transform .55s ease, opacity .55s ease;
-      }
-      .tslot.p0{ transform:translateY(47px); }
-      .tslot.p2{ transform:translateY(-47px); }
-      .tslot.p1{ transform:translateX(54px); }
-      .tslot.p3{ transform:translateX(-54px); }
-      .tslot .pcard{ animation:flyIn .55s cubic-bezier(.25,.8,.35,1.12) both; box-shadow:0 9px 20px rgba(0,0,0,.55), inset 0 0 0 1px rgba(29,35,41,.16), inset 0 0 0 4px rgba(255,255,255,.55), inset 0 0 0 5px rgba(120,96,40,.16); transition:box-shadow .35s ease; }
-      @keyframes flyIn{
-        from{ transform:translate(var(--dx,0), var(--dy,0)) rotate(var(--rot,0deg)) scale(.5); opacity:0; }
-        to{ transform:translate(0,0) rotate(var(--rot,0deg)) scale(1); opacity:1; }
-      }
-      .tslot.win .pcard{ box-shadow:0 0 0 3px var(--gold), 0 0 30px rgba(233,189,69,.85), 0 10px 22px rgba(0,0,0,.55); }
-      .trick.collect .tslot{ transform:translate(var(--cx,0), var(--cy,0)) scale(.45) !important; opacity:0; }
+/* ---------- cards: paper face, real pip layouts, court cards, ornate back ---------- */
+.pcard{
+  --fs:14px; font-size:var(--fs); width:56px; height:80px; border-radius:7px;
+  background:
+    radial-gradient(120% 90% at 30% 10%, rgba(255,255,255,.95), rgba(255,255,255,0) 60%),
+    linear-gradient(160deg,#fffefa 0%,#f7f1e1 60%,#ece1c6 100%);
+  box-shadow:0 2px 3px rgba(0,0,0,.35), 0 6px 12px rgba(0,0,0,.35), inset 0 0 0 1px rgba(29,35,41,.22), inset 0 0 0 3px rgba(255,255,255,.7);
+  overflow:hidden;
+}
+.pcard .tl,.pcard .br{ position:absolute; display:flex; flex-direction:column; align-items:center; line-height:.95; font-weight:900; z-index:2; width:1.15em; }
+.pcard .tl{ top:3px; inset-inline-start:3px; text-align:center; }
+.pcard .br{ bottom:3px; inset-inline-end:3px; transform:rotate(180deg); }
+.pcard .idx-r{ font-size:1em; letter-spacing:-.04em; font-family:Georgia,"Times New Roman",serif; }
+.pcard .idx-s{ font-size:.82em; margin-top:1px; }
+.pcard .face{ position:absolute; inset:5px 3px 5px 3px; }
+.pcard .pip{ position:absolute; width:1.2em; height:1.2em; margin:-.6em 0 0 -.6em; display:flex; align-items:center; justify-content:center; font-size:1.2em; line-height:1; text-shadow:0 .5px 0 rgba(255,255,255,.8); }
+.pcard .pip.flip{ transform:rotate(180deg); }
+.pcard .pip.ace{ font-size:2.6em; width:1.2em; height:1.2em; margin:-.6em 0 0 -.6em; filter:drop-shadow(0 2px 2px rgba(0,0,0,.2)); }
+.pcard .court{ position:absolute; inset:7px 9px; border-radius:4px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  border:1.5px solid currentColor; background:
+    repeating-linear-gradient(45deg, rgba(212,175,55,.16) 0 3px, rgba(255,255,255,0) 3px 6px),
+    linear-gradient(180deg, rgba(255,243,200,.85), rgba(244,222,160,.75)); }
+.pcard .court::before,.pcard .court::after{ content:""; position:absolute; left:3px; right:3px; height:1px; background:currentColor; opacity:.35; }
+.pcard .court::before{ top:3px; } .pcard .court::after{ bottom:3px; }
+.pcard .court .cg{ font-size:2.3em; line-height:1; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",serif; filter:drop-shadow(0 1px 0 rgba(255,255,255,.7)); }
+.pcard .court .cs{ font-size:.95em; line-height:1; margin-top:1px; }
+.pcard .big{ display:none; }
+.pcard.red{ color:#c8283a; }
+.pcard:not(.red):not(.back){ color:#161b24; }
+.pcard.back{
+  border:none; background:
+    radial-gradient(circle at 50% 50%, #f6d98a 0 9%, #b88a2a 10% 12%, transparent 13%),
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,.18) 0 35%, transparent 36%),
+    repeating-linear-gradient(45deg,#7a1522 0 4px,#4c0b15 4px 8px),
+    repeating-linear-gradient(-45deg,rgba(255,255,255,.07) 0 2px,transparent 2px 8px);
+  box-shadow:0 2px 3px rgba(0,0,0,.4), 0 5px 10px rgba(0,0,0,.35), inset 0 0 0 2px #f1e6cc, inset 0 0 0 4px #6a1220, inset 0 0 0 5px rgba(240,200,90,.55);
+}
+.pcard.back .tl,.pcard.back .br,.pcard.back .face{ display:none; }
+.pcard.small{ width:38px; height:54px; border-radius:6px; --fs:10px; }
+.pcard.tiny{ width:30px; height:43px; border-radius:5px; --fs:9px; }
+.pcard.small .face,.pcard.tiny .face{ display:none; }
+.pcard.small .big,.pcard.tiny .big{ display:flex; position:absolute; inset:0; align-items:center; justify-content:center; font-size:2.1em; padding-top:.35em; }
+.pcard.tiny .big{ font-size:2.4em; padding-top:.5em; }
+.pcard.small .tl,.pcard.tiny .tl{ top:2px; inset-inline-start:2px; } .pcard.small .br,.pcard.tiny .br{ display:none; }
+.pcard.tiny .idx-s{ display:none; }
 
-      .hk-banner{
-        position:absolute; inset:0; z-index:6; display:none;
-        align-items:center; justify-content:center; padding:18px;
-        background:rgba(3,8,5,.45);
-      }
-      .hk-banner.show{ display:flex; }
-      .hk-banner .box{
-        background:rgba(9,15,11,.94); border:1px solid var(--neon-deep); border-radius:16px;
-        padding:16px 18px; text-align:center; max-width:320px; width:100%;
-        animation:viewIn .3s ease both;
-      }
-      .hk-banner h3{ margin:0 0 5px; font-size:18px; font-weight:900; }
-      .hk-banner p{ margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.95; }
-      .hk-banner p b{ color:var(--neon-hi); }
+/* ---------- scoreboard ---------- */
+.hk-score{ display:grid; grid-template-columns:1fr auto 1fr; gap:8px; margin-top:10px; align-items:stretch; }
+.hk-team{ position:relative; border-radius:14px; padding:7px 8px 8px; text-align:center; overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--panel); border:1px solid var(--line); }
+.hk-team::before{ content:""; position:absolute; inset:0 0 auto 0; height:3px; background:var(--hk-us); }
+.hk-team.them::before{ background:var(--hk-them); }
+.hk-team .tname{ font-size:11px; color:var(--muted); font-weight:700; }
+.hk-team .twin{ font-size:34px; line-height:1.05; font-weight:900; margin:1px 0 3px; font-variant-numeric:tabular-nums; }
+.hk-team.us .twin{ color:#7dffb7; text-shadow:0 0 18px rgba(47,211,122,.45); }
+.hk-team.them .twin{ color:#ffa59f; text-shadow:0 0 18px rgba(255,107,99,.4); }
+.hk-team .twin b.bump{ display:inline-block; animation:hkBump .6s cubic-bezier(.2,1.8,.4,1); }
+@keyframes hkBump{ 0%{ transform:scale(.4); } 100%{ transform:scale(1); } }
+.hk-team .tpips{ display:flex; gap:3px; justify-content:center; min-height:10px; direction:ltr; }
+.hk-team .tpips i{ width:9px; height:13px; border-radius:2px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18); transition:background .3s, transform .3s; }
+.hk-team.us .tpips i.on{ background:var(--hk-us); border-color:#b9ffd7; box-shadow:0 0 6px rgba(47,211,122,.7); transform:translateY(-1px); }
+.hk-team.them .tpips i.on{ background:var(--hk-them); border-color:#ffd0cc; box-shadow:0 0 6px rgba(255,107,99,.7); transform:translateY(-1px); }
+.hk-team .tsub{ font-size:10px; color:var(--muted); margin-top:4px; }
+.hk-mid{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-width:84px; }
+.hk-mid .hn{ font-size:11px; color:var(--muted); font-weight:700; }
+.hk-mid .hn b{ color:#fff; font-size:14px; }
+.hk-mid .hk-dots{ display:flex; gap:4px; margin:0; flex-wrap:wrap; justify-content:center; max-width:84px; }
+.hk-mid .hk-dots i{ width:9px; height:9px; border-radius:50%; background:#1c2a21; border:1px solid rgba(255,255,255,.14); }
+.hk-mid .hk-dots i.us{ background:var(--hk-us); } .hk-mid .hk-dots i.them{ background:var(--hk-them); }
+.hk-mid .hk-dots i.now{ box-shadow:0 0 0 2px var(--hk-gold); }
+.hk-pot{ font-size:11px; font-weight:800; color:var(--hk-gold); }
+#hkStatus{ font-size:12px; line-height:1.85; max-height:5.6em; overflow:auto; }
 
-      .trump-pick{
-        position:absolute; z-index:8; top:50%; left:50%; width:min(338px, 94%);
-        transform:translate(-50%,-50%);
-        background:rgba(7,12,9,.97); border:1px solid var(--gold-deep); border-radius:18px;
-        padding:16px 14px 14px; display:none; text-align:center;
-        box-shadow:0 0 0 999px rgba(2,7,4,.52), 0 22px 48px rgba(0,0,0,.65);
-      }
-      .trump-pick.show{ display:block; animation:tpIn .28s cubic-bezier(.2,.9,.3,1.15) both; }
-      @keyframes tpIn{ from{ opacity:0; transform:translate(-50%,-44%) scale(.95); } to{ opacity:1; transform:translate(-50%,-50%) scale(1); } }
-      .trump-pick .tp-title{ font-size:16.5px; font-weight:900; margin-bottom:3px; }
-      .trump-pick .tp-sub{ font-size:11.5px; color:var(--muted); line-height:1.9; margin-bottom:12px; }
-      .trump-pick .tp-row{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-      .suit-btn{
-        font-family:inherit; cursor:pointer; border-radius:13px; min-height:82px; position:relative;
-        border:1px solid var(--line); background:linear-gradient(180deg,#1d2635,#141b28); color:var(--text);
-        font-size:29px; font-weight:900; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.2; padding:7px 2px 6px;
-        transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease;
-      }
-      .suit-btn small{ font-size:10px; color:var(--muted); font-weight:600; line-height:1.7; }
-      .suit-btn.red{ color:#ff8f98; }
-      .suit-btn:hover, .suit-btn:active{ border-color:var(--gold); transform:translateY(-2px); box-shadow:0 8px 18px rgba(0,0,0,.45); }
-      .suit-btn.rec{ border-color:rgba(233,189,69,.75); box-shadow:inset 0 0 0 1px rgba(233,189,69,.4); }
-      .suit-btn .rec-tag{
-        position:absolute; top:-8px; left:50%; transform:translateX(-50%);
-        background:linear-gradient(180deg,#ffe89a,var(--gold)); color:#4d3803;
-        font-size:9px; font-weight:900; border-radius:99px; padding:1px 8px; white-space:nowrap;
-      }
+/* ---------- table ---------- */
+.hk-rim{
+  margin-top:10px; padding:11px; border-radius:30px;
+  background:
+    repeating-linear-gradient(92deg, rgba(0,0,0,.0) 0 7px, rgba(0,0,0,.08) 7px 8px),
+    radial-gradient(120% 80% at 20% 0%, rgba(255,205,130,.3), transparent 50%),
+    linear-gradient(155deg,#7a5430,#4b3219 45%,#2a1a0a 80%,#150c04);
+  box-shadow:0 20px 40px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,225,170,.45), inset 0 -3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6);
+}
+.hk-table{
+  height:430px; border-radius:22px;
+  background:
+    radial-gradient(70% 55% at 50% 45%, rgba(130,255,190,.22), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.02) 0 1px, transparent 1px 3px),
+    radial-gradient(110% 100% at 50% 42%, #14a757, #0a7a3c 52%, #04361a 100%);
+  box-shadow:inset 0 0 0 2px rgba(0,0,0,.4), inset 0 0 70px rgba(0,0,0,.55), inset 0 0 0 5px rgba(240,200,90,.2), inset 0 0 0 6px rgba(0,0,0,.3);
+}
+.hk-table::before{ inset:56px 26px; border:1.5px solid rgba(240,200,90,.22); border-radius:46%; box-shadow:0 0 0 6px rgba(240,200,90,0), inset 0 0 40px rgba(0,0,0,.18); }
+.hk-table::after{ width:132px; height:132px; font-size:64px; color:rgba(255,255,255,.07); border:1.5px solid rgba(240,200,90,.16); }
+.hk-table.suit-h::after{ content:"♥"; color:rgba(255,120,130,.12); } .hk-table.suit-d::after{ content:"♦"; color:rgba(255,120,130,.12); }
+.hk-table.suit-c::after{ content:"♣"; color:rgba(255,255,255,.11); } .hk-table.suit-s::after{ content:"♠"; color:rgba(255,255,255,.11); }
+.hk-table.suit-h,.hk-table.suit-d{ --glow:rgba(255,110,120,.0); }
 
-      .my-area{ margin-top:12px; }
-      .my-seat-row{ display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:2px; }
-      .myhand{ display:flex; justify-content:center; padding:16px 4px 6px; min-height:96px; }
-      .myhand.myturn{ background:radial-gradient(65% 110% at 50% 108%, rgba(233,189,69,.16), transparent 70%); border-radius:18px; }
-      .myhand .pcard{ margin-inline-start:-25px; transition:transform .16s ease, filter .16s ease, box-shadow .16s ease; }
-      .myhand .pcard.deal{ animation:dealIn .4s ease both; }
-      .myhand .pcard:first-child{ margin-inline-start:0; }
-      @keyframes dealIn{ from{ opacity:0; transform:translateY(16px); } to{ opacity:1; transform:none; } }
-      .myhand button.pcard.playable{ box-shadow:0 0 0 2px rgba(46,230,107,.9), 0 6px 14px rgba(0,0,0,.5); }
-      .myhand button.pcard.playable:hover, .myhand button.pcard.playable:active{ transform:translateY(-11px); }
-      .myhand button.pcard.dim{ filter:brightness(.62) saturate(.7); }
-      @media (max-width:380px){
-        .myhand .pcard{ margin-inline-start:-31px; }
-        .myhand .pcard:first-child{ margin-inline-start:0; }
-      }
-      @media (max-width:340px){
-        .myhand .pcard{ margin-inline-start:-34px; }
-        .myhand .pcard:first-child{ margin-inline-start:0; }
-      }
+/* seats */
+.seat-top{ top:12px; } .seat-right{ right:8px; } .seat-left{ left:8px; }
+.seat .who{ background:linear-gradient(180deg,rgba(6,16,10,.82),rgba(3,9,6,.82)); border:1px solid rgba(255,255,255,.18); box-shadow:0 4px 10px rgba(0,0,0,.4); }
+.seat .who.team-us{ border-color:rgba(47,211,122,.55); } .seat .who.team-them{ border-color:rgba(255,107,99,.45); }
+.savatar{ position:relative; width:34px; height:34px; font-size:14px; overflow:visible; }
+.savatar::after{ content:""; position:absolute; inset:-5px; border-radius:50%; pointer-events:none; opacity:0; transition:opacity .2s;
+  background:conic-gradient(var(--hk-gold) calc(var(--p,100)*1%), rgba(255,255,255,.12) 0);
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
+.savatar.turn::after{ opacity:1; } .savatar.turn.lowt::after{ background:conic-gradient(#ff6b63 calc(var(--p,100)*1%), rgba(255,255,255,.12) 0); }
+.savatar.turn{ animation:none; box-shadow:0 0 14px rgba(240,200,90,.55), 0 3px 8px rgba(0,0,0,.45); }
+.hakem-badge{ display:inline-flex; align-items:center; gap:3px; }
+.hakem-badge::before{ content:"👑"; font-size:10px; }
+.backs .pcard{ margin-inline-start:-22px; --fs:8px; }
+.backs-v .pcard{ margin-top:-35px; margin-inline-start:0; }
+.cnt-chip{ background:rgba(4,10,6,.75); }
+
+/* chips on the table */
+.trump-chip{ top:10px; inset-inline-start:10px; padding:4px 12px; border:1px solid rgba(240,200,90,.55); color:#fff; background:linear-gradient(180deg,rgba(24,18,4,.85),rgba(8,6,1,.85)); box-shadow:0 0 16px rgba(240,200,90,.25); }
+.trump-chip .rs{ color:#ff8f98; } .trump-chip .ts{ font-size:15px; }
+.lead-chip{ position:absolute; top:10px; inset-inline-end:10px; z-index:4; display:none; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:700; color:#d8efe0; background:rgba(4,10,6,.7); border:1px solid rgba(255,255,255,.2); }
+.lead-chip.show{ display:inline-flex; gap:4px; align-items:center; } .lead-chip .rs{ color:#ff8f98; }
+
+/* trick: cards on felt, subtle shadow, winner glow */
+.tslot{ width:56px; height:80px; margin:-40px 0 0 -28px; transition:transform .6s cubic-bezier(.5,0,.3,1), opacity .5s ease; }
+.tslot.p0{ transform:translateY(44px); } .tslot.p2{ transform:translateY(-44px); } .tslot.p1{ transform:translateX(52px); } .tslot.p3{ transform:translateX(-52px); }
+.tslot .pcard{ animation:none; box-shadow:0 10px 18px rgba(0,0,0,.5), 0 2px 3px rgba(0,0,0,.4), inset 0 0 0 1px rgba(29,35,41,.22), inset 0 0 0 3px rgba(255,255,255,.7); }
+.tslot.win .pcard{ box-shadow:0 0 0 3px var(--hk-gold), 0 0 28px rgba(240,200,90,.9), 0 10px 20px rgba(0,0,0,.55); }
+.tslot.win{ z-index:3; } .tslot:not(.win).lose .pcard{ filter:brightness(.78); }
+.trick.collect .tslot{ transform:translate(var(--cx,0), var(--cy,0)) scale(.4) rotate(18deg) !important; opacity:0; }
+
+/* deck at the table centre: used by the shuffle and the deal */
+.hk-deck{ position:absolute; left:50%; top:50%; width:0; height:0; z-index:5; pointer-events:none; }
+.hk-deck .pcard{ position:absolute; left:-19px; top:-27px; --fs:8px; will-change:transform; }
+.hk-deck .pcard.fly{ box-shadow:0 6px 12px rgba(0,0,0,.45); }
+
+/* trump reveal */
+.hk-trumpfx{ position:absolute; inset:0; z-index:9; display:none; align-items:center; justify-content:center; flex-direction:column; pointer-events:none; }
+.hk-trumpfx.show{ display:flex; }
+.hk-trumpfx .tf-ring{ position:absolute; width:150px; height:150px; border-radius:50%; border:3px solid var(--hk-gold); opacity:0; }
+.hk-trumpfx.show .tf-ring{ animation:hkRing 1.4s ease-out both; }
+.hk-trumpfx .tf-suit{ font-size:92px; line-height:1; text-shadow:0 0 30px rgba(240,200,90,.8), 0 6px 0 rgba(0,0,0,.35); animation:hkPopSuit 1.6s cubic-bezier(.2,1.5,.4,1) both; }
+.hk-trumpfx .tf-suit.red{ color:#ff8f98; } .hk-trumpfx .tf-suit.blk{ color:#fff; }
+.hk-trumpfx .tf-txt{ margin-top:2px; font-size:15px; font-weight:900; color:var(--hk-gold); text-shadow:0 2px 6px rgba(0,0,0,.7); }
+@keyframes hkRing{ 0%{ transform:scale(.3); opacity:.9; } 100%{ transform:scale(2.4); opacity:0; } }
+@keyframes hkPopSuit{ 0%{ transform:scale(.2) rotate(-25deg); opacity:0; } 25%{ transform:scale(1.15) rotate(4deg); opacity:1; } 45%{ transform:scale(1); } 80%{ opacity:1; transform:scale(1); } 100%{ transform:scale(.4) translate(-120px,-150px); opacity:0; } }
+
+/* speech bubbles / emotes */
+.hk-bub{ position:absolute; z-index:7; max-width:150px; padding:5px 11px; border-radius:14px; font-size:12px; font-weight:800; color:#10201a; white-space:nowrap;
+  background:#fffdf4; box-shadow:0 4px 10px rgba(0,0,0,.45); opacity:0; transform:scale(.6); pointer-events:none; transition:opacity .2s, transform .25s cubic-bezier(.2,1.6,.4,1); }
+.hk-bub.show{ opacity:1; transform:scale(1); }
+.hk-bub::after{ content:""; position:absolute; width:10px; height:10px; background:inherit; transform:rotate(45deg); }
+.hk-bub.b2{ top:62px; left:50%; margin-left:-40px; } .hk-bub.b2::after{ top:-4px; left:30px; }
+.hk-bub.b1{ right:12px; top:calc(50% - 86px); } .hk-bub.b1::after{ bottom:-4px; right:20px; }
+.hk-bub.b3{ left:12px; top:calc(50% - 86px); } .hk-bub.b3::after{ bottom:-4px; left:20px; }
+.hk-bub.b0{ bottom:10px; left:50%; margin-left:-40px; background:#e4ffe9; } .hk-bub.b0::after{ bottom:-4px; left:30px; }
+
+/* floating toast (+1 trick) */
+.hk-toast{ position:absolute; z-index:8; left:50%; top:50%; transform:translate(-50%,-50%); padding:6px 14px; border-radius:999px; font-size:14px; font-weight:900; pointer-events:none; opacity:0;
+  background:rgba(4,10,6,.82); border:1px solid rgba(255,255,255,.25); white-space:nowrap; }
+.hk-toast.show{ animation:hkToast 1.3s ease both; }
+.hk-toast.us{ color:#7dffb7; border-color:rgba(47,211,122,.7); } .hk-toast.them{ color:#ffa59f; border-color:rgba(255,107,99,.7); }
+@keyframes hkToast{ 0%{ opacity:0; transform:translate(-50%,-30%) scale(.7); } 20%{ opacity:1; transform:translate(-50%,-50%) scale(1.05); } 75%{ opacity:1; } 100%{ opacity:0; transform:translate(-50%,-110%); } }
+
+/* last trick popover */
+.hk-last{ position:absolute; z-index:9; left:50%; top:50%; transform:translate(-50%,-50%) scale(.9); display:none; gap:6px; padding:10px 12px 12px; border-radius:16px;
+  background:rgba(5,12,8,.95); border:1px solid rgba(240,200,90,.5); box-shadow:0 14px 34px rgba(0,0,0,.7); flex-wrap:wrap; justify-content:center; width:max-content; max-width:92%; }
+.hk-last.show{ display:flex; animation:viewIn .2s ease both; }
+.hk-last .lt{ width:100%; text-align:center; font-size:11px; color:var(--hk-gold); font-weight:800; }
+.hk-last .lc{ display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10px; color:#cfe6d8; }
+.hk-last .lc.w .pcard{ box-shadow:0 0 0 3px var(--hk-gold), 0 0 16px rgba(240,200,90,.7); }
+.hk-confetti{ position:absolute; inset:0; width:100%; height:100%; z-index:10; pointer-events:none; }
+
+/* banner / trump picker polish */
+.hk-banner .box{ border-color:rgba(240,200,90,.6); box-shadow:0 20px 50px rgba(0,0,0,.7), 0 0 40px rgba(240,200,90,.15); }
+.hk-banner h3{ color:var(--hk-gold); font-size:20px; }
+.suit-btn{ font-size:34px; }
+.suit-btn small{ font-size:9.5px; }
+.ace-pile .pcard{ animation:aceIn .55s ease both; }
+.hk-ace .pcard .tl{ top:2px; }
+
+/* ---------- my hand: a real fan ---------- */
+.my-area{ margin-top:6px; }
+.myhand{ position:relative; justify-content:center; padding:26px 0 8px; min-height:118px; --ov:-26px; }
+.myhand .pcard{ margin-inline-start:var(--ov); transform-origin:50% 130%; transform:translateY(var(--y,0px)) rotate(var(--r,0deg));
+  transition:transform .18s cubic-bezier(.3,1.3,.5,1), filter .16s, box-shadow .16s; }
+.myhand .pcard:first-child{ margin-inline-start:0; }
+.myhand .pcard.deal{ animation:none; }
+.myhand button.pcard.playable{ box-shadow:0 0 0 2px rgba(47,211,122,.95), 0 0 14px rgba(47,211,122,.5), 0 8px 14px rgba(0,0,0,.5); }
+.myhand button.pcard.playable:hover,.myhand button.pcard.playable:active{ transform:translateY(calc(var(--y,0px) - 18px)) rotate(var(--r,0deg)) scale(1.06); z-index:20; }
+.myhand button.pcard.dim{ filter:brightness(.6) saturate(.6); }
+.myhand .pcard.trumpc::after{ content:""; position:absolute; top:0; right:0; width:0; height:0; border-style:solid; border-width:0 14px 14px 0; border-color:transparent var(--hk-gold) transparent transparent; z-index:3; }
+@media (max-width:380px){ .myhand .pcard{ margin-inline-start:var(--ov); } .myhand .pcard:first-child{ margin-inline-start:0; } }
+
+/* quick emotes + last trick */
+.hk-tools{ display:none; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; padding:0 4px; }
+.hk-tools.show{ display:flex; }
+.hk-tool{ font-family:inherit; font-size:12px; font-weight:800; color:#e8f1ec; padding:7px 12px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); cursor:pointer; }
+.hk-tool:active{ transform:scale(.96); }
+.hk-emotes{ display:flex; gap:6px; }
+.hk-emotes button{ width:38px; height:38px; border-radius:50%; font-size:18px; background:var(--panel2); border:1px solid var(--line); cursor:pointer; line-height:1; }
+.hk-emotes button:active{ transform:scale(.9); } .hk-emotes button:disabled{ opacity:.4; }
+@media (prefers-reduced-motion: reduce){ .hk-trumpfx .tf-suit,.hk-trumpfx.show .tf-ring{ animation:none; } }
 
       /* ---------- poker online (Hold'em) ---------- */
       /* v2 — "private card room": wooden rail + leather bumper + textured felt,
@@ -1692,12 +1701,25 @@
             <button class="btn gold" id="hkStartBtn" type="button">شروع مسابقه</button>
           </div>
 
-          <div class="hk-scorebar">
-            <div class="sb">دست<br><b id="hkHandNo">— از ۷</b></div>
-            <div class="sb">دست‌های برده<br><b>شما <span id="hkHandsUs">۰</span> · <span id="hkHandsThem">۰</span> حریف</b></div>
-            <div class="sb">دست‌های این دست<br><b>شما <span id="hkTricksUs">۰</span> · <span id="hkTricksThem">۰</span> حریف</b></div>
+          <div class="hk-score" id="hkScore">
+            <div class="hk-team us">
+              <div class="tname">تو + آرش</div>
+              <div class="twin"><b id="hkHandsUs">0</b></div>
+              <div class="tpips" id="hkPipsUs"></div>
+              <div class="tsub">این دست: <span id="hkTricksUs">۰</span> از ۷</div>
+            </div>
+            <div class="hk-mid">
+              <div class="hn">دست <b id="hkHandNo">— از ۷</b></div>
+              <div class="hk-dots" id="hkDots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="hk-pot" id="hkPot"></div>
+            </div>
+            <div class="hk-team them">
+              <div class="tname">رامین + سامان</div>
+              <div class="twin"><b id="hkHandsThem">0</b></div>
+              <div class="tpips" id="hkPipsThem"></div>
+              <div class="tsub">این دست: <span id="hkTricksThem">۰</span> از ۷</div>
+            </div>
           </div>
-          <div class="hk-dots" id="hkDots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <div class="hk-timer" id="hkTimer" aria-live="polite">
             <span class="hk-timer-lbl" id="hkTimerLbl"></span>
             <div class="hk-timer-track"><div class="hk-timer-fill" id="hkTimerFill"></div></div>
@@ -1707,6 +1729,13 @@
           <div class="hk-rim">
             <div class="hk-table" id="hkTable">
               <div class="trump-chip" id="hkTrumpChip"></div>
+              <div class="lead-chip" id="hkLeadChip"></div>
+              <div class="hk-deck" id="hkDeck"></div>
+              <div class="hk-trumpfx" id="hkTrumpFx"><div class="tf-ring"></div><div class="tf-suit" id="hkTrumpFxSuit"></div><div class="tf-txt" id="hkTrumpFxTxt"></div></div>
+              <div class="hk-bub b0" id="hkBub0"></div><div class="hk-bub b1" id="hkBub1"></div><div class="hk-bub b2" id="hkBub2"></div><div class="hk-bub b3" id="hkBub3"></div>
+              <div class="hk-toast" id="hkToast"></div>
+              <div class="hk-last" id="hkLast"></div>
+              <canvas class="hk-confetti" id="hkConfetti"></canvas>
 
               <div class="seat seat-top">
                 <div class="who"><div class="savatar" id="av2">آ</div><span>آرش · یار</span><span class="hakem-badge hidden" id="hakem2"></span></div>
@@ -1757,6 +1786,16 @@
               <span class="cnt-chip" id="hkMyCount"></span>
             </div>
             <div class="myhand" id="hkHand0"></div>
+            <div class="hk-tools" id="hkTools">
+              <button class="hk-tool" type="button" id="hkLastBtn">🂠 دست قبل</button>
+              <span class="hk-emotes" id="hkEmotes">
+                <button type="button" data-em="👏 آفرین">👏</button>
+                <button type="button" data-em="😅 ای وای">😅</button>
+                <button type="button" data-em="🔥 دمت گرم">🔥</button>
+                <button type="button" data-em="🤝 یار خوب">🤝</button>
+                <button type="button" data-em="😎 حالا ببین">😎</button>
+              </span>
+            </div>
           </div>
         </section>
 
@@ -2567,7 +2606,7 @@
         left: false, botForYou: false,   /* player left mid-match: a bot plays seat 0 to the end */
         aceDeck: null, aceTurn: 0, aceDealt: 0, aceWinner: -1,
         nextHakem: null, hakemHow: "random",   /* hakem rotation, decided at each hand's end */
-        timerId: null, timerPlayer: -1, timerDeadline: 0, timerToken: 0, timerDur: 7000, lastPlayAt: 0
+        mem: null, lastTrick: null, fromRect: null, emoteAt: 0, timerId: null, timerPlayer: -1, timerDeadline: 0, timerToken: 0, timerDur: 7000, lastPlayAt: 0
       };
       var HK_NAMES = ["تو", "رامین", "آرش", "سامان"];
       var HK_FLY = { /* where each player's card flies in FROM, and its resting tilt —
@@ -2579,64 +2618,76 @@
       };
       var HK_COLLECT = { 0: ["0px","230px"], 1: ["230px","0px"], 2: ["0px","-230px"], 3: ["-230px","0px"] };
 
-      /* ---------- tiny synthesized sound kit (WebAudio — no audio files needed) ---------- */
+      /* ---------- cards: real pip layouts, court cards, indices (overrides the base renderers) ---------- */
+      var HK_PIPS = {
+        2:[[50,13],[50,87]], 3:[[50,13],[50,50],[50,87]],
+        4:[[30,13],[70,13],[30,87],[70,87]], 5:[[30,13],[70,13],[50,50],[30,87],[70,87]],
+        6:[[30,13],[70,13],[30,50],[70,50],[30,87],[70,87]],
+        7:[[30,13],[70,13],[50,31],[30,50],[70,50],[30,87],[70,87]],
+        8:[[30,13],[70,13],[50,31],[30,50],[70,50],[50,69],[30,87],[70,87]],
+        9:[[30,11],[70,11],[30,37],[70,37],[50,50],[30,63],[70,63],[30,89],[70,89]],
+        10:[[30,11],[70,11],[50,24],[30,37],[70,37],[30,63],[70,63],[50,76],[30,89],[70,89]]
+      };
+      var HK_COURT = { 11:"♞", 12:"♛", 13:"♚" };
+      function cardEl(card, opts){
+        opts = opts || {};
+        var d = document.createElement(opts.button ? "button" : "div");
+        d.className = "pcard" + ((card.s === "h" || card.s === "d") ? " red" : "") + (opts.small ? " small" : "");
+        if (opts.button) d.type = "button";
+        var rt = rankTxt(card.r), sym = SUIT_SYM[card.s];
+        var idx = '<span class="idx-r">' + rt + '</span><span class="idx-s">' + sym + '</span>';
+        var face = "";
+        if (card.r === 14) face = '<span class="pip ace" style="left:50%;top:50%">' + sym + '</span>';
+        else if (card.r >= 11) face = '<div class="court"><span class="cg">' + HK_COURT[card.r] + '</span><span class="cs">' + sym + '</span></div>';
+        else (HK_PIPS[card.r] || []).forEach(function(q){
+          face += '<span class="pip' + (q[1] > 50 ? " flip" : "") + '" style="left:' + q[0] + '%;top:' + q[1] + '%">' + sym + '</span>';
+        });
+        d.innerHTML = '<span class="tl">' + idx + '</span><div class="face">' + face + '</div><span class="big">' + sym + '</span><span class="br">' + idx + '</span>';
+        return d;
+      }
+      function cardBackEl(tiny){
+        var d = document.createElement("div");
+        d.className = "pcard back" + (tiny ? " tiny" : " small");
+        return d;
+      }
+
+      /* ---------- sound kit: delegates to the shared PLO_SND engine (synthesized, no files) ---------- */
       var SFX = (function(){
-        var ctx = null, noiseBuf = null, muted = false;
-        function ac(){
-          if (!ctx){
-            var AC = window.AudioContext || window.webkitAudioContext;
-            if (!AC) return null;
-            try { ctx = new AC(); } catch (e) { return null; }
-          }
-          if (ctx.state === "suspended") ctx.resume();
-          return ctx;
-        }
-        function env(g, t0, peak, dur){
-          g.gain.setValueAtTime(0.0001, t0);
-          g.gain.exponentialRampToValueAtTime(peak, t0 + 0.012);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        }
-        function tone(freq, dur, type, vol, delay, slideTo){
-          if (muted) return;
-          var c = ac(); if (!c) return;
-          var t0 = c.currentTime + (delay || 0);
-          var o = c.createOscillator(), g = c.createGain();
-          o.type = type || "sine"; o.frequency.setValueAtTime(freq, t0);
-          if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-          env(g, t0, vol || 0.12, dur);
-          o.connect(g); g.connect(c.destination);
-          o.start(t0); o.stop(t0 + dur + 0.05);
-        }
-        function noise(dur, vol, freq, delay, q){
-          if (muted) return;
-          var c = ac(); if (!c) return;
-          if (!noiseBuf){
-            noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.5), c.sampleRate);
-            var d = noiseBuf.getChannelData(0);
-            for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-          }
-          var t0 = c.currentTime + (delay || 0);
-          var src = c.createBufferSource(); src.buffer = noiseBuf;
-          var f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq || 1400; f.Q.value = q || 0.9;
-          var g = c.createGain(); env(g, t0, vol || 0.15, dur);
-          src.connect(f); f.connect(g); g.connect(c.destination);
-          src.start(t0); src.stop(t0 + dur + 0.05);
+        var PAN = { 0: 0, 1: 0.55, 2: 0, 3: -0.55 };
+        function snd(){ return (typeof PLO_SND !== "undefined") ? PLO_SND : null; }
+        function call(fn){
+          var s = snd(); if (!s || !s[fn]) return;
+          try { s[fn].apply(s, Array.prototype.slice.call(arguments, 1)); } catch (e) {}
         }
         return {
-          isMuted: function(){ return muted; },
-          toggle: function(){ muted = !muted; if (!muted) this.turn(); return muted; },
-          unlock: function(){ ac(); },
-          card: function(mine){ noise(0.09, 0.20, mine ? 1500 : 1150, 0, 0.8); tone(150, 0.06, "sine", 0.10, 0.01, 70); },
-          deal: function(){ for (var i = 0; i < 5; i++) noise(0.06, 0.10, 2100, i * 0.07, 1.4); },
-          pick: function(){ tone(620, 0.09, "triangle", 0.14, 0); tone(930, 0.12, "triangle", 0.14, 0.08); },
-          turn: function(){ tone(540, 0.07, "sine", 0.07, 0); },
-          deny: function(){ tone(150, 0.10, "square", 0.05, 0, 110); },
-          trickWin: function(){ tone(523, 0.10, "triangle", 0.12, 0); tone(659, 0.10, "triangle", 0.12, 0.07); tone(784, 0.16, "triangle", 0.13, 0.14); },
-          trickLose: function(){ tone(330, 0.12, "sine", 0.09, 0); tone(262, 0.18, "sine", 0.09, 0.10); },
-          handWin: function(){ var n = [523,659,784,1047]; for (var i = 0; i < n.length; i++) tone(n[i], 0.16, "triangle", 0.13, i * 0.09); },
-          handLose: function(){ var n = [392,330,262]; for (var i = 0; i < n.length; i++) tone(n[i], 0.18, "sine", 0.10, i * 0.11); },
-          matchWin: function(){ var n = [523,659,784,1047,784,1047,1319]; for (var i = 0; i < n.length; i++) tone(n[i], 0.22, "triangle", 0.14, i * 0.11); noise(0.4, 0.05, 3200, 0.2, 0.6); },
-          matchLose: function(){ var n = [440,349,294,220]; for (var i = 0; i < n.length; i++) tone(n[i], 0.24, "sine", 0.10, i * 0.14); }
+          isMuted: function(){ var s = snd(); return !!(s && s.cfg && s.cfg.mute); },
+          toggle: function(){
+            var s = snd(); if (!s) return false;
+            if (s.setCfg) s.setCfg("mute", !s.cfg.mute); else s.cfg.mute = !s.cfg.mute;
+            if (!s.cfg.mute){ call("ensure"); call("hkPick"); }
+            return !!s.cfg.mute;
+          },
+          unlock: function(){ call("ensure"); },
+          room: function(on){ call(on ? "ambientStart" : "ambientStop"); },
+          card: function(p){ call("hkSlap", PAN[p] || 0, p === 0 ? 1.1 : 0.95); },
+          sweep: function(p){ call("hkSweep", PAN[p] || 0); },
+          deal: function(n){ call("hkDeal", n || 5, [0, 0.55, 0, -0.55]); },
+          shuffle: function(){ call("shuffle"); },
+          pick: function(){ call("hkPick"); },
+          turn: function(){ call("myTurn"); },
+          tick: function(sec){ call("tick", sec); },
+          deny: function(){ call("hkDeny"); },
+          trump: function(red){ call("hkTrump", !!red); },
+          crown: function(){ call("hkCrown"); },
+          ace: function(){ call("hkAce"); },
+          ruff: function(){ call("hkRuff"); },
+          emote: function(p){ call("hkEmote", PAN[p] || 0); },
+          trickWin: function(){ call("hkTrickWin", false); },
+          trickLose: function(){ call("hkTrickLose"); },
+          handWin: function(kot){ call("hkHandWin", !!kot); },
+          handLose: function(){ call("hkHandLose"); },
+          matchWin: function(){ call("hkMatchWin"); },
+          matchLose: function(){ call("hkMatchLose"); }
         };
       })();
       var HK_SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
@@ -2644,7 +2695,7 @@
       (function(){
         var b = $("hkSndBtn");
         if (!b) return;
-        b.innerHTML = HK_SND_ON;
+        b.innerHTML = SFX.isMuted() ? HK_SND_OFF : HK_SND_ON;
         b.addEventListener("click", function(){
           var m = SFX.toggle();
           b.innerHTML = m ? HK_SND_OFF : HK_SND_ON;
@@ -2660,9 +2711,9 @@
       /* the card-place sound must land WITH the card: it fires only when the
          card's flight animation ends and the card settles on the table —
          never at the moment the card is chosen or thrown */
-      function hkCardLandSound(mine, delayMs){
+      function hkCardLandSound(p, delayMs){
         var g = HK.gen;
-        setTimeout(function(){ if (g === HK.gen) SFX.card(mine); }, delayMs);
+        setTimeout(function(){ if (g === HK.gen) SFX.card(p); }, delayMs);
       }
       function hkDelay(fn, ms){
         var g = HK.gen;
@@ -2679,10 +2730,11 @@
          hakem's trump pick) gets 7s; on timeout a card is auto-played ---------- */
       var HK_TURN_MS = 7000;
       var HK_TRUMP_MS = 30000;   /* the human hakem gets a real window to choose trump */
-      var HK_PACE_MS = 2000;     /* minimum pause after each card lands before the next player acts */
+      var HK_PACE_MS = 950;      /* minimum pause after each card lands before the next player acts */
       function hkStopTimer(){
         if (HK.timerId){ clearInterval(HK.timerId); HK.timerId = null; }
-        HK.timerPlayer = -1; HK.timerToken++;
+        HK.timerPlayer = -1; HK.timerToken++; HK._tickSec = -1;
+        for (var q = 0; q < 4; q++){ var a = $("av" + q); if (a){ a.style.removeProperty("--p"); a.classList.remove("lowt"); } }
         var bar = $("hkTimer"); if (bar) bar.classList.remove("show");
       }
       function hkStartTimer(p){
@@ -2710,6 +2762,15 @@
         fill.classList.toggle("low", left <= 2500);
         sec.textContent = faNum(Math.ceil(left / 1000)) + " ثانیه";
         sec.classList.toggle("low", left <= 2500);
+        var av = $("av" + p);
+        if (av){
+          av.style.setProperty("--p", Math.max(0, Math.min(100, left / (HK.timerDur || HK_TURN_MS) * 100)).toFixed(1));
+          av.classList.toggle("lowt", left <= 2500);
+        }
+        if (p === 0 && !HK.botForYou && left <= 3000){
+          var sc = Math.ceil(left / 1000);
+          if (sc !== HK._tickSec){ HK._tickSec = sc; SFX.tick(sc); }
+        }
         lbl.textContent = HK.phase === "trump"
           ? (p === 0 ? (HK.botForYou ? "ربات (جای تو) در حال انتخاب حکم" : "تو حاکمی — انتخاب حکم") : "حاکم (" + HK_NAMES[p] + ") در حال انتخاب حکم")
           : (p === 0 ? (HK.botForYou ? "نوبت ربات (جای تو)" : "نوبت توست") : "نوبت " + HK_NAMES[p]);
@@ -2751,6 +2812,50 @@
         });
       });
 
+      function hkSetNum(el, txt){
+        if (el.textContent === txt) return;
+        var first = el.getAttribute("data-set") !== "1";
+        el.textContent = txt; el.setAttribute("data-set", "1");
+        if (!first){ el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+      }
+      function hkPips(id, n){
+        var box = $(id);
+        if (!box.firstChild){ for (var i = 0; i < 7; i++) box.appendChild(document.createElement("i")); }
+        for (var j = 0; j < 7; j++) box.children[j].classList.toggle("on", j < n);
+      }
+      /* the hand is laid out as a real fan: overlap fits the width, outer
+         cards tilt and sink a little */
+      function hkFan(){
+        var mine = $("hkHand0"), els = Array.prototype.slice.call(mine.children), n = els.length;
+        if (!n) return;
+        var W = mine.clientWidth || 340, cw = 56;
+        var step = n > 1 ? Math.min(40, (W - 44 - cw) / (n - 1)) : 0;
+        mine.style.setProperty("--ov", (step - cw).toFixed(1) + "px");
+        var dir = (getComputedStyle(mine).direction === "rtl") ? -1 : 1;
+        var spread = Math.min(9, 0.7 * n);
+        els.forEach(function(el, i){
+          var t = n > 1 ? (i / (n - 1)) * 2 - 1 : 0;
+          t *= dir;
+          el.style.setProperty("--r", (t * spread).toFixed(2) + "deg");
+          el.style.setProperty("--y", (t * t * 13).toFixed(1) + "px");
+        });
+      }
+      /* new cards fly from the table centre (where the dealer's deck is) into the fan */
+      function hkDealIn(els){
+        var tb = $("hkTable").getBoundingClientRect();
+        var cx = tb.left + tb.width / 2, cy = tb.top + tb.height / 2;
+        els.forEach(function(el, i){
+          if (!el.animate) return;
+          var r = el.getBoundingClientRect();
+          var dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+          var fin = "translateY(" + (el.style.getPropertyValue("--y") || "0px") + ") rotate(" + (el.style.getPropertyValue("--r") || "0deg") + ")";
+          el.animate([
+            { transform: "translate(" + dx + "px," + dy + "px) rotate(-25deg) scale(.5)", opacity: 0 },
+            { opacity: 1, offset: 0.18 },
+            { transform: fin }
+          ], { duration: 520, delay: i * 70, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" });
+        });
+      }
       function hkRender(){
         /* opponent card backs — rebuilt only when a count actually changes,
            so the table never flickers between turns */
@@ -2777,7 +2882,7 @@
            player has left, the seat is the bot's and the button goes away */
         $("hkExitBtn").classList.toggle("hidden", !(HK.matchActive && !HK.left));
         $("hkMeLabel").textContent = HK.botForYou ? "تو (ربات جای تو بازی می‌کند)" : "تو";
-        var inHand = {};
+        var inHand = {}, freshEls = [];
         HK.hands[0].forEach(function(card){ inHand[card.id] = true; });
         Array.prototype.slice.call(mine.children).forEach(function(el){
           if (!inHand[el.getAttribute("data-cid")]) el.parentNode.removeChild(el);
@@ -2787,9 +2892,7 @@
           if (!el){
             el = cardEl(card, { button: true });
             el.setAttribute("data-cid", card.id);
-            el.classList.add("deal");
-            el.style.animationDelay = (idx * 35) + "ms";
-            el.addEventListener("animationend", function(){ el.classList.remove("deal"); el.style.animationDelay = ""; });
+            freshEls.push(el);
             el.addEventListener("click", function(){
               var i = HK.hands[0].indexOf(card);
               if (i >= 0) hkHumanPlay(i);
@@ -2797,9 +2900,12 @@
           }
           if (mine.children[idx] !== el) mine.insertBefore(el, mine.children[idx] || null);
           el.disabled = !myTurn;
+          el.classList.toggle("trumpc", !!(HK.trump && card.s === HK.trump && HK.phase !== "idle"));
           el.classList.toggle("playable", !!(myTurn && hkLegal(card)));
           el.classList.toggle("dim", !!(myTurn && !hkLegal(card)));
         });
+        hkFan();
+        if (freshEls.length) hkDealIn(freshEls);
         $("hkMyCount").textContent = HK.hands[0].length ? faNum(HK.hands[0].length) + " کارت" : "";
         $("hkHand0").classList.toggle("myturn", myTurn);
         /* avatars: turn ring + hakem badge — the badge exists ONLY on the one
@@ -2807,6 +2913,8 @@
            badge is emptied and hidden, never just covered up */
         for (p = 0; p < 4; p++){
           var isTurn = HK.phase === "play" && HK.turn === p;
+          var whoT = $("av" + p).closest(".who");
+          if (whoT){ whoT.classList.add(p % 2 === 0 ? "team-us" : "team-them"); }
           $("av" + p).classList.toggle("turn", isTurn);
           var whoEl = $("av" + p).closest(".who");
           if (whoEl) whoEl.classList.toggle("turn", isTurn);
@@ -2820,10 +2928,13 @@
         $("hkTimer").classList.toggle("reserved", !!(HK.matchActive || HK.phase === "between" || HK.phase === "done"));
         /* scoreboard */
         $("hkHandNo").textContent = HK.matchActive ? faNum(HK.handNo) + " از ۷" : "— از ۷";
-        $("hkHandsUs").textContent = faNum(HK.handsUs);
-        $("hkHandsThem").textContent = faNum(HK.handsThem);
+        hkSetNum($("hkHandsUs"), String(HK.handsUs));
+        hkSetNum($("hkHandsThem"), String(HK.handsThem));
         $("hkTricksUs").textContent = faNum(HK.tricksUs);
         $("hkTricksThem").textContent = faNum(HK.tricksThem);
+        hkPips("hkPipsUs", HK.tricksUs); hkPips("hkPipsThem", HK.tricksThem);
+        $("hkPot").textContent = HK.matchActive ? "پات " + fmtUsd(HK.bet * 2) : "";
+        var tl = $("hkTools"); if (tl) tl.classList.toggle("show", !!(HK.matchActive && !HK.left));
         var dots = $("hkDots").children;
         for (var d = 0; d < 7; d++){
           dots[d].className = "";
@@ -2835,8 +2946,18 @@
         var tc = $("hkTrumpChip");
         if (HK.trump){
           tc.classList.add("show");
-          tc.innerHTML = "حکم: " + SUIT_FA[HK.trump] + ' <span class="' + ((HK.trump === "h" || HK.trump === "d") ? "rs" : "") + '">' + SUIT_SYM[HK.trump] + "</span>";
+          tc.innerHTML = "حکم: " + SUIT_FA[HK.trump] + ' <span class="ts ' + ((HK.trump === "h" || HK.trump === "d") ? "rs" : "") + '">' + SUIT_SYM[HK.trump] + "</span>";
         } else tc.classList.remove("show");
+        var tb = $("hkTable");
+        ["s", "h", "d", "c"].forEach(function(x){ tb.classList.toggle("suit-" + x, HK.trump === x && HK.phase !== "idle"); });
+        var lc = $("hkLeadChip");
+        if (lc){
+          if (HK.trick.length && HK.phase === "play"){
+            var ls = HK.trick[0].card.s;
+            lc.classList.add("show");
+            lc.innerHTML = "خال دست: <span class=\"" + ((ls === "h" || ls === "d") ? "rs" : "") + "\">" + SUIT_SYM[ls] + "</span>";
+          } else lc.classList.remove("show");
+        }
       }
 
       /* trick rendering is STABLE, like the hand: a slot is created once when
@@ -2844,6 +2965,31 @@
          a later play only appends its own new slot, and the winner highlight
          just toggles a class. Cards already down never re-fly or flicker. */
       var hkTrickSlots = {};
+      function hkSeatCenter(p){
+        var box = p === 0 ? $("hkHand0") : $("hkBacks" + p);
+        var r = box.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      function hkFlyCard(el, slot, p, rot){
+        if (!el.animate) return;
+        var sr = slot.getBoundingClientRect();
+        var to = { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 };
+        var from = (p === 0 && HK.fromRect) ? { x: HK.fromRect.left + HK.fromRect.width / 2, y: HK.fromRect.top + HK.fromRect.height / 2 } : hkSeatCenter(p);
+        HK.fromRect = null;
+        var dx = from.x - to.x, dy = from.y - to.y;
+        var spin = (p % 2 ? 1 : -1) * (14 + Math.random() * 10);
+        el.animate([
+          { transform: "translate(" + dx + "px," + dy + "px) rotate(" + spin + "deg) scale(" + (p === 0 ? 1.05 : 0.72) + ")", opacity: p === 0 ? 1 : 0.2, offset: 0 },
+          { transform: "translate(" + (dx * 0.35) + "px," + (dy * 0.35 - 22) + "px) rotate(" + (spin * 0.35) + "deg) scale(1.14)", opacity: 1, offset: 0.55 },
+          { transform: "translate(0,0) rotate(" + rot + ") scale(1)", opacity: 1, offset: 1 }
+        ], { duration: 460, easing: "cubic-bezier(.25,.75,.3,1)" });
+        /* a soft shadow ripple where the card lands */
+        var ring = document.createElement("span");
+        ring.style.cssText = "position:absolute;inset:-4px;border-radius:12px;border:2px solid rgba(255,255,255,.35);opacity:0;pointer-events:none";
+        slot.appendChild(ring);
+        ring.animate([{ opacity: 0, transform: "scale(.9)", offset: 0 }, { opacity: 0, offset: 0.85 }, { opacity: 0.6, transform: "scale(1)", offset: 0.9 }, { opacity: 0, transform: "scale(1.35)", offset: 1 }], { duration: 620 });
+        setTimeout(function(){ if (ring.parentNode) ring.parentNode.removeChild(ring); }, 700);
+      }
       function hkRenderTrick(winner){
         var zone = $("hkTrick");
         if (!HK.trick.length){
@@ -2860,14 +3006,14 @@
             slot.className = "tslot p" + t.p;
             var el = cardEl(t.card);
             var f = HK_FLY[t.p];
-            el.style.setProperty("--dx", f.dx);
-            el.style.setProperty("--dy", f.dy);
-            el.style.setProperty("--rot", f.rot);
+            el.style.transform = "rotate(" + f.rot + ")";
             slot.appendChild(el);
             hkTrickSlots[t.card.id] = slot;
             zone.appendChild(slot);
+            hkFlyCard(el, slot, t.p, f.rot);
           }
           slot.classList.toggle("win", winner === t.p);
+          slot.classList.toggle("lose", winner != null && winner !== t.p);
         });
       }
       function hkCollectTrick(winner){
@@ -2883,6 +3029,144 @@
         if (card.s === led) return true;
         return !HK.hands[0].some(function(c){ return c.s === led; });
       }
+
+      /* ====================== table effects: deal, shuffle, trump, chat, confetti ====================== */
+      function hkShuffleFx(done){
+        var deck = $("hkDeck"); deck.innerHTML = "";
+        SFX.shuffle();
+        for (var i = 0; i < 14; i++){
+          (function(i){
+            var el = cardBackEl(false); el.classList.add("fly"); deck.appendChild(el);
+            if (!el.animate) return;
+            var side = (i % 2) ? 1 : -1, y = -i * 0.8;
+            el.animate([
+              { transform: "translate(" + side * 50 + "px," + y + "px) rotate(" + side * 7 + "deg)", offset: 0 },
+              { transform: "translate(" + side * 50 + "px," + y + "px) rotate(" + side * 7 + "deg)", offset: 0.22 },
+              { transform: "translate(" + side * 12 + "px," + (y - 7) + "px) rotate(" + side * 2 + "deg)", offset: 0.55 },
+              { transform: "translate(0px," + y + "px) rotate(0deg)", offset: 0.78 },
+              { transform: "translate(0px," + y + "px) rotate(0deg)", offset: 1 }
+            ], { duration: 1250, delay: i * 18, fill: "both", easing: "ease-in-out" });
+          })(i);
+        }
+        hkDelay(function(){ deck.innerHTML = ""; done(); }, 1450);
+      }
+      function hkDealFx(n){
+        var deck = $("hkDeck"), tb = $("hkTable").getBoundingClientRect();
+        var cx = tb.left + tb.width / 2, cy = tb.top + tb.height / 2, k = 0;
+        for (var i = 0; i < n; i++) for (var p = 1; p < 4; p++){
+          (function(p, k){
+            var r = $("hkBacks" + p).getBoundingClientRect();
+            var dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+            var el = cardBackEl(false); el.classList.add("fly"); deck.appendChild(el);
+            if (!el.animate){ el.remove(); return; }
+            var a = el.animate([
+              { transform: "translate(0,0) rotate(0deg) scale(1)", opacity: 1, offset: 0 },
+              { transform: "translate(" + dx + "px," + dy + "px) rotate(" + ((Math.random() - 0.5) * 50) + "deg) scale(.7)", opacity: 0.95, offset: 0.85 },
+              { transform: "translate(" + dx + "px," + dy + "px) scale(.6)", opacity: 0, offset: 1 }
+            ], { duration: 430, delay: k * 55, easing: "cubic-bezier(.3,.7,.3,1)", fill: "backwards" });
+            a.onfinish = function(){ if (el.parentNode) el.parentNode.removeChild(el); };
+          })(p, k++);
+        }
+      }
+      function hkCrownFx(p){
+        SFX.crown();
+        var b = $("hakem" + p);
+        if (b && b.animate) b.animate([{ transform: "scale(1)" }, { transform: "scale(1.6)", offset: 0.3 }, { transform: "scale(1)" }], { duration: 900, delay: 300 });
+        hkToast("us", "👑 حاکم: " + HK_NAMES[p]);
+      }
+      function hkTrumpReveal(s){
+        var fx = $("hkTrumpFx"), suit = $("hkTrumpFxSuit"), red = (s === "h" || s === "d");
+        suit.textContent = SUIT_SYM[s]; suit.className = "tf-suit " + (red ? "red" : "blk");
+        $("hkTrumpFxTxt").textContent = "حکم: " + SUIT_FA[s];
+        fx.classList.remove("show"); void fx.offsetWidth; fx.classList.add("show");
+        SFX.trump(red);
+        clearTimeout(HK._trumpTo);
+        HK._trumpTo = setTimeout(function(){ fx.classList.remove("show"); }, 1700);
+      }
+      function hkSay(p, text, ms){
+        var b = $("hkBub" + p); if (!b || HK.left) return;
+        b.textContent = text; b.classList.add("show");
+        SFX.emote(p);
+        clearTimeout(b._t);
+        b._t = setTimeout(function(){ b.classList.remove("show"); }, ms || 1900);
+      }
+      function hkToast(kind, text){
+        var t = $("hkToast"); if (!t) return;
+        if (HK.phase === "done" || $("hkBanner").classList.contains("show")) return;
+        t.textContent = text; t.className = "hk-toast " + kind;
+        void t.offsetWidth; t.classList.add("show");
+      }
+      /* the bots have a little personality: a quip now and then, never spammy */
+      function hkReactTrick(winner){
+        if (HK.left || Math.random() > 0.3) return;
+        var win = HK.lastTrick && HK.lastTrick.cards ? HK.lastTrick.cards.filter(function(t){ return t.p === winner; })[0] : null;
+        if (winner === 0){
+          var o = Math.random() < 0.5 ? 1 : 3;
+          hkSay(o, ["آخ 😅", "نه بابا!", "خوب بود 👀"][Math.floor(Math.random() * 3)]);
+        } else if (winner === 2){
+          hkSay(2, ["بزن بریم 💪", "خوب بود 👌", "دمت گرم 🤝"][Math.floor(Math.random() * 3)]);
+        } else {
+          hkSay(winner, ["ایول 😏", "مال من!", "یه دست دیگه 😎"][Math.floor(Math.random() * 3)]);
+        }
+      }
+      function hkConfetti(ms){
+        var cv = $("hkConfetti"); if (!cv) return;
+        var r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+        cv.width = r.width * dpr; cv.height = r.height * dpr;
+        var ctx = cv.getContext("2d"), cols = ["#f0c85a", "#2fd37a", "#4da3ff", "#ff6b63", "#ffffff", "#f472b6"], ps = [];
+        for (var i = 0; i < 90; i++) ps.push({ x: Math.random() * r.width, y: -20 - Math.random() * 160, vx: (Math.random() - 0.5) * 120, vy: 90 + Math.random() * 160, w: 5 + Math.random() * 5, h: 3 + Math.random() * 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 12, c: cols[i % cols.length] });
+        var t0 = performance.now(), last = t0, g = HK.gen;
+        (function frame(now){
+          var dt = Math.min(0.05, (now - last) / 1000); last = now;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
+          var fade = Math.max(0, Math.min(1, (t0 + ms - now) / 600));
+          ps.forEach(function(q){ q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.va * dt; ctx.save(); ctx.globalAlpha = fade; ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.fillStyle = q.c; ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); ctx.restore(); });
+          if (now - t0 < ms) requestAnimationFrame(frame); else ctx.clearRect(0, 0, r.width, r.height);
+        })(t0);
+      }
+      /* "last trick" popover */
+      $("hkLastBtn").addEventListener("click", function(){
+        var box = $("hkLast");
+        if (box.classList.contains("show")){ box.classList.remove("show"); return; }
+        if (!HK.lastTrick){ toast("هنوز دستی بازی نشده"); return; }
+        box.innerHTML = '<div class="lt">دست قبل — برنده: ' + HK_NAMES[HK.lastTrick.winner] + "</div>";
+        HK.lastTrick.cards.forEach(function(t){
+          var c = document.createElement("div"); c.className = "lc" + (t.p === HK.lastTrick.winner ? " w" : "");
+          c.appendChild(cardEl(t.card)); var n = document.createElement("span"); n.textContent = HK_NAMES[t.p]; c.appendChild(n);
+          box.appendChild(c);
+        });
+        box.classList.add("show");
+        clearTimeout(HK._lastTo);
+        HK._lastTo = setTimeout(function(){ box.classList.remove("show"); }, 4500);
+      });
+      $("hkLast").addEventListener("click", function(){ $("hkLast").classList.remove("show"); });
+      /* quick emotes: partner and opponents may answer */
+      $("hkEmotes").addEventListener("click", function(e){
+        var b = e.target.closest("button[data-em]");
+        if (!b || !HK.matchActive || HK.left) return;
+        if (Date.now() - HK.emoteAt < 2500) return;
+        HK.emoteAt = Date.now();
+        hkSay(0, b.getAttribute("data-em"), 2000);
+        var em = b.getAttribute("data-em");
+        setTimeout(function(){
+          if (!HK.matchActive || HK.left) return;
+          if (Math.random() < 0.55){
+            var who = Math.random() < 0.5 ? 2 : (Math.random() < 0.5 ? 1 : 3);
+            var rp = who === 2 ? ["🤝", "😄 ممنون", "👍"] : ["😏", "😅", "👀", "حالا ببینیم"];
+            hkSay(who, rp[Math.floor(Math.random() * rp.length)], 1800);
+          }
+        }, 700 + Math.random() * 700);
+      });
+
+      /* ambient card-room sound only while the hokm table is on screen */
+      (function(){
+        var _sv = showView;
+        showView = function(name){
+          _sv(name);
+          if (name === "hokm"){ HK._inView = true; SFX.room(true); }
+          else if (HK._inView){ HK._inView = false; SFX.room(false); }
+        };
+      })();
 
       /* ---------- match flow ---------- */
       $("hkStartBtn").addEventListener("click", function(){
@@ -2938,14 +3222,14 @@
         var el = cardEl(card);
         el.classList.add("tiny");
         $("acePile" + p).appendChild(el);
-        hkCardLandSound(p === 0, 480);   /* aceIn runs .55s — sound fires as the card settles, not as it is dealt */
+        hkCardLandSound(p, 480);   /* aceIn runs .55s — sound fires as the card settles, not as it is dealt */
         $("hkAceSub").textContent = "کارت " + faNum(HK.aceDealt) + " از ۵۲ به «" + HK_NAMES[p] + "» رسید: " + rankTxt(card.r) + " " + SUIT_SYM[card.s] + " — هنوز آسی نیامده، پخش ادامه دارد…";
         if (card.r === 14){
           /* first Ace — dealing stops right here */
           HK.aceWinner = p;
           el.classList.add("ace-hit");
           HK.nextHakem = p; HK.hakemHow = "ace";
-          SFX.pick();
+          SFX.ace();
           var center = $("hkAceCenter");
           center.innerHTML = "اولین آس آمد! <b>" + HK_NAMES[p] + "</b> حاکمِ دست اول شد ♠";
           center.classList.add("show");
@@ -2967,6 +3251,15 @@
       }
 
       function hkNextHand(){
+        hkStopTimer();
+        HK.gen++;
+        HK.phase = "shuffle"; HK.busy = true;
+        $("hkBanner").classList.remove("show");
+        hkRenderTrick(null);
+        hkStatus("دست " + faNum(HK.handNo + 1) + " — کارت‌ها دارد بُر می‌خورد…");
+        hkShuffleFx(function(){ hkNextHand2(); });
+      }
+      function hkNextHand2(){
         hkStopTimer();
         HK.gen++;   /* invalidate every pending timer left over from the previous hand */
         HK.handNo++;
@@ -2996,9 +3289,12 @@
         /* deal phase 1: exactly 5 cards each — the hakem picks trump from these 5 */
         for (var i = 0; i < 5; i++) for (var p = 0; p < 4; p++) HK.hands[p].push(HK.deck.pop());
         sortHand(HK.hands[0], null);
+        hkMemReset();
         hkRenderTrick(null);
         hkRender();
-        SFX.deal();
+        SFX.deal(20);
+        hkDealFx(5);
+        hkCrownFx(HK.hakem);
         hkScrollToTable();
         hkStartTimer(HK.hakem);
         var howTxt = HK.hakemHow === "moved" ? "تیم حاکم دست قبل را باخت، پس حاکمی پادساعتگرد به نفر سمت راستش رسید"
@@ -3011,15 +3307,20 @@
           hkStatus("دست " + faNum(HK.handNo) + " از ۷ — حاکم این دست: <b>" + HK_NAMES[HK.hakem] + "</b> (" + howTxt + "). ۵ کارت اولش را گرفته و دارد از روی آن‌ها خال حکم را انتخاب می‌کند…");
           hkDelay(function(){
             if (HK.phase === "trump") hkSetTrump(hkBotTrump(HK.hakem));
-          }, 2400);
+          }, 2800 + Math.random() * 900);
         }
       }
 
+      /* hakem's choice from his first 5 cards: length, honours and sure winners */
       function hkBotTrump(p){
         var best = "s", bestScore = -1;
+        var honor = { 14: 6, 13: 4, 12: 2.5, 11: 1.5, 10: 0.8 };
         SUITS.forEach(function(s){
           var cards = HK.hands[p].filter(function(c){ return c.s === s; });
-          var score = cards.length * 20 + cards.reduce(function(a, c){ return a + c.r; }, 0);
+          var score = cards.length * 4.5 + cards.reduce(function(a, c){ return a + (honor[c.r] || 0.15); }, 0);
+          if (cards.length >= 3) score += 2;
+          if (cards.some(function(c){ return c.r === 14; }) && cards.length >= 2) score += 2;
+          score += Math.random() * 0.6;
           if (score > bestScore){ bestScore = score; best = s; }
         });
         return best;
@@ -3053,17 +3354,25 @@
         $("hkTrumpPick").classList.remove("show");
         $("hkTrumpPickTitle").textContent = "";
         HK.trump = s;
-        /* deal phase 2: top everyone up to exactly 13 cards */
-        for (var p = 0; p < 4; p++) while (HK.hands[p].length < 13 && HK.deck.length) HK.hands[p].push(HK.deck.pop());
-        for (p = 0; p < 4; p++) sortHand(HK.hands[p], HK.trump);
-        HK.phase = "play"; HK.busy = false;
-        HK.leader = HK.hakem; HK.turn = HK.hakem;
+        HK.phase = "deal2"; HK.busy = true;   /* ceremony: nobody may act yet */
         hkRender();
-        SFX.pick();
-        hkStatus("حکم این دست: <b>" + SUIT_FA[s] + " " + SUIT_SYM[s] + "</b> · حاکم: <b>" + HK_NAMES[HK.hakem] + "</b> شروع می‌کند.");
-        hkStartTimer(HK.turn);
-        if (HK.turn !== 0 || HK.botForYou) hkDelay(hkAiTurn, 900);
-        else SFX.turn();
+        hkTrumpReveal(s);
+        hkStatus("حکم این دست: <b>" + SUIT_FA[s] + " " + SUIT_SYM[s] + "</b> — حالا بقیه‌ی کارت‌ها پخش می‌شود…");
+        if (HK.hakem !== 0) hkSay(HK.hakem, HK.hakem === 2 ? "حکم " + SUIT_FA[s] + " 👌" : "حکم " + SUIT_FA[s] + " 😏", 2200);
+        hkDelay(function(){
+          /* deal phase 2: top everyone up to exactly 13 cards */
+          for (var p = 0; p < 4; p++) while (HK.hands[p].length < 13 && HK.deck.length) HK.hands[p].push(HK.deck.pop());
+          for (p = 0; p < 4; p++) sortHand(HK.hands[p], HK.trump);
+          HK.phase = "play"; HK.busy = false;
+          HK.leader = HK.hakem; HK.turn = HK.hakem;
+          hkRender();
+          SFX.deal(24);
+          hkDealFx(8);
+          hkStatus("حکم این دست: <b>" + SUIT_FA[s] + " " + SUIT_SYM[s] + "</b> · حاکم: <b>" + HK_NAMES[HK.hakem] + "</b> شروع می‌کند.");
+          hkStartTimer(HK.turn);
+          if (HK.turn !== 0 || HK.botForYou) hkDelay(hkAiTurn, 1400 + hkThinkMs(HK.turn));
+          else SFX.turn();
+        }, 1900);
       }
 
       /* ---------- play ---------- */
@@ -3071,17 +3380,26 @@
         if (HK.phase !== "play" || HK.turn !== 0 || HK.busy) return;
         var card = HK.hands[0][idx];
         if (!hkLegal(card)){ SFX.deny(); toast("باید از خالِ کارتِ اول بازی کنی، اگر از آن خال داری"); return; }
+        var cel = $("hkHand0").querySelector('[data-cid="' + card.id + '"]');
+        if (cel) HK.fromRect = cel.getBoundingClientRect();
         HK.hands[0].splice(idx, 1);
         hkPlayCard(0, card);
       }
       function hkPlayCard(p, card){
         hkStopTimer();
+        hkRemember(p, card);
         HK.trick.push({ p: p, card: card });
         HK.lastPlayAt = Date.now();
         HK.busy = true;   /* stays busy through the pace pause, so nobody can rush */
-        hkCardLandSound(p === 0, 500);   /* flyIn runs .55s — the slap sounds exactly when the card lands and settles on the table */
+        hkCardLandSound(p, 430);   /* the slap sounds exactly when the card lands and settles on the table */
+        if (HK.trick.length > 1 && card.s === HK.trump && HK.trick[0].card.s !== HK.trump){
+          /* a trump cuts a side suit: an accent, and the bot may gloat */
+          var gg = HK.gen;
+          setTimeout(function(){ if (gg === HK.gen) SFX.ruff(); }, 470);
+          if (p !== 0 && Math.random() < 0.5) hkSay(p, p === 2 ? "حکم بود ✂️" : ["بُریدم ✂️", "حکم زدم 😎", "ببخشید 😏"][Math.floor(Math.random() * 3)]);
+        }
         hkRender(); hkRenderTrick(null);
-        if (HK.trick.length === 4){ hkDelay(hkFinishTrick, HK_PACE_MS); return; }
+        if (HK.trick.length === 4){ hkDelay(hkFinishTrick, HK_PACE_MS + 150); return; }
         HK.turn = (p + 1) % 4;
         hkRender();
         /* pace rule: the card sits on the table for at least HK_PACE_MS
@@ -3090,7 +3408,7 @@
           HK.busy = false;
           hkRender();
           hkStartTimer(HK.turn);
-          if (HK.turn !== 0 || HK.botForYou) hkDelay(hkAiTurn, 350);
+          if (HK.turn !== 0 || HK.botForYou) hkDelay(hkAiTurn, hkThinkMs(HK.turn));
           else { hkStatus("نوبت توست؛ یک کارت بازی کن."); SFX.turn(); }
         }, HK_PACE_MS);
       }
@@ -3103,37 +3421,133 @@
         });
         return best.p;
       }
+      /* ---------- bot memory: what has been played, who is void in which suit ---------- */
+      function hkMemReset(){
+        HK.mem = { played: {}, bySuit: { s: [], h: [], d: [], c: [] }, voidOf: [{}, {}, {}, {}], count: 0 };
+      }
+      function hkRemember(p, card){
+        if (!HK.mem) hkMemReset();
+        HK.mem.played[card.id] = true;
+        HK.mem.bySuit[card.s].push(card.r);
+        HK.mem.count++;
+        if (HK.trick.length){
+          var led = HK.trick[0].card.s;
+          if (card.s !== led) HK.mem.voidOf[p][led] = true;   /* could not follow suit */
+        }
+      }
+      /* highest rank of a suit that nobody has shown yet and the bot does not hold */
+      function hkTopUnseen(s, hand){
+        var seen = {};
+        (HK.mem ? HK.mem.bySuit[s] : []).forEach(function(r){ seen[r] = true; });
+        hand.forEach(function(c){ if (c.s === s) seen[c.r] = true; });
+        HK.trick.forEach(function(t){ if (t.card.s === s) seen[t.card.r] = true; });
+        for (var r = 14; r >= 2; r--) if (!seen[r]) return r;
+        return 0;
+      }
+      function hkIsMaster(card, hand){ return card.r > hkTopUnseen(card.s, hand); }
+      function hkAiLead(p, hand){
+        var T = HK.trump, partner = (p + 2) % 4;
+        var trumps = hand.filter(function(c){ return c.s === T; }).sort(function(a, b){ return b.r - a.r; });
+        var sides = hand.filter(function(c){ return c.s !== T; });
+        var hakemTeam = (HK.hakem % 2) === (p % 2);
+        var bySuit = {};
+        sides.forEach(function(c){ (bySuit[c.s] = bySuit[c.s] || []).push(c); });
+        var opp = [(p + 1) % 4, (p + 3) % 4];
+        /* opponents known void in a side suit will cut it: avoid leading it unless we hold the master and they are not both short of trump */
+        var risky = function(s){ return opp.some(function(o){ return HK.mem && HK.mem.voidOf[o][s]; }); };
+        /* 1) pull trumps with a strong holding (esp. as hakem) */
+        if (trumps.length >= 3 && hkIsMaster(trumps[0], hand) && hakemTeam) return trumps[0];
+        if (trumps.length >= 4 && hakemTeam && trumps[0].r >= 13) return trumps[0];
+        /* 2) cash a master (sure winner) in a side suit that cannot be cut */
+        var masters = sides.filter(function(c){ return hkIsMaster(c, hand) && !risky(c.s); });
+        if (masters.length){
+          masters.sort(function(a, b){ return (bySuit[b.s].length - bySuit[a.s].length) || (b.r - a.r); });
+          return masters[0];
+        }
+        /* 3) lead low from a long side suit; keep honours guarded */
+        var suits = Object.keys(bySuit).filter(function(s){ return !risky(s); });
+        if (!suits.length) suits = Object.keys(bySuit);
+        if (suits.length){
+          suits.sort(function(a, b){
+            var ha = bySuit[a].some(function(c){ return c.r >= 13; }) ? 1 : 0, hb = bySuit[b].some(function(c){ return c.r >= 13; }) ? 1 : 0;
+            return (hb - ha) * 0 || (bySuit[b].length - bySuit[a].length);
+          });
+          var list = bySuit[suits[0]].slice().sort(function(a, b){ return a.r - b.r; });
+          /* partner is known void there? lead low so they can ruff */
+          return list[0];
+        }
+        /* only trumps left: lead the highest */
+        return trumps[0];
+      }
+      function hkAiDiscard(hand){
+        var T = HK.trump;
+        var sides = hand.filter(function(c){ return c.s !== T; });
+        if (!sides.length) return hand.slice().sort(function(a, b){ return a.r - b.r; })[0];
+        var by = {};
+        sides.forEach(function(c){ (by[c.s] = by[c.s] || []).push(c); });
+        var best = null, bestScore = 1e9;
+        Object.keys(by).forEach(function(s){
+          var l = by[s].slice().sort(function(a, b){ return a.r - b.r; });
+          var guard = l.some(function(c){ return c.r >= 13; }) ? 40 : 0;   /* keep suits headed by an A or K */
+          var sc = l.length * 3 + guard + l[0].r * 0.5;
+          if (sc < bestScore){ bestScore = sc; best = l[0]; }
+        });
+        return best;
+      }
       function hkAiChoose(p){
-        var hand = HK.hands[p];
+        var hand = HK.hands[p], T = HK.trump, partner = (p + 2) % 4;
         var led = HK.trick.length ? HK.trick[0].card.s : null;
         var byRank = function(a, b){ return a.r - b.r; };
-        if (!led){
-          var nonTrump = hand.filter(function(c){ return c.s !== HK.trump; });
-          var pool = nonTrump.length ? nonTrump : hand;
-          return pool.slice().sort(function(a, b){ return b.r - a.r; })[0];
-        }
+        var follow = led ? hand.filter(function(c){ return c.s === led; }).sort(byRank) : [];
+        if (led && follow.length === 1) return follow[0];
+        if (!led) return hkAiLead(p, hand);
+        var pos = HK.trick.length, last = pos === 3;
         var winner = hkCurrentWinner();
-        var partnerWinning = ((winner + 2) % 4) === p;
         var winCard = HK.trick.filter(function(t){ return t.p === winner; })[0].card;
-        var follow = hand.filter(function(c){ return c.s === led; }).sort(byRank);
+        var partnerWinning = winner === partner;
         if (follow.length){
-          if (partnerWinning) return follow[0];
-          if (winCard.s === led){
-            var beaters = follow.filter(function(c){ return c.r > winCard.r; });
-            if (beaters.length) return beaters[0];
+          if (winCard.s !== led) return follow[0];                 /* already cut: nothing to win here */
+          if (partnerWinning){
+            /* partner is winning; only overtake nothing — feed a point card only when it is safe */
+            if (last || hkIsMaster(winCard, hand)) return follow[0];
+            /* partner's card might be beaten by the player(s) still to act */
+            var topU = hkTopUnseen(led, hand);
+            if (winCard.r < topU && pos === 2){
+              var over = follow.filter(function(c){ return c.r > winCard.r && c.r > topU; });
+              if (over.length) return over[0];
+            }
+            return follow[0];
           }
-          return follow[0];
+          var beaters = follow.filter(function(c){ return c.r > winCard.r; });
+          if (!beaters.length) return follow[0];
+          if (last) return beaters[0];                             /* cheapest sure winner */
+          var masters = beaters.filter(function(c){ return hkIsMaster(c, hand); });
+          if (masters.length) return masters[0];
+          if (pos === 1) return follow[0];                         /* second hand low */
+          return beaters[beaters.length - 1];                      /* third hand high */
         }
-        var trumps = hand.filter(function(c){ return c.s === HK.trump; }).sort(byRank);
-        var others = hand.filter(function(c){ return c.s !== HK.trump; }).sort(byRank);
-        if (partnerWinning) return others.length ? others[0] : trumps[0];
+        /* void in the led suit: cut or discard */
+        var trumps = hand.filter(function(c){ return c.s === T; }).sort(byRank);
+        if (winCard.s === T){
+          var higher = trumps.filter(function(c){ return c.r > winCard.r; });
+          if (!partnerWinning && higher.length) return higher[0];  /* over-cut as cheaply as possible */
+          return hkAiDiscard(hand);
+        }
+        if (partnerWinning && (last || hkIsMaster(winCard, hand))) return hkAiDiscard(hand);
         if (trumps.length){
-          if (winCard.s === HK.trump){
-            var higher = trumps.filter(function(c){ return c.r > winCard.r; });
-            if (higher.length) return higher[0];
-          } else return trumps[0];
+          /* cut with the lowest trump; with the last seat nothing can overtake */
+          return trumps[0];
         }
-        return others.length ? others[0] : hand[0];
+        return hkAiDiscard(hand);
+      }
+      /* bots do not answer instantly: forced plays are quick, real decisions take a beat */
+      function hkThinkMs(p){
+        if (HK.left) return 120;
+        var hand = HK.hands[p] || [];
+        var led = HK.trick.length ? HK.trick[0].card.s : null;
+        var n = led ? (hand.some(function(c){ return c.s === led; }) ? hand.filter(function(c){ return c.s === led; }).length : hand.length) : hand.length;
+        if (n <= 1) return 420 + Math.random() * 200;
+        return 600 + Math.random() * 700 + Math.min(500, n * 40);
       }
       function hkAiTurn(){
         if (HK.phase !== "play" || HK.busy) return;
@@ -3146,12 +3560,16 @@
       function hkFinishTrick(){
         var winner = hkCurrentWinner();
         if (winner % 2 === 0) HK.tricksUs++; else HK.tricksThem++;
+        HK.lastTrick = { cards: HK.trick.slice(), winner: winner };
+        hkToast(winner % 2 === 0 ? "us" : "them", (winner === 0 ? "تو" : HK_NAMES[winner]) + " دست را برد");
+        hkReactTrick(winner);
         /* 1) highlight the winning card on the table */
         hkRenderTrick(winner);
         hkRender();
         if (winner % 2 === 0) SFX.trickWin(); else SFX.trickLose();
         /* 2) cards glide off toward the winner's seat */
         hkDelay(function(){
+          SFX.sweep(winner);
           hkCollectTrick(winner);
           /* 3) clear and move on */
           hkDelay(function(){
@@ -3162,7 +3580,7 @@
             hkRender();
             hkStartTimer(HK.turn);
             hkStatus("<b>" + HK_NAMES[winner] + "</b> دست را برد و شروع می‌کند. (این دست: شما " + faNum(HK.tricksUs) + " — حریف " + faNum(HK.tricksThem) + " از ۷)");
-            if (winner !== 0 || HK.botForYou) hkDelay(hkAiTurn, 700);
+            if (winner !== 0 || HK.botForYou) hkDelay(hkAiTurn, 300 + hkThinkMs(winner));
             else SFX.turn();
           }, 560);
         }, 750);
@@ -3182,11 +3600,14 @@
         HK.hakemHow = hakemTeamWon ? "stayed" : "moved";
         HK.phase = "between"; HK.busy = true;
         hkRender();
-        if (usWon) SFX.handWin(); else SFX.handLose();
+        if (usWon) SFX.handWin(kot); else SFX.handLose();
+        if (usWon && kot) hkConfetti(2600);
+        var rb = usWon ? [2, 2, 1, 3] : [1, 3, 3, 1];
+        hkSay(rb[Math.floor(Math.random() * 4)], usWon ? (Math.random() < 0.5 ? "آفرین، خوب بازی کردید 👏" : "این دست مال شما 👌") : (kot ? "کُت! 😎" : "این دست مال ما 😏"), 2400);
         var title = usWon ? "دست " + faNum(HK.handNo) + " را تیم شما برد" : "دست " + faNum(HK.handNo) + " را حریف برد";
         var text = "نتیجه این دست: <b>" + faNum(HK.tricksUs) + " — " + faNum(HK.tricksThem) + "</b>" + (kot ? " · <b>کُت!</b>" : "") +
           "<br>دست‌های برده تا اینجا: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>";
-        if (HK.handNo >= 7){ hkFinishMatch(usWon); return; }
+        if (HK.handNo >= 7){ hkDelay(function(){ hkFinishMatch(usWon); }, 1600); return; }
         var nextTxt = HK.hakemHow === "moved"
           ? "<br>دست بعد: حاکمی به <b>" + HK_NAMES[HK.nextHakem] + "</b> می‌رسد (نفر سمت راست حاکم)."
           : "<br>دست بعد: <b>" + HK_NAMES[HK.nextHakem] + "</b> دوباره حاکم است.";
@@ -3221,7 +3642,7 @@
         var usWon = HK.handsUs > HK.handsThem;
         hkRender();
         if (usWon){
-          SFX.matchWin();
+          SFX.matchWin(); hkConfetti(4200);
           var gain = HK.bet * 2;
           changeBalance(gain, "برد مسابقه حکم (" + HK.handsUs + "–" + HK.handsThem + ")");
           recordResult(true, gain - HK.bet);
@@ -3275,6 +3696,7 @@
         $("hkAceRace").classList.remove("show");
         $("hkTrumpPick").classList.remove("show");
         $("hkBanner").classList.remove("show");
+        $("hkDeck").innerHTML = ""; $("hkTrumpFx").classList.remove("show");
         $("hkStartBtn").disabled = false;
         document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
         hkRenderTrick(null);
@@ -3899,6 +4321,91 @@
           if (won) { S.penWhistle(3, true); S.win(true); S.penCheer(true); }
           else { S.penWhistle(3, true); S.lose(); }
         };
+
+        /* ---------- HOKM (trick-taking table) ----------
+           A card thrown onto felt is heavier than a poker deal flick: a
+           longer air swish, a firm paper slap and a low thud. Sweeping a
+           trick is one long slide with soft taps. Fanfares use the same
+           warm e-piano voice as the poker wins. */
+        S.hkSlap = function(pan, vol){
+          S.ensure(); if (!can()) return;
+          var v = vol || 1, f = rnd(0.9, 1.12);
+          nz({ f: 3000 * f, f2: 1100 * f, q: 0.8, dur: 0.09, gain: 0.07 * v, attack: 0.008, pan: pan, send: 0.1 });
+          nz({ t: 0.07, f: 4200 * f, q: 1.3, dur: 0.03, gain: 0.085 * v, pan: pan });
+          nz({ t: 0.072, f: 900 * f, q: 0.7, dur: 0.05, gain: 0.07 * v, pan: pan, type: 'lowpass' });
+          tn({ t: 0.072, f: 150 * f, f2: 70, dur: 0.09, gain: 0.09 * v, pan: pan, lp: 500, send: 0.06 });
+        };
+        S.hkSweep = function(pan){
+          S.ensure(); if (!can()) return;
+          nz({ f: 2600, f2: 700, q: 0.6, dur: 0.38, gain: 0.07, attack: 0.05, pan: pan, send: 0.12 });
+          for (var i = 0; i < 4; i++) nz({ t: 0.04 + i * 0.07, f: rnd(2400, 4200), q: 1.4, dur: 0.016, gain: 0.04, pan: pan });
+          tn({ t: 0.3, f: 130, f2: 70, dur: 0.1, gain: 0.05, pan: pan, lp: 420 });
+        };
+        S.hkDeal = function(n, pans){
+          S.ensure(); if (!can()) return;
+          n = Math.max(1, Math.min(20, n || 5));
+          for (var i = 0; i < n; i++) S.cardFlick(i * 0.075, pans && pans.length ? pans[i % pans.length] : rnd(-0.6, 0.6), 0.85);
+        };
+        S.hkTrump = function(red){
+          S.ensure(); if (!can()) return;
+          var base = red ? 392 : 349.23;
+          ep(base, 0, 1.4, 0.07, 0, 0.7); ep(base * 1.25, 0.06, 1.4, 0.06, 0, 0.7); ep(base * 1.5, 0.12, 1.6, 0.06, 0, 0.8); ep(base * 2, 0.2, 1.8, 0.05, 0, 0.8);
+          nz({ f: 6000, f2: 9000, q: 3, dur: 0.5, gain: 0.025, attack: 0.1, send: 0.4 });
+          tn({ f: 98, f2: 65, dur: 0.35, gain: 0.1, lp: 300 });
+          S.haptic('medium');
+        };
+        S.hkCrown = function(){
+          S.ensure(); if (!can()) return;
+          var n = [392, 493.88, 587.33, 783.99];
+          for (var i = 0; i < n.length; i++) { ep(n[i], i * 0.09, 1.2, 0.06, 0, 0.7); tn({ t: i * 0.09, f: n[i] / 2, dur: 0.4, gain: 0.03, type: 'sawtooth', lp: 900 }); }
+        };
+        S.hkAce = function(){
+          S.ensure(); if (!can()) return;
+          for (var i = 0; i < 6; i++) tn({ t: i * 0.05, f: 1500 + i * 330, dur: 0.18, gain: 0.04, type: 'triangle', pan: rnd(-0.4, 0.4), send: 0.5 });
+          ep(784, 0.1, 1.2, 0.07, 0, 0.7);
+          S.haptic('success');
+        };
+        S.hkTrickWin = function(big){
+          S.ensure(); if (!can()) return;
+          ep(523.25, 0, 0.7, 0.07, 0, 0.5); ep(659.25, 0.08, 0.8, 0.065, 0, 0.5); if (big) ep(783.99, 0.16, 1, 0.065, 0, 0.6);
+          S.haptic('light');
+        };
+        S.hkTrickLose = function(){
+          S.ensure(); if (!can()) return;
+          ep(329.63, 0, 0.6, 0.05, 0, 0.5); ep(246.94, 0.1, 0.8, 0.045, 0, 0.5);
+        };
+        S.hkRuff = function(){ // a trump cuts a side suit: sharp accent
+          S.ensure(); if (!can()) return;
+          nz({ f: 5200, q: 2.5, dur: 0.05, gain: 0.08 });
+          tn({ f: 220, f2: 90, dur: 0.18, gain: 0.1, lp: 700, type: 'triangle' });
+        };
+        S.hkHandWin = function(kot){
+          S.ensure(); if (!can()) return;
+          var n = kot ? [392, 493.88, 587.33, 783.99, 987.77] : [329.63, 415.3, 493.88, 659.25];
+          for (var i = 0; i < n.length; i++) ep(n[i], 0.05 + i * 0.1, 1.5, 0.07, rnd(-0.1, 0.1), 0.7);
+          if (kot) { S.potSlide(); nz({ f: 1400, f2: 2600, q: 0.8, dur: 1.6, gain: 0.08, attack: 0.3, send: 0.3 }); }
+          S.haptic('win');
+        };
+        S.hkHandLose = function(){
+          S.ensure(); if (!can()) return;
+          ep(246.94, 0.05, 1, 0.06, 0, 0.6); ep(196, 0.2, 1.1, 0.055, 0, 0.6); ep(146.83, 0.38, 1.3, 0.05, 0, 0.6);
+          S.haptic('warn');
+        };
+        S.hkMatchWin = function(){
+          S.ensure(); if (!can()) return;
+          S.win(true);
+          var n = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          for (var i = 0; i < n.length; i++) ep(n[i], 0.6 + i * 0.12, 1.6, 0.06, rnd(-0.2, 0.2), 0.8);
+          nz({ t: 0.4, f: 1200, f2: 2800, q: 0.7, dur: 2.4, gain: 0.1, attack: 0.4, send: 0.4 });
+        };
+        S.hkMatchLose = function(){ S.ensure(); if (!can()) return; S.lose(); ep(130.81, 0.5, 1.8, 0.05, 0, 0.7); };
+        S.hkEmote = function(pan){
+          S.ensure(); if (!can()) return;
+          tn({ f: 740, f2: 1100, dur: 0.09, gain: 0.05, type: 'triangle', pan: pan, send: 0.2 });
+          tn({ t: 0.08, f: 1100, dur: 0.09, gain: 0.04, type: 'triangle', pan: pan });
+        };
+        S.hkDeny = function(){ S.ensure(); if (!can()) return; tn({ f: 180, f2: 120, dur: 0.12, gain: 0.07, type: 'square', lp: 700 }); S.haptic('warn'); };
+        S.hkPick = function(){ S.ensure(); if (!can()) return; tn({ f: 880, dur: 0.05, gain: 0.05, type: 'triangle' }); S.haptic('select'); };
 
         /* ---------- legacy API used elsewhere ---------- */
         S.toggle = function(){
