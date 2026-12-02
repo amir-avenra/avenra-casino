@@ -11,7 +11,7 @@
         left: false, botForYou: false,   /* player left mid-match: a bot plays seat 0 to the end */
         aceDeck: null, aceTurn: 0, aceDealt: 0, aceWinner: -1,
         nextHakem: null, hakemHow: "random",   /* hakem rotation, decided at each hand's end */
-        mem: null, lastTrick: null, fromRect: null, emoteAt: 0, timerId: null, timerPlayer: -1, timerDeadline: 0, timerToken: 0, timerDur: 7000, lastPlayAt: 0
+        mem: null, lastTrick: null, fromRect: null, emoteAt: 0, timerId: null, timerPlayer: -1, timerDeadline: 0, timerToken: 0, timerDur: 15000, lastPlayAt: 0
       };
       var HK_NAMES = ["تو", "رامین", "آرش", "سامان"];
       var HK_FLY = { /* where each player's card flies in FROM, and its resting tilt —
@@ -131,9 +131,9 @@
         }, ms);
       }
 
-      /* ---------- 7-second turn timer: whoever is to act (card play or the
-         hakem's trump pick) gets 7s; on timeout a card is auto-played ---------- */
-      var HK_TURN_MS = 7000;
+      /* ---------- 15-second turn timer: whoever is to act (card play or the
+         hakem's trump pick) gets 15s; on timeout a card is auto-played ---------- */
+      var HK_TURN_MS = 15000;
       var HK_TRUMP_MS = 30000;   /* the human hakem gets a real window to choose trump */
       var HK_PACE_MS = 950;      /* minimum pause after each card lands before the next player acts */
       function hkStopTimer(){
