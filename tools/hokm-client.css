@@ -211,20 +211,58 @@
 #hkLobby{ display:flex; flex-direction:column; gap:10px; }
 #hkLobby.hidden{ display:none; }
 
-/* ---------- lobby: two tables, pick a bet, sit down ---------- */
-.hk-lobby-hero{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; flex-shrink:0; }
-.hk-lobby-hero h3{ margin:0 0 4px; font-size:16px; color:var(--hk-gold); }
-.hk-lobby-hero p{ margin:0; font-size:12px; line-height:1.7; color:var(--muted); }
-#hkLobby .bet-row{ margin:2px 0; flex-shrink:0; }
+/* ---------- lobby: poker-lobby style — hero game card, table cards with a
+   mini table, bottom actions, rules link ---------- */
+.hk-lobby-hero{
+  background:
+    radial-gradient(120% 90% at 80% 0%, rgba(124,92,255,.22), transparent 55%),
+    linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.01)), var(--panel);
+  border:1px solid var(--line); border-radius:16px; padding:14px;
+}
+.hk-lobby-hero h3{ margin:0 0 4px; font-size:19px; color:#fff; }
+.hk-lobby-hero p{ margin:0 0 10px; font-size:12px; line-height:1.8; color:var(--muted); }
+.hk-lobby-pills{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.hk-lobby-pills:last-child{ margin-bottom:0; }
+.hk-pill{
+  font-size:11.5px; font-weight:800; color:var(--hk-gold);
+  background:rgba(240,200,90,.08); border:1px solid rgba(240,200,90,.4);
+  border-radius:999px; padding:5px 10px; white-space:nowrap;
+}
+#hkLobby .bet-row{ margin-top:10px; }
 .hk-tables{ display:flex; flex-direction:column; gap:10px; }
-.hk-table-card{ background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px; }
-.hk-tc-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.hk-table-card{
+  display:flex; align-items:center; gap:12px;
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),var(--panel);
+  border:1px solid var(--line); border-radius:16px; padding:12px;
+}
+/* mini oval table: green felt, wooden rail, 4 seat dots */
+.hk-mini-table{
+  width:64px; height:46px; border-radius:50%; flex-shrink:0; position:relative;
+  background:radial-gradient(70% 60% at 50% 45%, #14a757, #0a7a3c 60%, #04361a);
+  border:3px solid #6b4a22;
+  box-shadow:0 4px 10px rgba(0,0,0,.5), inset 0 0 0 1px rgba(240,200,90,.35), inset 0 0 12px rgba(0,0,0,.4);
+}
+.hk-mini-table i{
+  position:absolute; width:7px; height:7px; border-radius:50%;
+  background:#f0c85a; box-shadow:0 0 4px rgba(240,200,90,.9);
+}
+.hk-mini-table i:nth-child(1){ top:-5px; left:50%; margin-left:-3px; }
+.hk-mini-table i:nth-child(2){ top:50%; right:-5px; margin-top:-3px; }
+.hk-mini-table i:nth-child(3){ bottom:-5px; left:50%; margin-left:-3px; }
+.hk-mini-table i:nth-child(4){ top:50%; left:-5px; margin-top:-3px; }
+.hk-tc-info{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:6px; }
 .hk-tc-head b{ font-size:15px; }
-.hk-tc-tag{ font-size:11px; color:var(--muted); }
-.hk-tc-seats{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-.hk-seat-chip{ flex:1 1 40%; text-align:center; font-size:12px; font-weight:700; padding:7px 6px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--line); white-space:nowrap; }
-.hk-seat-chip.you{ background:rgba(47,211,122,.14); border-color:rgba(47,211,122,.5); color:#7dffb7; }
-.hk-seat-chip.empty{ background:transparent; border-style:dashed; color:var(--muted); }
-.hk-sit-btn{ min-height:44px; }
-.hk-sit-btn:disabled{ opacity:.55; cursor:default; }
+.hk-tc-pills{ display:flex; flex-wrap:wrap; gap:6px; }
+.hk-tc-seats{ font-size:11px; color:var(--muted); font-weight:700; }
+.hk-tc-enter{ flex-shrink:0; min-height:52px; padding:8px 14px; }
+.hk-tc-enter:disabled{ opacity:.55; cursor:default; }
+.hk-lobby-actions{ display:flex; flex-direction:column; gap:8px; }
+.hk-rules-link{
+  display:block; margin:2px auto 0; padding:6px 10px; background:none; border:none;
+  font-family:inherit; font-size:12px; font-weight:700; color:var(--muted); cursor:pointer;
+}
+.hk-rules-link:active{ color:var(--text); }
+#hkRulesModal .box h3{ color:var(--hk-gold); }
+#hkRulesModal .box ul{ margin:0 0 13px; padding-inline-start:18px; color:var(--muted); font-size:12.5px; line-height:2.05; }
+#hkRulesModal .box ul b{ color:var(--text); }
 
