@@ -253,8 +253,9 @@ const banner = () => el('hkBanner');
 const scoreUs = () => parseInt(el('hkHandsUs').textContent.replace(/[۰-۹]/g, (d) => FA.indexOf(d)), 10) || 0;
 const scoreThem = () => parseInt(el('hkHandsThem').textContent.replace(/[۰-۹]/g, (d) => FA.indexOf(d)), 10) || 0;
 
-// Start the match.
-el('hkStartBtn').click();
+// Start the match via the lobby quick-join button (the poker-lobby style
+// entry; the old hkStartBtn was removed with the lobby redesign).
+el('hkQuickJoin').click();
 console.log('match started, balance after bet:', global.balance, '(bet deducted at start)');
 
 let steps = 0;
