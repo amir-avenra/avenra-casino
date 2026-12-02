@@ -652,8 +652,15 @@
    will go, so the trick cards in the middle stay clear. The side seats hug
    the OUTER edge (backs at the rim, not centered), the top seat sits right
    under the rail, and the name pills are small — a big pill made the seat
-   wide and pushed the backs back toward the centre. */
-.seat-top{ top:4px; } .seat-right{ right:2px; align-items:flex-end; } .seat-left{ left:2px; align-items:flex-start; }
+   wide and pushed the backs back toward the centre.
+   *** RTL WARNING — the page is dir="rtl", and in RTL flex-start/flex-end
+   FLIP on the cross axis: flex-start = RIGHT, flex-end = LEFT. So the LEFT
+   seat needs flex-end (its backs go to the left rim) and the RIGHT seat
+   needs flex-start (its backs go to the right rim). The intuitive-looking
+   opposite (left:flex-start, right:flex-end) pulls BOTH seats' backs
+   toward the table centre — that is exactly the bug Amir kept reporting
+   ("Saman came to the middle of the table"). Do NOT swap these back. */
+.seat-top{ top:4px; } .seat-right{ right:2px; align-items:flex-start; } .seat-left{ left:2px; align-items:flex-end; }
 .seat .who{ background:linear-gradient(180deg,rgba(6,16,10,.82),rgba(3,9,6,.82)); border:1px solid rgba(255,255,255,.18); box-shadow:0 4px 10px rgba(0,0,0,.4); font-size:10px; padding:2px 7px 2px 3px; }
 [dir="rtl"] .seat .who{ padding:2px 3px 2px 7px; }
 .seat .who.team-us{ border-color:rgba(47,211,122,.55); } .seat .who.team-them{ border-color:rgba(255,107,99,.45); }
