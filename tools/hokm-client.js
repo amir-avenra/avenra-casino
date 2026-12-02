@@ -859,6 +859,15 @@
           HK.phase = "play"; HK.busy = false;
           HK.leader = HK.hakem; HK.turn = HK.hakem;
           hkRender();
+          /* trump is set and the full 13-card hand is dealt — scroll down so
+             all of the user's cards are visible; they plan the hand from
+             them, even when a bot leads the first trick. One gentle scroll,
+             no lock: the page stays free afterwards. */
+          setTimeout(function(){
+            if (!HK.matchActive || HK.left) return;
+            var hand = $("hkHand0");
+            if (hand && hand.scrollIntoView) hand.scrollIntoView({ behavior: "smooth", block: "end" });
+          }, 300);
           SFX.deal(24);
           hkDealFx(8);
           hkStatus("حکم این دست: <b>" + SUIT_FA[s] + " " + SUIT_SYM[s] + "</b> · حاکم: <b>" + HK_NAMES[HK.hakem] + "</b> شروع می‌کند.");
