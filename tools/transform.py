@@ -36,15 +36,22 @@ for i, l in enumerate(lines):
             'بلایند، فلاپ، ترن و ریور؛ با چیپ‌هایی که با سکه می‌خری.',
             'هولدم؛ با بازیکن‌های واقعی، با چیپ‌هایی که با سکه می‌خری.')
 
-# 2b. Hokm CSS: the old table CSS block (from the hokm marker to the
-# poker marker) -> the upgraded hokm-client.css. The ace-draw ceremony
-# + exit-modal CSS (later in the file, after the crash CSS) is NOT
-# touched: the new client still uses those classes (.hk-ace, .ace-pile,
-# .exit-modal, @keyframes aceIn) and the new CSS only tweaks two of them.
-hk_css_start = find(lambda l: '/* ---------- hokm table ---------- */' in l)
-hk_css_end = find(lambda l: '/* ---------- poker ---------- */' in l, hk_css_start)
+# 2b. Hokm CSS: the new hokm-client.css is an OVERRIDE stylesheet — its
+# header says so ("HOKM PRO (overrides the base hokm styles above)").
+# It only redefines colours/sizes and relies on the BASE hokm CSS for the
+# layout (position:relative/absolute, display:flex, overflow:hidden,
+# seat centring, ::before/::after content). Replacing the base with it
+# (what step 2b did first) breaks the whole table: seats fall into normal
+# flow (a vertical column of backs), the table loses its bounds and the
+# fan has no flex. So the base stays, and the override is INSERTED right
+# after it (just before the poker CSS marker), exactly like the other
+# AI's own build does (it leaves the base in place and adds the override
+# later in the file). The ace-draw ceremony + exit-modal CSS (later in the
+# file, after the crash CSS) is also untouched: the new client still uses
+# those classes (.hk-ace, .ace-pile, .exit-modal, @keyframes aceIn).
+hk_css_end = find(lambda l: '/* ---------- poker ---------- */' in l)
 hk_css = open(TOOLS + '/hokm-client.css', encoding='utf-8').read()
-replace_range(hk_css_start, hk_css_end, hk_css)
+lines.insert(hk_css_end, hk_css)
 
 # 3. CSS poker block -> new CSS.
 css_start = find(lambda l: '/* ---------- poker ---------- */' in l)
