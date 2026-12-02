@@ -644,15 +644,16 @@
 .hk-table.suit-c::after{ content:"♣"; color:rgba(255,255,255,.11); } .hk-table.suit-s::after{ content:"♠"; color:rgba(255,255,255,.11); }
 .hk-table.suit-h,.hk-table.suit-d{ --glow:rgba(255,110,120,.0); }
 
-/* seats: the side seats hug the OUTER edge of the table, so their name
-   pill and card backs stay clear of the trick cards in the middle. Before,
-   the seats were centered (align-items:center), so a wide name pill (wider
-   still with the hakem crown) pushed the backs toward the centre until
-   they sat ~3px from the trick card and read as overlapping it. */
-.seat-top{ top:12px; } .seat-right{ right:8px; align-items:flex-end; } .seat-left{ left:8px; align-items:flex-start; }
-.seat .who{ background:linear-gradient(180deg,rgba(6,16,10,.82),rgba(3,9,6,.82)); border:1px solid rgba(255,255,255,.18); box-shadow:0 4px 10px rgba(0,0,0,.4); }
+/* seats: each player's cards are pushed as far to the table edge as they
+   will go, so the trick cards in the middle stay clear. The side seats hug
+   the OUTER edge (backs at the rim, not centered), the top seat sits right
+   under the rail, and the name pills are small — a big pill made the seat
+   wide and pushed the backs back toward the centre. */
+.seat-top{ top:4px; } .seat-right{ right:2px; align-items:flex-end; } .seat-left{ left:2px; align-items:flex-start; }
+.seat .who{ background:linear-gradient(180deg,rgba(6,16,10,.82),rgba(3,9,6,.82)); border:1px solid rgba(255,255,255,.18); box-shadow:0 4px 10px rgba(0,0,0,.4); font-size:10px; padding:2px 7px 2px 3px; }
+[dir="rtl"] .seat .who{ padding:2px 3px 2px 7px; }
 .seat .who.team-us{ border-color:rgba(47,211,122,.55); } .seat .who.team-them{ border-color:rgba(255,107,99,.45); }
-.savatar{ position:relative; width:34px; height:34px; font-size:14px; overflow:visible; }
+.savatar{ position:relative; width:26px; height:26px; font-size:11px; overflow:visible; }
 .savatar::after{ content:""; position:absolute; inset:-5px; border-radius:50%; pointer-events:none; opacity:0; transition:opacity .2s;
   background:conic-gradient(var(--hk-gold) calc(var(--p,100)*1%), rgba(255,255,255,.12) 0);
   -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
@@ -2952,7 +2953,7 @@
         left: false, botForYou: false,   /* player left mid-match: a bot plays seat 0 to the end */
         aceDeck: null, aceTurn: 0, aceDealt: 0, aceWinner: -1,
         nextHakem: null, hakemHow: "random",   /* hakem rotation, decided at each hand's end */
-        mem: null, lastTrick: null, fromRect: null, emoteAt: 0, timerId: null, timerPlayer: -1, timerDeadline: 0, timerToken: 0, timerDur: 7000, lastPlayAt: 0
+        mem: null, lastTrick: null, fromRect: null, emoteAt: 0, timerId: null, timerPlayer: -1, timerDeadline: 0, timerToken: 0, timerDur: 15000, lastPlayAt: 0
       };
       var HK_NAMES = ["تو", "رامین", "آرش", "سامان"];
       var HK_FLY = { /* where each player's card flies in FROM, and its resting tilt —
@@ -3072,9 +3073,9 @@
         }, ms);
       }
 
-      /* ---------- 7-second turn timer: whoever is to act (card play or the
-         hakem's trump pick) gets 7s; on timeout a card is auto-played ---------- */
-      var HK_TURN_MS = 7000;
+      /* ---------- 15-second turn timer: whoever is to act (card play or the
+         hakem's trump pick) gets 15s; on timeout a card is auto-played ---------- */
+      var HK_TURN_MS = 15000;
       var HK_TRUMP_MS = 30000;   /* the human hakem gets a real window to choose trump */
       var HK_PACE_MS = 950;      /* minimum pause after each card lands before the next player acts */
       function hkStopTimer(){
