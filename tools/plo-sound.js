@@ -592,6 +592,91 @@
           else { S.penWhistle(3, true); S.lose(); }
         };
 
+        /* ---------- HOKM (trick-taking table) ----------
+           A card thrown onto felt is heavier than a poker deal flick: a
+           longer air swish, a firm paper slap and a low thud. Sweeping a
+           trick is one long slide with soft taps. Fanfares use the same
+           warm e-piano voice as the poker wins. */
+        S.hkSlap = function(pan, vol){
+          S.ensure(); if (!can()) return;
+          var v = vol || 1, f = rnd(0.9, 1.12);
+          nz({ f: 3000 * f, f2: 1100 * f, q: 0.8, dur: 0.09, gain: 0.07 * v, attack: 0.008, pan: pan, send: 0.1 });
+          nz({ t: 0.07, f: 4200 * f, q: 1.3, dur: 0.03, gain: 0.085 * v, pan: pan });
+          nz({ t: 0.072, f: 900 * f, q: 0.7, dur: 0.05, gain: 0.07 * v, pan: pan, type: 'lowpass' });
+          tn({ t: 0.072, f: 150 * f, f2: 70, dur: 0.09, gain: 0.09 * v, pan: pan, lp: 500, send: 0.06 });
+        };
+        S.hkSweep = function(pan){
+          S.ensure(); if (!can()) return;
+          nz({ f: 2600, f2: 700, q: 0.6, dur: 0.38, gain: 0.07, attack: 0.05, pan: pan, send: 0.12 });
+          for (var i = 0; i < 4; i++) nz({ t: 0.04 + i * 0.07, f: rnd(2400, 4200), q: 1.4, dur: 0.016, gain: 0.04, pan: pan });
+          tn({ t: 0.3, f: 130, f2: 70, dur: 0.1, gain: 0.05, pan: pan, lp: 420 });
+        };
+        S.hkDeal = function(n, pans){
+          S.ensure(); if (!can()) return;
+          n = Math.max(1, Math.min(20, n || 5));
+          for (var i = 0; i < n; i++) S.cardFlick(i * 0.075, pans && pans.length ? pans[i % pans.length] : rnd(-0.6, 0.6), 0.85);
+        };
+        S.hkTrump = function(red){
+          S.ensure(); if (!can()) return;
+          var base = red ? 392 : 349.23;
+          ep(base, 0, 1.4, 0.07, 0, 0.7); ep(base * 1.25, 0.06, 1.4, 0.06, 0, 0.7); ep(base * 1.5, 0.12, 1.6, 0.06, 0, 0.8); ep(base * 2, 0.2, 1.8, 0.05, 0, 0.8);
+          nz({ f: 6000, f2: 9000, q: 3, dur: 0.5, gain: 0.025, attack: 0.1, send: 0.4 });
+          tn({ f: 98, f2: 65, dur: 0.35, gain: 0.1, lp: 300 });
+          S.haptic('medium');
+        };
+        S.hkCrown = function(){
+          S.ensure(); if (!can()) return;
+          var n = [392, 493.88, 587.33, 783.99];
+          for (var i = 0; i < n.length; i++) { ep(n[i], i * 0.09, 1.2, 0.06, 0, 0.7); tn({ t: i * 0.09, f: n[i] / 2, dur: 0.4, gain: 0.03, type: 'sawtooth', lp: 900 }); }
+        };
+        S.hkAce = function(){
+          S.ensure(); if (!can()) return;
+          for (var i = 0; i < 6; i++) tn({ t: i * 0.05, f: 1500 + i * 330, dur: 0.18, gain: 0.04, type: 'triangle', pan: rnd(-0.4, 0.4), send: 0.5 });
+          ep(784, 0.1, 1.2, 0.07, 0, 0.7);
+          S.haptic('success');
+        };
+        S.hkTrickWin = function(big){
+          S.ensure(); if (!can()) return;
+          ep(523.25, 0, 0.7, 0.07, 0, 0.5); ep(659.25, 0.08, 0.8, 0.065, 0, 0.5); if (big) ep(783.99, 0.16, 1, 0.065, 0, 0.6);
+          S.haptic('light');
+        };
+        S.hkTrickLose = function(){
+          S.ensure(); if (!can()) return;
+          ep(329.63, 0, 0.6, 0.05, 0, 0.5); ep(246.94, 0.1, 0.8, 0.045, 0, 0.5);
+        };
+        S.hkRuff = function(){ // a trump cuts a side suit: sharp accent
+          S.ensure(); if (!can()) return;
+          nz({ f: 5200, q: 2.5, dur: 0.05, gain: 0.08 });
+          tn({ f: 220, f2: 90, dur: 0.18, gain: 0.1, lp: 700, type: 'triangle' });
+        };
+        S.hkHandWin = function(kot){
+          S.ensure(); if (!can()) return;
+          var n = kot ? [392, 493.88, 587.33, 783.99, 987.77] : [329.63, 415.3, 493.88, 659.25];
+          for (var i = 0; i < n.length; i++) ep(n[i], 0.05 + i * 0.1, 1.5, 0.07, rnd(-0.1, 0.1), 0.7);
+          if (kot) { S.potSlide(); nz({ f: 1400, f2: 2600, q: 0.8, dur: 1.6, gain: 0.08, attack: 0.3, send: 0.3 }); }
+          S.haptic('win');
+        };
+        S.hkHandLose = function(){
+          S.ensure(); if (!can()) return;
+          ep(246.94, 0.05, 1, 0.06, 0, 0.6); ep(196, 0.2, 1.1, 0.055, 0, 0.6); ep(146.83, 0.38, 1.3, 0.05, 0, 0.6);
+          S.haptic('warn');
+        };
+        S.hkMatchWin = function(){
+          S.ensure(); if (!can()) return;
+          S.win(true);
+          var n = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          for (var i = 0; i < n.length; i++) ep(n[i], 0.6 + i * 0.12, 1.6, 0.06, rnd(-0.2, 0.2), 0.8);
+          nz({ t: 0.4, f: 1200, f2: 2800, q: 0.7, dur: 2.4, gain: 0.1, attack: 0.4, send: 0.4 });
+        };
+        S.hkMatchLose = function(){ S.ensure(); if (!can()) return; S.lose(); ep(130.81, 0.5, 1.8, 0.05, 0, 0.7); };
+        S.hkEmote = function(pan){
+          S.ensure(); if (!can()) return;
+          tn({ f: 740, f2: 1100, dur: 0.09, gain: 0.05, type: 'triangle', pan: pan, send: 0.2 });
+          tn({ t: 0.08, f: 1100, dur: 0.09, gain: 0.04, type: 'triangle', pan: pan });
+        };
+        S.hkDeny = function(){ S.ensure(); if (!can()) return; tn({ f: 180, f2: 120, dur: 0.12, gain: 0.07, type: 'square', lp: 700 }); S.haptic('warn'); };
+        S.hkPick = function(){ S.ensure(); if (!can()) return; tn({ f: 880, dur: 0.05, gain: 0.05, type: 'triangle' }); S.haptic('select'); };
+
         /* ---------- legacy API used elsewhere ---------- */
         S.toggle = function(){
           S.cfg.mute = !S.cfg.mute; save();
