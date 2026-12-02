@@ -1,0 +1,138 @@
+        <!-- ======= GAME: HOKM ======= -->
+        <section class="view" id="view-hokm">
+          <div class="game-head">
+            <button class="back-btn" type="button" id="hkBackBtn" aria-label="بازگشت">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+            <h2>حکم</h2>
+            <span class="tag">تیم شما: تو + آرش</span>
+            <div class="spacer"></div>
+            <span class="tag dim">مسابقه ۷ دست</span>
+            <button class="btn danger small hidden" id="hkExitBtn" type="button">خروج از بازی</button>
+            <button class="back-btn" id="hkSndBtn" type="button" aria-label="روشن و خاموش کردن صدا"></button>
+          </div>
+          <div class="status-line" id="hkStatus">شرط مسابقه را انتخاب کن و «شروع مسابقه» را بزن. مسابقه ۷ دست است؛ با حاضر شدن هر ۴ بازیکن، حاکم دست اول با پخش کارت مشخص می‌شود: از یک بازیکنِ شانسی شروع می‌کنیم و جلوی هر بازیکن یکی از ۵۲ کارت را می‌گذاریم تا به اولین آس برسیم — هرکس اولین آس را بگیرد حاکم است. از دست دوم به بعد، اگر تیم حاکم دست را ببازد حاکمی پادساعتگرد به نفر سمت راستش می‌رسد، وگرنه حاکم سر جایش می‌ماند. هر وقت هم بخواهی می‌توانی از بازی خارج شوی، ولی خروج وسط مسابقه امتیاز منفی دارد و ربات جای تو بازی را ادامه می‌دهد.</div>
+          <div class="bet-row" id="hkBetRow">
+            <span class="lbl">شرط مسابقه:</span>
+            <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
+            <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
+            <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
+            <button class="btn gold" id="hkStartBtn" type="button">شروع مسابقه</button>
+          </div>
+
+          <div class="hk-score" id="hkScore">
+            <div class="hk-team us">
+              <div class="tname">تو + آرش</div>
+              <div class="twin"><b id="hkHandsUs">0</b></div>
+              <div class="tpips" id="hkPipsUs"></div>
+              <div class="tsub">این دست: <span id="hkTricksUs">۰</span> از ۷</div>
+            </div>
+            <div class="hk-mid">
+              <div class="hn">دست <b id="hkHandNo">— از ۷</b></div>
+              <div class="hk-dots" id="hkDots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="hk-pot" id="hkPot"></div>
+            </div>
+            <div class="hk-team them">
+              <div class="tname">رامین + سامان</div>
+              <div class="twin"><b id="hkHandsThem">0</b></div>
+              <div class="tpips" id="hkPipsThem"></div>
+              <div class="tsub">این دست: <span id="hkTricksThem">۰</span> از ۷</div>
+            </div>
+          </div>
+          <div class="hk-timer" id="hkTimer" aria-live="polite">
+            <span class="hk-timer-lbl" id="hkTimerLbl"></span>
+            <div class="hk-timer-track"><div class="hk-timer-fill" id="hkTimerFill"></div></div>
+            <span class="hk-timer-sec" id="hkTimerSec"></span>
+          </div>
+
+          <div class="hk-rim">
+            <div class="hk-table" id="hkTable">
+              <div class="trump-chip" id="hkTrumpChip"></div>
+              <div class="lead-chip" id="hkLeadChip"></div>
+              <div class="hk-deck" id="hkDeck"></div>
+              <div class="hk-trumpfx" id="hkTrumpFx"><div class="tf-ring"></div><div class="tf-suit" id="hkTrumpFxSuit"></div><div class="tf-txt" id="hkTrumpFxTxt"></div></div>
+              <div class="hk-bub b0" id="hkBub0"></div><div class="hk-bub b1" id="hkBub1"></div><div class="hk-bub b2" id="hkBub2"></div><div class="hk-bub b3" id="hkBub3"></div>
+              <div class="hk-toast" id="hkToast"></div>
+              <div class="hk-last" id="hkLast"></div>
+              <canvas class="hk-confetti" id="hkConfetti"></canvas>
+
+              <div class="seat seat-top">
+                <div class="who"><div class="savatar" id="av2">آ</div><span>آرش · یار</span><span class="hakem-badge hidden" id="hakem2"></span></div>
+                <div class="backs" id="hkBacks2"></div>
+              </div>
+              <div class="seat seat-right">
+                <div class="who"><div class="savatar foe" id="av1">ر</div><span>رامین</span><span class="hakem-badge hidden" id="hakem1"></span></div>
+                <div class="backs backs-v" id="hkBacks1"></div>
+              </div>
+              <div class="seat seat-left">
+                <div class="who"><div class="savatar foe" id="av3">س</div><span>سامان</span><span class="hakem-badge hidden" id="hakem3"></span></div>
+                <div class="backs backs-v" id="hkBacks3"></div>
+              </div>
+
+              <div class="trick" id="hkTrick"></div>
+
+              <div class="hk-ace" id="hkAceRace">
+                <div class="ace-title">انتخاب حاکم — پخش کارت تا اولین آس</div>
+                <div class="ace-sub" id="hkAceSub">کارت‌ها یکی‌یکی جلوی بازیکن‌ها گذاشته می‌شود؛ اولین آس، حاکم را مشخص می‌کند.</div>
+                <div class="ace-pile p2" id="acePile2"><span class="plbl">آرش</span></div>
+                <div class="ace-pile p1" id="acePile1"><span class="plbl">رامین</span></div>
+                <div class="ace-pile p3" id="acePile3"><span class="plbl">سامان</span></div>
+                <div class="ace-pile p0" id="acePile0"><span class="plbl">تو</span></div>
+                <div class="ace-center" id="hkAceCenter"></div>
+              </div>
+
+              <div class="trump-pick" id="hkTrumpPick">
+                <div class="tp-title" id="hkTrumpPickTitle"></div>
+                <div class="tp-sub" id="hkTrumpPickSub"></div>
+                <div class="tp-row" id="hkTrumpRow"></div>
+              </div>
+
+              <div class="hk-banner" id="hkBanner">
+                <div class="box">
+                  <h3 id="hkBannerTitle"></h3>
+                  <p id="hkBannerText"></p>
+                  <button class="btn gold block hidden" id="hkBannerBtn" type="button">مسابقه جدید</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="my-area">
+            <div class="my-seat-row">
+              <div class="who" style="display:flex; align-items:center; gap:6px; background:rgba(4,10,6,.62); border:1px solid rgba(255,255,255,.16); padding:3px 9px 3px 4px; border-radius:999px; font-size:11.5px; font-weight:700">
+                <div class="savatar" id="av0">ا</div><span id="hkMeLabel">تو</span><span class="hakem-badge hidden" id="hakem0"></span>
+              </div>
+              <span class="cnt-chip" id="hkMyCount"></span>
+            </div>
+            <div class="myhand" id="hkHand0"></div>
+            <div class="hk-tools" id="hkTools">
+              <button class="hk-tool" type="button" id="hkLastBtn">🂠 دست قبل</button>
+              <span class="hk-emotes" id="hkEmotes">
+                <button type="button" data-em="👏 آفرین">👏</button>
+                <button type="button" data-em="😅 ای وای">😅</button>
+                <button type="button" data-em="🔥 دمت گرم">🔥</button>
+                <button type="button" data-em="🤝 یار خوب">🤝</button>
+                <button type="button" data-em="😎 حالا ببین">😎</button>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======= HOKM EXIT CONFIRM ======= -->
+        <div class="exit-modal" id="hkExitModal" role="dialog" aria-modal="true" aria-labelledby="hkExitTitle">
+          <div class="box">
+            <h3 id="hkExitTitle">از مسابقه خارج می‌شوی؟</h3>
+            <p>خروج در هر لحظه از بازی ممکن است، اما قبل از تأیید این‌ها را بدان:</p>
+            <ul>
+              <li>خروج وسط مسابقه برایت <b>یک امتیاز منفی</b> ثبت می‌کند و در پروفایلت می‌ماند.</li>
+              <li>این مسابقه برای تو <b>باخت</b> حساب می‌شود و شرط مسابقه برنمی‌گردد.</li>
+              <li>برای اینکه بازی سه بازیکن دیگر ناتمام نماند، <b>یک ربات جای تو می‌نشیند</b> و مسابقه را تا پایان ادامه می‌دهد.</li>
+              <li>آن مسابقه دیگر به تو نشان داده نمی‌شود؛ بعد از خروج می‌توانی <b>مسابقه تازه‌ای</b> شروع کنی.</li>
+            </ul>
+            <div class="row">
+              <button class="btn" type="button" id="hkExitStay">می‌مانم و ادامه می‌دهم</button>
+              <button class="btn danger" type="button" id="hkExitConfirm">قبول دارم، خارج شو</button>
+            </div>
+          </div>
+        </div>
+
