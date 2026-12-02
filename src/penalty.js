@@ -26,7 +26,7 @@ class PenaltyMatch {
     this.pot = stake * 2;
     this.chooseMs = opts.chooseMs || PENALTY_CHOOSE_MS;
     this.botChooseMs = opts.botChooseMs; // tests can fix the bot delay
-    this.resolveMs = opts.resolveMs != null ? opts.resolveMs : 2600; // animation beat after a kick (tests: 0)
+    this.resolveMs = opts.resolveMs != null ? opts.resolveMs : 5400; // animation beat after a kick: run-up + strike + dive + reaction (tests: 0)
     this.players = []; // { userId, name, isBot, goals, saves, kicks }
     this.phase = 'waiting'; // waiting | choosing | resolving | finished
     this.round = 0; // 1..5, then 6+ in sudden death
@@ -35,6 +35,7 @@ class PenaltyMatch {
     this.kicker = 0; // index of the current shooter (0 or 1)
     this.choices = [null, null]; // zone per player for the current kick
     this.lastKick = null; // { shotZone, diveZone, goal, shooter, keeper }
+    this.history = []; // every kick so far: { shooter, shotZone, diveZone, goal, round, suddenDeath }
     this.winner = -1; // player index, -1 while undecided
     this._chooseTimer = null;
     this._botTimer = null;
@@ -145,6 +146,7 @@ class PenaltyMatch {
       shooter: this.kicker, keeper: this.keeperIdx(),
       round: this.round, suddenDeath: this.suddenDeath,
     };
+    this.history.push({ shooter: this.kicker, shotZone, diveZone, goal, round: this.round, suddenDeath: this.suddenDeath });
     this.kickNo += 1;
     this.phase = 'resolving';
     this.emit();
@@ -257,6 +259,8 @@ class PenaltyMatch {
       chosen: this.choices.map((c) => c != null),
       myChoice: myIdx >= 0 ? this.choices[myIdx] : null,
       lastKick: this.lastKick,
+      kickNo: this.kickNo,
+      history: this.history,
       winner: this.winner,
       players: this.players.map((p, i) => ({
         userId: p.userId,
