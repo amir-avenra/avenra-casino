@@ -250,6 +250,7 @@
           var loaded = 0;
           function done() { if (++loaded === 2) { S.ready = true; } }
           imgBg.onload = done; imgKeeper.onload = done;
+          imgBg.onerror = done; imgKeeper.onerror = done; // a missing image must not freeze the scene: the procedural ball still flies
           imgBg.src = opts.stadium || 'penalty-stadium.jpg';
           imgKeeper.src = opts.keeper || 'penalty-keeper.webp';
 
