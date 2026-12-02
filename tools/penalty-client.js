@@ -79,7 +79,9 @@
         penSnd('click');
         penSnd('haptic', 'select');
         penMarkZones(m);
-        if (m.myRole === 'keeper' && PK.scene) PK.scene.setLean(zone);
+        // No lean on choose: leaning the keeper toward the picked zone
+        // telegraphs the dive before the kick. He stays neutral until
+        // the dive itself; the zone button + chip already show the pick.
         penRenderChip(m);
       }
 
