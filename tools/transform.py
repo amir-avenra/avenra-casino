@@ -193,6 +193,6 @@ for good in ["Hold'em", 'پوکر هولدم', 'plo-table', 'pokerTableList', 'i
              'PLO_SND', 'pokerSettings', 'pkRenderTable',
              'penalty', 'view-penalty', 'penCanvas', 'penResult', 'PenScene', 'penJoin', 'penalty_choose',
              'race', 'view-race', 'raceCanvas', 'raceGas', 'raceJoin', 'race_input', 'RACE_SND', 'raceCountdown',
-             'view-hokm', 'hkTable', 'hkStartBtn', 'hkTrumpFx', 'hkSndBtn', 'hkSlap', 'hkAceRace', 'hkExitModal']:
+             'view-hokm', 'hkTable', 'hkLobby', 'hkQuickJoin', 'hkRulesModal', 'hkTrumpFx', 'hkSndBtn', 'hkSlap', 'hkAceRace', 'hkExitModal']:
     assert good in out, 'missing: ' + good
 print('transform OK:', OUT, len(lines), 'lines')
