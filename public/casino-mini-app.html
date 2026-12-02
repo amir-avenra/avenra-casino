@@ -589,14 +589,15 @@
 .pcard.small .tl,.pcard.tiny .tl{ top:2px; inset-inline-start:2px; } .pcard.small .br,.pcard.tiny .br{ display:none; }
 .pcard.tiny .idx-s{ display:none; }
 
-/* ---------- scoreboard ---------- */
-.hk-score{ display:grid; grid-template-columns:1fr auto 1fr; gap:8px; margin-top:10px; align-items:stretch; }
-.hk-team{ position:relative; border-radius:14px; padding:7px 8px 8px; text-align:center; overflow:hidden;
+/* ---------- scoreboard (compact, so the score, the table and the whole
+   hand fit on one page without the hand spilling below the fold) ---------- */
+.hk-score{ display:grid; grid-template-columns:1fr auto 1fr; gap:6px; margin-top:6px; align-items:stretch; }
+.hk-team{ position:relative; border-radius:12px; padding:4px 6px 5px; text-align:center; overflow:hidden;
   background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--panel); border:1px solid var(--line); }
 .hk-team::before{ content:""; position:absolute; inset:0 0 auto 0; height:3px; background:var(--hk-us); }
 .hk-team.them::before{ background:var(--hk-them); }
 .hk-team .tname{ font-size:11px; color:var(--muted); font-weight:700; }
-.hk-team .twin{ font-size:34px; line-height:1.05; font-weight:900; margin:1px 0 3px; font-variant-numeric:tabular-nums; }
+.hk-team .twin{ font-size:20px; line-height:1.05; font-weight:900; margin:1px 0 2px; font-variant-numeric:tabular-nums; }
 .hk-team.us .twin{ color:#7dffb7; text-shadow:0 0 18px rgba(47,211,122,.45); }
 .hk-team.them .twin{ color:#ffa59f; text-shadow:0 0 18px rgba(255,107,99,.4); }
 .hk-team .twin b.bump{ display:inline-block; animation:hkBump .6s cubic-bezier(.2,1.8,.4,1); }
@@ -605,8 +606,8 @@
 .hk-team .tpips i{ width:9px; height:13px; border-radius:2px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18); transition:background .3s, transform .3s; }
 .hk-team.us .tpips i.on{ background:var(--hk-us); border-color:#b9ffd7; box-shadow:0 0 6px rgba(47,211,122,.7); transform:translateY(-1px); }
 .hk-team.them .tpips i.on{ background:var(--hk-them); border-color:#ffd0cc; box-shadow:0 0 6px rgba(255,107,99,.7); transform:translateY(-1px); }
-.hk-team .tsub{ font-size:10px; color:var(--muted); margin-top:4px; }
-.hk-mid{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-width:84px; }
+.hk-team .tsub{ font-size:10px; color:var(--muted); margin-top:2px; }
+.hk-mid{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:84px; }
 .hk-mid .hn{ font-size:11px; color:var(--muted); font-weight:700; }
 .hk-mid .hn b{ color:#fff; font-size:14px; }
 .hk-mid .hk-dots{ display:flex; gap:4px; margin:0; flex-wrap:wrap; justify-content:center; max-width:84px; }
@@ -619,10 +620,13 @@
    appbar and pushes the table down out of view. The margin puts the score
    just below the appbar, with the table still fully in view. */
 #hkScore{ scroll-margin-top:70px; }
+/* the status line is also tightened a touch, so the score + table + hand
+   fit on one page */
+#hkStatus{ padding:6px 11px; min-height:38px; }
 
 /* ---------- table ---------- */
 .hk-rim{
-  margin-top:10px; padding:11px; border-radius:30px;
+  margin-top:8px; padding:11px; border-radius:30px;
   background:
     repeating-linear-gradient(92deg, rgba(0,0,0,.0) 0 7px, rgba(0,0,0,.08) 7px 8px),
     radial-gradient(120% 80% at 20% 0%, rgba(255,205,130,.3), transparent 50%),
