@@ -4,109 +4,33 @@
          === dive zone -> save, otherwise goal. Sudden death on a tie,
          early finish when the trailing player cannot catch up. Winner
          takes the whole pot. A temporary bot fills in for testing.
-         This client only renders what the server sends and plays the
-         ball + keeper animations — it never decides the result. */
+
+         This client only renders what the server sends. The picture of the
+         kick itself (run-up, ball flight, the keeper's dive, net, crowd,
+         sounds) is played by PenScene (penalty-scene.js) from the server's
+         result + a seed, so both players see the identical kick. While a
+         kick is playing, the next server state is held back and applied
+         the moment the animation ends. */
       var PK = {
-        match: null, lobby: null, queued: false,
-        _lastKickKey: '', _timerInt: null, _ballRaf: null, _wsHooked: null,
+        match: null, lobby: null, queued: false, queueStake: 0,
+        scene: null, busy: false, matchId: null, seenKick: -1,
+        _timerInt: null, _wsHooked: null, _myZone: null, _tensionAt: -1,
+        _timeouts: [], _prevPhase: '', _resultShown: false, _bannerTo: null,
       };
       var PEN_ZONE_FA = ['بالا چپ', 'بالا وسط', 'بالا راست', 'پایین چپ', 'پایین وسط', 'پایین راست'];
-      var PEN_ZONE_POS = [ // fractions of the goal box (x, y)
-        [1 / 6, 1 / 4], [3 / 6, 1 / 4], [5 / 6, 1 / 4],
-        [1 / 6, 3 / 4], [3 / 6, 3 / 4], [5 / 6, 3 / 4],
-      ];
-      var PEN_DIVE_ROT = [-70, 0, 70, -82, 0, 82]; // degrees per zone: side dives go near-horizontal so the keeper clearly covers the corner
-
-      /* ---------- penalty sounds (Web Audio, synthesized) ----------
-         The game had no sound at all, which made it feel flat. These
-         are built from the same engine as the poker sounds, but they
-         are penalty-specific: a kick thump, a crowd roar on goal, a
-         glove thud + crowd "ooh" on a save, and a referee whistle.
-         They share the poker mute flag (localStorage ploSoundMuted),
-         so the 🔊 button silences them too. */
-      var PEN_SND = {
-        ctx: null, master: null, muted: false,
-        init: function(){
-          try { this.muted = localStorage.getItem('ploSoundMuted') === '1'; } catch (e) { this.muted = false; }
-        },
-        ensure: function(){
-          if (this.muted) return false;
-          try {
-            if (!this.ctx) {
-              var AC = window.AudioContext || window.webkitAudioContext;
-              if (!AC) return false;
-              this.ctx = new AC();
-              this.master = this.ctx.createGain();
-              this.master.gain.value = 0.9;
-              this.master.connect(this.ctx.destination);
-            }
-            if (this.ctx.state === 'suspended') this.ctx.resume();
-            return true;
-          } catch (e) { return false; }
-        },
-        tone: function(freq, dur, type, vol, delay, slideTo){
-          if (!this.ensure()) return;
-          var t0 = this.ctx.currentTime + (delay || 0);
-          var o = this.ctx.createOscillator(), g = this.ctx.createGain();
-          o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
-          if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
-          g.gain.setValueAtTime(0, t0);
-          g.gain.linearRampToValueAtTime(vol || 0.2, t0 + 0.012);
-          g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-          o.connect(g); g.connect(this.master);
-          o.start(t0); o.stop(t0 + dur + 0.05);
-        },
-        noise: function(dur, vol, freq, delay, slideTo, q){
-          if (!this.ensure()) return;
-          var t0 = this.ctx.currentTime + (delay || 0);
-          var len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
-          var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-          var d = buf.getChannelData(0);
-          for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-          var src = this.ctx.createBufferSource(); src.buffer = buf;
-          var f = this.ctx.createBiquadFilter(); f.type = 'bandpass';
-          f.frequency.setValueAtTime(freq || 1000, t0);
-          if (slideTo) f.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
-          f.Q.value = q || 1;
-          var g = this.ctx.createGain();
-          g.gain.setValueAtTime(0, t0);
-          g.gain.linearRampToValueAtTime(vol || 0.2, t0 + 0.05);
-          g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-          src.connect(f); f.connect(g); g.connect(this.master);
-          src.start(t0); src.stop(t0 + dur + 0.05);
-        },
-        // The ball being struck: a low thump + the snap of the boot.
-        kick: function(){
-          this.tone(75, 0.2, 'sine', 0.55, 0, 38);
-          this.noise(0.09, 0.28, 1100, 0, 500, 1);
-        },
-        // A goal: the crowd erupts (layered noise swell) + a whistle.
-        cheer: function(){
-          this.noise(2.0, 0.4, 1200, 0, 750, 0.8);
-          this.noise(2.0, 0.28, 2600, 0.06, 1700, 0.8);
-          this.noise(1.6, 0.22, 520, 0.1, 380, 0.8);
-          this.tone(2350, 0.5, 'square', 0.07, 0.15, 2150);
-          this.tone(2350, 0.5, 'square', 0.07, 0.7, 2150);
-        },
-        // A save: the glove thud + the crowd's "ooh" falling away.
-        save: function(){
-          this.tone(130, 0.16, 'sine', 0.45, 0, 60);
-          this.noise(0.1, 0.25, 800, 0, 400, 1);
-          this.noise(1.0, 0.26, 950, 0.08, 480, 1);
-        },
-        // Referee whistle: n short blasts (default 2 for kick-off).
-        whistle: function(n){
-          n = n || 2;
-          for (var i = 0; i < n; i++) this.tone(2350, 0.32, 'square', 0.1, i * 0.45, 2200);
-        },
-      };
-      PEN_SND.init();
 
       function penEl(id) { return document.getElementById(id); }
+      function penSnd(fn) { // call a PLO_SND method safely (no throw if the sound engine is missing)
+        try {
+          if (typeof PLO_SND === 'undefined' || !PLO_SND[fn]) return;
+          PLO_SND[fn].apply(PLO_SND, Array.prototype.slice.call(arguments, 1));
+        } catch (e) {}
+      }
+      function penLater(fn, ms) { var id = setTimeout(fn, ms); PK._timeouts.push(id); return id; }
+      function penClearLater() { PK._timeouts.forEach(clearTimeout); PK._timeouts = []; }
 
       // Hook the shared poker WebSocket once (it may reconnect, so hook
-      // again when a new socket appears). Penalty messages are handled
-      // here; poker messages are handled by the poker client.
+      // again when a new socket appears).
       function penHookWs() {
         var ws = (typeof PKO !== 'undefined') ? PKO.ws : null;
         if (!ws || PK._wsHooked === ws) return;
@@ -115,14 +39,14 @@
           var m;
           try { m = JSON.parse(ev.data); } catch (e) { return; }
           if (m.type === 'penalty_state') {
-            PK.match = m.match;
             if (typeof m.coins === 'number') penCoins(m.coins);
-            penRender();
+            penOnState(m.match);
           } else if (m.type === 'penalty_lobby') {
             PK.lobby = m.lobbies || [];
             penRenderLobbyInfo();
           } else if (m.type === 'penalty_queued') {
             PK.queued = true;
+            if (!PK.match) penShowLobby();
             penRenderLobby();
           }
         });
@@ -133,32 +57,176 @@
         if (c) c.textContent = fmtUsd(n);
         if (typeof pkCoins === 'function') pkCoins(n);
       }
-
-      function penSend(obj) {
-        if (typeof pkSend === 'function') return pkSend(obj);
-        return false;
-      }
+      function penSend(obj) { return (typeof pkSend === 'function') ? pkSend(obj) : false; }
 
       function penJoin(stake) {
         penHookWs();
+        penSnd('ensure');
         if (!penSend({ type: 'penalty_join', stake: stake })) {
           toast('اتصال به سرور قطع است؛ صبر کن وصل شود…');
+          return;
         }
+        PK.queued = true; PK.queueStake = stake;
+        penRenderLobby();
       }
 
       function penChoose(zone) {
-        if (!PK.match || PK.match.phase !== 'choosing') return;
-        penSend({ type: 'penalty_choose', zone: zone });
+        var m = PK.match;
+        if (!m || m.phase !== 'choosing' || PK.busy) return;
+        penSnd('ensure');
+        if (!penSend({ type: 'penalty_choose', zone: zone })) { toast('اتصال قطع است'); return; }
+        PK._myZone = zone;
+        penSnd('click');
+        penSnd('haptic', 'select');
+        penMarkZones(m);
+        if (m.myRole === 'keeper' && PK.scene) PK.scene.setLean(zone);
+        penRenderChip(m);
       }
 
       function penLeave() {
         if (PK.match && PK.match.phase !== 'finished') penSend({ type: 'penalty_leave' });
-        PK.match = null;
-        PK.queued = false;
+        penResetMatchUi();
+        PK.match = null; PK.matchId = null; PK.queued = false;
         penShowLobby();
       }
 
-      // ---- rendering ----
+      function penResetMatchUi() {
+        penClearLater();
+        penStopTimer();
+        PK.busy = false; PK._myZone = null; PK._resultShown = false; PK._prevPhase = ''; PK.seenKick = -1;
+        var r = penEl('penResult'); if (r) r.classList.add('hidden');
+        var b = penEl('penBanner'); if (b) b.classList.remove('show');
+        if (PK.scene) { PK.scene.reset(); }
+        penSnd('penCrowdStop');
+      }
+
+      /* ---------- scene bootstrap ---------- */
+      function penEnsureScene() {
+        if (PK.scene || typeof PenScene === 'undefined') return PK.scene;
+        var cv = penEl('penCanvas');
+        if (!cv) return null;
+        PK.scene = PenScene.create(cv, { onEvent: penSceneEvent });
+        PK.scene.start();
+        var ro = null;
+        var layout = function () { penLayoutZones(); };
+        if (window.ResizeObserver) { ro = new ResizeObserver(layout); ro.observe(cv); }
+        window.addEventListener('resize', layout);
+        return PK.scene;
+      }
+      // Put the 6 tap targets exactly over the goal as drawn on the canvas.
+      function penLayoutZones() {
+        var sc = PK.scene, grid = penEl('penZoneGrid');
+        if (!sc || !grid || !sc.W) return;
+        var g = sc.goalRect();
+        grid.style.left = g.x + 'px'; grid.style.top = g.y + 'px';
+        grid.style.width = g.w + 'px'; grid.style.height = g.h + 'px';
+      }
+
+      /* ---------- scene events -> sounds / banner ---------- */
+      function penSceneEvent(name, d) {
+        var m = PK.match, lk = m && m.lastKick;
+        var me = m ? m.myIdx : -1;
+        var iShoot = lk && lk.shooter === me;
+        if (name === 'step') { penSnd('penFootstep', -0.1, 0.5); penLater(function () { penSnd('penFootstep', 0.05, 0.65); }, 120); }
+        else if (name === 'strike') {
+          penSnd('penKick', d.power || 1); penSnd('penGasp');
+          penSnd('penCrowdLevel', 0.3, 0.1);
+          penSnd('haptic', 'medium');
+        }
+        else if (name === 'net') { penSnd('penNet', d.pan || 0); }
+        else if (name === 'post') { penSnd('penPost'); penSnd('haptic', 'heavy'); }
+        else if (name === 'glove') { penSnd('penGlove'); penSnd('haptic', 'heavy'); }
+        else if (name === 'land') { penSnd('penBodyFall'); }
+        else if (name === 'roll') { penSnd('penRoll'); }
+        else if (name === 'result') { penOnResult(d); }
+        else if (name === 'end') { penOnAnimEnd(); }
+      }
+
+      function penOnResult(d) {
+        var m = PK.match, lk = m && m.lastKick;
+        if (!lk) return;
+        var me = m.myIdx, iShoot = lk.shooter === me;
+        var sc = PK.scene && PK.scene.anim;
+        var wood = sc && sc.wood;
+        if (lk.goal) {
+          penSnd(iShoot ? 'penCheer' : 'penGroan', iShoot);
+          if (!iShoot) penLater(function () { penSnd('penCheer', false); }, 150);
+          penBanner(wood ? 'wood' : 'goal', wood ? (wood === 'post' ? 'تیرک… و گل!' : 'تیرِ افقی… و گل!') : '⚽ گل!', (m.players[lk.shooter] ? m.players[lk.shooter].name : '') + ' گل زد');
+          penSnd('haptic', iShoot ? 'win' : 'warn');
+        } else {
+          penSnd(iShoot ? 'penGroan' : 'penCheer', !iShoot);
+          penBanner('save', '🧤 گرفت!', (m.players[lk.keeper] ? m.players[lk.keeper].name : '') + ' توپ را مهار کرد');
+          penSnd('haptic', iShoot ? 'warn' : 'win');
+        }
+        // the scoreboard moves at the moment of the result, not before
+        penRenderHud(m, false, true);
+      }
+
+      function penBanner(kind, title, sub) {
+        var b = penEl('penBanner'); if (!b) return;
+        clearTimeout(PK._bannerTo);
+        b.className = 'pen-banner ' + kind;
+        b.innerHTML = title + '<small>' + sub + '</small>';
+        void b.offsetWidth;
+        b.classList.add('show');
+        PK._bannerTo = setTimeout(function () { b.classList.remove('show'); }, 2300);
+      }
+
+      function penOnAnimEnd() {
+        PK.busy = false;
+        var m = PK.match;
+        if (!m) return;
+        penRender(m);
+      }
+
+      /* ---------- state intake ---------- */
+      function penOnState(m) {
+        if (!m) { return; }
+        m._recv = Date.now();
+        penEnsureScene();
+        var fresh = !PK.match || PK.matchId !== m.matchId;
+        if (fresh) {
+          penResetMatchUi();
+          PK.matchId = m.matchId;
+          PK.seenKick = m.kickNo || 0;       // joining mid-match: no replay of old kicks
+          PK.queued = false;
+          penSnd('ensure'); penSnd('penCrowdStart'); penSnd('penCrowdLevel', 0.5, 1.2);
+          penLater(function () { penSnd('penWhistle', 2); }, 300);
+        }
+        PK.match = m;
+        var kn = m.kickNo || 0;
+        if (m.lastKick && kn > PK.seenKick) {
+          PK.seenKick = kn;
+          penStartKick(m);
+        } else if (!PK.busy) {
+          penRender(m);
+        }
+      }
+
+      function penStartKick(m) {
+        var lk = m.lastKick, sc = PK.scene;
+        if (!sc) { PK.busy = false; penRender(m); return; }
+        if (sc.isBusy()) { sc.reset(); }
+        PK.busy = true;
+        penShowGame();
+        penStopTimer();
+        penHideZones(true);
+        penRenderHud(m, true, false);     // scoreboard still shows the score BEFORE this kick
+        var iShoot = lk.shooter === m.myIdx;
+        var chip = penEl('penChip');
+        if (chip) { chip.innerHTML = iShoot ? 'شوت زده شد…' : 'توپ در راه است…'; chip.classList.remove('off'); }
+        var role = penEl('penRole'); if (role) role.textContent = '';
+        var hint = penEl('penHint'); if (hint) hint.textContent = '';
+        var timer = penEl('penTimer'); if (timer) timer.classList.add('hidden');
+        penSnd('penCrowdLevel', 0.18, 0.3);
+        penSnd('penWhistle', 1);
+        penLayoutZones();
+        sc.setLean(-1);
+        sc.play({ shotZone: lk.shotZone, diveZone: lk.diveZone, goal: !!lk.goal, shooter: lk.shooter }, { seed: (m.matchId || 'm') + ':' + (m.kickNo || 0) });
+        if (typeof sc.kickVideo === 'function') sc.kickVideo();
+      }
+
+      /* ---------- plain (non animated) render ---------- */
       function penRenderLobbyInfo() {
         var info = penEl('penLobbyInfo');
         if (!info || !PK.lobby) return;
@@ -169,357 +237,221 @@
         });
         info.textContent = parts.join('  |  ');
       }
-
       function penShowLobby() {
-        var lobby = penEl('penLobby');
-        var pitch = penEl('penPitch');
+        var lobby = penEl('penLobby'), pitch = penEl('penPitch');
         var bar = document.querySelector('#view-penalty .pen-bar');
+        var top = document.querySelector('#view-penalty .pen-top .pen-score');
         if (lobby) lobby.classList.remove('hidden');
         if (pitch) pitch.classList.add('hidden');
         if (bar) bar.classList.add('hidden');
+        if (top) top.classList.add('hidden');
         penStopTimer();
         penRenderLobby();
       }
-
       function penShowGame() {
-        var lobby = penEl('penLobby');
-        var pitch = penEl('penPitch');
+        var lobby = penEl('penLobby'), pitch = penEl('penPitch');
         var bar = document.querySelector('#view-penalty .pen-bar');
+        var top = document.querySelector('#view-penalty .pen-top .pen-score');
         if (lobby) lobby.classList.add('hidden');
         if (pitch) pitch.classList.remove('hidden');
         if (bar) bar.classList.remove('hidden');
+        if (top) top.classList.remove('hidden');
+        var sc = penEnsureScene();
+        if (sc) { sc.resize(); penLayoutZones(); }
       }
-
       function penRenderLobby() {
-        var q = penEl('penQueue');
-        var stakes = penEl('penStakes');
+        var q = penEl('penQueue'), stakes = penEl('penStakes');
         if (!q || !stakes) return;
         q.classList.toggle('hidden', !PK.queued);
         stakes.classList.toggle('hidden', PK.queued);
         penRenderLobbyInfo();
       }
 
-      function penRender() {
-        var m = PK.match;
+      function penHideZones(off) {
+        var g = penEl('penZoneGrid'); if (g) g.classList.toggle('off', !!off);
+      }
+
+      // scoreboard: names, dots per kick, goals. hideLast = the kick that is
+      // being animated is not shown yet.
+      function penRenderHud(m, hideLast, bump) {
+        var hist = (m.history || []).slice();
+        var lk = m.lastKick;
+        if (hideLast && hist.length) hist.pop();
+        var shown = hist.length;
+        for (var i = 0; i < 2; i++) {
+          var el = penEl(i ? 'penP1' : 'penP0'); if (!el) continue;
+          var p = m.players[i] || {};
+          var mine = hist.filter(function (h) { return h.shooter === i; });
+          var goals = (m.history && m.history.length) ? mine.filter(function (h) { return h.goal; }).length : (p.goals || 0);
+          var nameEl = el.querySelector('.pen-pname');
+          var nm = (p.name || '—') + (i === m.myIdx ? ' (تو)' : '');
+          if (nameEl.textContent !== nm) nameEl.textContent = nm;
+          var gEl = el.querySelector('.pen-pgoals');
+          var txt = String(goals);
+          if (gEl.textContent !== txt) {
+            var up = bump && gEl.textContent !== '' ;
+            gEl.textContent = txt;
+            if (up) { gEl.classList.remove('bump'); void gEl.offsetWidth; gEl.classList.add('bump'); setTimeout(function (g) { g.classList.remove('bump'); }.bind(null, gEl), 600); }
+          }
+          // dots
+          var slots = Math.max(5, mine.length + ((m.suddenDeath || mine.length >= 5) && m.phase !== 'finished' ? 1 : 0));
+          var dots = el.querySelector('.pen-dots');
+          var html = '';
+          for (var s = 0; s < slots; s++) {
+            var h = mine[s], cls = 'pen-dot';
+            if (h) cls += h.goal ? ' g' : ' s';
+            else if (m.phase !== 'finished' && !hideLast && m.kicker === i && s === mine.length) cls += ' cur';
+            else if (hideLast && lk && lk.shooter === i && s === mine.length) cls += ' cur';
+            if (h && bump && s === mine.length - 1 && lk && lk.shooter === i) cls += ' pop';
+            html += '<span class="' + cls + '"></span>';
+          }
+          if (dots.getAttribute('data-h') !== html) { dots.innerHTML = html; dots.setAttribute('data-h', html); }
+          var shooting = hideLast && lk ? lk.shooter === i : m.kicker === i;
+          el.classList.toggle('shooting', shooting && m.phase !== 'finished');
+        }
+        var round = penEl('penRound');
+        if (round) {
+          var rn = (hideLast && lk) ? lk.round : m.round;
+          var sd = (hideLast && lk) ? lk.suddenDeath : m.suddenDeath;
+          round.textContent = (m.phase === 'finished' && !hideLast) ? 'پایان بازی'
+            : (sd ? 'مرگ ناگهانی — دور ' + faNum(rn - 5) : 'دور ' + faNum(rn) + ' از ۵');
+        }
+        var pot = penEl('penPot');
+        if (pot) pot.textContent = 'پات ' + fmtUsd(m.pot);
+      }
+
+      function penMarkZones(m) {
+        var choosing = m.phase === 'choosing' && !PK.busy;
+        var mine = choosing ? (m.myChoice != null ? m.myChoice : PK._myZone) : null;
+        var shooter = m.myRole === 'shooter';
+        document.querySelectorAll('#penZoneGrid .pen-zone').forEach(function (b) {
+          var z = Number(b.getAttribute('data-zone'));
+          b.disabled = !choosing;
+          b.classList.toggle('sel', choosing && mine === z);
+          b.classList.toggle('shooter', shooter);
+          var ball = b.querySelector('b'); if (ball) ball.textContent = shooter ? '⚽' : '🧤';
+        });
+      }
+
+      function penRenderChip(m) {
+        var chip = penEl('penChip'); if (!chip) return;
+        if (m.phase !== 'choosing' || PK.busy) { chip.classList.add('off'); return; }
+        var shooter = m.myRole === 'shooter';
+        var opp = m.chosen && m.myIdx >= 0 ? m.chosen[1 - m.myIdx] : false;
+        var mine = m.myChoice != null ? m.myChoice : PK._myZone;
+        var txt = shooter ? '<span class="you">نوبت شوت توست</span>' : '<span class="you">تو دروازه‌بانی</span>';
+        if (mine != null) txt = (shooter ? 'شوت: ' : 'پرش: ') + '<span class="ok">' + PEN_ZONE_FA[mine] + '</span>';
+        txt += opp ? ' · <span class="ok">حریف انتخاب کرد ✓</span>' : ' · حریف در حال انتخاب…';
+        chip.innerHTML = txt; chip.classList.remove('off');
+      }
+
+      function penRender(m) {
         if (!m) { penShowLobby(); return; }
         penHookWs();
         penShowGame();
         var me = m.myIdx;
-        var p0 = m.players[0] || {};
-        var p1 = m.players[1] || {};
-        var n0 = penEl('penP0'), n1 = penEl('penP1');
-        if (n0) {
-          n0.querySelector('.pen-pname').textContent = p0.name || '—';
-          n0.querySelector('.pen-pgoals').textContent = faNum(p0.goals || 0);
-          n0.classList.toggle('shooting', m.kicker === 0 && m.phase !== 'finished');
-        }
-        if (n1) {
-          n1.querySelector('.pen-pname').textContent = p1.name || '—';
-          n1.querySelector('.pen-pgoals').textContent = faNum(p1.goals || 0);
-          n1.classList.toggle('shooting', m.kicker === 1 && m.phase !== 'finished');
-        }
-        var round = penEl('penRound');
-        if (round) {
-          round.textContent = m.phase === 'finished'
-            ? 'پایان بازی'
-            : (m.suddenDeath ? 'مرگ ناگهانی — دور ' + faNum(m.round - 5) : 'دور ' + faNum(m.round) + ' از ۵');
-        }
-        var pot = penEl('penPot');
-        if (pot) pot.textContent = 'پات ' + fmtUsd(m.pot);
-        var role = penEl('penRole');
-        var hint = penEl('penHint');
-        var timer = penEl('penTimer');
+        penRenderHud(m, false, false);
+        var role = penEl('penRole'), hint = penEl('penHint'), timer = penEl('penTimer');
+        var sc = PK.scene;
         if (m.phase === 'choosing') {
           var isShooter = m.myRole === 'shooter';
           if (role) role.innerHTML = isShooter
             ? '<span class="you">نوبت شوت توست</span> — کجا می‌زنی؟'
             : '<span class="you">تو دروازه‌بانی</span> — کجا می‌پری؟';
-          if (hint) hint.textContent = 'روی یکی از ۶ ناحیه‌ی دروازه بزن؛ می‌توانی تا پایان وقت نظرت را عوض کنی.';
+          if (hint) hint.textContent = 'روی یکی از ۶ ناحیه‌ی دروازه بزن؛ تا پایان وقت می‌توانی نظرت را عوض کنی.';
           if (timer) timer.classList.remove('hidden');
+          penHideZones(false);
+          if (PK._prevPhase !== 'choosing') {
+            PK._myZone = null;
+            if (sc) { sc.reset(); sc.setLean(-1); }
+            penSnd('penCrowdLevel', 0.55, 0.8);
+            if (PK._prevPhase === 'resolving' || PK._prevPhase === 'animated') penSnd('penWhistle', 1);
+          }
+          if (m.myChoice != null) PK._myZone = m.myChoice;
           penStartTimer(m);
         } else {
           penStopTimer();
           if (timer) timer.classList.add('hidden');
-          if (m.phase === 'finished') {
-            var won = m.winner === me;
-            if (role) role.innerHTML = m.winner < 0 ? 'بازی تمام شد.' : (won ? '🏆 <span class="you">بردی!</span> ' + fmtUsd(m.pot) + ' گرفتی.' : 'باختی — ' + (m.players[m.winner] ? m.players[m.winner].name : '') + ' برد.');
-            if (hint) hint.textContent = 'برای بازی دوباره، به لابی برگرد و یک ورودی انتخاب کن.';
-          } else if (m.phase === 'resolving') {
-            if (role) role.textContent = '…';
-          }
+          penHideZones(true);
+          if (m.phase === 'resolving') { if (role) role.textContent = '…'; if (hint) hint.textContent = ''; }
         }
-        // Zone buttons: enabled only while choosing; mark my pick.
-        document.querySelectorAll('#penZoneGrid .pen-zone').forEach(function (b) {
-          var z = Number(b.getAttribute('data-zone'));
-          b.disabled = m.phase !== 'choosing';
-          b.classList.toggle('sel', m.phase === 'choosing' && m.myChoice === z);
-          b.classList.remove('shot', 'dive');
-        });
-        // A new kick result arrived: play the ball + dive animation.
-        var lk = m.lastKick;
-        var key = lk ? (lk.round + ':' + lk.shooter + ':' + lk.shotZone + ':' + lk.diveZone + ':' + (lk.goal ? 'g' : 's')) : '';
-        if (lk && key !== PK._lastKickKey) {
-          PK._lastKickKey = key;
-          penPlayKick(lk);
-        }
-        // Whistle: kick-off when a match starts, full-time when it ends.
-        var prevPhase = PK._prevPhase || '';
-        if (m.phase === 'choosing' && prevPhase !== 'choosing' && prevPhase !== 'resolving') PEN_SND.whistle(2);
-        if (m.phase === 'finished' && prevPhase !== 'finished') {
-          PEN_SND.whistle(3);
-          if (m.winner === me) PEN_SND.cheer();
-        }
+        penMarkZones(m);
+        penRenderChip(m);
+        if (m.phase === 'finished') penShowFinish(m);
         PK._prevPhase = m.phase;
-        if (m.phase === 'finished') penShowWinBanner(m);
-        // Reset the scene for a fresh kick (keeper back to centre, ball
-        // back to the spot) once the previous animation has played.
-        if (m.phase === 'choosing') penResetScene();
       }
 
-      function penShowWinBanner(m) {
-        var b = penEl('penBanner');
-        if (!b) return;
-        var won = m.winner === m.myIdx;
-        b.className = 'pen-banner show win';
-        b.innerHTML = (won ? '🏆 بردی!' : 'پایان بازی') + '<small>' + (m.players[m.winner] ? m.players[m.winner].name : '') + ' ' + fmtUsd(m.pot) + ' را برد</small>';
-        setTimeout(function () { b.classList.remove('show'); }, 5000);
+      function penShowFinish(m) {
+        if (PK._resultShown) return;
+        PK._resultShown = true;
+        var me = m.myIdx, won = m.winner === me;
+        var role = penEl('penRole'), hint = penEl('penHint');
+        if (role) role.textContent = '';
+        if (hint) hint.textContent = '';
+        var chip = penEl('penChip'); if (chip) chip.classList.add('off');
+        var p0 = m.players[0] || {}, p1 = m.players[1] || {};
+        var g0 = (m.history || []).filter(function (h) { return h.shooter === 0 && h.goal; }).length;
+        var g1 = (m.history || []).filter(function (h) { return h.shooter === 1 && h.goal; }).length;
+        penLater(function () {
+          var card = document.querySelector('#penResult .pen-result-card');
+          if (card) card.className = 'pen-result-card ' + (m.winner < 0 ? '' : (won ? 'win' : 'lose'));
+          penEl('penResultIco').textContent = m.winner < 0 ? '🤝' : (won ? '🏆' : '😔');
+          penEl('penResultTitle').textContent = m.winner < 0 ? 'بازی تمام شد' : (won ? 'بردی!' : 'باختی');
+          penEl('penResultScore').textContent = '\u2066' + (me === 1 ? g1 + ' - ' + g0 : g0 + ' - ' + g1) + '\u2069';
+          penEl('penResultMoney').textContent = won ? '+' + fmtUsd(m.pot) + ' به حسابت اضافه شد' : (m.winner >= 0 ? ((m.players[m.winner] || {}).name || '') + ' پات را برد' : '');
+          penEl('penResult').classList.remove('hidden');
+          penSnd('penCrowdLevel', won ? 1.0 : 0.3, 0.5);
+          penSnd('penResult', won);
+          if (won && PK.scene) { PK.scene.confetti(90); PK.scene.camFlash(14); }
+          penSnd('haptic', won ? 'win' : 'warn');
+        }, 700);
       }
 
-      // ---- timer (local countdown from the server's remaining ms) ----
+      /* ---------- timer (local countdown from the server's remaining ms) ---------- */
       function penStartTimer(m) {
         var total = m.chooseMs || 15000;
         var left = m.chooseMsLeft != null ? m.chooseMsLeft : total;
-        var deadline = Date.now() + left;
+        var deadline = (m._recv || Date.now()) + left;
         penStopTimer();
-        var fill = penEl('penTimerFill');
-        var txt = penEl('penTimerTxt');
+        PK._tensionAt = -1;
+        var fill = penEl('penTimerFill'), txt = penEl('penTimerTxt');
         var tick = function () {
           var ms = Math.max(0, deadline - Date.now());
           var s = Math.ceil(ms / 1000);
           if (txt) txt.textContent = faNum(s);
           if (fill) {
-            var pct = Math.max(0, Math.min(100, ms / total * 100));
-            fill.style.width = pct + '%';
+            fill.style.width = Math.max(0, Math.min(100, ms / total * 100)) + '%';
             fill.classList.toggle('low', ms < 10000 && ms >= 5000);
             fill.classList.toggle('crit', ms < 5000);
+          }
+          if (ms > 0 && ms < 4200 && s !== PK._tensionAt) {          // heartbeat each second at the end
+            PK._tensionAt = s;
+            penSnd('penTension');
+            penSnd('penCrowdLevel', 0.3, 0.4);
           }
           if (ms <= 0) penStopTimer();
         };
         tick();
         PK._timerInt = setInterval(tick, 200);
       }
-
       function penStopTimer() {
         if (PK._timerInt) { clearInterval(PK._timerInt); PK._timerInt = null; }
       }
 
-      // ---- scene: keeper dive + ball flight ----
-      function penKeeperEl() { return penEl('penKeeper'); }
-      function penBallEl() { return penEl('penBall'); }
-
-      function penResetScene() {
-        var k = penKeeperEl();
-        if (k) {
-          k.classList.remove('jumping', 'caught');
-          k.classList.add('idle');
-          // Clear any hop animation state so the keeper is back at
-          // rest (the idle sway keyframes drive the transform now).
-          k.style.animation = '';
-          k.style.transform = 'translate(-50%,-50%) translate(0px,0px) rotate(0deg)';
-        }
-        var b = penBallEl();
-        if (b) { b.classList.remove('caught'); b.style.left = '50%'; b.style.top = '85%'; b.style.transform = 'translate(-50%,-50%) scale(1)'; b.style.opacity = '1'; }
-        var net = penEl('penNet');
-        if (net) net.classList.remove('ripple');
+      /* ---------- wiring (runs once, when the penalty view is first shown) ---------- */
+      function penSoundLabel() {
+        var b = penEl('penSoundBtn');
+        var muted = (typeof PLO_SND !== 'undefined' && PLO_SND.cfg) ? PLO_SND.cfg.mute : false;
+        if (b) b.textContent = muted ? '🔇' : '🔊';
       }
-
-      // The keeper's jump toward the ball: a SERIOUS jump, not a
-      // small hop and not a static pose. He leaves the goal line
-      // and flies most of the way to the zone (about 90% of the
-      // way) with his body rotated — diagonal for the top corners,
-      // near-horizontal for the bottom corners — and lands at the
-      // ball. Same keeper image throughout (no swap, no sprite),
-      // so he never turns into a different-looking figure; the
-      // big committed motion is what makes it a dive. The target
-      // direction is read from the zone BUTTON's real position
-      // (the same source the ball flies to), so the keeper and
-      // the ball can never disagree about where a zone is.
-      function penDiveKeeper(zone) {
-        var k = penKeeperEl();
-        var goal = penEl('penGoal');
-        if (!k || !goal) return;
-        var gr = goal.getBoundingClientRect();
-        var btn = document.querySelector('#penZoneGrid .pen-zone[data-zone="' + zone + '"]');
-        var tx, ty;
-        if (btn) {
-          var br = btn.getBoundingClientRect();
-          tx = (br.left + br.width / 2 - gr.left) / gr.width;
-          ty = (br.top + br.height / 2 - gr.top) / gr.height;
-        } else {
-          var pos = PEN_ZONE_POS[zone] || [0.5, 0.5];
-          tx = pos[0]; ty = pos[1];
-        }
-        // Keeper's resting centre (fraction of the goal box). He
-        // stands on the goal line: top 82% of the goal box.
-        var cx = 0.5, cy = 0.82;
-        // Fly 90% of the way to the zone: a real jump, not a hop.
-        // Rotation: top corners diagonal (~55 deg), bottom corners
-        // near-horizontal (~75 deg); centre zones jump straight
-        // up with no lean.
-        var dx = Math.round((tx - cx) * gr.width * 0.9);
-        var dy = Math.round((ty - cy) * gr.height * 0.9);
-        var rot = 0;
-        if (zone === 0) rot = -55;
-        else if (zone === 3) rot = -75;
-        else if (zone === 2) rot = 55;
-        else if (zone === 5) rot = 75;
-        k.classList.remove('idle', 'caught', 'jumping');
-        k.classList.add('jumping');
-        k.style.setProperty('--dx', dx + 'px');
-        k.style.setProperty('--dy', dy + 'px');
-        k.style.setProperty('--rot', rot + 'deg');
-        // Restart the keyframe if it just played.
-        k.style.animation = 'none'; void k.offsetWidth; k.style.animation = '';
-      }
-
-      // Fly the ball from the penalty spot to the target zone along a
-      // bezier arc (higher for an air shot, flatter for a ground shot).
-      // A goal ripples the net; a save stops the ball at the keeper.
-      function penPlayKick(lk) {
-        var pitch = penEl('penPitch');
-        var ball = penBallEl();
-        if (!pitch || !ball) return;
-        PEN_SND.kick();
-        penDiveKeeper(lk.diveZone);
-        var zoneBtn = document.querySelector('#penZoneGrid .pen-zone[data-zone="' + lk.shotZone + '"]');
-        var spot = penEl('penSpot');
-        if (!zoneBtn || !spot) return;
-        var pr = pitch.getBoundingClientRect();
-        var sr = spot.getBoundingClientRect();
-        var zr = zoneBtn.getBoundingClientRect();
-        var sx = sr.left + sr.width / 2 - pr.left;
-        var sy = sr.top + sr.height / 2 - pr.top;
-        var ex = zr.left + zr.width / 2 - pr.left;
-        var ey = zr.top + zr.height / 2 - pr.top;
-        var top = lk.shotZone < 3;
-        var arc = top ? 150 : 55; // air shots arc high, ground shots stay low
-        var cx = (sx + ex) / 2;
-        var cy = Math.min(sy, ey) - arc;
-        var dur = 620;
-        var t0 = null;
-        if (PK._ballRaf) cancelAnimationFrame(PK._ballRaf);
-        // Mark the zones so the eye can follow shot vs dive.
-        document.querySelectorAll('#penZoneGrid .pen-zone').forEach(function (b) {
-          var z = Number(b.getAttribute('data-zone'));
-          b.classList.toggle('shot', z === lk.shotZone);
-          b.classList.toggle('dive', z === lk.diveZone);
-        });
-        var step = function (t) {
-          if (t0 == null) t0 = t;
-          var p = Math.min(1, (t - t0) / dur);
-          var e = 1 - Math.pow(1 - p, 2); // ease-out: fast off the foot, slow into the goal
-          var x = (1 - e) * (1 - e) * sx + 2 * (1 - e) * e * cx + e * e * ex;
-          var y = (1 - e) * (1 - e) * sy + 2 * (1 - e) * e * cy + e * e * ey;
-          var scale = 1 - 0.22 * e;
-          ball.style.left = x + 'px';
-          ball.style.top = y + 'px';
-          ball.style.transform = 'translate(-50%,-50%) scale(' + scale.toFixed(3) + ')';
-          if (p < 1) {
-            PK._ballRaf = requestAnimationFrame(step);
-          } else {
-            PK._ballRaf = null;
-            penKickResult(lk);
-          }
-        };
-        PK._ballRaf = requestAnimationFrame(step);
-      }
-
-      // On a save the keeper catches the ball and throws it back to
-      // the shooter: the ball flies from the keeper's gloves back to
-      // the penalty spot (bottom centre), with a small arc, and rests
-      // there. (In the real Evoplay game the ball just disappears
-      // behind a "NO GOAL" banner — the owner asked for the return
-      // throw instead, so we do it for real.)
-      function penReturnBall() {
-        var ball = penBallEl();
-        var pitch = penEl('penPitch');
-        if (!ball || !pitch) return;
-        if (PK._returnRaf) cancelAnimationFrame(PK._returnRaf);
-        var pr = pitch.getBoundingClientRect();
-        var br = ball.getBoundingClientRect();
-        var sx = br.left + br.width / 2 - pr.left;
-        var sy = br.top + br.height / 2 - pr.top;
-        var ex = pr.width * 0.5;
-        var ey = pr.height * 0.85;
-        var t0 = null, dur = 650;
-        var step = function (ts) {
-          if (!t0) t0 = ts;
-          var p = Math.min(1, (ts - t0) / dur);
-          var e = 1 - Math.pow(1 - p, 2);
-          var x = sx + (ex - sx) * e;
-          var y = sy + (ey - sy) * e - Math.sin(p * Math.PI) * 42;
-          ball.style.left = x + 'px';
-          ball.style.top = y + 'px';
-          ball.style.transform = 'translate(-50%,-50%) scale(' + (0.78 + 0.22 * p) + ')';
-          if (p < 1) { PK._returnRaf = requestAnimationFrame(step); }
-          else { PK._returnRaf = null; }
-        };
-        PK._returnRaf = requestAnimationFrame(step);
-      }
-
-      function penKickResult(lk) {
-        var b = penEl('penBanner');
-        var net = penEl('penNet');
-        var keeper = penKeeperEl();
-        var goal = penEl('penGoal');
-        if (lk.goal) {
-          // GOAL: the ball goes into the net and stays there; the goal
-          // flashes green and the crowd cheers.
-          PEN_SND.cheer();
-          if (net) { net.classList.remove('ripple'); void net.offsetWidth; net.classList.add('ripple'); }
-          if (goal) { goal.classList.remove('goal-flash'); void goal.offsetWidth; goal.classList.add('goal-flash'); }
-          if (b) {
-            b.className = 'pen-banner show goal';
-            b.innerHTML = '⚽ گل!' + '<small>' + (PK.match && PK.match.players[lk.shooter] ? PK.match.players[lk.shooter].name : '') + ' گل زد</small>';
-            setTimeout(function () { b.classList.remove('show'); }, 2200);
-          }
-        } else {
-          // SAVE: the keeper guessed right — he catches the ball at
-          // his gloves (blue glow) and throws it back to the shooter.
-          PEN_SND.save();
-          if (keeper) keeper.classList.add('caught');
-          setTimeout(penReturnBall, 220);
-          if (b) {
-            b.className = 'pen-banner show save';
-            b.innerHTML = '🧤 گرفته شد!' + '<small>' + (PK.match && PK.match.players[lk.keeper] ? PK.match.players[lk.keeper].name : '') + ' توپ را گرفت</small>';
-            setTimeout(function () { b.classList.remove('show'); }, 2200);
-          }
-        }
-      }
-
-      // ---- wiring (runs once, when the penalty view is first shown) ----
       function penInit() {
         if (penInit._done) return;
         penInit._done = true;
-        // Living stadium video: muted autoplay usually starts on its
-        // own; if the WebView blocks it, start it on the first tap
-        // anywhere in the penalty view. The still image behind it is
-        // the fallback, so the scene never goes black.
-        var vid = penEl('penVideo');
-        if (vid) {
-          var tryPlay = function () { var p = vid.play(); if (p && p.catch) p.catch(function () {}); };
-          tryPlay();
-          document.getElementById('view-penalty').addEventListener('pointerdown', tryPlay, { once: true });
-        }
         document.querySelectorAll('#penZoneGrid .pen-zone').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            penChoose(Number(btn.getAttribute('data-zone')));
-          });
+          btn.addEventListener('click', function () { penChoose(Number(btn.getAttribute('data-zone'))); });
         });
         document.querySelectorAll('#penStakes .pen-stake').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            penJoin(Number(btn.getAttribute('data-stake')));
-          });
+          btn.addEventListener('click', function () { penJoin(Number(btn.getAttribute('data-stake'))); });
         });
         var cancel = penEl('penCancelQueue');
         if (cancel) cancel.addEventListener('click', function () {
@@ -527,23 +459,13 @@
           PK.queued = false;
           penRenderLobby();
         });
-        // Sound toggle (shares the poker mute flag).
-      function penSoundLabel(){
-        var b = penEl('penSoundBtn');
-        if (b) b.textContent = (typeof PLO_SND !== 'undefined' && PLO_SND.muted) || PEN_SND.muted ? '🔇' : '🔊';
-      }
-      penSoundLabel();
-      var sndBtn = penEl('penSoundBtn');
-      if (sndBtn) sndBtn.addEventListener('click', function(){
-        if (typeof PLO_SND !== 'undefined' && PLO_SND.toggle) PLO_SND.toggle();
-        else {
-          PEN_SND.muted = !PEN_SND.muted;
-          try { localStorage.setItem('ploSoundMuted', PEN_SND.muted ? '1' : '0'); } catch (e) {}
-        }
-        PEN_SND.muted = (typeof PLO_SND !== 'undefined') ? PLO_SND.muted : PEN_SND.muted;
+        var snd = penEl('penSoundBtn');
+        if (snd) snd.addEventListener('click', function () {
+          if (typeof PLO_SND !== 'undefined' && PLO_SND.toggle) PLO_SND.toggle();
+          penSoundLabel();
+        });
         penSoundLabel();
-      });
-      var back = penEl('penBackBtn');
+        var back = penEl('penBackBtn');
         if (back) back.addEventListener('click', function () {
           if (PK.match && PK.match.phase !== 'finished') {
             if (!confirm('از بازی خارج می‌شوی و حریف برنده می‌شود. مطمئنی؟')) return;
@@ -551,21 +473,42 @@
           penLeave();
           showView('games');
         });
+        var again = penEl('penRematch');
+        if (again) again.addEventListener('click', function () {
+          var stake = PK.match ? PK.match.stake : 0;
+          penResetMatchUi();
+          PK.match = null; PK.matchId = null;
+          penShowLobby();
+          if (stake) penJoin(stake);
+        });
+        var toLobby = penEl('penToLobby');
+        if (toLobby) toLobby.addEventListener('click', function () {
+          penResetMatchUi(); PK.match = null; PK.matchId = null; PK.queued = false;
+          penShowLobby();
+        });
         penHookWs();
         penSend({ type: 'penalty_lobby' });
       }
 
-      // Enter the penalty view: init and refresh the lobby. (Wraps the
-      // poker client's showView wrapper, which wraps the original.)
+      // Enter / leave the penalty view. (Wraps the poker client's showView
+      // wrapper, which wraps the original.)
       (function () {
         var _showView = showView;
         showView = function (name) {
+          var leaving = PK._active && name !== 'penalty';
           _showView(name);
           if (name === 'penalty') {
+            PK._active = true;
             penInit();
             penHookWs();
             penSend({ type: 'penalty_lobby' });
-            penRender();
+            penEnsureScene();
+            if (PK.match) { penSnd('penCrowdStart'); penRender(PK.match); } else penShowLobby();
+            penSoundLabel();
+          } else if (leaving) {
+            PK._active = false;
+            penSnd('penCrowdStop');
+            penStopTimer();
           }
         };
       })();
