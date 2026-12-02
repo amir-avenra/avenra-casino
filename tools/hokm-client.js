@@ -324,7 +324,14 @@
           var whoEl = $("av" + p).closest(".who");
           if (whoEl) whoEl.classList.toggle("turn", isTurn);
           var badge = $("hakem" + p);
-          var isHakem = HK.matchActive && HK.phase !== "done" && HK.hakem === p;
+          /* the hakem is NOT decided yet while the ace draw is running
+             (phase "ace") or while the next hand is still being shuffled
+             (phase "shuffle"): HK.hakem still holds the initial 0 (the
+             human) or the previous hand's hakem, so showing the badge then
+             would crown the wrong player — e.g. Saman wins the draw but
+             the badge sits on the human first. The badge appears only once
+             hkNextHand2 has set HK.hakem for the hand being played. */
+          var isHakem = HK.matchActive && HK.phase !== "done" && HK.phase !== "ace" && HK.phase !== "shuffle" && HK.hakem === p;
           badge.textContent = isHakem ? "حاکم" : "";
           badge.classList.toggle("hidden", !isHakem);
         }
@@ -563,18 +570,33 @@
         }, 700 + Math.random() * 700);
       });
 
+      /* lobby vs game area: the lobby (two tables + bet picker) shows
+         whenever no match is running; the game area shows only during a
+         match. The lobby is the poker-style entry Amir asked for: pick a
+         table, sit down, the match starts. */
+      function hkShowLobby(){
+        var lb = $("hkLobby"), gm = $("hkGame");
+        if (lb) lb.classList.remove("hidden");
+        if (gm) gm.classList.add("hidden");
+      }
+      function hkHideLobby(){
+        var lb = $("hkLobby"), gm = $("hkGame");
+        if (lb) lb.classList.add("hidden");
+        if (gm) gm.classList.remove("hidden");
+      }
+
       /* ambient card-room sound only while the hokm table is on screen */
       (function(){
         var _sv = showView;
         showView = function(name){
           _sv(name);
-          if (name === "hokm"){ HK._inView = true; SFX.room(true); }
+          if (name === "hokm"){ HK._inView = true; SFX.room(true); if (!HK.matchActive) hkShowLobby(); }
           else if (HK._inView){ HK._inView = false; SFX.room(false); }
         };
       })();
 
       /* ---------- match flow ---------- */
-      $("hkStartBtn").addEventListener("click", function(){
+      function hkStartMatch(){
         if (HK.matchActive) return;
         SFX.unlock();   /* browsers only allow audio after a user gesture */
         if (balance < HK.bet){ toast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
@@ -586,9 +608,15 @@
         $("hkStartBtn").disabled = true;
         document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = true; });
         $("hkBanner").classList.remove("show");
+        hkHideLobby();
         hkRender();
         hkStatus("هر ۴ بازیکن حاضرند. اول حاکمِ دست اول مشخص می‌شود: از یک بازیکنِ شانسی شروع می‌کنیم و جلوی هر بازیکن یکی از ۵۲ کارت را می‌گذاریم تا به <b>اولین آس</b> برسیم؛ هرکس اولین آس را بگیرد حاکم است. این پخش کارت فقط برای دست اول است — از دست دوم به بعد حاکم طبق قانون چرخش ادامه پیدا می‌کند.");
         hkStartAceRace();
+      }
+      $("hkStartBtn").addEventListener("click", hkStartMatch);
+      /* each lobby table's sit button starts the very same match */
+      document.querySelectorAll(".hk-sit-btn").forEach(function(b){
+        b.addEventListener("click", hkStartMatch);
       });
 
       /* ---------- hakem draw: at the very start of a match ONLY (hand 1),
@@ -1042,6 +1070,7 @@
           document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
           hkStatus("مسابقه‌ای که ترک کرده بودی با بازیِ ربات جای تو به پایان رسید (نتیجه: شما " + faNum(HK.handsUs) + " · حریف " + faNum(HK.handsThem) + "). شرط جدیدی انتخاب کن و مسابقه تازه‌ای شروع کن.");
           hkRender();
+          hkShowLobby();
           return;
         }
         var usWon = HK.handsUs > HK.handsThem;
@@ -1107,6 +1136,7 @@
         hkRenderTrick(null);
         hkRender();
         hkStatus("از آن مسابقه خارج شدی و <b>یک امتیاز منفی</b> برایت ثبت شد؛ ربات جای تو آن بازی را برای سه بازیکن دیگر تا پایان ادامه می‌دهد و آن مسابقه دیگر به تو نشان داده نمی‌شود. هر وقت آماده بودی، شرط را انتخاب کن و <b>مسابقه تازه‌ای</b> شروع کن.");
+        hkShowLobby();
         showView("games");
       }
       $("hkExitBtn").addEventListener("click", hkOpenExit);
@@ -1128,5 +1158,7 @@
         hkRenderTrick(null);
         hkRender();
         hkStatus("شرط مسابقه را انتخاب کن و «شروع مسابقه» را بزن. مسابقه ۷ دست است؛ حاکم دست اول با پخش کارت تا اولین آس مشخص می‌شود و بعد، اگر تیم حاکم دست را ببازد حاکمی به نفر سمت راستش می‌رسد، وگرنه سر جایش می‌ماند. خروج وسط مسابقه هم ممکن است، ولی امتیاز منفی دارد و ربات جای تو ادامه می‌دهد.");
+        hkShowLobby();
       });
       hkRender();
+      hkShowLobby();   /* idle on load: the lobby shows, the table waits */
