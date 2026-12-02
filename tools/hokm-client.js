@@ -831,6 +831,14 @@
           row.appendChild(btn);
         });
         $("hkTrumpPick").classList.add("show");
+        /* scroll down so the 5 cards are visible — the trump is chosen from
+           them, so the hand must be on screen with the pick panel. One
+           gentle scroll, no lock: the user can scroll freely afterwards. */
+        setTimeout(function(){
+          if (!HK.matchActive || HK.left || HK.phase !== "trump") return;
+          var hand = $("hkHand0");
+          if (hand && hand.scrollIntoView) hand.scrollIntoView({ behavior: "smooth", block: "end" });
+        }, 120);
       }
 
       function hkSetTrump(s){
