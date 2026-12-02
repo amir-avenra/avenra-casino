@@ -83,10 +83,11 @@ js_end += 1
 js = open(TOOLS + '/plo-sound.js', encoding='utf-8').read() + '\n' + open(TOOLS + '/plo-client.js', encoding='utf-8').read()
 replace_range(js_start, js_end, '    <script>\n' + js + '    </script>\n')
 
-# 5b. Penalty JS: a new script block right after the poker JS block.
+# 5b. Penalty JS: scene engine first, then the client, in ONE script
+# block (so PenScene is in scope), right after the poker JS block.
 # (replace_range above collapsed the poker block to one element at
 # js_start, so the insert point is js_start + 1, not the stale js_end.)
-pen_js = open(TOOLS + '/penalty-client.js', encoding='utf-8').read()
+pen_js = open(TOOLS + '/penalty-scene.js', encoding='utf-8').read() + '\n' + open(TOOLS + '/penalty-client.js', encoding='utf-8').read()
 lines.insert(js_start + 1, '    <script>\n' + pen_js + '    </script>\n')
 
 # 5c. Race JS: sound engine first, then the race client, in ONE script
@@ -149,7 +150,7 @@ for bad in ['PK_NAMES', 'pkBotAct', 'pkBotStrength',
     assert bad not in out, 'leftover: ' + bad
 for good in ["Hold'em", 'پوکر هولدم', 'plo-table', 'pokerTableList', 'initData', 'WebSocket', 'view-admin', 'adminEntryBtn',
              'PLO_SND', 'pokerSettings', 'pkRenderTable',
-             'penalty', 'view-penalty', 'penGoal', 'penKeeper', 'penBall', 'penJoin', 'penalty_choose',
+             'penalty', 'view-penalty', 'penCanvas', 'penResult', 'PenScene', 'penJoin', 'penalty_choose',
              'race', 'view-race', 'raceCanvas', 'raceGas', 'raceJoin', 'race_input', 'RACE_SND', 'raceCountdown']:
     assert good in out, 'missing: ' + good
 print('transform OK:', OUT, len(lines), 'lines')
