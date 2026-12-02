@@ -2066,11 +2066,6 @@
               <div class="tsub">این دست: <span id="hkTricksThem">۰</span> از ۷</div>
             </div>
           </div>
-          <div class="hk-timer" id="hkTimer" aria-live="polite">
-            <span class="hk-timer-lbl" id="hkTimerLbl"></span>
-            <div class="hk-timer-track"><div class="hk-timer-fill" id="hkTimerFill"></div></div>
-            <span class="hk-timer-sec" id="hkTimerSec"></span>
-          </div>
 
           <div class="hk-rim">
             <div class="hk-table" id="hkTable">
@@ -3082,7 +3077,6 @@
         if (HK.timerId){ clearInterval(HK.timerId); HK.timerId = null; }
         HK.timerPlayer = -1; HK.timerToken++; HK._tickSec = -1;
         for (var q = 0; q < 4; q++){ var a = $("av" + q); if (a){ a.style.removeProperty("--p"); a.classList.remove("lowt"); } }
-        var bar = $("hkTimer"); if (bar) bar.classList.remove("show");
       }
       function hkStartTimer(p){
         hkStopTimer();
@@ -3093,7 +3087,6 @@
         var token = ++HK.timerToken;
         HK.timerPlayer = p;
         HK.timerDeadline = Date.now() + dur;
-        $("hkTimer").classList.add("show");
         hkPaintTimer(dur, p);
         HK.timerId = setInterval(function(){
           if (HK.timerToken !== token) return;
@@ -3103,12 +3096,9 @@
         }, 100);
       }
       function hkPaintTimer(left, p){
-        var fill = $("hkTimerFill"), sec = $("hkTimerSec"), lbl = $("hkTimerLbl");
-        if (!fill) return;
-        fill.style.width = Math.max(0, Math.min(100, left / (HK.timerDur || HK_TURN_MS) * 100)) + "%";
-        fill.classList.toggle("low", left <= 2500);
-        sec.textContent = faNum(Math.ceil(left / 1000)) + " ثانیه";
-        sec.classList.toggle("low", left <= 2500);
+        /* the bar is gone — the countdown now lives only on the avatar ring
+           of the player to act (a circular sweep around the profile), plus
+           the last-seconds tick sound when it is my turn */
         var av = $("av" + p);
         if (av){
           av.style.setProperty("--p", Math.max(0, Math.min(100, left / (HK.timerDur || HK_TURN_MS) * 100)).toFixed(1));
@@ -3118,9 +3108,6 @@
           var sc = Math.ceil(left / 1000);
           if (sc !== HK._tickSec){ HK._tickSec = sc; SFX.tick(sc); }
         }
-        lbl.textContent = HK.phase === "trump"
-          ? (p === 0 ? (HK.botForYou ? "ربات (جای تو) در حال انتخاب حکم" : "تو حاکمی — انتخاب حکم") : "حاکم (" + HK_NAMES[p] + ") در حال انتخاب حکم")
-          : (p === 0 ? (HK.botForYou ? "نوبت ربات (جای تو)" : "نوبت توست") : "نوبت " + HK_NAMES[p]);
       }
       function hkAutoCard(){
         var legal = HK.hands[0].filter(function(c){ return hkLegal(c); });
@@ -3296,9 +3283,6 @@
           badge.textContent = isHakem ? "حاکم" : "";
           badge.classList.toggle("hidden", !isHakem);
         }
-        /* timer slot: reserved for the whole match, so the page never shifts
-           when the per-turn timer bar fades in and out between players */
-        $("hkTimer").classList.toggle("reserved", !!(HK.matchActive || HK.phase === "between" || HK.phase === "done"));
         /* scoreboard */
         $("hkHandNo").textContent = HK.matchActive ? faNum(HK.handNo) + " از ۷" : "— از ۷";
         hkSetNum($("hkHandsUs"), String(HK.handsUs));
