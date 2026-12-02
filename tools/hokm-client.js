@@ -214,6 +214,9 @@
           if (HK.matchActive) return;
           document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.classList.remove("sel"); });
           b.classList.add("sel"); HK.bet = +b.getAttribute("data-hk-bet");
+          /* the table card shows the chosen stake, like the poker lobby */
+          var tb = $("hkTable1Bet");
+          if (tb) tb.textContent = fmtUsd(HK.bet);
         });
       });
 
@@ -283,6 +286,22 @@
            its state classes change, so the hand never re-deals or refreshes */
         var mine = $("hkHand0");
         var myTurn = HK.phase === "play" && HK.turn === 0 && !HK.busy && !HK.botForYou;
+        /* auto-scroll on my turn (like poker): the moment my turn starts,
+           once, gently bring my hand into view — the table sits right above
+           it, so the whole table AND all my cards are visible and I can
+           choose with the full picture. One scroll per turn only; afterwards
+           the page is free — the user can scroll anywhere, nothing re-scrolls
+           or locks the view. */
+        if (myTurn && !HK._wasMyTurn){
+          HK._wasMyTurn = true;
+          setTimeout(function(){
+            if (!HK.matchActive || HK.left || HK.phase !== "play" || HK.turn !== 0) return;
+            var hand = $("hkHand0");
+            if (hand && hand.scrollIntoView) hand.scrollIntoView({ behavior: "smooth", block: "end" });
+          }, 120);
+        } else if (!myTurn){
+          HK._wasMyTurn = false;
+        }
         /* exit is offered at any moment while a match is running; once the
            player has left, the seat is the bot's and the button goes away */
         $("hkExitBtn").classList.toggle("hidden", !(HK.matchActive && !HK.left));
@@ -574,10 +593,20 @@
          whenever no match is running; the game area shows only during a
          match. The lobby is the poker-style entry Amir asked for: pick a
          table, sit down, the match starts. */
+      function hkSetLobbyStartDisabled(dis){
+        document.querySelectorAll(".hk-sit-btn").forEach(function(b){ b.disabled = dis; });
+        var q = $("hkQuickJoin");
+        if (q) q.disabled = dis;
+      }
       function hkShowLobby(){
         var lb = $("hkLobby"), gm = $("hkGame");
         if (lb) lb.classList.remove("hidden");
         if (gm) gm.classList.add("hidden");
+        /* the hero card shows the live balance and the chosen stake */
+        var bal = $("hkLobbyBalance");
+        if (bal) bal.textContent = "موجودی " + fmtUsd(balance);
+        var tb = $("hkTable1Bet");
+        if (tb) tb.textContent = fmtUsd(HK.bet);
       }
       function hkHideLobby(){
         var lb = $("hkLobby"), gm = $("hkGame");
@@ -605,7 +634,7 @@
         HK.left = false; HK.botForYou = false;
         HK.handNo = 0; HK.handsUs = 0; HK.handsThem = 0; HK.handResults = [];
         HK.nextHakem = null; HK.hakemHow = "ace";
-        $("hkStartBtn").disabled = true;
+        hkSetLobbyStartDisabled(true);
         document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = true; });
         $("hkBanner").classList.remove("show");
         hkHideLobby();
@@ -613,10 +642,27 @@
         hkStatus("هر ۴ بازیکن حاضرند. اول حاکمِ دست اول مشخص می‌شود: از یک بازیکنِ شانسی شروع می‌کنیم و جلوی هر بازیکن یکی از ۵۲ کارت را می‌گذاریم تا به <b>اولین آس</b> برسیم؛ هرکس اولین آس را بگیرد حاکم است. این پخش کارت فقط برای دست اول است — از دست دوم به بعد حاکم طبق قانون چرخش ادامه پیدا می‌کند.");
         hkStartAceRace();
       }
-      $("hkStartBtn").addEventListener("click", hkStartMatch);
       /* each lobby table's sit button starts the very same match */
       document.querySelectorAll(".hk-sit-btn").forEach(function(b){
         b.addEventListener("click", hkStartMatch);
+      });
+      /* bottom lobby actions, like the poker lobby: quick join sits at
+         table 1, refresh re-renders the lobby numbers, settings toggles
+         the sound, the rules link opens the rules modal */
+      $("hkQuickJoin").addEventListener("click", hkStartMatch);
+      $("hkRefreshList").addEventListener("click", function(){
+        hkShowLobby();
+        toast("لیست تازه شد");
+      });
+      $("hkLobbySettings").addEventListener("click", function(){
+        var m = SFX.toggle();
+        toast(m ? "صدا قطع شد" : "صدا روشن شد");
+      });
+      $("hkRulesLink").addEventListener("click", function(){
+        $("hkRulesModal").classList.add("show");
+      });
+      $("hkRulesClose").addEventListener("click", function(){
+        $("hkRulesModal").classList.remove("show");
       });
 
       /* ---------- hakem draw: at the very start of a match ONLY (hand 1),
@@ -817,6 +863,12 @@
         if (cel) HK.fromRect = cel.getBoundingClientRect();
         HK.hands[0].splice(idx, 1);
         hkPlayCard(0, card);
+        /* after I play, once, gently bring the table into view so I can
+           watch the trick play out and see who wins / loses it. One scroll
+           per play only — the page stays free afterwards, no lock. */
+        setTimeout(function(){
+          if (HK.matchActive && !HK.left) hkScrollToTable();
+        }, 150);
       }
       function hkPlayCard(p, card){
         hkStopTimer();
@@ -1066,7 +1118,7 @@
              is shown — just free the table for a new match. */
           HK.left = false; HK.botForYou = false;
           $("hkBanner").classList.remove("show");
-          $("hkStartBtn").disabled = false;
+          hkSetLobbyStartDisabled(false);
           document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
           hkStatus("مسابقه‌ای که ترک کرده بودی با بازیِ ربات جای تو به پایان رسید (نتیجه: شما " + faNum(HK.handsUs) + " · حریف " + faNum(HK.handsThem) + "). شرط جدیدی انتخاب کن و مسابقه تازه‌ای شروع کن.");
           hkRender();
@@ -1131,7 +1183,7 @@
         $("hkTrumpPick").classList.remove("show");
         $("hkBanner").classList.remove("show");
         $("hkDeck").innerHTML = ""; $("hkTrumpFx").classList.remove("show");
-        $("hkStartBtn").disabled = false;
+        hkSetLobbyStartDisabled(false);
         document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
         hkRenderTrick(null);
         hkRender();
@@ -1151,7 +1203,7 @@
       $("hkBannerBtn").addEventListener("click", function(){
         hkStopTimer();
         $("hkBanner").classList.remove("show");
-        $("hkStartBtn").disabled = false;
+        hkSetLobbyStartDisabled(false);
         document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
         HK.hands = [[],[],[],[]]; HK.trick = []; HK.trump = null; HK.phase = "idle";
         HK.left = false; HK.botForYou = false;
