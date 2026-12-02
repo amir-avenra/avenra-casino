@@ -13,7 +13,7 @@
          the moment the animation ends. */
       var PK = {
         match: null, lobby: null, queued: false, queueStake: 0,
-        scene: null, busy: false, matchId: null, seenKick: -1,
+        scene: null, busy: false, matchId: null, seenKick: -1, _lastKickKey: '',
         _timerInt: null, _wsHooked: null, _myZone: null, _tensionAt: -1,
         _timeouts: [], _prevPhase: '', _resultShown: false, _bannerTo: null,
       };
@@ -93,7 +93,7 @@
       function penResetMatchUi() {
         penClearLater();
         penStopTimer();
-        PK.busy = false; PK._myZone = null; PK._resultShown = false; PK._prevPhase = ''; PK.seenKick = -1;
+        PK.busy = false; PK._myZone = null; PK._resultShown = false; PK._prevPhase = ''; PK.seenKick = -1; PK._lastKickKey = '';
         var r = penEl('penResult'); if (r) r.classList.add('hidden');
         var b = penEl('penBanner'); if (b) b.classList.remove('show');
         if (PK.scene) { PK.scene.reset(); }
@@ -180,6 +180,12 @@
       }
 
       /* ---------- state intake ---------- */
+      // Identity of one kick, so the animation also fires when the server
+      // does not send kickNo (old server): a new lastKick still means a
+      // new kick. kickNo is the primary trigger; the key is the fallback.
+      function penKickKey(lk) {
+        return (lk.shooter || 0) + ':' + (lk.shotZone || 0) + ':' + (lk.diveZone || 0) + ':' + (lk.goal ? 1 : 0) + ':' + (lk.round || 0) + ':' + (lk.suddenDeath ? 1 : 0);
+      }
       function penOnState(m) {
         if (!m) { return; }
         m._recv = Date.now();
@@ -189,14 +195,17 @@
           penResetMatchUi();
           PK.matchId = m.matchId;
           PK.seenKick = m.kickNo || 0;       // joining mid-match: no replay of old kicks
+          PK._lastKickKey = m.lastKick ? penKickKey(m.lastKick) : '';
           PK.queued = false;
           penSnd('ensure'); penSnd('penCrowdStart'); penSnd('penCrowdLevel', 0.5, 1.2);
           penLater(function () { penSnd('penWhistle', 2); }, 300);
         }
         PK.match = m;
         var kn = m.kickNo || 0;
-        if (m.lastKick && kn > PK.seenKick) {
-          PK.seenKick = kn;
+        var key = m.lastKick ? penKickKey(m.lastKick) : '';
+        if (m.lastKick && (kn > PK.seenKick || (key && key !== PK._lastKickKey))) {
+          PK.seenKick = Math.max(PK.seenKick, kn);
+          PK._lastKickKey = key;
           penStartKick(m);
         } else if (!PK.busy) {
           penRender(m);
