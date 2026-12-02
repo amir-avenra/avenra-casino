@@ -614,6 +614,11 @@
 .hk-mid .hk-dots i.us{ background:var(--hk-us); } .hk-mid .hk-dots i.them{ background:var(--hk-them); }
 .hk-mid .hk-dots i.now{ box-shadow:0 0 0 2px var(--hk-gold); }
 .hk-pot{ font-size:11px; font-weight:800; color:var(--hk-gold); }
+/* the appbar sticks to the top (~60px). Without this, scrolling the score
+   to the viewport top (the after-play auto-scroll) hides it behind the
+   appbar and pushes the table down out of view. The margin puts the score
+   just below the appbar, with the table still fully in view. */
+#hkScore{ scroll-margin-top:70px; }
 
 /* ---------- table ---------- */
 .hk-rim{
@@ -639,8 +644,12 @@
 .hk-table.suit-c::after{ content:"♣"; color:rgba(255,255,255,.11); } .hk-table.suit-s::after{ content:"♠"; color:rgba(255,255,255,.11); }
 .hk-table.suit-h,.hk-table.suit-d{ --glow:rgba(255,110,120,.0); }
 
-/* seats */
-.seat-top{ top:12px; } .seat-right{ right:8px; } .seat-left{ left:8px; }
+/* seats: the side seats hug the OUTER edge of the table, so their name
+   pill and card backs stay clear of the trick cards in the middle. Before,
+   the seats were centered (align-items:center), so a wide name pill (wider
+   still with the hakem crown) pushed the backs toward the centre until
+   they sat ~3px from the trick card and read as overlapping it. */
+.seat-top{ top:12px; } .seat-right{ right:8px; align-items:flex-end; } .seat-left{ left:8px; align-items:flex-start; }
 .seat .who{ background:linear-gradient(180deg,rgba(6,16,10,.82),rgba(3,9,6,.82)); border:1px solid rgba(255,255,255,.18); box-shadow:0 4px 10px rgba(0,0,0,.4); }
 .seat .who.team-us{ border-color:rgba(47,211,122,.55); } .seat .who.team-them{ border-color:rgba(255,107,99,.45); }
 .savatar{ position:relative; width:34px; height:34px; font-size:14px; overflow:visible; }
