@@ -753,22 +753,60 @@
 #hkLobby{ display:flex; flex-direction:column; gap:10px; }
 #hkLobby.hidden{ display:none; }
 
-/* ---------- lobby: two tables, pick a bet, sit down ---------- */
-.hk-lobby-hero{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; flex-shrink:0; }
-.hk-lobby-hero h3{ margin:0 0 4px; font-size:16px; color:var(--hk-gold); }
-.hk-lobby-hero p{ margin:0; font-size:12px; line-height:1.7; color:var(--muted); }
-#hkLobby .bet-row{ margin:2px 0; flex-shrink:0; }
+/* ---------- lobby: poker-lobby style — hero game card, table cards with a
+   mini table, bottom actions, rules link ---------- */
+.hk-lobby-hero{
+  background:
+    radial-gradient(120% 90% at 80% 0%, rgba(124,92,255,.22), transparent 55%),
+    linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.01)), var(--panel);
+  border:1px solid var(--line); border-radius:16px; padding:14px;
+}
+.hk-lobby-hero h3{ margin:0 0 4px; font-size:19px; color:#fff; }
+.hk-lobby-hero p{ margin:0 0 10px; font-size:12px; line-height:1.8; color:var(--muted); }
+.hk-lobby-pills{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.hk-lobby-pills:last-child{ margin-bottom:0; }
+.hk-pill{
+  font-size:11.5px; font-weight:800; color:var(--hk-gold);
+  background:rgba(240,200,90,.08); border:1px solid rgba(240,200,90,.4);
+  border-radius:999px; padding:5px 10px; white-space:nowrap;
+}
+#hkLobby .bet-row{ margin-top:10px; }
 .hk-tables{ display:flex; flex-direction:column; gap:10px; }
-.hk-table-card{ background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px; }
-.hk-tc-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.hk-table-card{
+  display:flex; align-items:center; gap:12px;
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),var(--panel);
+  border:1px solid var(--line); border-radius:16px; padding:12px;
+}
+/* mini oval table: green felt, wooden rail, 4 seat dots */
+.hk-mini-table{
+  width:64px; height:46px; border-radius:50%; flex-shrink:0; position:relative;
+  background:radial-gradient(70% 60% at 50% 45%, #14a757, #0a7a3c 60%, #04361a);
+  border:3px solid #6b4a22;
+  box-shadow:0 4px 10px rgba(0,0,0,.5), inset 0 0 0 1px rgba(240,200,90,.35), inset 0 0 12px rgba(0,0,0,.4);
+}
+.hk-mini-table i{
+  position:absolute; width:7px; height:7px; border-radius:50%;
+  background:#f0c85a; box-shadow:0 0 4px rgba(240,200,90,.9);
+}
+.hk-mini-table i:nth-child(1){ top:-5px; left:50%; margin-left:-3px; }
+.hk-mini-table i:nth-child(2){ top:50%; right:-5px; margin-top:-3px; }
+.hk-mini-table i:nth-child(3){ bottom:-5px; left:50%; margin-left:-3px; }
+.hk-mini-table i:nth-child(4){ top:50%; left:-5px; margin-top:-3px; }
+.hk-tc-info{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:6px; }
 .hk-tc-head b{ font-size:15px; }
-.hk-tc-tag{ font-size:11px; color:var(--muted); }
-.hk-tc-seats{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-.hk-seat-chip{ flex:1 1 40%; text-align:center; font-size:12px; font-weight:700; padding:7px 6px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--line); white-space:nowrap; }
-.hk-seat-chip.you{ background:rgba(47,211,122,.14); border-color:rgba(47,211,122,.5); color:#7dffb7; }
-.hk-seat-chip.empty{ background:transparent; border-style:dashed; color:var(--muted); }
-.hk-sit-btn{ min-height:44px; }
-.hk-sit-btn:disabled{ opacity:.55; cursor:default; }
+.hk-tc-pills{ display:flex; flex-wrap:wrap; gap:6px; }
+.hk-tc-seats{ font-size:11px; color:var(--muted); font-weight:700; }
+.hk-tc-enter{ flex-shrink:0; min-height:52px; padding:8px 14px; }
+.hk-tc-enter:disabled{ opacity:.55; cursor:default; }
+.hk-lobby-actions{ display:flex; flex-direction:column; gap:8px; }
+.hk-rules-link{
+  display:block; margin:2px auto 0; padding:6px 10px; background:none; border:none;
+  font-family:inherit; font-size:12px; font-weight:700; color:var(--muted); cursor:pointer;
+}
+.hk-rules-link:active{ color:var(--text); }
+#hkRulesModal .box h3{ color:var(--hk-gold); }
+#hkRulesModal .box ul{ margin:0 0 13px; padding-inline-start:18px; color:var(--muted); font-size:12.5px; line-height:2.05; }
+#hkRulesModal .box ul b{ color:var(--text); }
 
       /* ---------- poker online (Hold'em) ---------- */
       /* v2 — "private card room": wooden rail + leather bumper + textured felt,
@@ -1914,37 +1952,74 @@
             <button class="back-btn" id="hkSndBtn" type="button" aria-label="روشن و خاموش کردن صدا"></button>
           </div>
           <div id="hkLobby">
+            <!-- hero game card, like the poker lobby: title, what it is, balance + entry, who is at the tables -->
             <div class="hk-lobby-hero">
-              <h3>حکم — مسابقه ۷ دستی تیمی ۲ به ۲</h3>
-              <p>تو + آرش در برابر رامین + سامان. حاکم دست اول با پخش کارت تا اولین آس مشخص می‌شود؛ بعد حاکمی طبق قانون چرخش ادامه پیدا می‌کند.</p>
+              <h3>حکم</h3>
+              <p>مسابقه ۷ دستی تیمی ۲ به ۲؛ حاکم دست اول با پخش کارت تا اولین آس مشخص می‌شود و خال حکم را انتخاب می‌کند. تو + آرش در برابر رامین + سامان.</p>
+              <div class="hk-lobby-pills">
+                <span class="hk-pill" id="hkLobbyBalance">موجودی $0.00</span>
+                <span class="hk-pill">شرط $0.25 تا $1.00</span>
+              </div>
+              <div class="hk-lobby-pills">
+                <span class="hk-pill">۳ ربات سر میز ۱</span>
+              </div>
+              <div class="bet-row" id="hkBetRow">
+                <span class="lbl">شرط مسابقه:</span>
+                <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
+                <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
+                <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
+              </div>
             </div>
-            <div class="bet-row" id="hkBetRow">
-              <span class="lbl">شرط مسابقه:</span>
-              <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
-              <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
-              <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
-              <button class="btn gold" id="hkStartBtn" type="button">شروع مسابقه</button>
-            </div>
+            <!-- tables, like the poker lobby: mini table, stakes + status, seats, enter button -->
             <div class="hk-tables">
               <div class="hk-table-card">
-                <div class="hk-tc-head"><b>میز ۱</b><span class="hk-tc-tag">۴ نفره · ۳ ربات + تو</span></div>
-                <div class="hk-tc-seats">
-                  <span class="hk-seat-chip bot">🤖 آرش · یار</span>
-                  <span class="hk-seat-chip bot">🤖 رامین</span>
-                  <span class="hk-seat-chip bot">🤖 سامان</span>
-                  <span class="hk-seat-chip you">🪑 جای تو</span>
+                <div class="hk-mini-table" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div class="hk-tc-info">
+                  <div class="hk-tc-head"><b>میز ۱ • حکم</b></div>
+                  <div class="hk-tc-pills">
+                    <span class="hk-pill" id="hkTable1Bet">$0.50</span>
+                    <span class="hk-pill">۳ ربات + تو</span>
+                  </div>
+                  <div class="hk-tc-seats">۳ از ۴ نفر</div>
                 </div>
-                <button class="btn gold block hk-sit-btn" type="button">نشستن و شروع</button>
+                <button class="btn gold hk-tc-enter hk-sit-btn" type="button">ورود به میز</button>
               </div>
               <div class="hk-table-card">
-                <div class="hk-tc-head"><b>میز ۲</b><span class="hk-tc-tag">۴ نفره · بدون ربات</span></div>
-                <div class="hk-tc-seats">
-                  <span class="hk-seat-chip empty">🪑 خالی</span>
-                  <span class="hk-seat-chip empty">🪑 خالی</span>
-                  <span class="hk-seat-chip empty">🪑 خالی</span>
-                  <span class="hk-seat-chip empty">🪑 خالی</span>
+                <div class="hk-mini-table" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div class="hk-tc-info">
+                  <div class="hk-tc-head"><b>میز ۲ • حکم</b></div>
+                  <div class="hk-tc-pills">
+                    <span class="hk-pill">بدون ربات</span>
+                    <span class="hk-pill">به‌زودی</span>
+                  </div>
+                  <div class="hk-tc-seats">۰ از ۴ نفر</div>
                 </div>
-                <button class="btn block hk-sit-btn" type="button" disabled>به‌زودی — برای بازیکن‌های واقعی</button>
+                <button class="btn hk-tc-enter" type="button" disabled>به‌زودی</button>
+              </div>
+            </div>
+            <!-- bottom actions, like the poker lobby -->
+            <div class="hk-lobby-actions">
+              <button class="btn gold block" id="hkQuickJoin" type="button">⚡ نشستن سر میز ۱</button>
+              <button class="btn block" id="hkRefreshList" type="button">تازه‌کردن لیست</button>
+              <button class="btn block" id="hkLobbySettings" type="button">⚙️ تنظیمات صدا</button>
+            </div>
+            <button class="hk-rules-link" id="hkRulesLink" type="button">قوانین حکم ◀</button>
+          </div>
+
+          <!-- rules modal (same overlay pattern as the exit modal) -->
+          <div class="exit-modal" id="hkRulesModal" role="dialog" aria-modal="true" aria-labelledby="hkRulesTitle">
+            <div class="box">
+              <h3 id="hkRulesTitle">قوانین حکم</h3>
+              <ul>
+                <li>مسابقه <b>۷ دست</b> است؛ تیمی که زودتر به ۷ دست برسد برنده است (۲ به ۲: تو + آرش در برابر رامین + سامان).</li>
+                <li>حاکم دست اول با <b>پخش کارت تا اولین آس</b> مشخص می‌شود؛ حاکم خال حکم را انتخاب می‌کند.</li>
+                <li>از دست دوم به بعد، اگر تیم حاکم دست را ببازد حاکمی به نفر سمت راستش می‌رسد، وگرنه حاکم سر جایش می‌ماند.</li>
+                <li>باید از خالِ کارتِ اول بازی کنی، اگر از آن خال داری؛ اگر نداری می‌توانی حکم ببری یا هر کارتی بندازی.</li>
+                <li>برنده‌ی هر دست (۴ کارت روی میز) دست را می‌برد و دست بعد را شروع می‌کند.</li>
+                <li>خروج وسط مسابقه <b>یک امتیاز منفی</b> ثبت می‌کند و شرط برنمی‌گردد.</li>
+              </ul>
+              <div class="row">
+                <button class="btn gold" type="button" id="hkRulesClose">باشه، فهمیدم</button>
               </div>
             </div>
           </div>
@@ -3061,6 +3136,9 @@
           if (HK.matchActive) return;
           document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.classList.remove("sel"); });
           b.classList.add("sel"); HK.bet = +b.getAttribute("data-hk-bet");
+          /* the table card shows the chosen stake, like the poker lobby */
+          var tb = $("hkTable1Bet");
+          if (tb) tb.textContent = fmtUsd(HK.bet);
         });
       });
 
@@ -3130,6 +3208,22 @@
            its state classes change, so the hand never re-deals or refreshes */
         var mine = $("hkHand0");
         var myTurn = HK.phase === "play" && HK.turn === 0 && !HK.busy && !HK.botForYou;
+        /* auto-scroll on my turn (like poker): the moment my turn starts,
+           once, gently bring my hand into view — the table sits right above
+           it, so the whole table AND all my cards are visible and I can
+           choose with the full picture. One scroll per turn only; afterwards
+           the page is free — the user can scroll anywhere, nothing re-scrolls
+           or locks the view. */
+        if (myTurn && !HK._wasMyTurn){
+          HK._wasMyTurn = true;
+          setTimeout(function(){
+            if (!HK.matchActive || HK.left || HK.phase !== "play" || HK.turn !== 0) return;
+            var hand = $("hkHand0");
+            if (hand && hand.scrollIntoView) hand.scrollIntoView({ behavior: "smooth", block: "end" });
+          }, 120);
+        } else if (!myTurn){
+          HK._wasMyTurn = false;
+        }
         /* exit is offered at any moment while a match is running; once the
            player has left, the seat is the bot's and the button goes away */
         $("hkExitBtn").classList.toggle("hidden", !(HK.matchActive && !HK.left));
@@ -3421,10 +3515,20 @@
          whenever no match is running; the game area shows only during a
          match. The lobby is the poker-style entry Amir asked for: pick a
          table, sit down, the match starts. */
+      function hkSetLobbyStartDisabled(dis){
+        document.querySelectorAll(".hk-sit-btn").forEach(function(b){ b.disabled = dis; });
+        var q = $("hkQuickJoin");
+        if (q) q.disabled = dis;
+      }
       function hkShowLobby(){
         var lb = $("hkLobby"), gm = $("hkGame");
         if (lb) lb.classList.remove("hidden");
         if (gm) gm.classList.add("hidden");
+        /* the hero card shows the live balance and the chosen stake */
+        var bal = $("hkLobbyBalance");
+        if (bal) bal.textContent = "موجودی " + fmtUsd(balance);
+        var tb = $("hkTable1Bet");
+        if (tb) tb.textContent = fmtUsd(HK.bet);
       }
       function hkHideLobby(){
         var lb = $("hkLobby"), gm = $("hkGame");
@@ -3452,7 +3556,7 @@
         HK.left = false; HK.botForYou = false;
         HK.handNo = 0; HK.handsUs = 0; HK.handsThem = 0; HK.handResults = [];
         HK.nextHakem = null; HK.hakemHow = "ace";
-        $("hkStartBtn").disabled = true;
+        hkSetLobbyStartDisabled(true);
         document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = true; });
         $("hkBanner").classList.remove("show");
         hkHideLobby();
@@ -3460,10 +3564,27 @@
         hkStatus("هر ۴ بازیکن حاضرند. اول حاکمِ دست اول مشخص می‌شود: از یک بازیکنِ شانسی شروع می‌کنیم و جلوی هر بازیکن یکی از ۵۲ کارت را می‌گذاریم تا به <b>اولین آس</b> برسیم؛ هرکس اولین آس را بگیرد حاکم است. این پخش کارت فقط برای دست اول است — از دست دوم به بعد حاکم طبق قانون چرخش ادامه پیدا می‌کند.");
         hkStartAceRace();
       }
-      $("hkStartBtn").addEventListener("click", hkStartMatch);
       /* each lobby table's sit button starts the very same match */
       document.querySelectorAll(".hk-sit-btn").forEach(function(b){
         b.addEventListener("click", hkStartMatch);
+      });
+      /* bottom lobby actions, like the poker lobby: quick join sits at
+         table 1, refresh re-renders the lobby numbers, settings toggles
+         the sound, the rules link opens the rules modal */
+      $("hkQuickJoin").addEventListener("click", hkStartMatch);
+      $("hkRefreshList").addEventListener("click", function(){
+        hkShowLobby();
+        toast("لیست تازه شد");
+      });
+      $("hkLobbySettings").addEventListener("click", function(){
+        var m = SFX.toggle();
+        toast(m ? "صدا قطع شد" : "صدا روشن شد");
+      });
+      $("hkRulesLink").addEventListener("click", function(){
+        $("hkRulesModal").classList.add("show");
+      });
+      $("hkRulesClose").addEventListener("click", function(){
+        $("hkRulesModal").classList.remove("show");
       });
 
       /* ---------- hakem draw: at the very start of a match ONLY (hand 1),
@@ -3664,6 +3785,12 @@
         if (cel) HK.fromRect = cel.getBoundingClientRect();
         HK.hands[0].splice(idx, 1);
         hkPlayCard(0, card);
+        /* after I play, once, gently bring the table into view so I can
+           watch the trick play out and see who wins / loses it. One scroll
+           per play only — the page stays free afterwards, no lock. */
+        setTimeout(function(){
+          if (HK.matchActive && !HK.left) hkScrollToTable();
+        }, 150);
       }
       function hkPlayCard(p, card){
         hkStopTimer();
@@ -3913,7 +4040,7 @@
              is shown — just free the table for a new match. */
           HK.left = false; HK.botForYou = false;
           $("hkBanner").classList.remove("show");
-          $("hkStartBtn").disabled = false;
+          hkSetLobbyStartDisabled(false);
           document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
           hkStatus("مسابقه‌ای که ترک کرده بودی با بازیِ ربات جای تو به پایان رسید (نتیجه: شما " + faNum(HK.handsUs) + " · حریف " + faNum(HK.handsThem) + "). شرط جدیدی انتخاب کن و مسابقه تازه‌ای شروع کن.");
           hkRender();
@@ -3978,7 +4105,7 @@
         $("hkTrumpPick").classList.remove("show");
         $("hkBanner").classList.remove("show");
         $("hkDeck").innerHTML = ""; $("hkTrumpFx").classList.remove("show");
-        $("hkStartBtn").disabled = false;
+        hkSetLobbyStartDisabled(false);
         document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
         hkRenderTrick(null);
         hkRender();
@@ -3998,7 +4125,7 @@
       $("hkBannerBtn").addEventListener("click", function(){
         hkStopTimer();
         $("hkBanner").classList.remove("show");
-        $("hkStartBtn").disabled = false;
+        hkSetLobbyStartDisabled(false);
         document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
         HK.hands = [[],[],[],[]]; HK.trick = []; HK.trump = null; HK.phase = "idle";
         HK.left = false; HK.botForYou = false;
