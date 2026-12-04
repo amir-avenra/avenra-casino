@@ -88,10 +88,10 @@ class Table {
   join() { return { ok: true }; }
 
   sit(userId, name, seatIdx, buyin, coins) {
-    if (seatIdx < 0 || seatIdx >= MAX_SEATS) return { ok: false, error: 'صندلی نامعتبر است' };
+    if (!Number.isInteger(seatIdx) || seatIdx < 0 || seatIdx >= MAX_SEATS) return { ok: false, error: 'صندلی نامعتبر است' };
     if (this.seats[seatIdx]) return { ok: false, error: 'این صندلی پر است' };
     if (this.seatOf(userId) >= 0) return { ok: false, error: 'قبلاً سر این میز نشسته‌ای' };
-    if (!Number.isFinite(buyin) || buyin < MIN_BUYIN || buyin > MAX_BUYIN) {
+    if (!Number.isSafeInteger(buyin) || buyin < MIN_BUYIN || buyin > MAX_BUYIN) {
       return { ok: false, error: `ورودی باید بین ${fmtUsd(MIN_BUYIN)} تا ${fmtUsd(MAX_BUYIN)} باشد` };
     }
     if (coins < buyin) return { ok: false, error: 'دلار کافی نداری' };
@@ -112,7 +112,7 @@ class Table {
     if (this.stage !== 'idle' && seat.inHand) {
       return { ok: false, error: 'وسط دست نمی‌شود چیپ اضافه کرد' };
     }
-    if (!Number.isFinite(amount) || amount < 1 || seat.stack + amount > MAX_BUYIN) {
+    if (!Number.isSafeInteger(amount) || amount < 1 || seat.stack + amount > MAX_BUYIN) {
       return { ok: false, error: `استک هر بازیکن حداکثر ${fmtUsd(MAX_BUYIN)} است` };
     }
     if (coins < amount) return { ok: false, error: 'دلار کافی نداری' };
