@@ -23,6 +23,31 @@ DEVIATIONS vs v8 as shipped (other AI):
   once-a-day wheel). It grants no coins and calls no claim flow —
   claimBonus / changeBalance(250) must stay absent (asserted in
   transform.py step 9).
+- Avatar hardening (2026-12-05, live bug): the template's photo_url block
+  appended the Telegram photo with no load/error handling, and the shell
+  init marked every avatar data-photo="tg" the moment photo_url EXISTED —
+  so when the t.me URL failed to load, the header showed a broken-image
+  icon and the working server fallback (/avatars/<id>.jpg) was blocked by
+  the guard. The patch now: (a) rewrites the photo_url block so the img
+  marks data-photo="tg" only on a proven load and restores the initials
+  hexagon + clears the mark on error; (b) shellAvatar replaces an avatar
+  whose tg img never loaded instead of skipping it, and never appends a
+  failing server img; (c) the shell init no longer marks data-photo="tg"
+  synchronously. No CSP change: img-src already allows 'self' (the
+  /avatars/ route) and https://t.me. The server token never reaches the
+  client; the javascript: guard stays and is extended to an allow-list
+  (same-origin path or http(s) only).
+- Wallet amount dedup: the wallet hero showed TWO dollar signs — fmtUsd
+  already prepends '$' to the balance, and the static markup added a
+  second small gold '$'. The patch removes the static '<small>$</small>'.
+- Horizontal-shift fix (2026-12-05, live bug): every tab was shifted
+  ~14px right, clipping the header avatar, the profile note and the
+  wallet rows at the right edge (the fixed tab bar was unaffected, which
+  is the signature of a document horizontal scroll offset; showView's
+  scrollTo reset only top, never left). The patch adds
+  'overflow-x:clip' (html, body, .phone — clip creates no scroll
+  container, so the sticky app bar keeps working) and makes showView's
+  scrollTo reset left:0 as well.
 """
 import os
 import re
@@ -55,6 +80,47 @@ s = s.replace(m.group(0), '<link href="https://fonts.googleapis.com/css2?family=
 # avatars: wrap the initial so the hex ring can clip it
 assert s.count('<div class="avatar">ا</div>') == 2
 s = s.replace('<div class="avatar">ا</div>', '<div class="avatar"><b>ا</b></div>')
+# avatars: harden the template's photo_url block (see docstring). The old
+# block appended the img with no load/error handling, so a failing t.me
+# URL left a broken-image icon in the DOM; the "tg" mark must only be set
+# after a proven load, and on error the initials hexagon comes back and
+# the mark is cleared so the server fallback can take over.
+old_photo = """          if (tgUser.photo_url) {
+            document.querySelectorAll('.profile-chip .avatar, #view-profile .profile-card .avatar').forEach(function(av){
+              av.textContent = '';
+              var img = document.createElement('img');
+              img.src = tgUser.photo_url; img.alt = '';
+              img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block';
+              av.appendChild(img);
+            });
+          }"""
+assert s.count(old_photo) == 1, 'photo_url block anchor missing'
+new_photo = """          if (tgUser.photo_url && /^https:\\/\\//i.test(tgUser.photo_url)) {
+            document.querySelectorAll('.profile-chip .avatar, #view-profile .profile-card .avatar').forEach(function(av){
+              av.textContent = '';
+              var img = document.createElement('img');
+              img.alt = '';
+              img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block';
+              img.onload = function(){ if (av.contains(img)) av.setAttribute('data-photo', 'tg'); };
+              img.onerror = function(){
+                if (av.contains(img)) av.removeChild(img);
+                av.removeAttribute('data-photo');
+                if (!av.querySelector('b')) {
+                  var nm = document.querySelector('.profile-chip .nm');
+                  var ch = ((nm && nm.textContent) || '؟').trim().charAt(0) || '؟';
+                  var b = document.createElement('b'); b.textContent = ch; av.appendChild(b);
+                }
+              };
+              img.src = tgUser.photo_url;
+              av.appendChild(img);
+            });
+          }"""
+s = s.replace(old_photo, new_photo)
+# wallet: the amount already carries '$' from fmtUsd; drop the second,
+# static small gold '$' in the wallet hero (it floated off-baseline next
+# to the big number).
+a = '<div class="amt"><span id="walletBalance">۱٬۰۰۰</span> <small>$</small></div>'; must(a)
+s = s.replace(a, '<div class="amt"><span id="walletBalance">۱٬۰۰۰</span></div>')
 a = '<p>بازیکن مهمان · نسخه پایه</p>'; must(a)
 s = s.replace(a, a + '\n              <span class="tgchip guest" id="tgChip">مهمان</span>')
 a = '<div class="sub">بازیکن مهمان</div>'; must(a)
@@ -115,6 +181,12 @@ s = s[:p0] + '<div hidden aria-hidden="true">' + s[p0:p1] + '</div>\n          '
 # websocket hooks: server-provided avatar + name
 a = "          if (m.type === 'authed') {\n            PKO.authed = true; PKO.userId = m.userId; PKO.name = m.name;"; must(a)
 s = s.replace(a, "          if (m.type === 'avatar') {\n            if (window.shellAvatar) window.shellAvatar(m.url);\n          } else if (m.type === 'authed') {\n            PKO.authed = true; PKO.userId = m.userId; PKO.name = m.name;\n            if (window.shellProfile) window.shellProfile(m);")
+# navigation: showView reset only top, never left, so a horizontal scroll
+# offset (e.g. left over from a game view) survived every tab switch and
+# shifted all tabs ~14px right. Reset left as well.
+a = 'window.scrollTo({ top: 0, behavior: "smooth" });'
+assert s.count(a) == 1, 'showView scrollTo anchor missing'
+s = s.replace(a, 'window.scrollTo({ top: 0, left: 0, behavior: "smooth" });')
 
 js = r'''<script>
 /* shell v8 */
@@ -128,10 +200,13 @@ js = r'''<script>
   function initial(name){ return (String(name || "؟").trim().charAt(0) || "؟"); }
   window.shellAvatar = function(url){
     if (!url || /^\s*javascript:/i.test(url)) return;
+    if (!/^(\/|https?:\/\/)/i.test(url)) return;
     avs().forEach(function(av){
-      if (av.querySelector("img") && av.getAttribute("data-photo") === "tg") return;
+      var old = av.querySelector("img");
+      if (old && av.getAttribute("data-photo") === "tg" && old.complete && old.naturalWidth > 0) return;
       var img = new Image(); img.alt = "";
       img.onload = function(){ av.textContent = ""; av.appendChild(img); };
+      img.onerror = function(){ /* keep the initials hexagon; never show a broken icon */ };
       img.src = url;
     });
   };
@@ -150,8 +225,10 @@ js = r'''<script>
     if (chip) { chip.textContent = guest ? "حالت مهمان" : "متصل به تلگرام"; chip.classList.toggle("guest", guest); }
   };
   try { var tg0 = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
-    if (tg0) { window.shellProfile({ guest: false, name: tg0.first_name });
-      if (tg0.photo_url) avs().forEach(function(av){ av.setAttribute("data-photo", "tg"); }); } } catch (e) {}
+    if (tg0) { window.shellProfile({ guest: false, name: tg0.first_name }); } } catch (e) {}
+  // NOTE: data-photo="tg" is set only by the photo_url img's own onload
+  // (see the photo_url hardening above), after a proven load — never
+  // synchronously here, or a failing t.me URL would block the fallback.
   // hero carousel
   var slides = document.querySelectorAll(".hero8 .slide"), dots = document.querySelectorAll(".hero8 .dots button"), cur = 0, timer = null;
   function go(n){ cur = (n + slides.length) % slides.length; slides.forEach(function(el, i){ el.classList.toggle("on", i === cur); }); dots.forEach(function(el, i){ el.classList.toggle("on", i === cur); }); }
