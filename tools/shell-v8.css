@@ -26,6 +26,13 @@ h1,h2,h3,.btn,.tabbar button,.sec-title{ font-family:var(--font-d); }
 
 /* header */
 .appbar{ background:rgba(5,9,12,.9); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:1px solid var(--line); box-shadow:none; }
+
+/* never let the document scroll sideways: a horizontal offset (e.g. left
+   over from a game view) shifts every tab ~14px right and clips the
+   header avatar, the profile note and the wallet rows at the right edge.
+   overflow-x:clip creates no scroll container, so the sticky app bar
+   keeps working (unlike overflow:hidden). */
+html, body, .phone{ overflow-x:clip; }
 .appbar::after{ display:block; height:1px; background:linear-gradient(90deg,transparent,rgba(43,255,136,.55),transparent); opacity:.8; }
 .profile-chip .nm{ font-family:var(--font-d); font-weight:700; font-size:14px; }
 .profile-chip .sub{ color:var(--muted); font-size:11px; direction:ltr; text-align:start; unicode-bidi:plaintext; }
