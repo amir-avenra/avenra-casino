@@ -23,6 +23,8 @@ var RACE_COLORS = ['#e33d3d', '#2f8bff'];
 try { var _ra = localStorage.getItem('raceAuto'); if (_ra === '0') RACE.auto = false; } catch (e) {}
 
 function raceEl(id) { return document.getElementById(id); }
+// Player names come from Telegram: never put them into innerHTML raw.
+function raceEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function raceClamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function raceAngDiff(a, b) { var d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
 function raceFmtMs(ms) {
@@ -432,7 +434,7 @@ function raceShowResult(m) {
   raceEl('raceResIco').textContent = draw ? '🤝' : win ? '🏆' : '🏁';
   raceEl('raceResTitle').textContent = draw ? 'مساوی' : win ? 'بردی!' : 'باختی';
   raceEl('raceResSub').textContent = draw ? 'ورودی‌ات برگشت' : win ? '+' + fmtUsd(m.pot) + ' به حسابت اضافه شد' : 'برنده: ' + (op ? op.name : '') + ' · ' + fmtUsd(m.stake) + ' از دست رفت';
-  var rows = '<span class="h"></span><span class="h">تو</span><span class="h">' + (op ? op.name : 'حریف') + '</span>';
+  var rows = '<span class="h"></span><span class="h">تو</span><span class="h">' + raceEsc(op ? op.name : 'حریف') + '</span>';
   rows += '<span>زمان کل</span><b>' + (me.finished ? raceFmtMs(me.finishMs) : '—') + '</b><b>' + (op && op.finished ? raceFmtMs(op.finishMs) : '—') + '</b>';
   rows += '<span>بهترین دور</span><b>' + raceFmtMs(me.bestLap) + '</b><b>' + raceFmtMs(op ? op.bestLap : 0) + '</b>';
   rows += '<span>دور تمام‌شده</span><b>' + Math.min(m.laps, me.car ? me.car.lap : 0) + '</b><b>' + Math.min(m.laps, op && op.car ? op.car.lap : 0) + '</b>';
