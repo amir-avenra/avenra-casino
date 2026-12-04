@@ -196,3 +196,23 @@ for good in ["Hold'em", 'پوکر هولدم', 'plo-table', 'pokerTableList', 'i
              'view-hokm', 'hkTable', 'hkLobby', 'hkQuickJoin', 'hkRulesModal', 'hkTrumpFx', 'hkSndBtn', 'hkSlap', 'hkAceRace', 'hkExitModal']:
     assert good in out, 'missing: ' + good
 print('transform OK:', OUT, len(lines), 'lines')
+
+# 8. v6 shell polish (header, glass tab bar, connection indicator, real
+# stats/feed, illustrated covers, reconnect hardening, XSS escapes).
+# Applied as a post-build patch on the BUILT file: the patch edits the
+# template's own code (hero copy, fake win feed, profile stats), so it
+# cannot live in tools/*.js. Running it here keeps ONE build command
+# producing the full client — a plain transform.py run can never
+# silently drop the shell again. The patch asserts every anchor and
+# exits non-zero if the page changed, so a stale patch fails loudly.
+import subprocess
+r = subprocess.run([sys.executable, TOOLS + '/patch_shell_v6.py'])
+if r.returncode != 0:
+    raise SystemExit('shell patch failed')
+patched = open(OUT, encoding='utf-8').read()
+for good in ['shell polish v6', 'shellBump', 'shellRenderFeed', 'net-dot', 'netBanner',
+             'art-pen', 'art-race', 'stRate', 'shellNet', 'raceEsc', 'shellRenderStats']:
+    assert good in patched, 'shell patch missing: ' + good
+for bad in ['FEED_PLAYERS', 'FEED_GAMES', 'جایزه روزانه', 'claimBonus']:
+    assert bad not in patched, 'shell patch leftover: ' + bad
+print('shell patch OK:', OUT, len(patched), 'bytes')
