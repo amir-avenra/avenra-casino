@@ -26,7 +26,21 @@ const DRAG = 0.55; // 1 / s, proportional drag
 const TURN_RATE = 2.7; // rad / s at full steer
 const CAR_RADIUS = 22;
 const WALL_MARGIN = 25; // how far past the edge the wall is
+// --- v2 mechanics: nitro, boost pads, slipstream -------------------------
+const NITRO_MAX = 100;
+const NITRO_START = 40;       // meter at the green light
+const NITRO_MIN = 15;         // minimum meter needed to START a burn
+const NITRO_BURN = 45;        // meter / s while burning (≈2.2 s from full)
+const NITRO_CHARGE = 7;       // meter / s on asphalt above 150 u/s
+const NITRO_CATCHUP = 1.5;    // charge multiplier for the player who is behind
+const NITRO_DRAFT_CHARGE = 12; // extra meter / s while slipstreaming
+const BOOST_ACCEL = 2.2, BOOST_SPEED = 1.28;
+const PAD_BOOST_MS = 900;     // a boost pad = free nitro burn for 0.9 s
+const PAD_COOLDOWN_MS = 6000;
+const PAD_RADIUS = 40;
+const DRAFT_RANGE = 230, DRAFT_WIDTH = 34;
 
+function raceClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function fmtUsd(cents) { return '$' + (Number(cents) / 100).toFixed(2); }
 
 /* ---------- track ---------- */
@@ -69,6 +83,16 @@ const TRACK_HALF = TRACK_POINTS.map((p) => (p.y < 350 && p.x > 750 && p.x < 1150
 const TRACK_BOUNDS = { w: 2000, h: 1400 };
 const CHECKPOINTS = 8; // gates per lap, evenly spaced along the loop
 
+// Boost pads: placed on the racing line at fixed centreline indices,
+// alternating sides so you have to steer onto them (risk / reward).
+const PAD_SPEC = [[22, 24], [74, -26], [128, 24], [176, -26], [214, 24]];
+const PADS = PAD_SPEC.map(([i, off]) => {
+  const q = TRACK_POINTS[(i + 1) % TRACK_N], r = TRACK_POINTS[(i - 1 + TRACK_N) % TRACK_N];
+  const tx = q.x - r.x, ty = q.y - r.y, tl = Math.hypot(tx, ty) || 1;
+  const p = TRACK_POINTS[i];
+  return { x: Math.round(p.x - (ty / tl) * off), y: Math.round(p.y + (tx / tl) * off), idx: i };
+});
+
 function trackData() {
   return {
     points: TRACK_POINTS.map((p) => [Math.round(p.x), Math.round(p.y)]),
@@ -76,6 +100,7 @@ function trackData() {
     bounds: TRACK_BOUNDS,
     laps: RACE_LAPS,
     checkpoints: CHECKPOINTS,
+    pads: PADS.map((q) => [q.x, q.y]),
   };
 }
 
@@ -108,7 +133,7 @@ class RaceMatch {
     this.pot = stake * 2;
     this.tickMs = opts.tickMs || RACE_TICK_MS;
     this.timeLimitMs = opts.timeLimitMs || RACE_TIME_LIMIT_MS;
-    this.botSkill = opts.botSkill != null ? opts.botSkill : 0.88; // bot top speed fraction
+    this.botSkill = opts.botSkill != null ? opts.botSkill : 0.8; // bot top speed fraction
     this.players = []; // { userId, name, isBot, car, input, finished, finishMs }
     this.phase = 'waiting'; // waiting | countdown | racing | finished
     this.winner = -1; // player index, -1 while undecided (draw = -2)
@@ -126,8 +151,8 @@ class RaceMatch {
     if (this.players.some((p) => p.userId === userId)) return { ok: false, error: 'قبلاً وارد شدی' };
     this.players.push({
       userId, name, isBot: !!isBot,
-      car: null, input: { gas: false, brake: false, steer: 0 },
-      finished: false, finishMs: 0,
+      car: null, input: { gas: false, brake: false, steer: 0, nitro: false },
+      finished: false, finishMs: 0, lapTimes: [], _lapMark: 0, _lapSeen: 0,
     });
     return { ok: true };
   }
@@ -153,6 +178,8 @@ class RaceMatch {
         angle, speed: 0,
         lastIdx: 0, progress: 0, lap: 0, checkpoint: 0,
         offTrack: false, crashed: false,
+        nitro: NITRO_START, nitroOn: false, padMs: 0, padCd: PADS.map(() => 0),
+        draft: false, wrongWay: false, behind: false,
       };
     });
     this.phase = 'countdown';
@@ -165,6 +192,7 @@ class RaceMatch {
       this.phase = 'racing';
       this.startedAt = Date.now();
       this._tickTimer = setInterval(() => this.tick(), this.tickMs);
+      this.players.forEach((p) => { p._lapMark = 0; });
       this._endTimer = setTimeout(() => this.onTimeout(), this.timeLimitMs);
       this.emit();
     }, 3000);
@@ -182,6 +210,7 @@ class RaceMatch {
       gas: !!input.gas,
       brake: !!input.brake,
       steer: input.steer > 0 ? 1 : input.steer < 0 ? -1 : 0,
+      nitro: !!input.nitro,
     };
     return { ok: true };
   }
@@ -191,6 +220,7 @@ class RaceMatch {
   tick() {
     if (this.phase !== 'racing') return;
     const dt = this.tickMs / 1000;
+    this.updateContext();
     for (const p of this.players) {
       if (p.finished) continue;
       if (p.isBot) p.input = this.botInput(p);
@@ -200,6 +230,12 @@ class RaceMatch {
     for (const p of this.players) {
       if (p.finished) continue;
       this.updateProgress(p);
+      while (p._lapSeen < Math.min(RACE_LAPS, p.car.lap)) {
+        const el = Date.now() - this.startedAt;
+        p.lapTimes.push(el - p._lapMark);
+        p._lapMark = el;
+        p._lapSeen++;
+      }
       if (p.car.lap >= RACE_LAPS) {
         p.finished = true;
         p.finishMs = Date.now() - this.startedAt;
@@ -219,6 +255,28 @@ class RaceMatch {
     this.emit();
   }
 
+  // Who is behind (catch-up nitro) and who is slipstreaming the other.
+  updateContext() {
+    const [a, b] = this.players;
+    if (!a.car || !b.car) return;
+    const gap = a.car.progress - b.car.progress; // points
+    a.car.behind = gap < -30;
+    b.car.behind = gap > 30;
+    const draft = (me, ot) => {
+      const c = me.car, o = ot.car;
+      if (c.speed < 200) return false;
+      const dx = o.x - c.x, dy = o.y - c.y;
+      const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
+      const along = dx * fx + dy * fy;
+      const lat = Math.abs(-dx * fy + dy * fx);
+      let da = Math.abs(o.angle - c.angle) % (2 * Math.PI);
+      if (da > Math.PI) da = 2 * Math.PI - da;
+      return along > 30 && along < DRAFT_RANGE && lat < DRAFT_WIDTH && da < 0.6;
+    };
+    a.car.draft = draft(a, b);
+    b.car.draft = draft(b, a);
+  }
+
   // Arcade car physics for one tick.
   stepCar(p, dt) {
     const c = p.car;
@@ -226,31 +284,52 @@ class RaceMatch {
     c.lastIdx = near.idx;
     const half = TRACK_HALF[near.idx];
     c.offTrack = near.dist > half;
+    // Nitro: a burn starts when the button is held with enough meter and
+    // keeps going until the meter is empty or the button is released.
+    if (p.input.nitro && (c.nitroOn || c.nitro >= NITRO_MIN) && c.nitro > 0) {
+      c.nitroOn = true;
+      c.nitro = Math.max(0, c.nitro - NITRO_BURN * dt);
+    } else {
+      c.nitroOn = false;
+      if (!c.offTrack && c.speed > 150) {
+        c.nitro = Math.min(NITRO_MAX, c.nitro + (NITRO_CHARGE * (c.behind ? NITRO_CATCHUP : 1) + (c.draft ? NITRO_DRAFT_CHARGE : 0)) * dt);
+      }
+    }
+    // Boost pads.
+    for (let i = 0; i < PADS.length; i++) {
+      if (c.padCd[i] > 0) c.padCd[i] -= dt * 1000;
+      else if (Math.hypot(PADS[i].x - c.x, PADS[i].y - c.y) < PAD_RADIUS) {
+        c.padMs = PAD_BOOST_MS; c.padCd[i] = PAD_COOLDOWN_MS; c.padHit = i;
+      }
+    }
+    if (c.padMs > 0) c.padMs -= dt * 1000;
+    const boosting = !c.offTrack && (c.nitroOn || c.padMs > 0);
+    c.boost = boosting;
     // Acceleration / braking / drag.
-    if (p.input.gas) c.speed += ACCEL * dt * (c.offTrack ? 0.5 : 1);
+    let accel = ACCEL, maxSpeed = c.offTrack ? GRASS_MAX : MAX_SPEED;
+    if (c.draft && !c.offTrack) { accel *= 1.2; maxSpeed *= 1.05; }
+    if (boosting) { accel *= BOOST_ACCEL; maxSpeed *= BOOST_SPEED; }
+    if (p.input.gas || boosting) c.speed += accel * dt * (c.offTrack ? 0.5 : 1);
     if (p.input.brake) c.speed -= BRAKE * dt;
     c.speed -= c.speed * DRAG * dt;
-    const maxSpeed = c.offTrack ? GRASS_MAX : MAX_SPEED;
-    if (c.speed > maxSpeed) c.speed = maxSpeed;
+    // Over the cap (boost ended, hit the grass): bleed off smoothly.
+    if (c.speed > maxSpeed) c.speed = c.offTrack ? maxSpeed : c.speed - (c.speed - maxSpeed) * Math.min(1, 3 * dt);
     if (c.speed < -REVERSE_MAX) c.speed = -REVERSE_MAX;
-    // Steering: SCREEN-RELATIVE for human players — LEFT always moves
-    // the car toward the left side of the screen (RIGHT toward the
-    // right side). With plain car-relative steering, pressing LEFT
-    // while the car faces down-screen sends it to the screen-RIGHT,
-    // which is why the buttons felt backwards and confusing. The flip
-    // applies only when the car heads mostly DOWN-screen
-    // (sin(angle) > |cos(angle)|, i.e. between 45° and 135°): near
-    // east/west the car's left is up/down, not left/right, so plain
-    // car-relative steering is unambiguous there and stays. The bot
-    // steers by pure pursuit in world terms, so it is exempt;
-    // reversing still inverts steering for everyone (a real car does).
-    // Needs motion; a bit less at top speed (stability).
+    // Steering is plain car-relative (the client camera follows the car's
+    // heading, so LEFT always turns the car's nose to the left of the
+    // screen). Reversing inverts it, like a real car. Needs motion; a bit
+    // less at top speed (stability).
     const sf = Math.min(1, Math.abs(c.speed) / MAX_SPEED);
     let steer = p.input.steer;
-    if (!p.isBot && Math.sin(c.angle) > Math.abs(Math.cos(c.angle))) steer = -steer;
-    if (c.speed < 0) steer = -steer;
-    const turn = steer * TURN_RATE * Math.min(1, Math.abs(c.speed) / 60) * (1 - 0.35 * sf) * (c.speed >= 0 ? 1 : -1);
+    const turn = steer * TURN_RATE * Math.min(1, Math.abs(c.speed) / 60) * (1 - 0.35 * Math.min(1, sf)) * (c.speed >= 0 ? 1 : -1);
     c.angle += turn * dt;
+    // Wrong way?
+    {
+      const a = TRACK_POINTS[(near.idx + 1) % TRACK_N], b = TRACK_POINTS[(near.idx - 1 + TRACK_N) % TRACK_N];
+      const tl = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const dot = (Math.cos(c.angle) * (a.x - b.x) + Math.sin(c.angle) * (a.y - b.y)) / tl;
+      c.wrongWay = dot < -0.3 && c.speed > 40;
+    }
     // Move.
     c.x += Math.cos(c.angle) * c.speed * dt;
     c.y += Math.sin(c.angle) * c.speed * dt;
@@ -291,8 +370,20 @@ class RaceMatch {
     const ux = dx / d, uy = dy / d;
     a.x -= ux * push; a.y -= uy * push;
     b.x += ux * push; b.y += uy * push;
-    a.speed *= 0.85; b.speed *= 0.85;
-    a.crashed = true; b.crashed = true;
+    // Penalty only on a real IMPACT (cars closing on each other). Rubbing
+    // side by side costs nothing — a per-tick penalty used to glue two
+    // cars together at ~80 km/h for seconds. The car doing the ramming
+    // (closing speed along the contact normal) loses the most speed.
+    const closeA = Math.cos(a.angle) * a.speed * ux + Math.sin(a.angle) * a.speed * uy;   // a toward b
+    const closeB = -(Math.cos(b.angle) * b.speed * ux + Math.sin(b.angle) * b.speed * uy); // b toward a
+    if (closeA + closeB > 40) {
+      a.speed *= closeA > 20 ? 0.86 : 0.97;
+      b.speed *= closeB > 20 ? 0.86 : 0.97;
+      a.crashed = true; b.crashed = true;
+      // Nudge the noses apart so cars slide past instead of sticking.
+      const side = (-ux * Math.sin(a.angle) + uy * Math.cos(a.angle)) >= 0 ? -1 : 1;
+      a.angle += side * 0.03; b.angle -= side * 0.03;
+    }
   }
 
   // Progress along the centreline (forward only). Lap = progress / N.
@@ -312,7 +403,10 @@ class RaceMatch {
   // botSkill so a decent human can beat it.
   botInput(p) {
     const c = p.car;
-    const look = TRACK_POINTS[(c.lastIdx + 18) % TRACK_N];
+    // Look-ahead shrinks with speed in tight corners (a far target makes the
+    // bot cut/overshoot the hairpin) and grows on straights.
+    const lookN = Math.round(raceClamp(7 + Math.abs(c.speed) / 28, 9, 20));
+    const look = TRACK_POINTS[(c.lastIdx + lookN) % TRACK_N];
     const dx = look.x - c.x, dy = look.y - c.y;
     const targetAngle = Math.atan2(dy, dx);
     let diff = targetAngle - c.angle;
@@ -323,11 +417,25 @@ class RaceMatch {
     const a2 = Math.atan2(TRACK_POINTS[(c.lastIdx + 24) % TRACK_N].y - c.y, TRACK_POINTS[(c.lastIdx + 24) % TRACK_N].x - c.x);
     let curve = Math.abs(a2 - a1);
     if (curve > Math.PI) curve = 2 * Math.PI - curve;
-    const wantSpeed = curve > 0.5 ? 170 : MAX_SPEED * this.botSkill;
+    // Far look-ahead (about 1200 units) so the bot brakes for the hairpin
+    // BEFORE it arrives at nitro speed, and only burns nitro on straights.
+    const ap = TRACK_POINTS[(c.lastIdx + 10) % TRACK_N], aq = TRACK_POINTS[(c.lastIdx + 48) % TRACK_N];
+    let far = Math.abs(Math.atan2(aq.y - c.y, aq.x - c.x) - Math.atan2(ap.y - c.y, ap.x - c.x));
+    if (far > Math.PI) far = 2 * Math.PI - far;
+    const useNitro = c.nitro >= (c.nitroOn ? 1 : 55) && curve < 0.2 && far < 0.18 && Math.abs(diff) < 0.15;
+    // Friendly rubber band: the bot eases off when it is well ahead of the
+    // human and pushes a bit harder when it is behind, so races stay close.
+    const other = this.players.find((q) => q !== p);
+    const gap = other && other.car ? c.progress - other.car.progress : 0; // points; + = bot ahead
+    const pace = raceClamp(1 - gap / 450, 0.86, 1.1);
+    let wantSpeed = curve > 0.5 ? 170 : MAX_SPEED * this.botSkill * pace;
+    if (far > 0.3) wantSpeed = Math.min(wantSpeed, 200);
+    if (useNitro) wantSpeed = MAX_SPEED * 1.2;
     return {
       gas: c.speed < wantSpeed,
       brake: c.speed > wantSpeed + 40,
-      steer: diff > 0.12 ? 1 : diff < -0.12 ? -1 : 0,
+      steer: diff > 0.05 ? 1 : diff < -0.05 ? -1 : 0,
+      nitro: useNitro,
     };
   }
 
@@ -387,6 +495,7 @@ class RaceMatch {
       myIdx,
       winner: this.winner,
       timeLeftMs: this.phase === 'racing' ? Math.max(0, this.timeLimitMs - (Date.now() - this.startedAt)) : this.timeLimitMs,
+      graceLeftMs: this._finishGraceEndsAt && this.phase === 'racing' ? Math.max(0, this._finishGraceEndsAt - Date.now()) : 0,
       countdownMs: this.phase === 'countdown' ? Math.max(0, 3000 - (Date.now() - this.startedAt)) : 0,
       players: this.players.map((p, i) => ({
         userId: p.userId,
@@ -394,6 +503,8 @@ class RaceMatch {
         isBot: !!p.isBot,
         finished: !!p.finished,
         finishMs: p.finishMs || 0,
+        lapTimes: p.lapTimes.slice(),
+        bestLap: p.lapTimes.length ? Math.min(...p.lapTimes) : 0,
         car: p.car ? {
           x: Math.round(p.car.x), y: Math.round(p.car.y),
           angle: +p.car.angle.toFixed(3),
@@ -401,6 +512,8 @@ class RaceMatch {
           lap: p.car.lap, checkpoint: p.car.checkpoint,
           progress: Math.round(p.car.progress),
           offTrack: !!p.car.offTrack, crashed: !!p.car.crashed,
+          nitro: Math.round(p.car.nitro), nitroOn: !!p.car.nitroOn, boost: !!p.car.boost,
+          draft: !!p.car.draft, wrongWay: !!p.car.wrongWay,
         } : null,
       })),
     };
@@ -410,5 +523,5 @@ class RaceMatch {
 module.exports = {
   RaceMatch, RACE_STAKES, RACE_LAPS, RACE_TICK_MS, RACE_TIME_LIMIT_MS,
   RACE_BOT_USER_ID, RACE_BOT_NAME, TRACK_POINTS, TRACK_HALF, TRACK_BOUNDS,
-  CHECKPOINTS, trackData, nearestIndex, fmtUsd,
+  CHECKPOINTS, PADS, NITRO_MAX, trackData, TRACK_N, nearestIndex, fmtUsd,
 };
