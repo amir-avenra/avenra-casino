@@ -180,7 +180,6 @@ setInterval(() => {
 // ---- Car race (1v1, server-authoritative, same shape as penalty) ----
 const raceQueues = new Map(RACE_STAKES.map((s) => [s, []])); // stake -> [{ userId, name, joinedAt }]
 const raceMatches = new Map(); // matchId -> RaceMatch
-let raceBotBusy = false;
 
 function raceLobbyInfo() {
   return RACE_STAKES.map((s) => ({
@@ -190,9 +189,11 @@ function raceLobbyInfo() {
   }));
 }
 
+// The player's ACTIVE match. A finished match stays in the map for 30 s
+// (so late state broadcasts work) but must not block a rematch.
 function raceClientMatch(userId) {
   for (const m of raceMatches.values()) {
-    if (m.players.some((p) => p.userId === userId)) return m;
+    if (m.phase !== 'finished' && m.players.some((p) => p.userId === userId)) return m;
   }
   return null;
 }
@@ -246,14 +247,12 @@ function startRaceMatch(stake, a, b) {
         if (c) send(c.ws, { type: 'coins', coins: store.getCoins(w.userId) });
       }
     }
-    if (mm.players.some((p) => p.isBot)) raceBotBusy = false;
     setTimeout(() => raceMatches.delete(mm.id), 30000);
     broadcastRace(mm);
     broadcastRaceLobby();
   };
   m.addPlayer(a.userId, a.name, !!a.isBot);
   m.addPlayer(b.userId, b.name, !!b.isBot);
-  if (a.isBot || b.isBot) raceBotBusy = true;
   raceMatches.set(m.id, m);
   // Collect the entry from each human player.
   for (const p of [a, b]) {
@@ -269,6 +268,15 @@ setInterval(() => {
   for (const stake of RACE_STAKES) {
     const q = raceQueues.get(stake);
     if (!q || q.length === 0) continue;
+    // Drop anyone who can no longer pay the entry (spent it elsewhere).
+    for (let i = q.length - 1; i >= 0; i--) {
+      if (store.getCoins(q[i].userId) < stake) {
+        const c = clients.get(q[i].userId);
+        if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: 'race_dequeued' }); }
+        q.splice(i, 1);
+      }
+    }
+    if (q.length === 0) continue;
     if (q.length >= 2) {
       const a = q.shift();
       const b = q.shift();
@@ -276,7 +284,7 @@ setInterval(() => {
       continue;
     }
     const only = q[0];
-    if (!raceBotBusy && Date.now() - only.joinedAt >= 5000) {
+    if (Date.now() - only.joinedAt >= 5000) {
       q.shift();
       startRaceMatch(stake, only, { userId: RACE_BOT_USER_ID, name: RACE_BOT_NAME, isBot: true });
     }
