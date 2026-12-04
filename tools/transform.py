@@ -216,3 +216,23 @@ for good in ['shell polish v6', 'shellBump', 'shellRenderFeed', 'net-dot', 'netB
 for bad in ['FEED_PLAYERS', 'FEED_GAMES', 'جایزه روزانه', 'claimBonus']:
     assert bad not in patched, 'shell patch leftover: ' + bad
 print('shell patch OK:', OUT, len(patched), 'bytes')
+
+# 9. v8 lobby/brand redesign (black + neon green, Noto fonts, vector posters,
+# hexagon logo, real Telegram profile, carousel). Runs LAST, after the v6
+# shell patch. Same post-build-patch reasoning as step 8.
+# NOTE on 'جایزه روزانه': step 8 asserts it is absent (the old 250-coin claim
+# button is gone for good). Step 9 reintroduces the WORDS as a navigation
+# button in the new ledger — data-goto="bonus" opens the wheel tab only, it
+# grants no coins. The claim flow itself stays absent: claimBonus and
+# changeBalance(250 are asserted below. Do NOT re-add a 'جایزه روزانه'
+# absence check here — it would fail by design.
+r = subprocess.run([sys.executable, TOOLS + '/patch_shell_v8.py'])
+if r.returncode != 0:
+    raise SystemExit('shell v8 patch failed')
+patched = open(OUT, encoding='utf-8').read()
+for good in ['shell v8', 'brand8', 'hero8', 'poster p-poker', 'poster p-race',
+             'shellAvatar', 'shellProfile', 'tgChip', 'BLACKBET', 'note8']:
+    assert good in patched, 'shell v8 patch missing: ' + good
+for bad in ['FEED_PLAYERS', 'FEED_GAMES', 'claimBonus', 'changeBalance(250', 'RTP']:
+    assert bad not in patched, 'shell v8 patch leftover: ' + bad
+print('shell v8 patch OK:', OUT, len(patched), 'bytes')
