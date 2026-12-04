@@ -1310,55 +1310,109 @@
 @keyframes penSpin{to{transform:rotate(360deg)}}
 .pen-lobby-info{font-size:12px;color:#bbf7d0;margin-top:10px}
 .hidden{display:none!important}
-/* ===== Car race (v1) — top-down 2D, canvas + hold-to-press controls ===== */
-.race-wrap{ max-width:640px; margin:0 auto; padding:10px 12px 20px; }
+/* ===== Car race (v2) — heading-up follow camera, minimap, nitro HUD ===== */
+.race-wrap{ max-width:560px; margin:0 auto; padding:10px 12px 20px; }
 .race-top{ display:flex; align-items:center; gap:8px; margin-bottom:10px; }
 .race-title{ flex:1; text-align:center; font-weight:800; font-size:17px; color:#f2d27a; }
 .race-coins{ font-weight:800; color:#7ef3a0; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.12); border-radius:999px; padding:5px 10px; font-size:13px; }
-.race-lobby{ text-align:center; padding:18px 10px; }
-.race-lobby h3{ margin:0 0 8px; font-size:17px; }
-.race-desc{ color:#b9b3c9; font-size:13px; line-height:1.7; margin:0 0 16px; }
-.race-stakes{ display:flex; gap:10px; justify-content:center; margin-bottom:14px; }
-.race-stakes .btn{ min-width:86px; font-size:16px; padding:12px 8px; }
-.race-stakes .btn.sel{ border-color:#f2d27a; box-shadow:0 0 0 2px rgba(242,210,122,.35), 0 0 18px rgba(242,210,122,.25); }
-.race-lobby-info{ color:#b9b3c9; font-size:13px; min-height:20px; margin-bottom:10px; }
-.race-game.hidden, .race-lobby.hidden{ display:none; }
-.race-hud{ display:flex; gap:8px; margin-bottom:8px; }
-.race-hud-item{ flex:1; background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:7px 4px; text-align:center; }
-.race-hud-item span{ display:block; font-size:11px; color:#9a94ad; }
-.race-hud-item b{ font-size:16px; color:#fff; }
-.race-track-wrap{ position:relative; width:100%; aspect-ratio:10/7; border-radius:16px; overflow:hidden;
-  background:
-    radial-gradient(60% 50% at 50% 40%, rgba(46,160,67,.25), transparent 70%),
-    repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 14px),
-    repeating-linear-gradient(-45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 14px),
-    linear-gradient(160deg,#1d5c2e,#0d3318);
-  box-shadow:0 0 0 3px #6b4226, 0 0 0 4px #2b190c, 0 10px 30px rgba(0,0,0,.5); }
-#raceCanvas{ display:block; width:100%; height:100%; touch-action:none; }
-.race-countdown{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  font-size:96px; font-weight:900; color:#fff; text-shadow:0 0 24px rgba(242,210,122,.9), 0 4px 18px rgba(0,0,0,.7); pointer-events:none; }
-.race-countdown.hidden{ display:none; }
+.race-lobby.hidden, .race-game.hidden, .race-queue.hidden{ display:none; }
+.race-hero{ text-align:center; padding:16px 12px 14px; border-radius:20px; margin-bottom:14px;
+  background:radial-gradient(120% 90% at 50% 0%, rgba(242,210,122,.16), transparent 60%), linear-gradient(180deg,#232038,#14121f);
+  border:1px solid rgba(255,255,255,.1); }
+.race-hero-ico{ font-size:42px; filter:drop-shadow(0 4px 12px rgba(242,210,122,.45)); }
+.race-hero h3{ margin:4px 0 6px; font-size:19px; color:#fff; }
+.race-hero p{ margin:0; color:#c3bdd4; font-size:13px; line-height:1.8; }
+.race-hero p b{ color:#f2d27a; }
+.race-stakes{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:12px; }
+.race-stake{ display:flex; flex-direction:column; align-items:center; gap:3px; padding:12px 4px; border-radius:16px; color:#fff; cursor:pointer;
+  background:linear-gradient(180deg,#2a2746,#17152a); border:1px solid rgba(255,255,255,.14); box-shadow:0 6px 16px rgba(0,0,0,.4); transition:transform .12s, box-shadow .12s; }
+.race-stake:active{ transform:scale(.96); }
+.race-stake .rs-amt{ font-size:20px; font-weight:900; color:#f2d27a; }
+.race-stake .rs-win{ font-size:11px; color:#7ef3a0; font-weight:700; }
+.race-stake .rs-live{ font-size:10.5px; color:#9a94ad; }
+.race-stake.sel{ border-color:#f2d27a; box-shadow:0 0 0 2px rgba(242,210,122,.35), 0 0 22px rgba(242,210,122,.25); }
+.race-stakes.dis .race-stake{ opacity:.45; pointer-events:none; }
+.race-queue{ display:flex; flex-direction:column; align-items:center; gap:10px; padding:14px; margin-bottom:10px; border-radius:16px;
+  background:rgba(0,0,0,.3); border:1px dashed rgba(242,210,122,.4); font-size:14px; }
+.race-spin{ width:30px; height:30px; border-radius:50%; border:3px solid rgba(242,210,122,.25); border-top-color:#f2d27a; animation:raceSpin .9s linear infinite; }
+@keyframes raceSpin{ to{ transform:rotate(360deg); } }
+.race-lobby-info{ color:#b9b3c9; font-size:12.5px; line-height:1.7; text-align:center; margin-bottom:14px; }
+.race-how{ background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:12px 12px 6px; }
+.race-how-h{ font-weight:800; color:#f2d27a; margin-bottom:8px; font-size:14px; }
+.race-how-row{ display:flex; gap:10px; align-items:flex-start; margin-bottom:9px; font-size:12.5px; line-height:1.75; color:#d6d1e3; }
+.race-how-row i{ font-style:normal; font-size:18px; width:24px; text-align:center; flex:none; }
+.race-how-row b{ color:#fff; }
+
+.race-track-wrap{ position:relative; width:100%; height:clamp(300px,50vh,460px); border-radius:18px; overflow:hidden; background:#1b4a28;
+  box-shadow:0 0 0 3px #6b4226, 0 0 0 4px #2b190c, 0 10px 30px rgba(0,0,0,.5); touch-action:none; user-select:none; -webkit-user-select:none; }
+#raceCanvas{ position:absolute; inset:0; display:block; width:100%; height:100%; }
+.race-hud-top{ position:absolute; left:8px; right:8px; top:8px; display:flex; gap:6px; align-items:flex-start; pointer-events:none; }
+.race-pill{ display:flex; align-items:center; gap:5px; background:rgba(8,8,16,.62); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  border:1px solid rgba(255,255,255,.14); border-radius:999px; padding:4px 10px; color:#fff; font-size:13px; }
+.race-pill span{ color:#aaa4c0; font-size:11px; }
+.race-pill b{ font-size:15px; }
+.race-pill.race-pos{ flex-direction:column; gap:0; border-radius:14px; padding:3px 12px; margin-inline:auto; }
+.race-pill.race-pos small{ font-size:10.5px; color:#cfc9e0; min-height:12px; }
+.race-pill.race-pos.lead b{ color:#7ef3a0; } .race-pill.race-pos.trail b{ color:#ff9a8a; }
+.race-mini{ position:absolute; right:8px; top:52px; width:96px; height:67px; border-radius:10px; background:rgba(8,8,16,.55); border:1px solid rgba(255,255,255,.16); pointer-events:none; }
+.race-speed{ position:absolute; left:10px; bottom:30px; display:flex; align-items:baseline; gap:4px; color:#fff; text-shadow:0 2px 8px rgba(0,0,0,.8); pointer-events:none; direction:ltr; }
+.race-speed b{ font-size:34px; font-weight:900; letter-spacing:-1px; font-variant-numeric:tabular-nums; }
+.race-speed small{ font-size:11px; color:#d4cfe4; }
+.race-nitro{ position:absolute; left:8px; right:8px; bottom:8px; height:16px; border-radius:999px; background:rgba(8,8,16,.65); border:1px solid rgba(255,255,255,.16); overflow:hidden; pointer-events:none; }
+.race-nitro-fill{ position:absolute; inset:0 auto 0 0; width:0%; background:linear-gradient(90deg,#1f7bff,#4fd8ff); transition:width .12s linear; border-radius:999px; }
+.race-nitro.ready .race-nitro-fill{ background:linear-gradient(90deg,#2ea0ff,#9af0ff); box-shadow:0 0 14px rgba(90,200,255,.9); }
+.race-nitro.burn .race-nitro-fill{ background:linear-gradient(90deg,#ff7a1a,#ffd34d); box-shadow:0 0 16px rgba(255,170,40,.95); }
+.race-nitro span{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:800; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.8); }
+.race-warn{ position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); background:rgba(200,30,30,.88); color:#fff; font-weight:900; font-size:20px; padding:10px 20px; border-radius:14px;
+  animation:raceBlink .5s ease-in-out infinite alternate; pointer-events:none; box-shadow:0 0 30px rgba(255,60,60,.7); }
+@keyframes raceBlink{ from{ opacity:.55; } to{ opacity:1; } }
+.race-toast{ position:absolute; left:50%; top:30%; transform:translateX(-50%); background:rgba(8,8,16,.78); color:#fff; font-weight:800; font-size:15px; padding:6px 16px; border-radius:999px;
+  border:1px solid rgba(255,255,255,.2); pointer-events:none; white-space:nowrap; }
+.race-toast.nitro{ color:#8fe3ff; border-color:#4fd8ff; } .race-toast.pad{ color:#9bff9b; border-color:#4be07f; } .race-toast.lap{ color:#ffe18a; border-color:#f2d27a; font-size:17px; }
+.race-toast.pop{ animation:raceToast 1.1s ease-out forwards; }
+@keyframes raceToast{ 0%{ transform:translate(-50%,10px) scale(.8); opacity:0; } 15%{ transform:translate(-50%,0) scale(1.05); opacity:1; } 80%{ opacity:1; } 100%{ transform:translate(-50%,-14px); opacity:0; } }
+.race-countdown{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:96px; font-weight:900; color:#fff;
+  text-shadow:0 0 24px rgba(242,210,122,.9), 0 4px 18px rgba(0,0,0,.7); pointer-events:none; }
+.race-countdown.hidden, .race-warn.hidden, .race-toast.hidden, .race-tip.hidden, .race-banner.hidden, .race-result.hidden{ display:none; }
 .race-countdown.pop{ animation:racePop .9s ease-out; }
 @keyframes racePop{ 0%{ transform:scale(1.6); opacity:0; } 25%{ transform:scale(1); opacity:1; } 80%{ opacity:1; } 100%{ transform:scale(.92); opacity:0; } }
-.race-banner{ position:absolute; left:50%; top:14px; transform:translateX(-50%); background:linear-gradient(180deg,#fff0b3,#e9bd45);
-  color:#241a05; font-weight:900; font-size:16px; padding:9px 18px; border-radius:999px; box-shadow:0 6px 22px rgba(0,0,0,.55), 0 0 26px rgba(233,189,69,.8); white-space:nowrap; }
-.race-banner.hidden{ display:none; }
-.race-controls{ display:flex; gap:12px; margin-top:12px; }
-.race-steer{ flex:1; display:flex; gap:10px; }
-.race-steer button{ flex:1; height:84px; font-size:28px; border-radius:18px; border:1px solid rgba(255,255,255,.16);
+.race-tip{ position:absolute; left:10px; right:10px; bottom:44px; text-align:center; color:#fff; font-size:12.5px; font-weight:700; background:rgba(8,8,16,.7); border-radius:12px; padding:7px 10px; pointer-events:none; }
+.race-banner{ position:absolute; left:50%; top:60px; transform:translateX(-50%); background:linear-gradient(180deg,#fff0b3,#e9bd45); color:#241a05; font-weight:900; font-size:15px; padding:8px 16px; border-radius:999px; box-shadow:0 6px 22px rgba(0,0,0,.55); white-space:nowrap; }
+.race-result{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(5,5,12,.66); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); animation:raceFade .35s ease-out; padding:12px; }
+@keyframes raceFade{ from{ opacity:0; } to{ opacity:1; } }
+.race-res-card{ width:100%; max-width:330px; text-align:center; padding:16px 14px; border-radius:20px; background:linear-gradient(180deg,#2a2746,#15131f); border:1px solid rgba(242,210,122,.45); box-shadow:0 14px 40px rgba(0,0,0,.6); }
+.race-res-ico{ font-size:46px; }
+.race-res-title{ font-size:21px; font-weight:900; color:#f2d27a; margin:2px 0; }
+.race-res-card.lose .race-res-title{ color:#ff9a8a; }
+.race-res-sub{ color:#cfc9e0; font-size:13px; margin-bottom:10px; }
+.race-res-stats{ display:grid; grid-template-columns:1fr auto auto; gap:4px 12px; align-items:center; font-size:12.5px; background:rgba(0,0,0,.3); border-radius:12px; padding:8px 12px; margin-bottom:12px; text-align:right; }
+.race-res-stats .h{ color:#9a94ad; font-size:11px; } .race-res-stats b{ color:#fff; direction:ltr; }
+.race-res-btns{ display:flex; gap:8px; } .race-res-btns .btn{ flex:1; }
+
+.race-autorow{ display:flex; gap:8px; margin-top:10px; }
+.race-chip{ flex:1; padding:7px 8px; font-size:12px; font-weight:700; border-radius:999px; color:#cfc9e0; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); }
+.race-chip.on{ color:#8fe3ff; border-color:rgba(79,216,255,.55); background:rgba(79,216,255,.1); }
+.race-controls{ display:flex; gap:10px; margin-top:10px; direction:ltr; }
+.race-steer{ flex:1; display:flex; gap:8px; }
+.race-steer button{ flex:1; height:92px; font-size:30px; border-radius:20px; border:1px solid rgba(255,255,255,.16);
   background:linear-gradient(180deg,#2c2a44,#171624); color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); touch-action:none; user-select:none; -webkit-user-select:none; }
 .race-steer button.on{ background:linear-gradient(180deg,#3d6bff,#1d3a9e); box-shadow:0 0 0 2px rgba(120,160,255,.5), 0 0 18px rgba(80,120,255,.4); }
-.race-pedals{ flex:1; display:flex; gap:10px; }
-.race-pedals button{ flex:1; height:84px; font-size:17px; font-weight:800; border-radius:18px; border:1px solid rgba(255,255,255,.16);
-  color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); touch-action:none; user-select:none; -webkit-user-select:none; }
+.race-pedals{ flex:1; display:flex; gap:8px; }
+.race-pedals button{ flex:1; height:92px; font-size:16px; font-weight:800; border-radius:20px; border:1px solid rgba(255,255,255,.16); color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.45); touch-action:none; user-select:none; -webkit-user-select:none; }
+.race-pedals button.hidden{ display:none; }
+.race-pedals button small{ display:block; font-size:10px; font-weight:700; opacity:.85; }
+#raceNitro{ flex:1.3; font-size:30px; background:linear-gradient(180deg,#2b6bd9,#173f8f); }
+#raceNitro.charged{ background:linear-gradient(180deg,#39b7ff,#1f6fd6); box-shadow:0 0 16px rgba(80,190,255,.55); }
+#raceNitro.on{ background:linear-gradient(180deg,#ffb53a,#d9620f); box-shadow:0 0 0 2px rgba(255,190,80,.6), 0 0 22px rgba(255,150,40,.6); }
+#raceNitro:disabled, #raceNitro.empty{ opacity:.55; }
 #raceGas{ background:linear-gradient(180deg,#2fae5f,#146c31); }
 #raceGas.on{ background:linear-gradient(180deg,#4be07f,#1d8a44); box-shadow:0 0 0 2px rgba(120,255,160,.5), 0 0 18px rgba(60,220,120,.4); }
 #raceBrake{ background:linear-gradient(180deg,#d84a4a,#8f1d1d); }
 #raceBrake.on{ background:linear-gradient(180deg,#ff6b6b,#b32323); box-shadow:0 0 0 2px rgba(255,120,120,.5), 0 0 18px rgba(255,80,80,.4); }
-.race-leave{ width:100%; margin-top:12px; }
 @media (max-width:420px){
-  .race-steer button, .race-pedals button{ height:72px; }
+  .race-steer button, .race-pedals button{ height:82px; }
   .race-countdown{ font-size:72px; }
+  .race-stake .rs-amt{ font-size:18px; }
 }
       /* ---------- backgammon ---------- */
       .nardi-board{
@@ -2514,28 +2568,64 @@
     </div>
 
     <div class="race-lobby" id="raceLobby">
-      <h3>مسابقه ماشین — ۳ دور، برنده کل پات را می‌برد</h3>
-      <p class="race-desc">هم‌زمان با یک حریف واقعی مسابقه بده؛ هر کس زودتر ۳ دور پیست را تمام کند برنده‌ست. پیست پیچ‌های تند و یک پل باریک دارد — از چمن کند می‌شوی و به دیوار که بخوری سرعتت کم می‌شود.</p>
-      <div class="race-stakes" id="raceStakes">
-        <button class="btn" type="button" data-stake="10">$0.10</button>
-        <button class="btn" type="button" data-stake="25">$0.25</button>
-        <button class="btn" type="button" data-stake="50">$0.50</button>
+      <div class="race-hero">
+        <div class="race-hero-ico">🏁</div>
+        <h3>مسابقه‌ی ماشین ۱ به ۱</h3>
+        <p>۳ دور، هم‌زمان با یک حریف. اولی که برسد <b>کل پات</b> را می‌برد.</p>
       </div>
-      <div class="race-lobby-info" id="raceLobbyInfo">یک ورودی را انتخاب کن.</div>
-      <button class="btn gold hidden" type="button" id="raceCancelQueue">لغو صف</button>
+      <div class="race-stakes" id="raceStakes">
+        <button class="race-stake" type="button" data-stake="10"><span class="rs-amt">$0.10</span><span class="rs-win">برنده $0.20</span><span class="rs-live" data-live="10">—</span></button>
+        <button class="race-stake" type="button" data-stake="25"><span class="rs-amt">$0.25</span><span class="rs-win">برنده $0.50</span><span class="rs-live" data-live="25">—</span></button>
+        <button class="race-stake" type="button" data-stake="50"><span class="rs-amt">$0.50</span><span class="rs-win">برنده $1.00</span><span class="rs-live" data-live="50">—</span></button>
+      </div>
+      <div class="race-queue hidden" id="raceQueueBox">
+        <div class="race-spin"></div>
+        <div id="raceQueueTxt">در صف هستی — حریف پیدا می‌شود…</div>
+        <button class="btn gold" type="button" id="raceCancelQueue">لغو صف</button>
+      </div>
+      <div class="race-lobby-info" id="raceLobbyInfo">یک ورودی را انتخاب کن. اگر حریف انسانی پیدا نشد، بعد از ۵ ثانیه با ربات مسابقه می‌دهی.</div>
+      <div class="race-how">
+        <div class="race-how-h">چطور بازی کنم؟</div>
+        <div class="race-how-row"><i>🕹️</i><span><b>◀ ▶</b> را نگه دار تا بپیچی. گاز <b>خودکار</b> است (از داخل بازی خاموشش کن تا دستی بشود).</span></div>
+        <div class="race-how-row"><i>⚡</i><span><b>نیترو:</b> نوار آبی با رانندگی روی آسفالت پر می‌شود. دکمه‌ی ⚡ را نگه دار تا شتاب بگیری. اگر عقب باشی سریع‌تر پر می‌شود!</span></div>
+        <div class="race-how-row"><i>🟩</i><span><b>پد شتاب:</b> از روی پدهای سبز رد شو تا ۱ ثانیه نیترو رایگان بگیری.</span></div>
+        <div class="race-how-row"><i>🌀</i><span><b>دنباله‌روی:</b> درست پشت ماشین حریف بچسب تا کشیده شوی و نیترو بگیری — بعد سبقت بگیر.</span></div>
+        <div class="race-how-row"><i>🌿</i><span>چمن کندت می‌کند و دیوار سرعتت را می‌گیرد. پل باریک را با دقت رد کن!</span></div>
+      </div>
     </div>
 
     <div class="race-game hidden" id="raceGame">
-      <div class="race-hud">
-        <div class="race-hud-item"><span>دور</span><b id="raceLap">۱ / ۳</b></div>
-        <div class="race-hud-item"><span>جایگاه</span><b id="racePos">۱ام</b></div>
-        <div class="race-hud-item"><span>سرعت</span><b id="raceSpeed">۰</b></div>
-        <div class="race-hud-item"><span>زمان</span><b id="raceTime">۲:۳۰</b></div>
-      </div>
       <div class="race-track-wrap" id="raceTrackWrap">
         <canvas id="raceCanvas"></canvas>
+        <div class="race-hud-top">
+          <div class="race-pill" id="raceLapPill"><span>دور</span><b id="raceLap">۱/۳</b></div>
+          <div class="race-pill race-pos" id="racePosPill"><b id="racePos">۱ام</b><small id="raceGap"></small></div>
+          <div class="race-pill"><span>⏱</span><b id="raceTime">۲:۳۰</b></div>
+        </div>
+        <canvas class="race-mini" id="raceMini" width="120" height="84"></canvas>
+        <div class="race-speed"><b id="raceSpeed">۰</b><small>km/h</small></div>
+        <div class="race-nitro"><div class="race-nitro-fill" id="raceNitroFill"></div><span id="raceNitroTxt">⚡ نیترو</span></div>
+        <div class="race-warn hidden" id="raceWarn">⛔ مسیر اشتباه!</div>
+        <div class="race-toast hidden" id="raceToast"></div>
         <div class="race-countdown hidden" id="raceCountdown">۳</div>
+        <div class="race-tip hidden" id="raceTip">◀ ▶ فرمان · ⚡ نیترو · روی پدهای سبز برو</div>
         <div class="race-banner hidden" id="raceBanner"></div>
+        <div class="race-result hidden" id="raceResult">
+          <div class="race-res-card">
+            <div class="race-res-ico" id="raceResIco">🏆</div>
+            <div class="race-res-title" id="raceResTitle"></div>
+            <div class="race-res-sub" id="raceResSub"></div>
+            <div class="race-res-stats" id="raceResStats"></div>
+            <div class="race-res-btns">
+              <button class="btn gold" type="button" id="raceRematch">مسابقه‌ی دوباره</button>
+              <button class="btn ghost" type="button" id="raceResLobby">لابی</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="race-autorow">
+        <button type="button" class="race-chip on" id="raceAutoBtn">⚙️ گاز خودکار: روشن</button>
+        <button class="race-chip" type="button" id="raceLeaveBtn">ترک مسابقه</button>
       </div>
       <div class="race-controls">
         <div class="race-steer">
@@ -2543,11 +2633,11 @@
           <button type="button" id="raceRight" aria-label="راست">▶</button>
         </div>
         <div class="race-pedals">
+          <button type="button" id="raceNitro" aria-label="نیترو">⚡<small>نیترو</small></button>
           <button type="button" id="raceBrake" aria-label="ترمز">ترمز</button>
-          <button type="button" id="raceGas" aria-label="گاز">گاز</button>
+          <button type="button" id="raceGas" class="hidden" aria-label="گاز">گاز</button>
         </div>
       </div>
-      <button class="btn ghost race-leave" type="button" id="raceLeaveBtn">ترک مسابقه</button>
     </div>
   </div>
 </section>
@@ -7744,14 +7834,14 @@ var RACE_SND = (function(){
       S._eng = { o1: o1, o2: o2, lp: lp, g: g };
     } catch (e) {}
   };
-  S.setEngine = function(speed01, gas){
+  S.setEngine = function(speed01, gas, boost){
     if (!S._eng || !S.ctx) return;
     var t = now(), s = Math.max(0, Math.min(1, speed01 || 0));
-    var f = 55 + s * 165; // idle 55 Hz -> top 220 Hz
+    var f = 55 + s * 165 + (boost ? 45 : 0); // idle 55 Hz -> top 220 Hz (+boost)
     S._eng.o1.frequency.setTargetAtTime(f, t, 0.08);
     S._eng.o2.frequency.setTargetAtTime(f * 2, t, 0.08);
     S._eng.lp.frequency.setTargetAtTime(380 + s * 1400, t, 0.1);
-    S._eng.g.gain.setTargetAtTime(gas ? 0.05 + s * 0.06 : 0.035, t, 0.15);
+    S._eng.g.gain.setTargetAtTime(gas ? 0.05 + s * 0.06 + (boost ? 0.03 : 0) : 0.035, t, 0.15);
   };
   S.engineStop = function(){
     var e = S._eng; if (!e || !S.ctx) return;
@@ -7807,6 +7897,39 @@ var RACE_SND = (function(){
     S.haptic('warn');
   };
 
+  // Nitro ignition: a rising whoosh + a low kick.
+  S.nitro = function(){
+    S.ensure(); if (!can()) return;
+    nz({ f: 500, f2: 5200, q: 0.9, dur: 0.55, gain: 0.11, type: 'bandpass', attack: 0.04 });
+    tn({ f: 130, f2: 330, dur: 0.35, gain: 0.1, type: 'sawtooth', lp: 900 });
+    S.haptic('medium');
+  };
+  // Boost pad: a bright two-note blip.
+  S.pad = function(){
+    S.ensure(); if (!can()) return;
+    tn({ f: 780, f2: 1180, dur: 0.14, gain: 0.09, type: 'triangle', lp: 3000 });
+    tn({ f: 1180, f2: 1560, dur: 0.18, gain: 0.07, type: 'triangle', lp: 3400, t: 0.08 });
+    nz({ f: 800, f2: 4200, q: 0.8, dur: 0.3, gain: 0.07, type: 'bandpass', attack: 0.03 });
+    S.haptic('light');
+  };
+  // New lap: a brighter, longer chime than the gates.
+  S.lap = function(){
+    S.ensure(); if (!can()) return;
+    ep(523.25, 0, 0.7, 0.08, 0); ep(783.99, 0.1, 0.8, 0.075, 0); ep(1046.5, 0.2, 1.0, 0.07, 0);
+  };
+  // Wrong way: a short double buzz.
+  S.wrong = function(){
+    S.ensure(); if (!can()) return;
+    tn({ f: 180, dur: 0.12, gain: 0.08, type: 'square', lp: 700 });
+    tn({ f: 180, dur: 0.12, gain: 0.08, type: 'square', lp: 700, t: 0.18 });
+    S.haptic('warn');
+  };
+  // Slipstream engaged: a soft airy swish.
+  S.draft = function(){
+    S.ensure(); if (!can()) return;
+    nz({ f: 1500, f2: 700, q: 0.6, dur: 0.35, gain: 0.05, type: 'bandpass', attack: 0.08 });
+  };
+
   /* ---------- legacy API ---------- */
   S.toggle = function(){
     S.cfg.mute = !S.cfg.mute; save();
@@ -7818,30 +7941,38 @@ var RACE_SND = (function(){
 })();
 
 "use strict";
-/* ================= CAR RACE (online 1v1, server-authoritative) =================
-   Two players race simultaneously on a closed circuit; first to finish
-   3 laps wins the whole pot. The server simulates physics at 20 Hz and
-   broadcasts positions; this client only renders what the server sends
-   and plays the sounds — it never decides the result.
-   Controls: hold GAS / BRAKE (right thumb) and LEFT / RIGHT (left thumb).
-   Keyboard (desktop): W/Up gas, S/Down brake, A/Left + D/Right steer.
-   Graphics use the same tricks as the v2 poker client: synthesized
-   sounds (RACE_SND), canvas particles (skid smoke, crash sparks),
-   gradient textures, and a follow camera. */
+/* ================= CAR RACE v2 (online 1v1, server-authoritative) =================
+   The server simulates everything (20 Hz). This client only renders:
+   - a heading-up FOLLOW camera (car always points up, so LEFT/RIGHT are
+     obvious), dynamic zoom, minimap and an off-screen opponent arrow;
+   - 60 fps interpolation between server snapshots;
+   - skid marks, smoke, dust, sparks and nitro flames;
+   - HUD: lap, position + gap, timer, speed, nitro meter, wrong-way warning;
+   - result card with times and a one-tap rematch.
+   Controls: ◀ ▶ steer, ⚡ nitro, brake; gas is automatic (toggle).
+   Keyboard: A/D or arrows steer, W/Up gas, S/Down brake, Space/Shift nitro. */
 var RACE = {
-  match: null, lobby: null, queued: false, track: null,
-  _wsHooked: null, _trackPoly: null,
-  input: { gas: false, brake: false, steer: 0 },
-  _inputTimer: null, _lastSentInput: '',
-  _raf: null, _skids: [], _particles: [],
-  _myCheckpoint: -1, _myLap: 0, _myCrashed: false,
-  _countdownShown: -1, _goShown: false,
-  _camX: 0, _camY: 0, _engT: 0,
+  match: null, lobby: null, queued: false, track: null, _queuedStake: 0,
+  _wsHooked: null, _poly: null, _bg: null, _miniBg: null, _active: false,
+  held: { gas: false, brake: false, left: false, right: false, nitro: false },
+  auto: true, _lastSent: '', _inputTimer: null,
+  _raf: null, _lastFrame: 0, _skids: [], _parts: [],
+  vis: [null, null], tgt: [null, null], _camA: null, _zoom: 1,
+  _prev: null, _matchId: '', _resultTimer: null, _toastT: null, _endPlayed: false,
+  _countdownShown: -1, _goShown: false, _engT: 0, _lastSkidT: [0, 0], _prevAng: [0, 0],
 };
-var RACE_COLORS = ['#e33d3d', '#2f7fe0']; // player 0 red, player 1 blue
-var RACE_NAMES = ['تو', 'حریف'];
+var RACE_COLORS = ['#e33d3d', '#2f8bff'];
+try { var _ra = localStorage.getItem('raceAuto'); if (_ra === '0') RACE.auto = false; } catch (e) {}
 
 function raceEl(id) { return document.getElementById(id); }
+function raceClamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function raceAngDiff(a, b) { var d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
+function raceFmtMs(ms) {
+  if (!ms) return '—';
+  var s = ms / 1000, m = Math.floor(s / 60);
+  var r = (s - m * 60).toFixed(1);
+  return m + ':' + (r.length < 4 ? '0' : '') + r;
+}
 
 /* ---------- WebSocket ---------- */
 function raceHookWs() {
@@ -7852,98 +7983,108 @@ function raceHookWs() {
     var m;
     try { m = JSON.parse(ev.data); } catch (e) { return; }
     if (m.type === 'race_state') {
+      RACE.queued = false;
       RACE.match = m.match;
       if (typeof m.coins === 'number') raceCoins(m.coins);
-      raceRender();
+      raceOnState(m.match);
     } else if (m.type === 'race_track') {
-      RACE.track = m.track;
-      RACE._trackPoly = null;
-      raceRender();
+      RACE.track = m.track; RACE._poly = null; RACE._bg = null; RACE._miniBg = null;
     } else if (m.type === 'race_lobby') {
       RACE.lobby = m.lobbies || [];
-      raceRenderLobbyInfo();
+      if (!RACE.match) raceRenderLobbyInfo();
     } else if (m.type === 'race_queued') {
       RACE.queued = true;
-      raceRenderLobby();
+      if (m.stake) RACE._queuedStake = m.stake;
+      if (!RACE.match) raceRenderLobby();
+    } else if (m.type === 'race_dequeued') {
+      RACE.queued = false;
+      if (!RACE.match) raceRenderLobby();
+    } else if (m.type === 'error' && RACE.queued && RACE._active) {
+      RACE.queued = false;
+      if (!RACE.match) raceRenderLobby();
     }
   });
 }
-
 function raceCoins(n) {
   var c = raceEl('raceCoins');
   if (c) c.textContent = fmtUsd(n);
   if (typeof pkCoins === 'function') pkCoins(n);
 }
-
-function raceSend(obj) {
-  if (typeof pkSend === 'function') return pkSend(obj);
-  return false;
-}
-
+function raceSend(obj) { return (typeof pkSend === 'function') ? pkSend(obj) : false; }
 function raceJoin(stake) {
   raceHookWs();
-  if (!raceSend({ type: 'race_join', stake: stake })) {
-    toast('اتصال به سرور قطع است؛ صبر کن وصل شود…');
-  }
+  if (!raceSend({ type: 'race_join', stake: stake })) { toast('اتصال به سرور قطع است؛ صبر کن وصل شود…'); return; }
+  RACE._queuedStake = stake;
+  RACE.queued = true;
+  raceRenderLobby();
 }
-
 function raceLeave() {
   if (RACE.match && RACE.match.phase !== 'finished') raceSend({ type: 'race_leave' });
-  RACE_SND.engineStop();
-  RACE.match = null;
-  RACE.queued = false;
-  RACE.input = { gas: false, brake: false, steer: 0 };
+  raceReset();
   raceShowLobby();
 }
-
+function raceReset() {
+  RACE_SND.engineStop();
+  raceStopInputHeartbeat();
+  if (RACE._resultTimer) { clearTimeout(RACE._resultTimer); RACE._resultTimer = null; }
+  RACE.match = null; RACE.queued = false; RACE._prev = null; RACE._matchId = '';
+  RACE.vis = [null, null]; RACE.tgt = [null, null]; RACE._camA = null;
+  RACE._skids = []; RACE._parts = []; RACE._endPlayed = false;
+  RACE._countdownShown = -1; RACE._goShown = false;
+  for (var k in RACE.held) RACE.held[k] = false;
+  RACE._lastSent = '';
+  Array.prototype.forEach.call(document.querySelectorAll('.race-controls button'), function (b) { b.classList.remove('on'); });
+  var rs = raceEl('raceResult'); if (rs) rs.classList.add('hidden');
+}
 function raceCancelQueue() {
   raceSend({ type: 'race_leave_queue' });
   RACE.queued = false;
   raceRenderLobby();
 }
 
-/* ---------- input (hold-to-press) ---------- */
-function raceSetInput(patch) {
-  var changed = false;
-  for (var k in patch) {
-    if (RACE.input[k] !== patch[k]) { RACE.input[k] = patch[k]; changed = true; }
-  }
-  if (changed) raceSendInput();
+/* ---------- input ---------- */
+function raceEffInput() {
+  var h = RACE.held;
+  return {
+    gas: RACE.auto ? !h.brake : h.gas,
+    brake: h.brake,
+    steer: h.left && !h.right ? -1 : h.right && !h.left ? 1 : 0,
+    nitro: h.nitro,
+  };
 }
-
-function raceSendInput() {
+function raceSetHeld(patch) {
+  var ch = false;
+  for (var k in patch) if (RACE.held[k] !== patch[k]) { RACE.held[k] = patch[k]; ch = true; }
+  if (ch) raceSendInput(false);
+}
+function raceSendInput(force) {
   if (!RACE.match || RACE.match.phase !== 'racing') return;
-  var s = JSON.stringify(RACE.input);
-  if (s === RACE._lastSentInput) return;
-  RACE._lastSentInput = s;
-  raceSend({ type: 'race_input', input: RACE.input });
+  var inp = raceEffInput(), s = JSON.stringify(inp);
+  if (!force && s === RACE._lastSent) return;
+  RACE._lastSent = s;
+  raceSend({ type: 'race_input', input: inp });
 }
-
-// Heartbeat while racing: a dropped input message must never leave a
-// car stuck on gas (or stuck still) for the rest of the race.
+// Heartbeat: a dropped input message must never leave the car stuck.
 function raceStartInputHeartbeat() {
   raceStopInputHeartbeat();
-  RACE._inputTimer = setInterval(function(){
-    if (RACE.match && RACE.match.phase === 'racing') {
-      RACE._lastSentInput = '';
-      raceSendInput();
-    }
-  }, 150);
+  RACE._inputTimer = setInterval(function () { raceSendInput(true); }, 150);
 }
-function raceStopInputHeartbeat() {
-  if (RACE._inputTimer) { clearInterval(RACE._inputTimer); RACE._inputTimer = null; }
-}
-
-function raceBindHold(id, patchOn, patchOff) {
+function raceStopInputHeartbeat() { if (RACE._inputTimer) { clearInterval(RACE._inputTimer); RACE._inputTimer = null; } }
+function raceBindHold(id, key) {
   var el = raceEl(id);
   if (!el) return;
-  var on = function(e){ if (e) e.preventDefault(); RACE_SND.ensure(); el.classList.add('on'); raceSetInput(patchOn); };
-  var off = function(e){ if (e) e.preventDefault(); el.classList.remove('on'); raceSetInput(patchOff); };
+  var on = function (e) { if (e) e.preventDefault(); RACE_SND.ensure(); el.classList.add('on'); var p = {}; p[key] = true; raceSetHeld(p); };
+  var off = function (e) { if (e) e.preventDefault(); el.classList.remove('on'); var p = {}; p[key] = false; raceSetHeld(p); };
   el.addEventListener('pointerdown', on);
   el.addEventListener('pointerup', off);
   el.addEventListener('pointerleave', off);
   el.addEventListener('pointercancel', off);
-  el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+}
+function raceApplyAuto() {
+  var b = raceEl('raceAutoBtn'), g = raceEl('raceGas');
+  if (b) { b.classList.toggle('on', RACE.auto); b.textContent = '⚙️ گاز خودکار: ' + (RACE.auto ? 'روشن' : 'خاموش'); }
+  if (g) g.classList.toggle('hidden', RACE.auto);
 }
 
 /* ---------- lobby ---------- */
@@ -7951,457 +8092,550 @@ function raceRenderLobby() {
   var lobby = raceEl('raceLobby'), game = raceEl('raceGame');
   if (lobby) lobby.classList.remove('hidden');
   if (game) game.classList.add('hidden');
-  raceStopInputHeartbeat();
+  raceStopRaf();
   RACE_SND.engineStop();
-  var info = raceEl('raceLobbyInfo');
-  if (info) info.textContent = RACE.queued ? 'در صف هستی — حریف پیدا می‌شود…' : 'یک ورودی را انتخاب کن.';
-  var cq = raceEl('raceCancelQueue');
-  if (cq) cq.classList.toggle('hidden', !RACE.queued);
-  var stakes = raceEl('raceStakes');
-  if (stakes) {
-    Array.prototype.forEach.call(stakes.querySelectorAll('button'), function(b){
-      b.classList.toggle('sel', RACE.queued && +b.getAttribute('data-stake') === RACE._queuedStake);
-    });
-  }
-}
-
-function raceRenderLobbyInfo() {
-  var info = raceEl('raceLobbyInfo');
-  if (!info || !RACE.lobby) return;
-  if (RACE.queued) { info.textContent = 'در صف هستی — حریف پیدا می‌شود…'; return; }
-  var parts = RACE.lobby.map(function(l){
-    return fmtUsd(l.stake) + ': ' + (l.waiting ? l.waiting + ' در صف' : 'خالی') + (l.playing ? ' · ' + l.playing + ' در حال مسابقه' : '');
+  var q = raceEl('raceQueueBox'), st = raceEl('raceStakes'), info = raceEl('raceLobbyInfo');
+  if (q) q.classList.toggle('hidden', !RACE.queued);
+  if (st) st.classList.toggle('dis', !!RACE.queued);
+  if (info) info.classList.toggle('hidden', !!RACE.queued);
+  if (st) Array.prototype.forEach.call(st.querySelectorAll('.race-stake'), function (b) {
+    b.classList.toggle('sel', RACE.queued && +b.getAttribute('data-stake') === RACE._queuedStake);
   });
-  info.textContent = parts.join('  |  ');
-}
-
-function raceShowLobby() {
-  raceRenderLobby();
   raceRenderLobbyInfo();
 }
+function raceRenderLobbyInfo() {
+  if (!RACE.lobby) return;
+  RACE.lobby.forEach(function (l) {
+    var e = document.querySelector('[data-live="' + l.stake + '"]');
+    if (!e) return;
+    e.textContent = l.waiting ? faNum(l.waiting) + ' در صف' : (l.playing ? faNum(l.playing) + ' مسابقه' : 'آماده');
+  });
+}
+function raceShowLobby() { raceRenderLobby(); }
 
-/* ---------- track geometry (precomputed once per track) ---------- */
-function raceTrackPoly() {
-  if (RACE._trackPoly) return RACE._trackPoly;
+/* ---------- geometry ---------- */
+function raceTrackPoly(extra) {
+  var key = '_poly' + (extra || 0);
+  if (RACE[key]) return RACE[key];
   var t = RACE.track;
   if (!t || !t.points || t.points.length < 10) return null;
-  var pts = t.points, n = pts.length;
-  var left = [], right = [];
+  var pts = t.points, n = pts.length, left = [], right = [], len = 0;
   for (var i = 0; i < n; i++) {
     var p = pts[i], q = pts[(i + 1) % n], r = pts[(i - 1 + n) % n];
-    var tx = q[0] - r[0], ty = q[1] - r[1];
-    var tl = Math.hypot(tx, ty) || 1;
+    var tx = q[0] - r[0], ty = q[1] - r[1], tl = Math.hypot(tx, ty) || 1;
     var nx = -ty / tl, ny = tx / tl;
-    var h = (t.half && t.half[i] != null) ? t.half[i] : 70;
+    var h = ((t.half && t.half[i] != null) ? t.half[i] : 70) + (extra || 0);
     left.push([p[0] + nx * h, p[1] + ny * h]);
     right.push([p[0] - nx * h, p[1] - ny * h]);
+    len += Math.hypot(q[0] - p[0], q[1] - p[1]);
   }
-  RACE._trackPoly = { left: left, right: right, n: n };
-  return RACE._trackPoly;
+  RACE._ptLen = len / n;
+  RACE[key] = { left: left, right: right, n: n };
+  return RACE[key];
 }
-
-/* ---------- canvas rendering ---------- */
-function raceCanvasSize() {
-  var cv = raceEl('raceCanvas');
-  if (!cv) return null;
-  var wrap = raceEl('raceTrackWrap');
-  var w = wrap.clientWidth, h = wrap.clientHeight;
-  var dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-    cv.width = Math.round(w * dpr);
-    cv.height = Math.round(h * dpr);
-  }
-  return { cv: cv, w: w, h: h, dpr: dpr };
+function raceRand(seed) { // mulberry32
+  var a = seed >>> 0;
+  return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
-
-/* ---------- canvas rendering: the WHOLE track, from above ---------- */
-// The whole map is visible at once (the owner asked for this — the
-// follow camera hid the road ahead and made the race feel too hard).
-// Cars are drawn ~1.9x their physics size with a bright direction
-// arrow, so they stay readable at full-map scale. Everything draws in
-// WORLD coordinates under one fit-to-screen transform.
-var RACE_CAR_DRAW = 1.9; // visual car size vs physics size
-
-function raceDrawTrack(ctx, poly) {
-  var pts = RACE.track.points, n = poly.n;
-  // Asphalt: filled polygon (left edge forward + right edge backward).
-  ctx.beginPath();
-  ctx.moveTo(poly.left[0][0], poly.left[0][1]);
-  for (var i = 1; i < n; i++) ctx.lineTo(poly.left[i][0], poly.left[i][1]);
-  for (var j = n - 1; j >= 0; j--) ctx.lineTo(poly.right[j][0], poly.right[j][1]);
+function raceRing(ctx, edge) {
+  ctx.beginPath(); ctx.moveTo(edge[0][0], edge[0][1]);
+  for (var i = 1; i < edge.length; i++) ctx.lineTo(edge[i][0], edge[i][1]);
   ctx.closePath();
-  ctx.fillStyle = '#3a3f4a';
-  ctx.fill();
-  // Subtle asphalt texture: a few darker patches along the track.
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = 'rgba(0,0,0,0.08)';
-  for (var k = 0; k < n; k += 7) {
-    var p = pts[k];
+}
+// Ribbon fill: left edge forward, right edge backward as ONE polygon is
+// wrong for a closed loop (it would self-join), so we fill the band as
+// many small quads — robust and cheap (built once into the bg bitmap).
+function raceFillRibbon(ctx, poly, color) {
+  ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.lineJoin = 'round';
+  for (var i = 0; i < poly.n; i++) {
+    var j = (i + 1) % poly.n;
     ctx.beginPath();
-    ctx.arc(p[0] + ((k * 37) % 40) - 20, p[1] + ((k * 53) % 36) - 18, 14 + (k % 5) * 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-  // Curbs: red/white dashed edges.
-  raceStrokeEdge(ctx, poly.left, '#d23b3b', 0);
-  raceStrokeEdge(ctx, poly.left, '#f2f2f2', 22);
-  raceStrokeEdge(ctx, poly.right, '#d23b3b', 0);
-  raceStrokeEdge(ctx, poly.right, '#f2f2f2', 22);
-  // Centre dashed line.
-  ctx.beginPath();
-  for (var m = 0; m < n; m++) {
-    var q = pts[m];
-    if (m === 0) ctx.moveTo(q[0], q[1]);
-    else ctx.lineTo(q[0], q[1]);
-  }
-  ctx.closePath();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([18, 26]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  // Start/finish: checkered line across the track at point 0.
-  raceDrawStartLine(ctx);
-}
-
-function raceStrokeEdge(ctx, edge, color, dashOffset) {
-  ctx.beginPath();
-  for (var i = 0; i < edge.length; i++) {
-    var p = edge[i];
-    if (i === 0) ctx.moveTo(p[0], p[1]);
-    else ctx.lineTo(p[0], p[1]);
-  }
-  ctx.closePath();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 5;
-  ctx.setLineDash([22, 22]);
-  ctx.lineDashOffset = dashOffset;
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.lineDashOffset = 0;
-}
-
-function raceDrawStartLine(ctx) {
-  var t = RACE.track;
-  var p0 = t.points[0], p1 = t.points[1], pm = t.points[t.points.length - 1];
-  var tx = p1[0] - pm[0], ty = p1[1] - pm[1];
-  var tl = Math.hypot(tx, ty) || 1;
-  var ux = tx / tl, uy = ty / tl;
-  var nx = -uy, ny = ux;
-  var h = (t.half && t.half[0] != null) ? t.half[0] : 70;
-  var sq = 10, rows = 2, cols = Math.max(4, Math.round((h * 2) / sq));
-  for (var r = 0; r < rows; r++) {
-    for (var c = 0; c < cols; c++) {
-      var bx = p0[0] - nx * h + nx * c * sq + ux * r * sq;
-      var by = p0[1] - ny * h + ny * c * sq + uy * r * sq;
-      ctx.fillStyle = (r + c) % 2 === 0 ? '#111' : '#fff';
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.rotate(Math.atan2(uy, ux));
-      ctx.fillRect(0, 0, sq, sq);
-      ctx.restore();
-    }
+    ctx.moveTo(poly.left[i][0], poly.left[i][1]); ctx.lineTo(poly.left[j][0], poly.left[j][1]);
+    ctx.lineTo(poly.right[j][0], poly.right[j][1]); ctx.lineTo(poly.right[i][0], poly.right[i][1]);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
 }
+function raceDashEdge(ctx, edge, color, w, dash, off) {
+  raceRing(ctx, edge);
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.lineDashOffset = off || 0; ctx.stroke(); ctx.setLineDash([]);
+}
+function raceTangent(i) {
+  var pts = RACE.track.points, n = pts.length;
+  var a = pts[(i + 1) % n], b = pts[(i - 1 + n) % n];
+  var tl = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+  return [(a[0] - b[0]) / tl, (a[1] - b[1]) / tl];
+}
+function raceNearestIdx(x, y) {
+  var pts = RACE.track.points, best = 0, bd = 1e18;
+  for (var i = 0; i < pts.length; i++) { var dx = pts[i][0] - x, dy = pts[i][1] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
+  return { idx: best, dist: Math.sqrt(bd) };
+}
 
-function raceDrawCar(ctx, car, color, name, isMe, scale) {
-  var x = car.x, y = car.y;
-  var k = RACE_CAR_DRAW; // visual scale vs physics size
-  ctx.save();
-  ctx.translate(x, y);
-  // My car: a pulsing gold ring so it is always easy to find.
-  if (isMe) {
-    var pulse = 1 + 0.12 * Math.sin(Date.now() / 180);
-    ctx.strokeStyle = 'rgba(242,210,122,0.95)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 34 * pulse, 0, Math.PI * 2);
-    ctx.stroke();
+// The static world (grass, trees, run-off, asphalt, curbs, start line,
+// pads) is drawn ONCE into an offscreen bitmap; each frame only blits it.
+function raceBuildBg() {
+  var t = RACE.track; if (!t) return null;
+  var W = t.bounds.w, H = t.bounds.h;
+  var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  var c = cv.getContext('2d'), rnd = raceRand(20261204), i, p;
+  // Grass with mow stripes and speckles.
+  c.fillStyle = '#1f6a35'; c.fillRect(0, 0, W, H);
+  for (i = 0; i < W; i += 120) { c.fillStyle = (i / 120) % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)'; c.fillRect(i, 0, 120, H); }
+  for (i = 0; i < 2600; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(10,50,20,0.35)' : 'rgba(120,200,100,0.18)'; c.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 3, 2 + rnd() * 3); }
+  var pad = raceTrackPoly(0), run = raceTrackPoly(20), outer = raceTrackPoly(34);
+  // Trees / bushes, kept clear of the road.
+  var trees = [];
+  for (i = 0; i < 700 && trees.length < 150; i++) {
+    var tx = rnd() * W, ty = rnd() * H, nd = raceNearestIdx(tx, ty);
+    var hw = (t.half && t.half[nd.idx]) || 70;
+    if (nd.dist < hw + 85) continue;
+    trees.push([tx, ty, 16 + rnd() * 20]);
   }
-  // Shadow.
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  trees.forEach(function (q) { c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.arc(q[0] + 6, q[1] + 8, q[2], 0, 7); c.fill(); });
+  // Barrier shadow + gravel run-off + asphalt.
+  c.save(); c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 26; raceFillRibbon(c, outer, '#2a2e36'); c.restore();
+  raceFillRibbon(c, run, '#b79a5f');
+  raceFillRibbon(c, pad, '#363c48');
+  // Asphalt grain + darker racing line.
+  c.save(); raceClipRibbon(c, pad);
+  for (i = 0; i < 2200; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.1)'; c.fillRect(rnd() * W, rnd() * H, 2, 2); }
+  c.restore();
+  var pts = t.points;
+  c.beginPath(); pts.forEach(function (q, k) { if (k) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath();
+  c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 42; c.lineJoin = 'round'; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 3; c.setLineDash([20, 28]); c.stroke(); c.setLineDash([]);
+  // Kerbs: red/white blocks on both edges + solid white line inside.
+  raceDashEdge(c, pad.left, '#e23a3a', 9, [24, 24], 0); raceDashEdge(c, pad.left, '#f4f4f4', 9, [24, 24], 24);
+  raceDashEdge(c, pad.right, '#e23a3a', 9, [24, 24], 0); raceDashEdge(c, pad.right, '#f4f4f4', 9, [24, 24], 24);
+  // Tyre wall around the outer run-off.
+  raceDashEdge(c, outer.left, '#15161b', 7, [10, 5], 0); raceDashEdge(c, outer.right, '#15161b', 7, [10, 5], 0);
+  // Start / finish line.
+  var p0 = pts[0], tg = raceTangent(0), ux = tg[0], uy = tg[1], nx = -uy, ny = ux, h0 = (t.half && t.half[0]) || 70, sq = 10, cols = Math.round(h0 * 2 / sq);
+  for (var r = 0; r < 2; r++) for (var cc = 0; cc < cols; cc++) {
+    c.save(); c.translate(p0[0] - nx * h0 + nx * cc * sq, p0[1] - ny * h0 + ny * cc * sq); c.rotate(Math.atan2(uy, ux));
+    c.fillStyle = (r + cc) % 2 ? '#fff' : '#111'; c.fillRect(r * sq - sq, 0, sq, sq); c.restore();
+  }
+  // Trees on top of the ground layer.
+  trees.forEach(function (q) {
+    var g = c.createRadialGradient(q[0] - q[2] * 0.3, q[1] - q[2] * 0.3, 2, q[0], q[1], q[2]);
+    g.addColorStop(0, '#4fa24a'); g.addColorStop(1, '#14501f');
+    c.fillStyle = g; c.beginPath(); c.arc(q[0], q[1], q[2], 0, 7); c.fill();
+  });
+  // World border wall.
+  c.strokeStyle = '#15161b'; c.lineWidth = 14; c.strokeRect(0, 0, W, H);
+  return cv;
+}
+function raceClipRibbon(ctx, poly) {
+  // Clip to the band by uniting all quads into one path.
   ctx.beginPath();
-  ctx.ellipse(3 * k, 5 * k, 24 * k, 13 * k, car.angle, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.rotate(car.angle);
-  // Body.
-  ctx.fillStyle = color;
-  raceRoundRect(ctx, -22 * k, -12 * k, 44 * k, 24 * k, 7 * k);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // Roof + windshield.
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  raceRoundRect(ctx, -6 * k, -9 * k, 14 * k, 18 * k, 4 * k);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(180,220,255,0.85)';
-  raceRoundRect(ctx, 8 * k, -8 * k, 7 * k, 16 * k, 3 * k);
-  ctx.fill();
-  // Headlights.
-  ctx.fillStyle = '#ffe9a3';
-  ctx.fillRect(20 * k, -9 * k, 3 * k, 5 * k);
-  ctx.fillRect(20 * k, 4 * k, 3 * k, 5 * k);
-  // Rear wing.
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(-23 * k, -11 * k, 4 * k, 22 * k);
-  // Direction arrow: a bright chevron in front of the nose, so the
-  // car's facing is obvious at full-map scale.
-  ctx.fillStyle = '#ffe18a';
-  ctx.beginPath();
-  ctx.moveTo(30 * k, 0);
-  ctx.lineTo(20 * k, -7 * k);
-  ctx.lineTo(20 * k, 7 * k);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-  // Name + lap tag above the car (font sized in world units so it
-  // renders ~12px on screen at any zoom).
-  ctx.font = 'bold ' + Math.round(13 / scale) + 'px Tahoma, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = isMe ? '#ffe18a' : '#fff';
-  ctx.fillText(name + (car.lap > 0 ? ' · دور ' + (car.lap + 1) : ''), x, y - 46);
+  for (var i = 0; i < poly.n; i++) {
+    var j = (i + 1) % poly.n;
+    ctx.moveTo(poly.left[i][0], poly.left[i][1]); ctx.lineTo(poly.left[j][0], poly.left[j][1]);
+    ctx.lineTo(poly.right[j][0], poly.right[j][1]); ctx.lineTo(poly.right[i][0], poly.right[i][1]); ctx.closePath();
+  }
+  ctx.clip('nonzero');
+}
+function raceBuildMini() {
+  var t = RACE.track; if (!t) return null;
+  var cv = document.createElement('canvas'); cv.width = 120; cv.height = 84;
+  var c = cv.getContext('2d'), sx = 108 / t.bounds.w, sy = 72 / t.bounds.h, s = Math.min(sx, sy);
+  var ox = (120 - t.bounds.w * s) / 2, oy = (84 - t.bounds.h * s) / 2;
+  c.translate(ox, oy); c.scale(s, s);
+  c.beginPath(); t.points.forEach(function (q, k) { if (k) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath();
+  c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = 170; c.stroke();
+  c.strokeStyle = '#8c93a6'; c.lineWidth = 120; c.stroke();
+  var pd = (t.pads || []);
+  c.fillStyle = '#4be07f'; pd.forEach(function (q) { c.beginPath(); c.arc(q[0], q[1], 55, 0, 7); c.fill(); });
+  var a = t.points[0]; c.fillStyle = '#fff'; c.fillRect(a[0] - 18, a[1] - 90, 36, 180);
+  return { cv: cv, s: s, ox: ox, oy: oy };
 }
 
-function raceRoundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function raceRender() {
-  var m = RACE.match;
+/* ---------- state from the server ---------- */
+function raceOnState(m) {
+  if (!m) return;
   var lobby = raceEl('raceLobby'), game = raceEl('raceGame');
-  if (!m) { raceRenderLobby(); return; }
   if (lobby) lobby.classList.add('hidden');
   if (game) game.classList.remove('hidden');
+  if (m.matchId !== RACE._matchId) {           // a new match
+    var keep = RACE.track;
+    raceResetMatchVisuals();
+    RACE._matchId = m.matchId; RACE.track = keep;
+  }
+  var now = performance.now();
+  for (var i = 0; i < 2; i++) {
+    var p = m.players[i]; if (!p || !p.car) continue;
+    RACE.tgt[i] = { x: p.car.x, y: p.car.y, a: p.car.angle, sp: p.car.speed, t: now };
+    if (!RACE.vis[i]) RACE.vis[i] = { x: p.car.x, y: p.car.y, a: p.car.angle, sp: p.car.speed };
+  }
   raceUpdateHud(m);
   raceUpdateCountdown(m);
-  raceUpdateSounds(m);
-  raceDraw(m);
+  raceEvents(m);
+  raceStartRaf();
 }
-
+function raceResetMatchVisuals() {
+  RACE._skids = []; RACE._parts = []; RACE.vis = [null, null]; RACE.tgt = [null, null]; RACE._camA = null; RACE._prev = null;
+  RACE._endPlayed = false; RACE._countdownShown = -1; RACE._goShown = false;
+  if (RACE._resultTimer) { clearTimeout(RACE._resultTimer); RACE._resultTimer = null; }
+  var rs = raceEl('raceResult'); if (rs) rs.classList.add('hidden');
+}
+function raceRank(m) {
+  var me = m.players[m.myIdx], op = m.players[1 - m.myIdx];
+  if (!me || !op) return { first: true, gapM: 0 };
+  var first;
+  if (m.phase === 'finished' && m.winner >= 0) first = m.winner === m.myIdx;
+  else if (me.finished && !op.finished) first = true;
+  else if (op.finished && !me.finished) first = false;
+  else first = me.car.progress >= op.car.progress;
+  var gapM = Math.round(Math.abs(me.car.progress - op.car.progress) * (RACE._ptLen || 25) / 10);
+  return { first: first, gapM: gapM };
+}
 function raceUpdateHud(m) {
   var me = m.players[m.myIdx];
-  var opp = m.players[m.myIdx === 0 ? 1 : 0];
-  if (me && me.car) {
-    var lapEl = raceEl('raceLap');
-    if (lapEl) lapEl.textContent = faNum(Math.min(m.laps, me.car.lap + 1)) + ' / ' + faNum(m.laps);
-    var spEl = raceEl('raceSpeed');
-    if (spEl) spEl.textContent = faNum(Math.round(Math.abs(me.car.speed) * 0.36));
-    var posEl = raceEl('racePos');
-    if (posEl) {
-      var ahead = opp && opp.car ? me.car.progress >= opp.car.progress : true;
-      if (me.finished) posEl.textContent = '۱ام 🏁';
-      else posEl.textContent = ahead ? '۱ام' : '۲ام';
-    }
-  }
-  var tEl = raceEl('raceTime');
-  if (tEl) {
-    var s = Math.max(0, Math.ceil(m.timeLeftMs / 1000));
-    tEl.textContent = faNum(Math.floor(s / 60)) + ':' + faNum(String(s % 60).padStart(2, '0'));
-  }
+  if (!me || !me.car) return;
+  var c = me.car;
+  raceEl('raceLap').textContent = faNum(Math.min(m.laps, c.lap + 1)) + '/' + faNum(m.laps);
+  raceEl('raceSpeed').textContent = Math.round(Math.abs(c.speed) * 0.36);
+  var rk = raceRank(m), pill = raceEl('racePosPill');
+  raceEl('racePos').textContent = rk.first ? '۱ام 🥇' : '۲ام';
+  raceEl('raceGap').textContent = rk.gapM > 1 ? (rk.first ? faNum(rk.gapM) + ' م جلوتر' : faNum(rk.gapM) + ' م عقب‌تر') : 'شانه به شانه';
+  pill.classList.toggle('lead', rk.first); pill.classList.toggle('trail', !rk.first);
+  var s = Math.max(0, Math.ceil(m.timeLeftMs / 1000));
+  raceEl('raceTime').textContent = faNum(Math.floor(s / 60)) + ':' + faNum(String(s % 60).padStart(2, '0'));
+  var nb = document.querySelector('.race-nitro');
+  raceEl('raceNitroFill').style.width = raceClamp(c.nitro, 0, 100) + '%';
+  nb.classList.toggle('burn', !!c.nitroOn || !!c.boost);
+  nb.classList.toggle('ready', !c.nitroOn && c.nitro >= 15);
+  raceEl('raceNitroTxt').textContent = c.nitroOn ? '🔥 نیترو' : c.boost ? '🟩 پد شتاب' : c.nitro >= 100 ? '⚡ پر!' : '⚡ نیترو';
+  var nbtn = raceEl('raceNitro');
+  nbtn.classList.toggle('charged', c.nitro >= 15); nbtn.classList.toggle('empty', c.nitro < 15 && !c.nitroOn);
+  raceEl('raceWarn').classList.toggle('hidden', !(c.wrongWay && m.phase === 'racing'));
   var bn = raceEl('raceBanner');
-  if (bn) {
-    if (m.phase === 'finished') {
-      var txt = '';
-      if (m.winner === -2) txt = '🤝 مساوی — ورودی برگشت';
-      else if (m.winner === m.myIdx) txt = '🏆 بردی! +' + fmtUsd(m.pot);
-      else txt = '😞 باختی — برنده ' + (m.players[m.winner] ? m.players[m.winner].name : '');
-      bn.textContent = txt;
-      bn.classList.remove('hidden');
-    } else {
-      bn.classList.add('hidden');
-    }
-  }
+  if (m.phase === 'racing' && m.graceLeftMs > 0 && !me.finished) { bn.textContent = '🏁 حریف تمام کرد! ' + faNum(Math.ceil(m.graceLeftMs / 1000)) + ' ثانیه وقت داری'; bn.classList.remove('hidden'); }
+  else if (m.phase === 'racing' && me.finished) { bn.textContent = '🏁 تمام کردی! منتظر حریف…'; bn.classList.remove('hidden'); }
+  else bn.classList.add('hidden');
 }
-
+function raceToast(txt, kind) {
+  var el = raceEl('raceToast'); if (!el) return;
+  el.textContent = txt; el.className = 'race-toast ' + (kind || '');
+  void el.offsetWidth; el.classList.add('pop');
+  clearTimeout(RACE._toastT); RACE._toastT = setTimeout(function () { el.classList.add('hidden'); }, 1100);
+}
 function raceUpdateCountdown(m) {
-  var cd = raceEl('raceCountdown');
-  if (!cd) return;
+  var cd = raceEl('raceCountdown'), tip = raceEl('raceTip');
   if (m.phase === 'countdown') {
     var n = Math.ceil(m.countdownMs / 1000);
-    if (n !== RACE._countdownShown) {
-      RACE._countdownShown = n;
-      cd.textContent = faNum(n);
-      cd.classList.remove('hidden');
-      cd.classList.remove('pop');
-      void cd.offsetWidth;
-      cd.classList.add('pop');
+    tip.classList.remove('hidden');
+    if (n !== RACE._countdownShown && n > 0) {
+      RACE._countdownShown = n; cd.textContent = faNum(n);
+      cd.classList.remove('hidden', 'pop'); void cd.offsetWidth; cd.classList.add('pop');
       RACE_SND.countBeep(false);
     }
-    RACE._goShown = false;
   } else if (m.phase === 'racing' && !RACE._goShown) {
-    RACE._goShown = true;
-    RACE._countdownShown = -1;
-    cd.textContent = 'برو!';
-    cd.classList.remove('hidden');
-    cd.classList.remove('pop');
-    void cd.offsetWidth;
-    cd.classList.add('pop');
+    RACE._goShown = true; RACE._countdownShown = -1;
+    cd.textContent = 'برو!'; cd.classList.remove('hidden', 'pop'); void cd.offsetWidth; cd.classList.add('pop');
     RACE_SND.countBeep(true);
-    setTimeout(function(){ cd.classList.add('hidden'); }, 900);
-    RACE_SND.engineStart();
-    raceStartInputHeartbeat();
+    setTimeout(function () { cd.classList.add('hidden'); tip.classList.add('hidden'); }, 900);
+    RACE_SND.engineStart(); raceStartInputHeartbeat(); raceSendInput(true);
   } else if (m.phase === 'finished') {
-    cd.classList.add('hidden');
-    RACE_SND.engineStop();
-    raceStopInputHeartbeat();
+    cd.classList.add('hidden'); tip.classList.add('hidden');
+    RACE_SND.engineStop(); raceStopInputHeartbeat();
   }
 }
-
-function raceUpdateSounds(m) {
-  if (!m || m.phase !== 'racing') return;
-  var me = m.players[m.myIdx];
-  if (!me || !me.car) return;
-  // Engine pitch follows speed.
-  var now = Date.now();
-  if (now - RACE._engT > 90) {
-    RACE._engT = now;
-    RACE_SND.setEngine(Math.min(1, Math.abs(me.car.speed) / 420), RACE.input.gas);
+// Edge-triggered events: sounds, toasts, particles; then the result card.
+function raceEvents(m) {
+  var me = m.players[m.myIdx], pv = RACE._prev;
+  if (m.phase === 'racing' && me && me.car) {
+    var c = me.car, now = Date.now();
+    if (now - RACE._engT > 90) { RACE._engT = now; RACE_SND.setEngine(Math.min(1, Math.abs(c.speed) / 420), RACE.held.brake ? false : (RACE.auto || RACE.held.gas), c.boost); }
+    if (pv) {
+      if (c.nitroOn && !pv.nitroOn) { RACE_SND.nitro(); raceToast('⚡ نیترو!', 'nitro'); }
+      else if (c.boost && !pv.boost && !c.nitroOn) { RACE_SND.pad(); raceToast('🟩 پد شتاب!', 'pad'); }
+      if (c.draft && !pv.draft) { RACE_SND.draft(); raceToast('🌀 دنباله‌روی', 'nitro'); }
+      if (c.crashed && !pv.crashed) { RACE_SND.crash(); raceSparks(RACE.vis[m.myIdx] || c, 14); }
+      if (c.wrongWay && !pv.wrongWay) RACE_SND.wrong();
+      if (c.lap > pv.lap) { RACE_SND.lap(); raceToast(c.lap >= m.laps ? '🏁 خط پایان!' : '✅ دور ' + faNum(c.lap) + ' تمام شد', 'lap'); }
+      else if (c.checkpoint !== pv.checkpoint) RACE_SND.checkpoint();
+    }
+    RACE._prev = { nitroOn: c.nitroOn, boost: c.boost, draft: c.draft, crashed: c.crashed, wrongWay: c.wrongWay, lap: c.lap, checkpoint: c.checkpoint };
   }
-  // Checkpoint chime.
-  if (me.car.checkpoint !== RACE._myCheckpoint || me.car.lap !== RACE._myLap) {
-    if (RACE._myCheckpoint >= 0) RACE_SND.checkpoint();
-    RACE._myCheckpoint = me.car.checkpoint;
-    RACE._myLap = me.car.lap;
-  }
-  // Crash thud (edge-triggered).
-  if (me.car.crashed && !RACE._myCrashed) RACE_SND.crash();
-  RACE._myCrashed = !!me.car.crashed;
-  // Skid when turning hard at speed or sliding on grass.
-  if ((Math.abs(RACE.input.steer) === 1 && Math.abs(me.car.speed) > 240) || me.car.offTrack) {
-    RACE_SND.skid();
-    raceAddSkid(me.car);
-  }
-  // Win / lose sting (once, when the phase flips to finished).
+  var op = m.players[1 - m.myIdx];
+  if (op && op.car && m.phase === 'racing') { var oc = op.car; if (oc.crashed && !RACE._oppCrash) raceSparks(RACE.vis[1 - m.myIdx] || oc, 8); RACE._oppCrash = oc.crashed; }
   if (m.phase === 'finished' && !RACE._endPlayed) {
     RACE._endPlayed = true;
-    if (m.winner === m.myIdx) RACE_SND.win();
-    else if (m.winner >= 0) RACE_SND.lose();
+    if (m.winner === m.myIdx) RACE_SND.win(); else if (m.winner >= 0) RACE_SND.lose();
+    RACE._resultTimer = setTimeout(function () { raceShowResult(RACE.match); }, 1100);
   }
-  if (m.phase !== 'finished') RACE._endPlayed = false;
+}
+function raceShowResult(m) {
+  if (!m || m.phase !== 'finished') return;
+  var me = m.players[m.myIdx], op = m.players[1 - m.myIdx];
+  var card = document.querySelector('.race-res-card'), win = m.winner === m.myIdx, draw = m.winner === -2;
+  card.classList.toggle('lose', !win && !draw);
+  raceEl('raceResIco').textContent = draw ? '🤝' : win ? '🏆' : '🏁';
+  raceEl('raceResTitle').textContent = draw ? 'مساوی' : win ? 'بردی!' : 'باختی';
+  raceEl('raceResSub').textContent = draw ? 'ورودی‌ات برگشت' : win ? '+' + fmtUsd(m.pot) + ' به حسابت اضافه شد' : 'برنده: ' + (op ? op.name : '') + ' · ' + fmtUsd(m.stake) + ' از دست رفت';
+  var rows = '<span class="h"></span><span class="h">تو</span><span class="h">' + (op ? op.name : 'حریف') + '</span>';
+  rows += '<span>زمان کل</span><b>' + (me.finished ? raceFmtMs(me.finishMs) : '—') + '</b><b>' + (op && op.finished ? raceFmtMs(op.finishMs) : '—') + '</b>';
+  rows += '<span>بهترین دور</span><b>' + raceFmtMs(me.bestLap) + '</b><b>' + raceFmtMs(op ? op.bestLap : 0) + '</b>';
+  rows += '<span>دور تمام‌شده</span><b>' + Math.min(m.laps, me.car ? me.car.lap : 0) + '</b><b>' + Math.min(m.laps, op && op.car ? op.car.lap : 0) + '</b>';
+  raceEl('raceResStats').innerHTML = rows;
+  var rb = raceEl('raceRematch'); rb.textContent = 'مسابقه‌ی دوباره (' + fmtUsd(m.stake) + ')';
+  raceEl('raceResult').classList.remove('hidden');
 }
 
-function raceAddSkid(car) {
-  var now = Date.now();
-  if (RACE._skids.length && now - RACE._skids[RACE._skids.length - 1].t < 60) return;
-  RACE._skids.push({ x: car.x, y: car.y, angle: car.angle, t: now });
-  if (RACE._skids.length > 160) RACE._skids.splice(0, RACE._skids.length - 160);
+/* ---------- particles ---------- */
+function raceSparks(pos, n) {
+  for (var i = 0; i < n; i++) {
+    var a = Math.random() * 6.28, v = 80 + Math.random() * 200;
+    RACE._parts.push({ x: pos.x, y: pos.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35 + Math.random() * 0.3, max: 0.6, r: 2 + Math.random() * 2, c: '255,200,80', g: 1 });
+  }
+}
+function racePart(x, y, vx, vy, life, r, color, grow) {
+  if (RACE._parts.length > 260) RACE._parts.shift();
+  RACE._parts.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, r: r, c: color, grow: grow || 0 });
+}
+function raceCarFx(i, dt, now, m) {
+  var v = RACE.vis[i], p = m.players[i], tg = RACE.tgt[i];
+  if (!v || !p || !p.car) return;
+  var c = p.car, cs = Math.cos(v.a), sn = Math.sin(v.a), rx = v.x - cs * 26, ry = v.y - sn * 26;
+  // angular speed → drifting
+  var da = raceAngDiff(v.a, RACE._prevAng[i]) / Math.max(dt, 0.001); RACE._prevAng[i] = v.a;
+  var drifting = Math.abs(da) > 1.7 && Math.abs(c.speed) > 230;
+  if (m.phase !== 'racing') return;
+  if (drifting || (c.offTrack && Math.abs(c.speed) > 60)) {
+    if (now - RACE._lastSkidT[i] > 45) {
+      RACE._lastSkidT[i] = now;
+      if (!c.offTrack) {
+        for (var s = -1; s <= 1; s += 2) RACE._skids.push({ x: v.x - cs * 16 - sn * 12 * s, y: v.y - sn * 16 + cs * 12 * s, a: v.a, t: now });
+        if (RACE._skids.length > 260) RACE._skids.splice(0, RACE._skids.length - 260);
+        racePart(rx, ry, (Math.random() - .5) * 30, (Math.random() - .5) * 30, 0.6, 7, '230,230,230', 14);
+        if (i === m.myIdx) RACE_SND.skid();
+      } else racePart(rx, ry, (Math.random() - .5) * 40, (Math.random() - .5) * 40, 0.55, 6, '120,90,50', 16);
+    }
+  }
+  if (c.boost) {
+    var col = c.nitroOn ? '90,200,255' : '255,210,80';
+    racePart(rx, ry, -cs * 120 + (Math.random() - .5) * 40, -sn * 120 + (Math.random() - .5) * 40, 0.3, 7, col, -14);
+    racePart(rx - cs * 6, ry - sn * 6, -cs * 90, -sn * 90, 0.22, 5, '255,255,255', -12);
+  }
+  if (c.draft && i === m.myIdx) racePart(v.x + cs * 40 + (Math.random() - .5) * 60, v.y + sn * 40 + (Math.random() - .5) * 60, -cs * 200, -sn * 200, 0.3, 2, '255,255,255', 0);
 }
 
-function raceDraw(m) {
-  var s = raceCanvasSize();
-  if (!s || !RACE.track) return;
-  var ctx = s.cv.getContext('2d');
-  // Fit the WHOLE world into the canvas (owner's call): the follow
-  // camera hid the road ahead. Scale to fit, centre the world.
-  var bw = RACE.track.bounds.w, bh = RACE.track.bounds.h;
-  var scale = Math.min(s.w / bw, s.h / bh);
-  var ox = (s.w - bw * scale) / 2;
-  var oy = (s.h - bh * scale) / 2;
-  RACE._viewScale = scale;
-  ctx.setTransform(s.dpr * scale, 0, 0, s.dpr * scale, s.dpr * ox, s.dpr * oy);
-  ctx.clearRect(-ox / scale, -oy / scale, s.w / scale, s.h / scale);
-  var poly = raceTrackPoly();
-  if (poly) raceDrawTrack(ctx, poly);
-  // Skid marks (fade with age), drawn bigger so they read at full-map scale.
-  var now = Date.now();
-  ctx.save();
-  for (var i = 0; i < RACE._skids.length; i++) {
-    var sk = RACE._skids[i];
-    var age = (now - sk.t) / 6000;
-    if (age >= 1) continue;
-    ctx.globalAlpha = (1 - age) * 0.5;
-    ctx.fillStyle = '#1a1a1a';
-    ctx.save();
-    ctx.translate(sk.x, sk.y);
-    ctx.rotate(sk.angle);
-    ctx.fillRect(-20, -20, 38, 6);
-    ctx.fillRect(-20, 14, 38, 6);
+/* ---------- render loop ---------- */
+function raceStartRaf() { if (RACE._raf || !RACE._active) return; RACE._lastFrame = performance.now(); RACE._raf = requestAnimationFrame(raceFrame); }
+function raceStopRaf() { if (RACE._raf) { cancelAnimationFrame(RACE._raf); RACE._raf = null; } }
+function raceFrame(ts) {
+  RACE._raf = null;
+  var m = RACE.match;
+  if (!m || !RACE._active) return;
+  var dt = raceClamp((ts - RACE._lastFrame) / 1000, 0.001, 0.1); RACE._lastFrame = ts;
+  try { raceDrawFrame(m, dt, ts); } catch (e) { if (!RACE._errShown) { RACE._errShown = true; console.error('race draw', e); } }
+  RACE._raf = requestAnimationFrame(raceFrame);
+}
+function raceDrawFrame(m, dt, now) {
+  var cv = raceEl('raceCanvas'), wrap = raceEl('raceTrackWrap');
+  if (!cv || !wrap || !RACE.track) return;
+  var w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  if (!RACE._bg) { raceTrackPoly(0); RACE._bg = raceBuildBg(); }
+  var ctx = cv.getContext('2d');
+  // Interpolate (with a little dead-reckoning) toward the latest snapshot.
+  for (var i = 0; i < 2; i++) {
+    var tg = RACE.tgt[i], v = RACE.vis[i]; if (!tg || !v) continue;
+    var age = Math.min(0.12, (now - tg.t) / 1000), px = tg.x + Math.cos(tg.a) * tg.sp * age, py = tg.y + Math.sin(tg.a) * tg.sp * age;
+    var k = Math.min(1, dt * 14);
+    if (Math.hypot(px - v.x, py - v.y) > 160) { v.x = px; v.y = py; v.a = tg.a; }
+    else { v.x += (px - v.x) * k; v.y += (py - v.y) * k; v.a += raceAngDiff(tg.a, v.a) * Math.min(1, dt * 16); }
+    v.sp = tg.sp;
+    raceCarFx(i, dt, now, m);
+  }
+  var me = RACE.vis[m.myIdx]; if (!me) return;
+  var mc = m.players[m.myIdx].car;
+  if (RACE._camA == null) RACE._camA = me.a;
+  RACE._camA += raceAngDiff(me.a, RACE._camA) * Math.min(1, dt * 5);
+  var sp01 = raceClamp(Math.abs(mc.speed) / 420, 0, 1);
+  var zTarget = (w / 520) * (1 - 0.2 * sp01) * (mc.boost ? 0.93 : 1);
+  zTarget = raceClamp(zTarget, 0.55, 1.5);
+  RACE._zoom += (zTarget - RACE._zoom) * Math.min(1, dt * 3);
+  var z = RACE._zoom, ax = w / 2, ay = h * 0.68;
+  var cx = me.x + Math.cos(RACE._camA) * 0, cy = me.y + Math.sin(RACE._camA) * 0;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#10311a'; ctx.fillRect(0, 0, w, h);
+  var rot = -RACE._camA - Math.PI / 2;
+  ctx.translate(ax, ay); ctx.scale(z, z); ctx.rotate(rot); ctx.translate(-cx, -cy);
+  ctx.drawImage(RACE._bg, 0, 0);
+  raceDrawPads(ctx, now);
+  // Skid marks.
+  for (var s = 0; s < RACE._skids.length; s++) {
+    var sk = RACE._skids[s], age2 = (now - sk.t) / 7000; if (age2 >= 1) continue;
+    ctx.save(); ctx.globalAlpha = (1 - age2) * 0.55; ctx.fillStyle = '#111'; ctx.translate(sk.x, sk.y); ctx.rotate(sk.a); ctx.fillRect(-7, -2.5, 14, 5); ctx.restore();
+  }
+  // Cars: opponent first.
+  var order = m.myIdx === 0 ? [1, 0] : [0, 1];
+  for (var j = 0; j < 2; j++) {
+    var ii = order[j], vv = RACE.vis[ii], pp = m.players[ii];
+    if (vv && pp && pp.car) raceDrawCar(ctx, vv, pp.car, RACE_COLORS[ii], ii === m.myIdx, now);
+  }
+  // Particles.
+  for (var q = RACE._parts.length - 1; q >= 0; q--) {
+    var pt = RACE._parts[q]; pt.life -= dt;
+    if (pt.life <= 0) { RACE._parts.splice(q, 1); continue; }
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; if (pt.g) { pt.vx *= 0.97; pt.vy *= 0.97; }
+    var al = pt.life / pt.max, rr = Math.max(0.5, pt.r + (pt.grow || 0) * (1 - al));
+    ctx.fillStyle = 'rgba(' + pt.c + ',' + (al * 0.7).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, rr, 0, 6.3); ctx.fill();
+  }
+  // Opponent name tag (kept upright).
+  var oi = 1 - m.myIdx, ov = RACE.vis[oi], op = m.players[oi];
+  if (ov && op && Math.hypot(ov.x - me.x, ov.y - me.y) > 95) {
+    ctx.save(); ctx.translate(ov.x, ov.y); ctx.rotate(-rot);
+    ctx.font = 'bold ' + Math.round(12 / z) + 'px Tahoma, sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 3 / z; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.fillStyle = '#fff';
+    ctx.strokeText(op.name, 0, -44 / z * 0.9 - 6); ctx.fillText(op.name, 0, -44 / z * 0.9 - 6);
     ctx.restore();
   }
+  // Screen-space overlays.
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (ov) raceDrawOppArrow(ctx, ov, me, rot, z, ax, ay, w, h, RACE_COLORS[oi]);
+  raceDrawMini(m);
+}
+function raceDrawPads(ctx, now) {
+  var pads = RACE.track.pads || [], pulse = 0.55 + 0.45 * Math.sin(now / 180);
+  if (!RACE._padIdx) RACE._padIdx = pads.map(function (p) { return raceNearestIdx(p[0], p[1]).idx; });
+  for (var i = 0; i < pads.length; i++) {
+    var p = pads[i], tg = raceTangent(RACE._padIdx[i]);
+    ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(Math.atan2(tg[1], tg[0]));
+    ctx.shadowColor = 'rgba(80,255,140,' + pulse + ')'; ctx.shadowBlur = 18;
+    ctx.fillStyle = 'rgba(20,120,60,0.9)'; ctx.fillRect(-30, -22, 60, 44);
+    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(150,255,180,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    for (var k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(k * 16 - 7, -13); ctx.lineTo(k * 16 + 6, 0); ctx.lineTo(k * 16 - 7, 13); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+function raceRR(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function raceDrawCar(ctx, v, car, color, isMe, now) {
+  var K = 1.3;
+  ctx.save(); ctx.translate(v.x, v.y);
+  if (isMe) { // pulsing ground ring
+    ctx.strokeStyle = 'rgba(242,210,122,' + (0.55 + 0.25 * Math.sin(now / 200)).toFixed(2) + ')'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 40, 0, 6.3); ctx.stroke();
+  }
+  ctx.rotate(v.a);
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(3, 5, 25 * K, 13 * K, 0, 0, 6.3); ctx.fill();
+  // headlight cone for me
+  if (isMe) { var g = ctx.createLinearGradient(20 * K, 0, 150, 0); g.addColorStop(0, 'rgba(255,240,180,.28)'); g.addColorStop(1, 'rgba(255,240,180,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(20 * K, -6); ctx.lineTo(150, -46); ctx.lineTo(150, 46); ctx.lineTo(20 * K, 6); ctx.closePath(); ctx.fill(); }
+  // wheels
+  ctx.fillStyle = '#0c0c10';
+  [[-14, -12.5], [-14, 12.5], [13, -12.5], [13, 12.5]].forEach(function (w) { raceRR(ctx, w[0] * K - 5 * K, w[1] * K - 3 * K, 10 * K, 6 * K, 2); ctx.fill(); });
+  // body
+  var bg = ctx.createLinearGradient(0, -12 * K, 0, 12 * K); bg.addColorStop(0, '#fff'); bg.addColorStop(0.15, color); bg.addColorStop(1, '#000');
+  ctx.fillStyle = color; raceRR(ctx, -22 * K, -10 * K, 44 * K, 20 * K, 8 * K); ctx.fill();
+  ctx.globalAlpha = 0.35; ctx.fillStyle = bg; raceRR(ctx, -22 * K, -10 * K, 44 * K, 20 * K, 8 * K); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; raceRR(ctx, -22 * K, -10 * K, 44 * K, 20 * K, 8 * K); ctx.stroke();
+  // stripe, cockpit, windshield
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(-20 * K, -1.5 * K, 40 * K, 3 * K);
+  ctx.fillStyle = 'rgba(10,14,24,.9)'; raceRR(ctx, -6 * K, -7 * K, 15 * K, 14 * K, 5 * K); ctx.fill();
+  ctx.fillStyle = 'rgba(150,200,255,.6)'; raceRR(ctx, 4 * K, -6 * K, 6 * K, 12 * K, 3 * K); ctx.fill();
+  // rear wing + lights
+  ctx.fillStyle = '#15151c'; ctx.fillRect(-25 * K, -11 * K, 4 * K, 22 * K);
+  ctx.fillStyle = '#ffeeb0'; ctx.fillRect(19 * K, -8 * K, 3 * K, 4 * K); ctx.fillRect(19 * K, 4 * K, 3 * K, 4 * K);
+  var braking = isMe ? RACE.held.brake : false;
+  ctx.fillStyle = braking ? '#ff2a2a' : '#8a1818'; ctx.fillRect(-23 * K, -8 * K, 2 * K, 4 * K); ctx.fillRect(-23 * K, 4 * K, 2 * K, 4 * K);
+  if (braking) { ctx.fillStyle = 'rgba(255,40,40,.35)'; ctx.beginPath(); ctx.arc(-26 * K, 0, 14, 0, 6.3); ctx.fill(); }
+  // flame
+  if (car.boost) {
+    var fl = 18 + Math.random() * 14, fg = ctx.createLinearGradient(-25 * K, 0, -25 * K - fl * 1.6, 0);
+    fg.addColorStop(0, car.nitroOn ? 'rgba(160,230,255,.95)' : 'rgba(255,230,120,.95)'); fg.addColorStop(1, 'rgba(255,120,0,0)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(-25 * K, -6); ctx.lineTo(-25 * K - fl * 1.6, 0); ctx.lineTo(-25 * K, 6); ctx.closePath(); ctx.fill();
+  }
   ctx.restore();
-  // Cars (opponent first so mine draws on top).
-  var order = [0, 1];
-  if (m.myIdx === 0) order = [1, 0];
-  for (var j = 0; j < order.length; j++) {
-    var p = m.players[order[j]];
-    if (!p || !p.car) continue;
-    var isMe = order[j] === m.myIdx;
-    raceDrawCar(ctx, p.car, RACE_COLORS[order[j] % 2], isMe ? 'تو' : p.name, isMe, scale);
+}
+function raceDrawOppArrow(ctx, ov, me, rot, z, ax, ay, w, h, color) {
+  var dx = ov.x - me.x, dy = ov.y - me.y, cs = Math.cos(rot), sn = Math.sin(rot);
+  var sx = ax + z * (dx * cs - dy * sn), sy = ay + z * (dx * sn + dy * cs);
+  if (sx > 18 && sx < w - 18 && sy > 60 && sy < h - 30) return;
+  var ex = raceClamp(sx, 22, w - 22), ey = raceClamp(sy, 62, h - 34), ang = Math.atan2(sy - ey, sx - ex);
+  ctx.save(); ctx.translate(ex, ey); ctx.rotate(ang);
+  ctx.fillStyle = color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function raceDrawMini(m) {
+  var cv = raceEl('raceMini'); if (!cv || !RACE.track) return;
+  if (!RACE._miniBg) RACE._miniBg = raceBuildMini();
+  var mb = RACE._miniBg, c = cv.getContext('2d');
+  c.clearRect(0, 0, 120, 84); c.drawImage(mb.cv, 0, 0);
+  for (var j = 0; j < 2; j++) {
+    var i = m.myIdx === 0 ? 1 - j : j, v = RACE.vis[i]; if (!v) continue;
+    var x = mb.ox + v.x * mb.s, y = mb.oy + v.y * mb.s;
+    c.fillStyle = RACE_COLORS[i]; c.strokeStyle = i === m.myIdx ? '#ffe18a' : '#fff'; c.lineWidth = i === m.myIdx ? 2 : 1;
+    c.beginPath(); c.arc(x, y, i === m.myIdx ? 5 : 4, 0, 6.3); c.fill(); c.stroke();
   }
 }
 
-/* ---------- sound button + view entry ---------- */
-function raceSoundLabel() {
-  var b = raceEl('raceSoundBtn');
-  if (b) b.textContent = RACE_SND.muted ? '🔇' : '🔊';
-}
+/* ---------- sound button + init ---------- */
+function raceSoundLabel() { var b = raceEl('raceSoundBtn'); if (b) b.textContent = RACE_SND.muted ? '🔇' : '🔊'; }
 
-(function raceInit(){
-  document.addEventListener('pointerdown', function(){ RACE_SND.ensure(); });
-  document.addEventListener('visibilitychange', function(){
+(function raceInit() {
+  document.addEventListener('pointerdown', function () { RACE_SND.ensure(); });
+  document.addEventListener('visibilitychange', function () {
     if (!RACE_SND.ctx) return;
     try { if (document.hidden) RACE_SND.ctx.suspend(); else if (!RACE_SND.muted) RACE_SND.ctx.resume(); } catch (e) {}
   });
   var back = raceEl('raceBackBtn');
-  if (back) back.addEventListener('click', function(){ RACE_SND.click(); raceLeave(); showView('games'); });
-  var snd = raceEl('raceSoundBtn');
-  if (snd) snd.addEventListener('click', function(){ RACE_SND.toggle(); });
-  raceSoundLabel();
+  if (back) back.addEventListener('click', function () {
+    RACE_SND.click();
+    if (RACE.match && RACE.match.phase !== 'finished' && !confirm('اگر الان بروی بازنده حساب می‌شوی. مطمئنی؟')) return;
+    raceLeave(); showView('games');
+  });
+  var snd = raceEl('raceSoundBtn'); if (snd) snd.addEventListener('click', function () { RACE_SND.toggle(); });
+  raceSoundLabel(); raceApplyAuto();
   var stakes = raceEl('raceStakes');
-  if (stakes) {
-    Array.prototype.forEach.call(stakes.querySelectorAll('button'), function(b){
-      b.addEventListener('click', function(){
-        RACE_SND.click();
-        RACE._queuedStake = +b.getAttribute('data-stake');
-        raceJoin(RACE._queuedStake);
-      });
-    });
-  }
-  var cq = raceEl('raceCancelQueue');
-  if (cq) cq.addEventListener('click', function(){ RACE_SND.click(); raceCancelQueue(); });
+  if (stakes) Array.prototype.forEach.call(stakes.querySelectorAll('.race-stake'), function (b) {
+    b.addEventListener('click', function () { RACE_SND.click(); raceJoin(+b.getAttribute('data-stake')); });
+  });
+  var cq = raceEl('raceCancelQueue'); if (cq) cq.addEventListener('click', function () { RACE_SND.click(); raceCancelQueue(); });
   var lv = raceEl('raceLeaveBtn');
-  if (lv) lv.addEventListener('click', function(){ RACE_SND.click(); raceLeave(); });
-  raceBindHold('raceGas', { gas: true }, { gas: false });
-  raceBindHold('raceBrake', { brake: true }, { brake: false });
-  raceBindHold('raceLeft', { steer: -1 }, { steer: 0 });
-  raceBindHold('raceRight', { steer: 1 }, { steer: 0 });
-  // Keyboard (desktop): W/Up gas, S/Down brake, A/Left + D/Right steer.
-  document.addEventListener('keydown', function(e){
-    if (!RACE.match || RACE.match.phase !== 'racing') return;
-    var tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    var k = e.key.toLowerCase();
-    if (k === 'w' || k === 'arrowup') { raceSetInput({ gas: true }); e.preventDefault(); }
-    else if (k === 's' || k === 'arrowdown') { raceSetInput({ brake: true }); e.preventDefault(); }
-    else if (k === 'a' || k === 'arrowleft') { raceSetInput({ steer: -1 }); e.preventDefault(); }
-    else if (k === 'd' || k === 'arrowright') { raceSetInput({ steer: 1 }); e.preventDefault(); }
+  if (lv) lv.addEventListener('click', function () {
+    RACE_SND.click();
+    if (RACE.match && RACE.match.phase !== 'finished' && !confirm('اگر مسابقه را ترک کنی بازنده حساب می‌شوی. مطمئنی؟')) return;
+    raceLeave();
   });
-  document.addEventListener('keyup', function(e){
-    if (!RACE.match) return;
-    var k = e.key.toLowerCase();
-    if (k === 'w' || k === 'arrowup') raceSetInput({ gas: false });
-    else if (k === 's' || k === 'arrowdown') raceSetInput({ brake: false });
-    else if (k === 'a' || k === 'arrowleft' || k === 'd' || k === 'arrowright') raceSetInput({ steer: 0 });
+  var ab = raceEl('raceAutoBtn');
+  if (ab) ab.addEventListener('click', function () {
+    RACE.auto = !RACE.auto; try { localStorage.setItem('raceAuto', RACE.auto ? '1' : '0'); } catch (e) {}
+    raceApplyAuto(); raceSendInput(false);
   });
-  // Enter the race view: hook the shared socket and refresh the lobby.
-  // (Wraps the poker client's showView wrapper, which wraps the original.)
+  var rm = raceEl('raceRematch');
+  if (rm) rm.addEventListener('click', function () { RACE_SND.click(); var st = RACE.match ? RACE.match.stake : RACE._queuedStake; raceReset(); raceJoin(st); });
+  var rl = raceEl('raceResLobby'); if (rl) rl.addEventListener('click', function () { RACE_SND.click(); raceLeave(); });
+  raceBindHold('raceGas', 'gas'); raceBindHold('raceBrake', 'brake'); raceBindHold('raceLeft', 'left');
+  raceBindHold('raceRight', 'right'); raceBindHold('raceNitro', 'nitro');
+  var keymap = { w: 'gas', arrowup: 'gas', s: 'brake', arrowdown: 'brake', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', ' ': 'nitro', shift: 'nitro' };
+  document.addEventListener('keydown', function (e) {
+    if (!RACE._active || !RACE.match || RACE.match.phase !== 'racing') return;
+    var tag = (e.target && e.target.tagName) || ''; if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    var k = keymap[e.key.toLowerCase()]; if (!k) return;
+    var p = {}; p[k] = true; raceSetHeld(p); e.preventDefault();
+  });
+  document.addEventListener('keyup', function (e) {
+    if (!RACE.match) return; var k = keymap[e.key.toLowerCase()]; if (!k) return;
+    var p = {}; p[k] = false; raceSetHeld(p);
+  });
+  window.addEventListener('blur', function () { raceSetHeld({ gas: false, brake: false, left: false, right: false, nitro: false }); });
   if (typeof showView === 'function') {
     var _showView = showView;
     showView = function (name) {
       _showView(name);
+      var was = RACE._active; RACE._active = (name === 'race');
       if (name === 'race') {
-        raceHookWs();
-        raceSend({ type: 'race_lobby' });
-        raceShowLobby();
-      }
+        raceHookWs(); raceSend({ type: 'race_lobby' });
+        if (RACE.match && RACE.match.phase !== 'finished') raceOnState(RACE.match); else raceShowLobby();
+      } else if (was) raceStopRaf();
     };
   }
 })();
