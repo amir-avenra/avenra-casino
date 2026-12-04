@@ -168,14 +168,14 @@ var RACE_SND = (function(){
       S._eng = { o1: o1, o2: o2, lp: lp, g: g };
     } catch (e) {}
   };
-  S.setEngine = function(speed01, gas){
+  S.setEngine = function(speed01, gas, boost){
     if (!S._eng || !S.ctx) return;
     var t = now(), s = Math.max(0, Math.min(1, speed01 || 0));
-    var f = 55 + s * 165; // idle 55 Hz -> top 220 Hz
+    var f = 55 + s * 165 + (boost ? 45 : 0); // idle 55 Hz -> top 220 Hz (+boost)
     S._eng.o1.frequency.setTargetAtTime(f, t, 0.08);
     S._eng.o2.frequency.setTargetAtTime(f * 2, t, 0.08);
     S._eng.lp.frequency.setTargetAtTime(380 + s * 1400, t, 0.1);
-    S._eng.g.gain.setTargetAtTime(gas ? 0.05 + s * 0.06 : 0.035, t, 0.15);
+    S._eng.g.gain.setTargetAtTime(gas ? 0.05 + s * 0.06 + (boost ? 0.03 : 0) : 0.035, t, 0.15);
   };
   S.engineStop = function(){
     var e = S._eng; if (!e || !S.ctx) return;
@@ -229,6 +229,39 @@ var RACE_SND = (function(){
     S.ensure(); if (!can()) return;
     ep(220, 0.05, 0.8, 0.06, 0); ep(164.81, 0.2, 1, 0.055, 0);
     S.haptic('warn');
+  };
+
+  // Nitro ignition: a rising whoosh + a low kick.
+  S.nitro = function(){
+    S.ensure(); if (!can()) return;
+    nz({ f: 500, f2: 5200, q: 0.9, dur: 0.55, gain: 0.11, type: 'bandpass', attack: 0.04 });
+    tn({ f: 130, f2: 330, dur: 0.35, gain: 0.1, type: 'sawtooth', lp: 900 });
+    S.haptic('medium');
+  };
+  // Boost pad: a bright two-note blip.
+  S.pad = function(){
+    S.ensure(); if (!can()) return;
+    tn({ f: 780, f2: 1180, dur: 0.14, gain: 0.09, type: 'triangle', lp: 3000 });
+    tn({ f: 1180, f2: 1560, dur: 0.18, gain: 0.07, type: 'triangle', lp: 3400, t: 0.08 });
+    nz({ f: 800, f2: 4200, q: 0.8, dur: 0.3, gain: 0.07, type: 'bandpass', attack: 0.03 });
+    S.haptic('light');
+  };
+  // New lap: a brighter, longer chime than the gates.
+  S.lap = function(){
+    S.ensure(); if (!can()) return;
+    ep(523.25, 0, 0.7, 0.08, 0); ep(783.99, 0.1, 0.8, 0.075, 0); ep(1046.5, 0.2, 1.0, 0.07, 0);
+  };
+  // Wrong way: a short double buzz.
+  S.wrong = function(){
+    S.ensure(); if (!can()) return;
+    tn({ f: 180, dur: 0.12, gain: 0.08, type: 'square', lp: 700 });
+    tn({ f: 180, dur: 0.12, gain: 0.08, type: 'square', lp: 700, t: 0.18 });
+    S.haptic('warn');
+  };
+  // Slipstream engaged: a soft airy swish.
+  S.draft = function(){
+    S.ensure(); if (!can()) return;
+    nz({ f: 1500, f2: 700, q: 0.6, dur: 0.35, gain: 0.05, type: 'bandpass', attack: 0.08 });
   };
 
   /* ---------- legacy API ---------- */
