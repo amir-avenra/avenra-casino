@@ -529,6 +529,7 @@ wss.on('connection', (ws, req) => {
       // broadcast will include it as a circular avatar.
       fetchAvatar(BOT_TOKEN, me.userId).then((url) => {
         if (!url) return;
+        send(ws, { type: 'avatar', url });
         for (const t of tables) if (t.seatOf(me.userId) >= 0) broadcastTable(t);
         broadcastLobby();
       });
