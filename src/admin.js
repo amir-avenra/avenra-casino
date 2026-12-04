@@ -12,6 +12,8 @@ const express = require('express');
 const { verifyInitData } = require('./telegram');
 const { isAdminId } = require('./bot');
 
+const MAX_ADMIN_DELTA = 1000000; // $10,000 per action — a typo guard
+
 function tgIdToUserId(tgId) {
   return 'tg:' + String(tgId).replace(/^tg:/, '');
 }
@@ -70,8 +72,8 @@ function createAdminRouter(store, tables, onUserBanned, onlineCount) {
     const { tgId, amount } = req.body || {};
     if (!validTgId(tgId)) return res.status(400).json({ error: 'tgId باید آیدی عددی تلگرام باشد' });
     const amt = Number(amount);
-    if (!Number.isInteger(amt) || amt === 0) {
-      return res.status(400).json({ error: 'مبلغ باید عدد صحیح غیر صفر باشد' });
+    if (!Number.isInteger(amt) || amt === 0 || Math.abs(amt) > MAX_ADMIN_DELTA) {
+      return res.status(400).json({ error: 'مبلغ باید عدد صحیح غیر صفر و حداکثر ' + (MAX_ADMIN_DELTA / 100) + ' دلار باشد' });
     }
     const userId = tgIdToUserId(tgId);
     const now = store.addCoins(userId, amt);
@@ -84,9 +86,9 @@ function createAdminRouter(store, tables, onUserBanned, onlineCount) {
     const { tgId, reason } = req.body || {};
     if (!validTgId(tgId)) return res.status(400).json({ error: 'tgId باید آیدی عددی تلگرام باشد' });
     const userId = tgIdToUserId(tgId);
-    store.ban(userId, reason || '');
+    store.ban(userId, String(reason || '').slice(0, 200));
     if (onUserBanned) onUserBanned(userId);
-    store.logAdmin({ admin: String(req.admin.id), action: 'ban', tgId: String(tgId), reason: reason || '' });
+    store.logAdmin({ admin: String(req.admin.id), action: 'ban', tgId: String(tgId), reason: String(reason || '').slice(0, 200) });
     res.json({ tgId: String(tgId), userId, banned: true });
   });
 
