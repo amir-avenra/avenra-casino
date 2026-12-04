@@ -1877,6 +1877,13 @@ h1,h2,h3,.btn,.tabbar button,.sec-title{ font-family:var(--font-d); }
 
 /* header */
 .appbar{ background:rgba(5,9,12,.9); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:1px solid var(--line); box-shadow:none; }
+
+/* never let the document scroll sideways: a horizontal offset (e.g. left
+   over from a game view) shifts every tab ~14px right and clips the
+   header avatar, the profile note and the wallet rows at the right edge.
+   overflow-x:clip creates no scroll container, so the sticky app bar
+   keeps working (unlike overflow:hidden). */
+html, body, .phone{ overflow-x:clip; }
 .appbar::after{ display:block; height:1px; background:linear-gradient(90deg,transparent,rgba(43,255,136,.55),transparent); opacity:.8; }
 .profile-chip .nm{ font-family:var(--font-d); font-weight:700; font-size:14px; }
 .profile-chip .sub{ color:var(--muted); font-size:11px; direction:ltr; text-align:start; unicode-bidi:plaintext; }
@@ -2133,7 +2140,7 @@ h1,h2,h3,.btn,.tabbar button,.sec-title{ font-family:var(--font-d); }
         <section class="view" id="view-wallet">
           <div class="wallet-hero">
             <div class="lbl">موجودی فعلی</div>
-            <div class="amt"><span id="walletBalance">۱٬۰۰۰</span> <small>$</small></div>
+            <div class="amt"><span id="walletBalance">۱٬۰۰۰</span></div>
             <div class="lbl">برداشت جایزه از همین بخش انجام می‌شود</div>
           </div>
 
@@ -2918,12 +2925,23 @@ h1,h2,h3,.btn,.tabbar button,.sec-title{ font-family:var(--font-d); }
           }
           document.querySelectorAll('.profile-chip .sub').forEach(function(el){ el.textContent = handle; });
           document.querySelectorAll('#view-profile .profile-card p').forEach(function(el){ el.textContent = handle + ' · نسخه پایه'; });
-          if (tgUser.photo_url) {
+          if (tgUser.photo_url && /^https:\/\//i.test(tgUser.photo_url)) {
             document.querySelectorAll('.profile-chip .avatar, #view-profile .profile-card .avatar').forEach(function(av){
               av.textContent = '';
               var img = document.createElement('img');
-              img.src = tgUser.photo_url; img.alt = '';
+              img.alt = '';
               img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block';
+              img.onload = function(){ if (av.contains(img)) av.setAttribute('data-photo', 'tg'); };
+              img.onerror = function(){
+                if (av.contains(img)) av.removeChild(img);
+                av.removeAttribute('data-photo');
+                if (!av.querySelector('b')) {
+                  var nm = document.querySelector('.profile-chip .nm');
+                  var ch = ((nm && nm.textContent) || '؟').trim().charAt(0) || '؟';
+                  var b = document.createElement('b'); b.textContent = ch; av.appendChild(b);
+                }
+              };
+              img.src = tgUser.photo_url;
               av.appendChild(img);
             });
           }
@@ -2987,7 +3005,7 @@ h1,h2,h3,.btn,.tabbar button,.sec-title{ font-family:var(--font-d); }
         document.querySelectorAll("[data-tab]").forEach(function(b){
           b.classList.toggle("on", b.getAttribute("data-tab") === name);
         });
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
       }
       document.querySelectorAll("[data-tab]").forEach(function(b){
         b.addEventListener("click", function(){ showView(b.getAttribute("data-tab")); });
@@ -9476,10 +9494,13 @@ shellRenderFeed([]);
   function initial(name){ return (String(name || "؟").trim().charAt(0) || "؟"); }
   window.shellAvatar = function(url){
     if (!url || /^\s*javascript:/i.test(url)) return;
+    if (!/^(\/|https?:\/\/)/i.test(url)) return;
     avs().forEach(function(av){
-      if (av.querySelector("img") && av.getAttribute("data-photo") === "tg") return;
+      var old = av.querySelector("img");
+      if (old && av.getAttribute("data-photo") === "tg" && old.complete && old.naturalWidth > 0) return;
       var img = new Image(); img.alt = "";
       img.onload = function(){ av.textContent = ""; av.appendChild(img); };
+      img.onerror = function(){ /* keep the initials hexagon; never show a broken icon */ };
       img.src = url;
     });
   };
@@ -9498,8 +9519,10 @@ shellRenderFeed([]);
     if (chip) { chip.textContent = guest ? "حالت مهمان" : "متصل به تلگرام"; chip.classList.toggle("guest", guest); }
   };
   try { var tg0 = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
-    if (tg0) { window.shellProfile({ guest: false, name: tg0.first_name });
-      if (tg0.photo_url) avs().forEach(function(av){ av.setAttribute("data-photo", "tg"); }); } } catch (e) {}
+    if (tg0) { window.shellProfile({ guest: false, name: tg0.first_name }); } } catch (e) {}
+  // NOTE: data-photo="tg" is set only by the photo_url img's own onload
+  // (see the photo_url hardening above), after a proven load — never
+  // synchronously here, or a failing t.me URL would block the fallback.
   // hero carousel
   var slides = document.querySelectorAll(".hero8 .slide"), dots = document.querySelectorAll(".hero8 .dots button"), cur = 0, timer = null;
   function go(n){ cur = (n + slides.length) % slides.length; slides.forEach(function(el, i){ el.classList.toggle("on", i === cur); }); dots.forEach(function(el, i){ el.classList.toggle("on", i === cur); }); }
