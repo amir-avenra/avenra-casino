@@ -1,0 +1,100 @@
+/* ===== shell polish v6 — professional finish for the casino shell ===== */
+:root{
+  --ease:cubic-bezier(.22,.8,.3,1);
+  --shadow-1:0 1px 0 rgba(255,255,255,.04) inset, 0 8px 22px rgba(0,0,0,.35);
+  --shadow-2:0 1px 0 rgba(255,255,255,.06) inset, 0 14px 34px rgba(0,0,0,.5);
+  --glass:rgba(13,18,28,.72);
+  --ok:#3ddc84; --warn:#ffb84d;
+}
+html{ scroll-behavior:smooth; }
+body{ -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; -webkit-tap-highlight-color:transparent; overscroll-behavior-y:none; }
+::selection{ background:rgba(47,140,255,.35); }
+*{ scrollbar-width:thin; scrollbar-color:#2a3550 transparent; }
+button{ -webkit-tap-highlight-color:transparent; transition:transform .14s var(--ease), filter .14s, box-shadow .2s, border-color .2s, background .2s; }
+button:not(:disabled):active{ transform:scale(.97); }
+:focus-visible{ outline:2px solid var(--neon-hi); outline-offset:2px; border-radius:10px; }
+.num, .balance b, .stat-box .v, .hs b{ font-variant-numeric:tabular-nums; }
+
+/* ---------- app bar ---------- */
+.appbar{ background:linear-gradient(180deg,rgba(12,16,25,.96),rgba(10,13,19,.9)); border-bottom:1px solid rgba(255,255,255,.06); box-shadow:0 6px 24px rgba(0,0,0,.35); padding-top:calc(10px + env(safe-area-inset-top)); }
+.appbar::after{ content:""; position:absolute; inset:auto 0 -1px 0; height:1px; background:linear-gradient(90deg,transparent,rgba(47,140,255,.55),transparent); opacity:.7; pointer-events:none; }
+.profile-chip .avatar{ position:relative; overflow:visible; box-shadow:0 0 0 2px rgba(10,13,19,1), 0 0 0 3.5px rgba(125,184,255,.35); }
+.profile-chip .avatar img{ border-radius:50%; }
+.profile-chip{ position:relative; }
+.net-dot{ position:absolute; bottom:0; inset-inline-start:29px; z-index:2; width:12px; height:12px; border-radius:50%; background:var(--ok); border:2px solid #0a0d13; box-shadow:0 0 8px rgba(61,220,132,.8); transition:background .3s; }
+.net-dot.off{ background:#ff5d5d; box-shadow:0 0 8px rgba(255,93,93,.8); animation:netPulse 1s ease-in-out infinite; }
+@keyframes netPulse{ 50%{ opacity:.4; } }
+.balance{ background:linear-gradient(180deg,#101a2b,#0b1220); border:1px solid rgba(47,140,255,.45); box-shadow:0 0 0 1px rgba(0,0,0,.5) inset, 0 4px 14px rgba(22,99,199,.25); transition:box-shadow .3s, transform .3s; }
+.balance.bump{ animation:balBump .7s var(--ease); }
+@keyframes balBump{ 30%{ transform:scale(1.07); box-shadow:0 0 0 1px rgba(0,0,0,.5) inset, 0 0 26px rgba(233,189,69,.55); } }
+.net-banner{ position:sticky; top:64px; z-index:49; display:none; text-align:center; font-size:12.5px; font-weight:700; padding:7px 12px; color:#2b1600; background:linear-gradient(90deg,#ffb84d,#ffd98a,#ffb84d); }
+.net-banner.show{ display:block; animation:viewIn .25s both; }
+
+/* ---------- tab bar (floating glass) ---------- */
+.tabbar{ background:var(--glass); backdrop-filter:blur(16px) saturate(1.4); -webkit-backdrop-filter:blur(16px) saturate(1.4);
+  border-top:1px solid rgba(255,255,255,.08); box-shadow:0 -10px 30px rgba(0,0,0,.45); }
+.tabbar button{ position:relative; transition:color .2s, transform .14s var(--ease); }
+.tabbar button svg{ transition:transform .25s var(--ease), filter .25s; }
+.tabbar button.on{ color:var(--neon-hi); }
+.tabbar button.on svg{ transform:translateY(-2px) scale(1.08); filter:drop-shadow(0 0 8px rgba(47,140,255,.7)); }
+.tabbar button.on::before{ content:""; position:absolute; top:0; left:26%; right:26%; height:3px; border-radius:0 0 4px 4px; background:linear-gradient(90deg,var(--neon),var(--neon-hi)); box-shadow:0 2px 12px rgba(47,140,255,.8); }
+
+/* ---------- hero ---------- */
+.hero{ box-shadow:var(--shadow-2); border:1px solid rgba(125,184,255,.25); isolation:isolate; }
+.hero::before{ content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; background:
+  radial-gradient(60% 80% at 100% 0%, rgba(125,184,255,.28), transparent 60%),
+  radial-gradient(50% 70% at 0% 100%, rgba(47,255,160,.10), transparent 60%);
+  animation:heroGlow 9s ease-in-out infinite alternate; }
+@keyframes heroGlow{ to{ transform:translateX(-3%) scale(1.04); opacity:.8; } }
+.hero h2{ letter-spacing:-.2px; text-wrap:balance; }
+.hero-stats .hs{ background:rgba(2,12,28,.38); border:1px solid rgba(255,255,255,.14); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.hero-logo{ filter:drop-shadow(0 8px 22px rgba(0,0,0,.55)); }
+
+/* ---------- tiles ---------- */
+.promo-tile, .prov-tile, .tile{ box-shadow:var(--shadow-1); transition:transform .2s var(--ease), box-shadow .25s, border-color .25s; }
+.tile:not(:active):hover, .promo-tile:hover, .prov-tile:hover{ border-color:rgba(125,184,255,.45); box-shadow:var(--shadow-2); }
+.tile:active, .promo-tile:active, .prov-tile:active{ transform:scale(.985); }
+.tile .cover{ transition:transform .6s var(--ease); }
+.tile:hover .cover{ transform:scale(1.045); }
+.tile::after{ content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; box-shadow:0 0 0 1px rgba(255,255,255,.05) inset; }
+.tile h3{ text-shadow:0 2px 10px rgba(0,0,0,.55); }
+.tile .play-badge{ backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.tile .live-dot{ display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ok); margin-inline-end:5px; box-shadow:0 0 8px var(--ok); animation:netPulse 1.4s infinite; }
+/* illustrated covers for the two online 1v1 games */
+.cover.art-pen, .cover.art-race{ background-size:cover; background-position:center; }
+
+/* ---------- section titles / search / chips ---------- */
+.sec-title{ letter-spacing:-.2px; }
+.sec-title::before{ background:linear-gradient(180deg,var(--neon-hi),var(--neon-deep)); box-shadow:0 0 10px rgba(47,140,255,.6); }
+.search-box input{ background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.1); transition:border-color .2s, box-shadow .2s, background .2s; }
+.search-box input:focus{ background:rgba(255,255,255,.06); box-shadow:0 0 0 3px rgba(47,140,255,.22); outline:none; }
+
+/* ---------- results feed (real data) ---------- */
+.win-table{ border-radius:16px; overflow:hidden; box-shadow:var(--shadow-1); }
+.win-empty{ padding:22px 14px; text-align:center; color:var(--muted); font-size:12.5px; line-height:2; }
+.win-empty b{ display:block; font-size:26px; margin-bottom:2px; }
+.wrow.fresh{ animation:rowIn .5s var(--ease) both; }
+@keyframes rowIn{ from{ opacity:0; transform:translateY(-8px); background:rgba(47,140,255,.2); } }
+.wc.pay{ color:var(--ok); font-weight:800; }
+
+/* ---------- wallet / bonus / profile ---------- */
+.profile-card, .stat-box{ box-shadow:var(--shadow-1); border-color:rgba(255,255,255,.08); }
+.profile-card{ background:linear-gradient(160deg,#15203a,#101725 60%); }
+.profile-card .avatar{ box-shadow:0 0 0 3px rgba(10,13,19,1), 0 0 0 5px rgba(125,184,255,.4), 0 8px 20px rgba(22,99,199,.4); }
+.stats-grid .stat-box{ position:relative; overflow:hidden; }
+.stats-grid .stat-box::before{ content:""; position:absolute; inset-inline-start:0; top:0; bottom:0; width:3px; background:linear-gradient(180deg,var(--neon-hi),transparent); opacity:.7; }
+.stat-box .v{ font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; letter-spacing:-.5px; }
+.stat-box .v.pos{ color:var(--ok); } .stat-box .v.neg{ color:#ff8d8d; }
+.stat-box.wide{ grid-column:1/-1; }
+.stat-note{ margin:14px 2px 0; color:var(--muted); font-size:12px; line-height:2; }
+
+/* ---------- toast ---------- */
+#toast, .toast{ backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.14); box-shadow:0 14px 36px rgba(0,0,0,.55); border-radius:14px; }
+
+@media (prefers-reduced-motion:reduce){
+  *, *::before, *::after{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; scroll-behavior:auto !important; }
+}
+@media (max-width:360px){ .hero h2{ font-size:21px; } .hero-logo{ width:84px; height:84px; } }
+
+/* legibility of titles over the illustrated covers */
+.tile .cover.art-pen ~ .scrim, .tile .cover.art-race ~ .scrim{ background:linear-gradient(180deg,rgba(0,0,0,.08) 0%,rgba(0,0,0,.25) 38%,rgba(6,8,14,.92) 74%); }
