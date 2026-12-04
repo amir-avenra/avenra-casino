@@ -5,6 +5,7 @@
 // in Asia/Tehran time. State is persisted to data/wheel.json.
 const fs = require('fs');
 const path = require('path');
+const { readJsonSafe, writeAtomic } = require('./store');
 
 function dayKey(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {
@@ -14,24 +15,21 @@ function dayKey(date = new Date()) {
 
 function createWheel(store, dataDir) {
   const file = path.join(dataDir, 'wheel.json');
-  let spins = {};
-  try {
-    spins = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    spins = {};
+  fs.mkdirSync(dataDir, { recursive: true });
+  // Atomic + backup like the balances (a corrupt file used to silently
+  // reset everyone's "already spun today" flag).
+  let spins = readJsonSafe(file, {}, 'wheel.json');
+  let saveTimer = null, dirty = false;
+  function flush() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    if (!dirty) return;
+    try { writeAtomic(file, JSON.stringify(spins)); dirty = false; } catch (e) { console.error('[wheel] save failed:', e.message); }
   }
-  let saveTimer = null;
   function save() {
+    dirty = true;
     if (saveTimer) return;
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      try {
-        fs.mkdirSync(dataDir, { recursive: true });
-        fs.writeFileSync(file, JSON.stringify(spins, null, 2));
-      } catch (e) {
-        console.error('[wheel] save failed:', e.message);
-      }
-    }, 200);
+    saveTimer = setTimeout(() => { saveTimer = null; flush(); }, 200);
+    if (saveTimer.unref) saveTimer.unref();
   }
 
   function status(userId) {
@@ -54,7 +52,7 @@ function createWheel(store, dataDir) {
     return { spun: true, alreadySpun: false, prize, coins: store.getCoins(userId), date: st.date };
   }
 
-  return { status, spin, dayKey };
+  return { status, spin, dayKey, flush };
 }
 
 module.exports = { createWheel, dayKey };
