@@ -8,7 +8,8 @@
 // and is never sent to, or stored by, any client.
 const crypto = require('crypto');
 
-const MAX_AGE_SECONDS = 86400; // initData older than 24h is rejected
+// initData older than this is rejected (default 24 h; lower it with INITDATA_MAX_AGE to shrink the replay window).
+const MAX_AGE_SECONDS = Number(process.env.INITDATA_MAX_AGE || 86400);
 
 function verifyInitData(initData, botToken) {
   if (!initData || typeof initData !== 'string') {
