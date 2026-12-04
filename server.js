@@ -20,14 +20,29 @@ const { fetchAvatar, avatarRouter } = require('./src/avatars');
 const { startBot, isAdminId } = require('./src/bot');
 const { createAdminRouter } = require('./src/admin');
 const { createWheel } = require('./src/wheel');
+const { securityHeaders, clientIp, createRateLimiter, createBucket, originAllowed } = require('./src/security');
 
 const PORT = Number(process.env.PORT || 3000);
 const ALLOW_GUEST = process.env.ALLOW_GUEST === 'true';
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const TURN_SECONDS = Number(process.env.TURN_SECONDS || 30);
+const IS_PROD = process.env.NODE_ENV === 'production';
+// Behind nginx/Cloudflare set TRUST_PROXY=true so rate limits use the real
+// client IP (X-Forwarded-For). Leave it off when exposed directly.
+const TRUST_PROXY = process.env.TRUST_PROXY === 'true';
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean);
+const WS_MAX_PER_IP = Number(process.env.WS_MAX_PER_IP || 8);
+const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS || 10000);
+// Guest mode mints a brand-new $2.00 balance on every connection: it is a
+// local-testing switch and must never be on in production.
+if (IS_PROD && ALLOW_GUEST) {
+  console.error('[casino] FATAL: ALLOW_GUEST=true with NODE_ENV=production is refused (free-money exploit). Unset ALLOW_GUEST.');
+  process.exit(1);
+}
 
-const store = createStore(path.join(__dirname, 'data'));
-const wheel = createWheel(store, path.join(__dirname, 'data'));
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const store = createStore(DATA_DIR);
+const wheel = createWheel(store, DATA_DIR);
 const tables = [new Table('t1', 'میز ۱'), new Table('t2', 'میز ۲')];
 tables.forEach((t) => { t.turnSeconds = TURN_SECONDS; });
 
@@ -40,7 +55,12 @@ try {
 const STARTED_AT = new Date().toISOString();
 
 const app = express();
-app.use(express.json({ limit: '256kb' }));
+app.disable('x-powered-by');
+if (TRUST_PROXY) app.set('trust proxy', true);
+app.use(securityHeaders);
+app.use(express.json({ limit: '16kb' }));
+const httpLimiter = createRateLimiter({ windowMs: 60000, max: 120 });
+app.use('/api', httpLimiter.middleware((req) => clientIp(req, TRUST_PROXY)));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 app.get(['/', '/index.html'], (req, res, next) => {
@@ -50,29 +70,32 @@ app.get(['/', '/index.html'], (req, res, next) => {
     res.type('html').send(html.split('__APP_VERSION__').join(APP_VERSION));
   });
 });
-app.use(express.static(PUBLIC_DIR));
+app.use(express.static(PUBLIC_DIR, { dotfiles: 'ignore', index: false }));
 
 // Player profile photos (cached from Telegram, token stays server-side).
 app.use('/avatars', avatarRouter());
 
+// Public health check: status + build stamp only. Operational detail
+// (tables, queues, guest mode, admin config) is NOT public information.
+// Set HEALTH_TOKEN and send it as X-Health-Token to get the detailed view.
 app.get('/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    // Build stamp: the git commit the server was started from (or a start
-    // timestamp when git is unavailable), so a redeploy can be verified
-    // from curl alone instead of guessing from uptime.
-    version: APP_VERSION,
-    startedAt: STARTED_AT,
-    game: 'Holdem online',
-    tables: tables.map((t) => t.lobbyInfo()),
-    penalty: penaltyLobbyInfo(),
-    race: raceLobbyInfo(),
-    guestMode: ALLOW_GUEST,
-    // Does the server have any admin Telegram IDs configured? (boolean only — never the IDs.)
-    adminConfigured: (process.env.TELEGRAM_ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean).length > 0,
-    uptime_seconds: Math.floor(process.uptime()),
-    time: new Date().toISOString(),
-  });
+  const base = { status: 'ok', version: APP_VERSION, startedAt: STARTED_AT };
+  const token = process.env.HEALTH_TOKEN;
+  if (token && req.get('X-Health-Token') === token) {
+    return res.json({
+      ...base,
+      startedAt: STARTED_AT,
+      game: 'Holdem online',
+      tables: tables.map((t) => t.lobbyInfo()),
+      penalty: penaltyLobbyInfo(),
+      race: raceLobbyInfo(),
+      guestMode: ALLOW_GUEST,
+      online: clients.size,
+      uptime_seconds: Math.floor(process.uptime()),
+      time: new Date().toISOString(),
+    });
+  }
+  res.json(base);
 });
 
 // Admin API: initData + TELEGRAM_ADMIN_IDS verified on every request.
@@ -84,6 +107,7 @@ app.use('/api/admin', createAdminRouter(store, tables, (userId) => {
       if (r.ok && r.back > 0) store.addCoins(userId, r.back);
     }
   }
+  removeFromQueuesAndMatches(userId);
 }, () => clients.size));
 
 // ---- Penalty shootout (1v1, server-authoritative) ----
@@ -93,7 +117,6 @@ app.use('/api/admin', createAdminRouter(store, tables, (userId) => {
 // The bot is the house: it plays with house chips (no store balance).
 const penaltyQueues = new Map(PENALTY_STAKES.map((s) => [s, []])); // stake -> [{ userId, name, joinedAt }]
 const penaltyMatches = new Map(); // matchId -> PenaltyMatch
-let penaltyBotBusy = false;
 
 function penaltyLobbyInfo() {
   return PENALTY_STAKES.map((s) => ({
@@ -103,9 +126,10 @@ function penaltyLobbyInfo() {
   }));
 }
 
+// The player's ACTIVE match (a finished one lingers 30 s and must not block a rematch).
 function penaltyClientMatch(userId) {
   for (const m of penaltyMatches.values()) {
-    if (m.players.some((p) => p.userId === userId)) return m;
+    if (m.phase !== 'finished' && m.players.some((p) => p.userId === userId)) return m;
   }
   return null;
 }
@@ -127,38 +151,44 @@ function broadcastPenaltyLobby() {
 // Start a match: collect the entry from each human (the bot is the house
 // and pays nothing), then open the first choosing window.
 function startPenaltyMatch(stake, a, b) {
+  // Collect the entry first; if a human can no longer pay, abort cleanly.
+  const paid = [];
+  for (const p of [a, b]) {
+    if (p.isBot) continue;
+    if (store.addCoins(p.userId, -stake) === null) {
+      for (const q of paid) store.addCoins(q.userId, stake); // refund the other player
+      const c = clients.get(p.userId);
+      if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: 'penalty_lobby', lobbies: penaltyLobbyInfo() }); }
+      const other = [a, b].find((x) => x !== p && !x.isBot);
+      if (other) penaltyQueues.get(stake).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
+      return null;
+    }
+    paid.push(p);
+  }
   const m = new PenaltyMatch(stake);
   m.onState = () => broadcastPenalty(m);
   m.onEnd = (mm) => {
-    const w = mm.players[mm.winner];
-    if (w && !w.isBot) {
-      store.addCoins(w.userId, mm.pot);
-      const c = clients.get(w.userId);
-      if (c) send(c.ws, { type: 'coins', coins: store.getCoins(w.userId) });
-    }
-    if (mm.players.some((p) => p.isBot)) penaltyBotBusy = false;
+    settleMatch('penalty', 'پنالتی', mm);
     setTimeout(() => penaltyMatches.delete(mm.id), 30000);
     broadcastPenalty(mm);
     broadcastPenaltyLobby();
   };
   m.addPlayer(a.userId, a.name, !!a.isBot);
   m.addPlayer(b.userId, b.name, !!b.isBot);
-  if (a.isBot || b.isBot) penaltyBotBusy = true;
   penaltyMatches.set(m.id, m);
-  // Collect the entry from each human player.
-  for (const p of [a, b]) {
-    if (!p.isBot) store.addCoins(p.userId, -stake);
-  }
   m.start();
   return m;
 }
 
 // Matchmaker: runs every second. Two humans in a queue play each other;
-// a lone human who waited 5s gets the temporary bot.
+// a lone human who waited 5s gets the temporary bot (any number of bot
+// matches can run at once).
 setInterval(() => {
   for (const stake of PENALTY_STAKES) {
     const q = penaltyQueues.get(stake);
     if (!q || q.length === 0) continue;
+    dropBrokeFromQueue(q, stake, 'penalty_dequeued');
+    if (q.length === 0) continue;
     if (q.length >= 2) {
       const a = q.shift();
       const b = q.shift();
@@ -166,12 +196,51 @@ setInterval(() => {
       continue;
     }
     const only = q[0];
-    if (!penaltyBotBusy && Date.now() - only.joinedAt >= 5000) {
+    if (Date.now() - only.joinedAt >= 5000) {
       q.shift();
       startPenaltyMatch(stake, only, { userId: PENALTY_BOT_USER_ID, name: PENALTY_BOT_NAME, isBot: true });
     }
   }
 }, 1000);
+
+// Drop anyone who can no longer pay the entry (spent it elsewhere).
+function dropBrokeFromQueue(q, stake, dequeuedType) {
+  for (let i = q.length - 1; i >= 0; i--) {
+    if (store.getCoins(q[i].userId) < stake) {
+      const c = clients.get(q[i].userId);
+      if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: dequeuedType }); }
+      q.splice(i, 1);
+    }
+  }
+}
+
+// Pay out a finished 1v1 match (penalty / race), record real player stats
+// and the public results feed. A draw (-2) refunds both entries.
+function settleMatch(game, gameFa, mm) {
+  const humans = mm.players.filter((p) => !p.isBot);
+  const vsBot = mm.players.some((p) => p.isBot);
+  if (mm.winner === -2) {
+    for (const p of humans) { store.addCoins(p.userId, mm.stake); store.recordMatch(p.userId, 'draw', 0); }
+  } else {
+    const w = mm.players[mm.winner];
+    for (const p of humans) {
+      if (p === w) {
+        store.addCoins(p.userId, mm.pot);
+        store.recordMatch(p.userId, 'win', mm.pot - mm.stake);
+        store.pushFeed({ game: gameFa, name: String(p.name).split(' ')[0], stake: mm.stake, payout: mm.pot, vsBot });
+      } else store.recordMatch(p.userId, 'loss', -mm.stake);
+    }
+  }
+  for (const p of humans) {
+    const c = clients.get(p.userId);
+    if (c) { send(c.ws, { type: 'coins', coins: store.getCoins(p.userId) }); send(c.ws, { type: 'stats', stats: store.getStats(p.userId) }); }
+  }
+  broadcastFeed();
+}
+function broadcastFeed() {
+  const msg = { type: 'feed', feed: store.getFeed() };
+  for (const c of clients.values()) send(c.ws, msg);
+}
 
 // ---- Wheel of fortune (server-side, one spin per user per day) ----
 // Identity: Telegram initData when present; in local test mode only
@@ -226,27 +295,24 @@ function sendRaceTrack(match) {
 // Start a match: collect the entry from each human (the bot is the house
 // and pays nothing), then run the 3-2-1 countdown.
 function startRaceMatch(stake, a, b) {
+  const paid = [];
+  for (const p of [a, b]) {
+    if (p.isBot) continue;
+    if (store.addCoins(p.userId, -stake) === null) {
+      for (const q of paid) store.addCoins(q.userId, stake);
+      const c = clients.get(p.userId);
+      if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: 'race_dequeued' }); }
+      const other = [a, b].find((x) => x !== p && !x.isBot);
+      if (other) raceQueues.get(stake).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
+      return null;
+    }
+    paid.push(p);
+  }
   const m = new RaceMatch(stake);
   m.onState = () => broadcastRace(m);
   m.onTrack = () => sendRaceTrack(m);
   m.onEnd = (mm) => {
-    if (mm.winner === -2) {
-      // Draw (exact tie on timeout): each human gets their stake back.
-      for (const p of mm.players) {
-        if (!p.isBot) {
-          store.addCoins(p.userId, mm.stake);
-          const c = clients.get(p.userId);
-          if (c) send(c.ws, { type: 'coins', coins: store.getCoins(p.userId) });
-        }
-      }
-    } else {
-      const w = mm.players[mm.winner];
-      if (w && !w.isBot) {
-        store.addCoins(w.userId, mm.pot);
-        const c = clients.get(w.userId);
-        if (c) send(c.ws, { type: 'coins', coins: store.getCoins(w.userId) });
-      }
-    }
+    settleMatch('race', 'مسابقه ماشین', mm);
     setTimeout(() => raceMatches.delete(mm.id), 30000);
     broadcastRace(mm);
     broadcastRaceLobby();
@@ -254,10 +320,6 @@ function startRaceMatch(stake, a, b) {
   m.addPlayer(a.userId, a.name, !!a.isBot);
   m.addPlayer(b.userId, b.name, !!b.isBot);
   raceMatches.set(m.id, m);
-  // Collect the entry from each human player.
-  for (const p of [a, b]) {
-    if (!p.isBot) store.addCoins(p.userId, -stake);
-  }
   m.start();
   return m;
 }
@@ -268,14 +330,7 @@ setInterval(() => {
   for (const stake of RACE_STAKES) {
     const q = raceQueues.get(stake);
     if (!q || q.length === 0) continue;
-    // Drop anyone who can no longer pay the entry (spent it elsewhere).
-    for (let i = q.length - 1; i >= 0; i--) {
-      if (store.getCoins(q[i].userId) < stake) {
-        const c = clients.get(q[i].userId);
-        if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: 'race_dequeued' }); }
-        q.splice(i, 1);
-      }
-    }
+    dropBrokeFromQueue(q, stake, 'race_dequeued');
     if (q.length === 0) continue;
     if (q.length >= 2) {
       const a = q.shift();
@@ -290,6 +345,16 @@ setInterval(() => {
     }
   }
 }, 1000);
+
+// Remove a user from every queue and forfeit their live matches (ban / hard disconnect).
+function removeFromQueuesAndMatches(userId) {
+  for (const q of penaltyQueues.values()) { const i = q.findIndex((e) => e.userId === userId); if (i >= 0) q.splice(i, 1); }
+  for (const q of raceQueues.values()) { const i = q.findIndex((e) => e.userId === userId); if (i >= 0) q.splice(i, 1); }
+  const pm = penaltyClientMatch(userId); if (pm) pm.playerDisconnected(userId);
+  const rm = raceClientMatch(userId); if (rm) rm.playerDisconnected(userId);
+  broadcastPenaltyLobby(); broadcastRaceLobby();
+}
+
 function resolveUser(req) {
   const initData = req.get('X-Telegram-Init-Data');
   if (initData) {
@@ -326,7 +391,42 @@ app.use((err, req, res, next) => {
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+// Hardened WebSocket endpoint:
+//  - 8 KB max frame (the ws default is 100 MB);
+//  - browsers must connect from this site (Origin check);
+//  - limited number of sockets per IP;
+//  - idle/unauthenticated sockets are dropped (see the connection handler).
+const ipConns = new Map();
+const wss = new WebSocketServer({
+  server,
+  path: '/ws',
+  maxPayload: 8 * 1024,
+  verifyClient: (info, done) => {
+    if (!originAllowed(info.origin, info.req.headers.host, ALLOWED_ORIGINS)) return done(false, 403, 'bad origin');
+    const ip = clientIp(info.req, TRUST_PROXY);
+    if ((ipConns.get(ip) || 0) >= WS_MAX_PER_IP) return done(false, 429, 'too many connections');
+    done(true);
+  },
+});
+
+// Disconnect grace: a mobile network blip must not instantly forfeit a
+// stake. The player has RECONNECT_GRACE_MS to come back (re-auth) before a
+// live penalty/race match is forfeited.
+const graceTimers = new Map(); // userId -> timeout
+function clearGrace(userId) {
+  const t = graceTimers.get(userId);
+  if (t) { clearTimeout(t); graceTimers.delete(userId); }
+}
+// After a (re)connect: resend whatever live match the player is in.
+function resendActive(userId, ws) {
+  const pm = penaltyClientMatch(userId);
+  if (pm) send(ws, { type: 'penalty_state', match: pm.stateFor(userId), coins: store.getCoins(userId) });
+  const rm = raceClientMatch(userId);
+  if (rm) {
+    send(ws, { type: 'race_track', matchId: rm.id, track: trackData() });
+    send(ws, { type: 'race_state', match: rm.stateFor(userId), coins: store.getCoins(userId) });
+  }
+}
 
 // userId -> { ws, userId, name, tableId }
 const clients = new Map();
@@ -365,16 +465,39 @@ else console.log('[casino] house bot NOT seated:', _houseBot.error);
 
 function tableById(id) { return tables.find((t) => t.id === id); }
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
   let me = null; // { userId, name }
   let guest = false;
+  const ip = clientIp(req, TRUST_PROXY);
+  ipConns.set(ip, (ipConns.get(ip) || 0) + 1);
+  // Flood protection: 30 msgs/s sustained, bursts of 60 (a racing client
+  // sends ~7/s). Persistent flooders are disconnected.
+  const take = createBucket(30, 60);
+  let strikes = 0;
+  // Liveness: ping every 25 s, drop sockets that never pong; drop sockets
+  // that do not authenticate within 10 s.
+  let alive = true;
+  ws.on('pong', () => { alive = true; });
+  const pingTimer = setInterval(() => {
+    if (!alive) return ws.terminate();
+    alive = false;
+    try { ws.ping(); } catch { /* closed */ }
+  }, 25000);
+  const authTimer = setTimeout(() => { if (!me) ws.close(4002, 'auth timeout'); }, 10000);
 
   ws.on('message', (raw) => {
+    if (!take()) { if (++strikes > 30) ws.close(1008, 'rate limit'); return; }
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
+    // JSON.parse('null') / numbers / arrays used to crash the server here.
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg) || typeof msg.type !== 'string') return;
+    try { handle(msg); } catch (e) { console.error('[ws] handler error:', e && e.stack || e); }
+  });
 
+  function handle(msg) {
     // ---- auth (first message) ----
     if (msg.type === 'auth') {
+      if (me) return; // one identity per socket
       if (msg.initData) {
         const v = verifyInitData(msg.initData, BOT_TOKEN);
         if (!v.ok) return send(ws, { type: 'auth_error', error: 'احراز هویت تلگرام ناموفق بود: ' + v.error });
@@ -393,7 +516,15 @@ wss.on('connection', (ws) => {
       } else {
         return send(ws, { type: 'auth_error', error: 'برای ورود باید از مینی‌اپ تلگرام باز کنی.' });
       }
-      clients.set(me.userId, { ws, userId: me.userId, name: me.name, tableId: null });
+      clearTimeout(authTimer);
+      // One live session per user: the newest connection wins and the old
+      // socket is closed (its close handler sees it was replaced and does
+      // not forfeit anything). Cancels a pending disconnect grace.
+      const prev = clients.get(me.userId);
+      const prevTable = prev ? prev.tableId : null;
+      clearGrace(me.userId);
+      clients.set(me.userId, { ws, userId: me.userId, name: me.name, tableId: prevTable });
+      if (prev && prev.ws !== ws) { try { prev.ws.close(4001, 'replaced by a newer session'); } catch { /* gone */ } }
       // Fetch the player's Telegram photo (cached); the next table
       // broadcast will include it as a circular avatar.
       fetchAvatar(BOT_TOKEN, me.userId).then((url) => {
@@ -401,7 +532,7 @@ wss.on('connection', (ws) => {
         for (const t of tables) if (t.seatOf(me.userId) >= 0) broadcastTable(t);
         broadcastLobby();
       });
-      return send(ws, {
+      send(ws, {
         type: 'authed',
         userId: me.userId,
         name: me.name,
@@ -410,6 +541,10 @@ wss.on('connection', (ws) => {
         isAdmin: !!me.isAdmin,
         banned: store.isBanned(me.userId),
       });
+      send(ws, { type: 'stats', stats: store.getStats(me.userId) });
+      send(ws, { type: 'feed', feed: store.getFeed() });
+      resendActive(me.userId, ws);
+      return;
     }
 
     if (!me) return send(ws, { type: 'auth_error', error: 'اول احراز هویت کن.' });
@@ -439,19 +574,22 @@ wss.on('connection', (ws) => {
       case 'sit': {
         if (!table) return send(ws, { type: 'error', error: 'اول وارد یک میز شو' });
         const buyin = Number(msg.buyin);
+        const seatNo = Number(msg.seat);
+        if (!Number.isSafeInteger(buyin) || !Number.isInteger(seatNo)) return send(ws, { type: 'error', error: 'مقدار نامعتبر' });
         const coins = store.getCoins(me.userId);
-        const r = table.sit(me.userId, me.name, Number(msg.seat), buyin, coins);
+        const r = table.sit(me.userId, me.name, seatNo, buyin, coins);
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
-        store.addCoins(me.userId, -buyin);
+        if (store.addCoins(me.userId, -buyin) === null) { table.leave(me.userId); return send(ws, { type: 'error', error: 'دلار کافی نداری' }); }
         return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
       }
       case 'topup': {
         if (!table) return send(ws, { type: 'error', error: 'اول وارد یک میز شو' });
         const amount = Number(msg.amount);
+        if (!Number.isSafeInteger(amount)) return send(ws, { type: 'error', error: 'مقدار نامعتبر' });
         const coins = store.getCoins(me.userId);
         const r = table.topup(me.userId, amount, coins);
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
-        store.addCoins(me.userId, -amount);
+        if (store.addCoins(me.userId, -amount) === null) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
         return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
       }
       case 'leave': {
@@ -537,13 +675,24 @@ wss.on('connection', (ws) => {
         m.forfeit(me.userId);
         return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
       }
+      case 'stats':
+        return send(ws, { type: 'stats', stats: store.getStats(me.userId) });
+      case 'feed':
+        return send(ws, { type: 'feed', feed: store.getFeed() });
       default:
         return;
     }
-  });
+  }
 
   ws.on('close', () => {
+    clearInterval(pingTimer);
+    clearTimeout(authTimer);
+    const n = (ipConns.get(ip) || 1) - 1;
+    if (n <= 0) ipConns.delete(ip); else ipConns.set(ip, n);
     if (!me) return;
+    // Replaced by a newer session of the same user: nothing to clean up.
+    const cur = clients.get(me.userId);
+    if (!cur || cur.ws !== ws) return;
     clients.delete(me.userId);
     const client = { tableId: null };
     // Find the table the player was on and mark them disconnected.
@@ -559,18 +708,26 @@ wss.on('connection', (ws) => {
       const i = q.findIndex((e) => e.userId === me.userId);
       if (i >= 0) q.splice(i, 1);
     }
-    const pm = penaltyClientMatch(me.userId);
-    if (pm) pm.playerDisconnected(me.userId);
     broadcastPenaltyLobby();
     // Leave a race queue, or forfeit a live race.
     for (const q of raceQueues.values()) {
       const i = q.findIndex((e) => e.userId === me.userId);
       if (i >= 0) q.splice(i, 1);
     }
-    const rm = raceClientMatch(me.userId);
-    if (rm) rm.playerDisconnected(me.userId);
     broadcastRaceLobby();
     void client;
+    // Live penalty / race match: give the player a short window to come
+    // back before the match is forfeited.
+    if (penaltyClientMatch(me.userId) || raceClientMatch(me.userId)) {
+      const uid = me.userId;
+      clearGrace(uid);
+      graceTimers.set(uid, setTimeout(() => {
+        graceTimers.delete(uid);
+        if (clients.has(uid)) return; // came back
+        const pm = penaltyClientMatch(uid); if (pm) pm.playerDisconnected(uid);
+        const rm = raceClientMatch(uid); if (rm) rm.playerDisconnected(uid);
+      }, RECONNECT_GRACE_MS));
+    }
   });
 });
 
@@ -582,3 +739,19 @@ server.listen(PORT, '0.0.0.0', () => {
   // Long polling, no webhook needed; can never crash the casino.
   startBot();
 });
+
+// ---- process safety ----
+// A bug in one handler must not take the whole casino (and everybody's
+// live matches) down; log it and keep serving.
+process.on('uncaughtException', (e) => console.error('[casino] uncaughtException:', e && e.stack || e));
+process.on('unhandledRejection', (e) => console.error('[casino] unhandledRejection:', e && e.stack || e));
+// Write balances synchronously on shutdown so the last 200 ms of changes survive.
+function shutdown(sig) {
+  console.log(`[casino] ${sig} — saving balances and exiting`);
+  try { store.flush(); } catch (e) { console.error(e); }
+  try { wheel.flush && wheel.flush(); } catch { /* optional */ }
+  process.exit(0);
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('exit', () => { try { store.flush(); } catch { /* ignore */ } });
