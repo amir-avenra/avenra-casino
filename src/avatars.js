@@ -7,6 +7,8 @@ const path = require('path');
 
 const DIR = path.join(__dirname, '..', 'data', 'avatars');
 const known = new Map(); // userId ('tg:123') -> '/avatars/123.jpg'
+const missing = new Map(); // userId -> time of the last failed lookup (no photo / API error)
+const MISSING_TTL_MS = 60 * 60 * 1000;
 
 function fileFor(userId) {
   const m = /^tg:(\d+)$/.exec(userId || '');
@@ -31,6 +33,9 @@ function avatarUrlFor(userId) { return known.get(userId) || null; }
 async function fetchAvatar(token, userId) {
   if (!token || !/^tg:\d+$/.test(userId || '')) return null;
   if (known.has(userId)) return known.get(userId);
+  const lastMiss = missing.get(userId);
+  if (lastMiss && Date.now() - lastMiss < MISSING_TTL_MS) return null; // do not hammer the Telegram API on every login
+  missing.set(userId, Date.now());
   try {
     const tgId = userId.slice(3);
     const call = async (method, body) => {
