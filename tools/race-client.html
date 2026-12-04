@@ -9,28 +9,64 @@
     </div>
 
     <div class="race-lobby" id="raceLobby">
-      <h3>مسابقه ماشین — ۳ دور، برنده کل پات را می‌برد</h3>
-      <p class="race-desc">هم‌زمان با یک حریف واقعی مسابقه بده؛ هر کس زودتر ۳ دور پیست را تمام کند برنده‌ست. پیست پیچ‌های تند و یک پل باریک دارد — از چمن کند می‌شوی و به دیوار که بخوری سرعتت کم می‌شود.</p>
-      <div class="race-stakes" id="raceStakes">
-        <button class="btn" type="button" data-stake="10">$0.10</button>
-        <button class="btn" type="button" data-stake="25">$0.25</button>
-        <button class="btn" type="button" data-stake="50">$0.50</button>
+      <div class="race-hero">
+        <div class="race-hero-ico">🏁</div>
+        <h3>مسابقه‌ی ماشین ۱ به ۱</h3>
+        <p>۳ دور، هم‌زمان با یک حریف. اولی که برسد <b>کل پات</b> را می‌برد.</p>
       </div>
-      <div class="race-lobby-info" id="raceLobbyInfo">یک ورودی را انتخاب کن.</div>
-      <button class="btn gold hidden" type="button" id="raceCancelQueue">لغو صف</button>
+      <div class="race-stakes" id="raceStakes">
+        <button class="race-stake" type="button" data-stake="10"><span class="rs-amt">$0.10</span><span class="rs-win">برنده $0.20</span><span class="rs-live" data-live="10">—</span></button>
+        <button class="race-stake" type="button" data-stake="25"><span class="rs-amt">$0.25</span><span class="rs-win">برنده $0.50</span><span class="rs-live" data-live="25">—</span></button>
+        <button class="race-stake" type="button" data-stake="50"><span class="rs-amt">$0.50</span><span class="rs-win">برنده $1.00</span><span class="rs-live" data-live="50">—</span></button>
+      </div>
+      <div class="race-queue hidden" id="raceQueueBox">
+        <div class="race-spin"></div>
+        <div id="raceQueueTxt">در صف هستی — حریف پیدا می‌شود…</div>
+        <button class="btn gold" type="button" id="raceCancelQueue">لغو صف</button>
+      </div>
+      <div class="race-lobby-info" id="raceLobbyInfo">یک ورودی را انتخاب کن. اگر حریف انسانی پیدا نشد، بعد از ۵ ثانیه با ربات مسابقه می‌دهی.</div>
+      <div class="race-how">
+        <div class="race-how-h">چطور بازی کنم؟</div>
+        <div class="race-how-row"><i>🕹️</i><span><b>◀ ▶</b> را نگه دار تا بپیچی. گاز <b>خودکار</b> است (از داخل بازی خاموشش کن تا دستی بشود).</span></div>
+        <div class="race-how-row"><i>⚡</i><span><b>نیترو:</b> نوار آبی با رانندگی روی آسفالت پر می‌شود. دکمه‌ی ⚡ را نگه دار تا شتاب بگیری. اگر عقب باشی سریع‌تر پر می‌شود!</span></div>
+        <div class="race-how-row"><i>🟩</i><span><b>پد شتاب:</b> از روی پدهای سبز رد شو تا ۱ ثانیه نیترو رایگان بگیری.</span></div>
+        <div class="race-how-row"><i>🌀</i><span><b>دنباله‌روی:</b> درست پشت ماشین حریف بچسب تا کشیده شوی و نیترو بگیری — بعد سبقت بگیر.</span></div>
+        <div class="race-how-row"><i>🌿</i><span>چمن کندت می‌کند و دیوار سرعتت را می‌گیرد. پل باریک را با دقت رد کن!</span></div>
+      </div>
     </div>
 
     <div class="race-game hidden" id="raceGame">
-      <div class="race-hud">
-        <div class="race-hud-item"><span>دور</span><b id="raceLap">۱ / ۳</b></div>
-        <div class="race-hud-item"><span>جایگاه</span><b id="racePos">۱ام</b></div>
-        <div class="race-hud-item"><span>سرعت</span><b id="raceSpeed">۰</b></div>
-        <div class="race-hud-item"><span>زمان</span><b id="raceTime">۲:۳۰</b></div>
-      </div>
       <div class="race-track-wrap" id="raceTrackWrap">
         <canvas id="raceCanvas"></canvas>
+        <div class="race-hud-top">
+          <div class="race-pill" id="raceLapPill"><span>دور</span><b id="raceLap">۱/۳</b></div>
+          <div class="race-pill race-pos" id="racePosPill"><b id="racePos">۱ام</b><small id="raceGap"></small></div>
+          <div class="race-pill"><span>⏱</span><b id="raceTime">۲:۳۰</b></div>
+        </div>
+        <canvas class="race-mini" id="raceMini" width="120" height="84"></canvas>
+        <div class="race-speed"><b id="raceSpeed">۰</b><small>km/h</small></div>
+        <div class="race-nitro"><div class="race-nitro-fill" id="raceNitroFill"></div><span id="raceNitroTxt">⚡ نیترو</span></div>
+        <div class="race-warn hidden" id="raceWarn">⛔ مسیر اشتباه!</div>
+        <div class="race-toast hidden" id="raceToast"></div>
         <div class="race-countdown hidden" id="raceCountdown">۳</div>
+        <div class="race-tip hidden" id="raceTip">◀ ▶ فرمان · ⚡ نیترو · روی پدهای سبز برو</div>
         <div class="race-banner hidden" id="raceBanner"></div>
+        <div class="race-result hidden" id="raceResult">
+          <div class="race-res-card">
+            <div class="race-res-ico" id="raceResIco">🏆</div>
+            <div class="race-res-title" id="raceResTitle"></div>
+            <div class="race-res-sub" id="raceResSub"></div>
+            <div class="race-res-stats" id="raceResStats"></div>
+            <div class="race-res-btns">
+              <button class="btn gold" type="button" id="raceRematch">مسابقه‌ی دوباره</button>
+              <button class="btn ghost" type="button" id="raceResLobby">لابی</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="race-autorow">
+        <button type="button" class="race-chip on" id="raceAutoBtn">⚙️ گاز خودکار: روشن</button>
+        <button class="race-chip" type="button" id="raceLeaveBtn">ترک مسابقه</button>
       </div>
       <div class="race-controls">
         <div class="race-steer">
@@ -38,11 +74,11 @@
           <button type="button" id="raceRight" aria-label="راست">▶</button>
         </div>
         <div class="race-pedals">
+          <button type="button" id="raceNitro" aria-label="نیترو">⚡<small>نیترو</small></button>
           <button type="button" id="raceBrake" aria-label="ترمز">ترمز</button>
-          <button type="button" id="raceGas" aria-label="گاز">گاز</button>
+          <button type="button" id="raceGas" class="hidden" aria-label="گاز">گاز</button>
         </div>
       </div>
-      <button class="btn ghost race-leave" type="button" id="raceLeaveBtn">ترک مسابقه</button>
     </div>
   </div>
 </section>
