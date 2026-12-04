@@ -14,7 +14,7 @@ function racingMatch(stake, opts) {
   m.onState = () => {};
   m.onTrack = () => {};
   m.addPlayer('u1', 'Amir');
-  m.addPlayer(RACE_BOT_USER_ID, '🤖 ربات', true);
+  m.addPlayer('u2', 'Sara'); // an idle human: keeps physics tests free of bot contact
   m.start();
   clearTimeout(m._countdownTimer);
   m.phase = 'racing';
@@ -58,31 +58,123 @@ async function run() {
     m.clearTimers();
   }
 
-  // 3b. Steering is SCREEN-RELATIVE for humans: LEFT always moves the
-  // car toward the left side of the screen, whichever way it faces.
-  // (Plain car-relative steering sent a southbound car to the
-  // screen-right on LEFT, which felt backwards.)
+  // 3b. Steering is car-relative (the client camera follows the heading):
+  // RIGHT turns clockwise (angle grows), LEFT counter-clockwise, whichever
+  // way the car faces; reversing inverts it.
   {
     const m = racingMatch(25);
     const me = m.players[0];
-    // Heading south (down-screen), LEFT must turn toward west.
-    me.car.angle = Math.PI / 2; me.car.speed = 200;
-    me.input = { gas: true, brake: false, steer: -1 };
-    const a0 = me.car.angle;
-    for (let t = 0; t < 20; t++) m.tick();
-    assert.ok(me.car.angle - a0 > 0.5, 'south + LEFT should turn toward west, got ' + (me.car.angle - a0));
-    // Heading north (up-screen), LEFT must also turn toward west.
-    me.car.angle = -Math.PI / 2; me.car.speed = 200;
-    me.input = { gas: true, brake: false, steer: -1 };
-    const a1 = me.car.angle;
-    for (let t = 0; t < 20; t++) m.tick();
-    assert.ok(me.car.angle - a1 < -0.5, 'north + LEFT should turn toward west, got ' + (me.car.angle - a1));
-    // Heading south, RIGHT must turn toward east.
-    me.car.angle = Math.PI / 2; me.car.speed = 200;
-    me.input = { gas: true, brake: false, steer: 1 };
-    const a2 = me.car.angle;
-    for (let t = 0; t < 20; t++) m.tick();
-    assert.ok(me.car.angle - a2 < -0.5, 'south + RIGHT should turn toward east, got ' + (me.car.angle - a2));
+    for (const ang of [Math.PI / 2, -Math.PI / 2, 0]) {
+      me.car.angle = ang; me.car.speed = 200;
+      me.input = { gas: true, brake: false, steer: -1 };
+      const a0 = me.car.angle;
+      m.stepCar(me, 0.05);
+      assert.ok(me.car.angle < a0, 'LEFT must decrease the angle at heading ' + ang);
+      me.car.angle = ang; me.car.speed = 200;
+      me.input = { gas: true, brake: false, steer: 1 };
+      m.stepCar(me, 0.05);
+      assert.ok(me.car.angle > ang, 'RIGHT must increase the angle at heading ' + ang);
+    }
+    m.clearTimers();
+  }
+
+  // 3c. Nitro: needs the minimum meter, burns it, and is faster than gas alone.
+  {
+    const run = (nitro) => {
+      const m = racingMatch(25);
+      const me = m.players[0];
+      me.car.nitro = 100; me.car.speed = 300;
+      me.input = { gas: true, brake: false, steer: 0, nitro };
+      for (let t = 0; t < 30; t++) m.tick();
+      m.clearTimers();
+      return me.car;
+    };
+    const plain = run(false), boost = run(true);
+    assert.ok(boost.nitro < plain.nitro, 'nitro should burn the meter');
+    assert.ok(boost.speed > plain.speed || boost.progress > plain.progress, 'nitro should be faster');
+    const m = racingMatch(25), me = m.players[0];
+    me.car.nitro = 5; me.car.speed = 300;
+    me.input = { gas: true, brake: false, steer: 0, nitro: true };
+    m.stepCar(me, 0.05);
+    assert.ok(!me.car.nitroOn, 'nitro must not start below the minimum meter');
+    m.clearTimers();
+  }
+
+  // 3d. The meter recharges on asphalt, faster for the player who is behind.
+  {
+    const m = racingMatch(25);
+    const [a, b] = m.players;
+    a.car.nitro = 0; b.car.nitro = 0; a.car.speed = 300; b.car.speed = 300;
+    a.car.progress = 100; b.car.progress = 10; // b is far behind
+    m.updateContext();
+    assert.ok(b.car.behind && !a.car.behind);
+    a.input = b.input = { gas: true, brake: false, steer: 0, nitro: false };
+    m.stepCar(a, 0.5); m.stepCar(b, 0.5);
+    assert.ok(a.car.nitro > 0 && b.car.nitro > a.car.nitro, 'trailing player charges faster');
+    m.clearTimers();
+  }
+
+  // 3e. Boost pad: driving over it gives a timed boost, then a cooldown.
+  {
+    const { PADS } = require('../src/race');
+    const m = racingMatch(25), me = m.players[0];
+    me.car.x = PADS[0].x; me.car.y = PADS[0].y; me.car.speed = 250;
+    me.input = { gas: true, brake: false, steer: 0, nitro: false };
+    m.stepCar(me, 0.05);
+    assert.ok(me.car.padMs > 0 && me.car.boost, 'pad should boost');
+    assert.ok(me.car.padCd[0] > 0, 'pad should go on cooldown');
+    m.clearTimers();
+  }
+
+  // 3f. Slipstream: right behind the other car, aligned, at speed.
+  {
+    const m = racingMatch(25);
+    const [a, b] = m.players;
+    a.car.x = 500; a.car.y = 500; a.car.angle = 0; a.car.speed = 300;
+    b.car.x = 600; b.car.y = 500; b.car.angle = 0; b.car.speed = 300;
+    m.updateContext();
+    assert.ok(a.car.draft && !b.car.draft, 'follower drafts, leader does not');
+    b.car.y = 560; m.updateContext();
+    assert.ok(!a.car.draft, 'no draft when not in line');
+    m.clearTimers();
+  }
+
+  // 3g. Wrong-way flag and lap times.
+  {
+    const m = racingMatch(25), me = m.players[0];
+    me.car.angle += Math.PI; me.car.speed = 200;
+    me.input = { gas: true, brake: false, steer: 0, nitro: false };
+    m.stepCar(me, 0.01);
+    assert.ok(me.car.wrongWay, 'driving backwards on the track is wrong-way');
+    m.clearTimers();
+  }
+
+  // 3h. Two cars rubbing side by side must NOT glue together: no per-tick
+  // speed penalty without a real impact (this used to pin both at ~80 km/h).
+  {
+    const m = racingMatch(25);
+    const [a, b] = m.players;
+    a.car.x = 500; a.car.y = 500; a.car.angle = 0; a.car.speed = 300;
+    b.car.x = 500; b.car.y = 540; b.car.angle = 0; b.car.speed = 300; // 40 apart: overlapping
+    m.collideCars();
+    assert.ok(a.car.speed > 295 && b.car.speed > 295, 'parallel contact costs no speed');
+    const d = Math.hypot(a.car.x - b.car.x, a.car.y - b.car.y);
+    assert.ok(d >= 43.9, 'cars are pushed apart, got ' + d);
+    // A rear-end hit costs the rammer speed.
+    a.car.x = 500; a.car.y = 500; b.car.x = 540; b.car.y = 500; a.car.speed = 400; b.car.speed = 100;
+    m.collideCars();
+    assert.ok(a.car.speed < 400 && a.car.crashed, 'ramming slows the rammer');
+    m.clearTimers();
+  }
+
+  // 3i. A bot-vs-bot race stays on the road (no hairpin crash at nitro speed).
+  {
+    const m = new RaceMatch(25); m.onState = () => {}; m.onTrack = () => {};
+    m.addPlayer('x1', 'B1', true); m.addPlayer('x2', 'B2', true);
+    m.start(); clearTimeout(m._countdownTimer); m.phase = 'racing'; m.startedAt = Date.now();
+    let grass = 0, n = 0;
+    for (; n < 20 * 100 && m.phase !== 'finished'; n++) { m.tick(); if (m.players[0].car.offTrack) grass++; }
+    assert.ok(grass < n * 0.15, 'bot should mostly stay on asphalt, grass ticks ' + grass + '/' + n);
     m.clearTimers();
   }
 
@@ -138,6 +230,7 @@ async function run() {
     assert.strictEqual(m.phase, 'finished', 'race should finish');
     assert.ok(winner === 0 || winner === 1, 'a winner should be decided, got ' + winner);
     assert.ok(m.players[winner].car.lap >= 3, 'winner should have 3 laps');
+    assert.strictEqual(m.players[winner].lapTimes.length, 3, 'three lap times recorded');
     m.clearTimers();
   }
 
