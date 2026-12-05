@@ -332,7 +332,15 @@
         if (PKO.ws && PKO.ws.readyState === 1) { PKO.ws.send(JSON.stringify(obj)); return true; }
         var now = Date.now();
         if (!PKO._wsWarnAt || now - PKO._wsWarnAt > 3000) { PKO._wsWarnAt = now; toast('اتصال به سرور قطع است؛ صبر کن وصل شود…'); }
-        if (obj && obj.type === 'action') pkConnect();
+        // The socket is down: remember what was lost so it can be replayed
+        // after the reconnect instead of silently vanishing. A join sent
+        // into a dead socket is what left Amir stuck on an empty table with
+        // a dead Leave button (PKO.table stayed null, so no re-join ever
+        // fired). 'join' / 'sit' / 'action' are all re-validated by the
+        // server, so a stale replay is rejected, never wrongly applied.
+        if (obj && obj.type === 'join') { PKO.pendingJoin = obj.tableId; pkConnect(); }
+        else if (obj && obj.type === 'sit') { PKO.pendingSit = { obj: obj, at: now }; pkConnect(); }
+        else if (obj && obj.type === 'action') { PKO.pendingAction = { obj: obj, at: now }; pkConnect(); }
         return false;
       }
       function pkConn(ok){
@@ -376,8 +384,11 @@
               ? 'حالت تست (مهمان): ' + pkEsc(m.name) + ' — برای بازی واقعی از مینی‌اپ تلگرام باز کن.'
               : 'وصل شدی، ' + pkEsc(m.name) + ' — یک میز را انتخاب کن.');
             pkSend({ type: 'list_tables' });
-            if (PKO.table && PKO.table.tableId && document.getElementById('view-poker').classList.contains('on')) {
-              pkSend({ type: 'join', tableId: PKO.table.tableId });
+            // Re-attach to the table after a reconnect — including when the
+            // original join was lost while the socket was down (pendingJoin).
+            var jt = PKO.pendingJoin || (PKO.table && PKO.table.tableId);
+            if (jt && document.getElementById('view-poker').classList.contains('on')) {
+              pkSend({ type: 'join', tableId: jt });
             }
           } else if (m.type === 'auth_error') {
             pkStatus('ورود ناموفق: ' + pkEsc(m.error));
@@ -386,6 +397,27 @@
             pkRenderLobby();
           } else if (m.type === 'table_state') {
             PKO.table = m.table;
+            PKO.pendingJoin = null;
+            // Replay anything the drop swallowed, now that we have fresh
+            // state. The turn cannot have advanced past him while it was
+            // his turn (it only moves on his action or the 30 s timeout,
+            // after which myAction is null and nothing replays), and the
+            // server re-validates every replay anyway.
+            if (PKO.pendingSit && m.table && m.table.mySeat < 0 && PKO.pendingSit.obj.tableId === m.table.tableId) {
+              var ps = PKO.pendingSit; PKO.pendingSit = null;
+              var pseat = m.table.seats && m.table.seats[ps.obj.seat];
+              if (Date.now() - ps.at < 25000 && pseat && pseat.empty) pkSend(ps.obj);
+            } else if (PKO.pendingSit) { PKO.pendingSit = null; }
+            if (PKO.pendingAction && m.table && m.table.myAction && PKO.pendingAction.obj.tableId === m.table.tableId) {
+              var pa = PKO.pendingAction; PKO.pendingAction = null;
+              if (Date.now() - pa.at < 25000) {
+                var ma = m.table.myAction, okA = false;
+                if (pa.obj.action === 'fold') okA = ma.toCall > 0;
+                else if (pa.obj.action === 'call') okA = true;
+                else if (pa.obj.action === 'raise') okA = pa.obj.amount >= ma.minRaiseTo && pa.obj.amount <= ma.maxBet;
+                if (okA) pkSend(pa.obj);
+              }
+            } else if (PKO.pendingAction) { PKO.pendingAction = null; }
             if (m.table && m.table.turn >= 0) {
               var localLeft = PKO._turnDeadline ? PKO._turnDeadline - Date.now() : 0;
               if (PKO._turnSeat !== m.table.turn || (m.table.turnMsLeft || 0) > localLeft + 500) {
@@ -425,7 +457,7 @@
       /* ---------- lobby ---------- */
       function pkJoinTable(t, autoSit){
         PLO_SND.ensure(); PLO_SND.click();
-        PKO.table = null; PKO.prev = null; PKO.autoSit = !!autoSit;
+        PKO.table = null; PKO.prev = null; PKO.autoSit = !!autoSit; PKO.pendingJoin = t.id;
         $("pokerLobby").classList.add('hidden');
         $("pokerTableWrap").classList.remove('hidden');
         document.body.classList.add('plo-full');
@@ -582,8 +614,11 @@
         if (!t) return;
         var prev = PKO.prev || { tableId: -1, stage: '', boardLen: 0, pot: 0, myHole: 0, turn: -1, bets: [], stacks: [] };
         var mySeat = t.mySeat;
-        if (mySeat >= 0) { PLO_SND.ensure(); PLO_SND.ambientStart(); }
-        else { PLO_SND.ambientStop(); }
+        // Table sounds follow seating: they play only while seated, and stop
+        // the moment you leave or stand up. musicStop was never called on
+        // leave before, so the lounge music played on forever once enabled.
+        if (mySeat >= 0) { PLO_SND.ensure(); PLO_SND.ambientStart(); PLO_SND.musicStart(); }
+        else { PLO_SND.ambientStop(); PLO_SND.musicStop(); }
         PLO_UI.apply();
         var boardLen = t.board.filter(function(c){ return !!c; }).length;
         var myHole = (mySeat >= 0 && t.seats[mySeat] && t.seats[mySeat].hole) ? t.seats[mySeat].hole.length : 0;
@@ -770,6 +805,13 @@
           if (el.parentNode !== wrap) wrap.appendChild(el);
         });
 
+        // The status line still showed the join message even after sitting
+        // down in a hand — refresh it once seated.
+        var stEl = $("pokerStatus");
+        if (stEl && mySeat >= 0 && /^وارد /.test(stEl.textContent || '')) {
+          pkStatus('سر ' + pkEsc(t.name) + ' نشستی — موجودی میز ' + fmtUsd(t.seats[mySeat].stack) + '.');
+        }
+
         // Buy-in modal / top-up / broke prompt.
         var buyBar = $("pokerBuyModal");
         if (buyBar) buyBar.classList.toggle('hidden', !((mySeat < 0 && PKO.pendingSeat >= 0) || PKO.topupOpen));
@@ -927,10 +969,11 @@
         pkStatus('مبلغ شارژ را انتخاب کن ($0.10 تا $2.00).');
       });
       function pkExitToLobby(leaveSeat){
-        PLO_SND.ensure(); PLO_SND.click(); PLO_SND.ambientStop();
+        PLO_SND.ensure(); PLO_SND.click(); PLO_SND.ambientStop(); PLO_SND.musicStop();
         if (PKO.table && (leaveSeat || PKO.table.mySeat >= 0)) pkSend({ type: 'leave', tableId: PKO.table.tableId });
         PKO.table = null; PKO.prev = null;
         PKO.pendingSeat = -1; PKO.topupOpen = false; PKO.autoSit = false;
+        PKO.pendingJoin = null; PKO.pendingSit = null; PKO.pendingAction = null;
         var lm = $("pokerBuyModal"); if (lm) lm.classList.add('hidden');
         $("pokerTableWrap").classList.add('hidden');
         document.body.classList.remove('plo-full');
@@ -995,10 +1038,24 @@
       pkSoundLabel();
       document.addEventListener('pointerdown', function(){ PLO_SND.ensure(); });
       // Pause audio when the app goes to the background (battery + courtesy).
+      // Stopping the loops (not just suspending the context) is what makes
+      // the sound actually stay off: a suspended context can be resumed by
+      // any later unlock, but a stopped loop never restarts by itself.
+      // The loops restart on return only while seated (see pkAudioResume).
+      function pkAudioPause(){
+        try { PLO_SND.ambientStop(true); PLO_SND.musicStop(); if (PLO_SND.ctx) PLO_SND.ctx.suspend(); } catch (e) {}
+      }
+      function pkAudioResume(){
+        try {
+          if (PLO_SND.ctx && !PLO_SND.muted) PLO_SND.ctx.resume();
+          if (PKO.table && PKO.table.mySeat >= 0) { PLO_SND.ambientStart(); PLO_SND.musicStart(); }
+        } catch (e) {}
+      }
       document.addEventListener('visibilitychange', function(){
-        if (!PLO_SND.ctx) return;
-        try { if (document.hidden) PLO_SND.ctx.suspend(); else if (!PLO_SND.muted) PLO_SND.ctx.resume(); } catch (e) {}
+        if (document.hidden) pkAudioPause(); else pkAudioResume();
       });
+      // Some Telegram clients destroy the WebView without a visibility change.
+      window.addEventListener('pagehide', function(){ pkAudioPause(); });
       function pkSettingsOpen(){
         PLO_SND.ensure();
         var m = $("pokerSettings"); if (!m) return;
@@ -1078,7 +1135,7 @@
             pkConnect();
             pkSend({ type: 'list_tables' });
           } else {
-            PLO_SND.ambientStop();
+            PLO_SND.ambientStop(); PLO_SND.musicStop();
           }
         };
       })();
