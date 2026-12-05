@@ -70,7 +70,11 @@
 .race-how-h{ color:var(--neon-hi) !important; font-family:var(--font-d); }
 
 /* result cards */
-.pen-result, .race-result{ background:rgba(2,6,9,.78) !important; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.pen-result{ background:rgba(2,6,9,.78) !important; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+/* Race result covers the whole race view now (not just the track), so its
+   backdrop is darker: the track frame, chips and drive controls underneath
+   must not show through and compete with the card. */
+.race-result{ background:rgba(2,6,9,.92) !important; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
 .fxc{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
 .pen-result-card, .race-res-card{ position:relative; z-index:1; background:linear-gradient(170deg,#0b1a15,#05090c) !important; border:1px solid var(--ring) !important; box-shadow:0 18px 50px rgba(0,0,0,.65), 0 0 46px rgba(43,255,136,.16) !important; }
 .pen-result-card.win, .race-res-card:not(.lose):not(.draw){ border-color:rgba(43,255,136,.6) !important; }
