@@ -13,6 +13,11 @@
         ws: null, authed: false, userId: null, name: null, coins: 0,
         tables: [], table: null, pendingSeat: -1, topupOpen: false, reconnectTimer: null,
         initData: '',
+        // Connection heartbeat: hbLast = time of the last received message.
+        // A silent drop (VPN / tunnel cut) never fires onclose, so the
+        // heartbeat is the only thing that notices it.
+        hbTimer: null, hbLast: 0, hbDead: false, wasDown: false,
+        _connectTimer: null, _actionSent: false,
       };
       var PLO_SEAT_POS = [
         { left: '50%', top: '85%' },
@@ -356,8 +361,40 @@
         var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
         var ws = new WebSocket(proto + location.host + '/ws');
         PKO.ws = ws;
+        // A connect that hangs (blackholed SYN, dead tunnel) must not wedge
+        // the client: pkConnect() refuses to run while a socket is
+        // CONNECTING, so kill a socket that stays CONNECTING for > 5 s —
+        // closing it runs the onclose -> reconnect path.
+        if (PKO._connectTimer) clearTimeout(PKO._connectTimer);
+        PKO._connectTimer = setTimeout(function(){
+          var w = PKO.ws;
+          if (w && w === ws && w.readyState === 0) { try { w.close(); } catch (e) {} }
+        }, 5000);
         ws.onopen = function(){
           pkConn(true);
+          if (PKO._connectTimer) { clearTimeout(PKO._connectTimer); PKO._connectTimer = null; }
+          // Fresh socket: tell the player the moment we are back (only if we
+          // were actually down — not on first load). The v6 patch resets
+          // PKO._retry here (pkConn(true); PKO._retry = 0).
+          PKO.hbLast = Date.now(); PKO.hbDead = false;
+          if (PKO.wasDown) { PKO.wasDown = false; toast('اتصال برقرار شد ✓'); }
+          // Heartbeat: ping every 2 s. ANY incoming message (table_state,
+          // coins, pong…) proves the link is alive. If nothing arrives for
+          // > 3 s the link is dead — say so immediately and close the socket
+          // ourselves, so the reconnect path runs now instead of waiting for
+          // TCP to notice (which can take minutes on a silent drop).
+          if (PKO.hbTimer) clearInterval(PKO.hbTimer);
+          PKO.hbTimer = setInterval(function(){
+            var w = PKO.ws;
+            if (!w || w.readyState !== 1) return;
+            try { w.send(JSON.stringify({ type: 'ping' })); } catch (e) {}
+            if (!PKO.hbDead && Date.now() - (PKO.hbLast || 0) > 3000) {
+              PKO.hbDead = true; PKO.wasDown = true;
+              pkConn(false);
+              pkStatus('اتصال قطع شد؛ در حال تلاش دوباره…');
+              try { w.close(); } catch (e) {}
+            }
+          }, 2000);
           var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
           if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
           var initData = tg ? tg.initData : '';
@@ -368,6 +405,8 @@
         ws.onmessage = function(ev){
           var m;
           try { m = JSON.parse(ev.data); } catch (e) { return; }
+          // Any message — table_state, coins, pong — proves the link is alive.
+          PKO.hbLast = Date.now(); PKO.hbDead = false;
           if (m.type === 'authed') {
             PKO.authed = true; PKO.userId = m.userId; PKO.name = m.name;
             pkCoins(m.coins);
@@ -832,6 +871,10 @@
         var seatedN = t.seats.filter(function(s){ return !s.empty; }).length;
         var countTxt = ' · ' + faNum(seatedN) + ' بازیکن سر میز';
         if (showActions) {
+          // Fresh state: the action was answered — buttons live again.
+          PKO._actionSent = false;
+          var actBar = $("pokerActions"); if (actBar) actBar.classList.remove('sending');
+          $("pkCall").disabled = false;
           var toCall = t.myAction.toCall, callAmt = Math.min(toCall, t.myAction.stack);
           $("pkCall").innerHTML = toCall > 0 ? 'کال<small>' + fmtUsd(callAmt) + '</small>' : 'چک';
           $("pkFold").disabled = toCall === 0;
@@ -991,13 +1034,23 @@
       });
 
       /* ---------- actions ---------- */
-      function pkDoFold(){ if (PKO.table && PKO.table.myAction && !$("pkFold").disabled) { PLO_SND.ensure(); PLO_SND.haptic('light'); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'fold' }); } }
-      function pkDoCall(){ if (PKO.table && PKO.table.myAction) { PLO_SND.ensure(); PLO_SND.haptic('light'); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'call' }); } }
+      // The tap must feel instant even though the round-trip goes through
+      // the tunnel + VPN: disable the buttons and dim the bar the moment an
+      // action is sent, so a second tap can never double-send. The next
+      // table_state re-enables them (see pkRenderTable).
+      function pkActionSent(){
+        PKO._actionSent = true;
+        var bar = $("pokerActions"); if (bar) bar.classList.add('sending');
+        ['pkFold', 'pkCall', 'pkRaiseBtn'].forEach(function(id){ var b = $(id); if (b) b.disabled = true; });
+      }
+      function pkDoFold(){ if (PKO.table && PKO.table.myAction && !$("pkFold").disabled) { PLO_SND.ensure(); PLO_SND.haptic('light'); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'fold' }); pkActionSent(); } }
+      function pkDoCall(){ if (PKO.table && PKO.table.myAction && !$("pkCall").disabled) { PLO_SND.ensure(); PLO_SND.haptic('light'); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'call' }); pkActionSent(); } }
       function pkDoRaise(){
         var t = PKO.table; if (!t || !t.myAction || $("pkRaiseBtn").disabled) return;
         var v = parseInt($("pkRaiseRange").value, 10);
         PLO_SND.ensure(); PLO_SND.haptic('medium');
         pkSend({ type: 'action', tableId: t.tableId, action: 'raise', amount: v });
+        pkActionSent();
       }
       $("pkFold").addEventListener('click', pkDoFold);
       $("pkCall").addEventListener('click', pkDoCall);
