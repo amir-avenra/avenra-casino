@@ -67,7 +67,7 @@ function decideBotAction(table, seatIdx) {
 function botDelayMs() {
   const fixed = Number(process.env.BOT_ACT_DELAY_MS);
   if (Number.isFinite(fixed) && fixed >= 0) return fixed;
-  return 9000 + Math.random() * 2000; // ~10s: slow enough to follow the game
+  return 1500 + Math.random() * 2000; // 1.5–3.5s: fast enough to feel live, slow enough to read the table
 }
 
 function attachHouseBot(table) {
