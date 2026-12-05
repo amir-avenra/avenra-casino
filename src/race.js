@@ -18,7 +18,7 @@ const RACE_BOT_USER_ID = 'race-bot';
 const RACE_BOT_NAME = '🤖 ربات';
 
 const MAX_SPEED = 420; // units / s on asphalt
-const GRASS_MAX = 140; // units / s off-track
+const GRASS_MAX = 190; // units / s off-track (was 140 — easier: a mistake off the road costs less)
 const ACCEL = 330; // units / s^2
 const BRAKE = 520; // units / s^2
 const REVERSE_MAX = 130; // units / s backwards
@@ -31,7 +31,7 @@ const NITRO_MAX = 100;
 const NITRO_START = 40;       // meter at the green light
 const NITRO_MIN = 15;         // minimum meter needed to START a burn
 const NITRO_BURN = 45;        // meter / s while burning (≈2.2 s from full)
-const NITRO_CHARGE = 7;       // meter / s on asphalt above 150 u/s
+const NITRO_CHARGE = 10;      // meter / s on asphalt above 150 u/s (was 7 — nitro refills faster)
 const NITRO_CATCHUP = 1.5;    // charge multiplier for the player who is behind
 const NITRO_DRAFT_CHARGE = 12; // extra meter / s while slipstreaming
 const BOOST_ACCEL = 2.2, BOOST_SPEED = 1.28;
@@ -78,8 +78,9 @@ function catmullRom(points, samples) {
 const TRACK_POINTS = catmullRom(CONTROL, SAMPLES_PER_SEGMENT);
 const TRACK_N = TRACK_POINTS.length;
 // Half-width per point: the bridge (top middle, y < 350, x 750..1150)
-// is narrow (45); everywhere else is 70.
-const TRACK_HALF = TRACK_POINTS.map((p) => (p.y < 350 && p.x > 750 && p.x < 1150 ? 45 : 70));
+// is narrow (55); everywhere else is 70. (Was 45 — easier: the tightest
+// choke point is a bit wider.)
+const TRACK_HALF = TRACK_POINTS.map((p) => (p.y < 350 && p.x > 750 && p.x < 1150 ? 55 : 70));
 const TRACK_BOUNDS = { w: 2000, h: 1400 };
 const CHECKPOINTS = 8; // gates per lap, evenly spaced along the loop
 
@@ -133,7 +134,7 @@ class RaceMatch {
     this.pot = stake * 2;
     this.tickMs = opts.tickMs || RACE_TICK_MS;
     this.timeLimitMs = opts.timeLimitMs || RACE_TIME_LIMIT_MS;
-    this.botSkill = opts.botSkill != null ? opts.botSkill : 0.8; // bot top speed fraction
+    this.botSkill = opts.botSkill != null ? opts.botSkill : 0.65; // bot top speed fraction (was 0.8 — easier)
     this.players = []; // { userId, name, isBot, car, input, finished, finishMs }
     this.phase = 'waiting'; // waiting | countdown | racing | finished
     this.winner = -1; // player index, -1 while undecided (draw = -2)
@@ -430,7 +431,7 @@ class RaceMatch {
     const pace = raceClamp(1 - gap / 450, 0.86, 1.1);
     let wantSpeed = curve > 0.5 ? 170 : MAX_SPEED * this.botSkill * pace;
     if (far > 0.3) wantSpeed = Math.min(wantSpeed, 200);
-    if (useNitro) wantSpeed = MAX_SPEED * 1.2;
+    if (useNitro) wantSpeed = MAX_SPEED * this.botSkill * 1.2; // bot nitro now scales with skill too (was a flat 1.2x, i.e. 504 u/s even for a slow bot)
     return {
       gas: c.speed < wantSpeed,
       brake: c.speed > wantSpeed + 40,
