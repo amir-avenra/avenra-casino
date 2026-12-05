@@ -1351,7 +1351,7 @@
 .pen-lobby-info{font-size:12px;color:#bbf7d0;margin-top:10px}
 .hidden{display:none!important}
 /* ===== Car race (v2) — heading-up follow camera, minimap, nitro HUD ===== */
-.race-wrap{ max-width:560px; margin:0 auto; padding:10px 12px 20px; }
+.race-wrap{ position:relative; max-width:560px; margin:0 auto; padding:10px 12px 20px; }
 .race-top{ display:flex; align-items:center; gap:8px; margin-bottom:10px; }
 .race-title{ flex:1; text-align:center; font-weight:800; font-size:17px; color:#f2d27a; }
 .race-coins{ font-weight:800; color:#7ef3a0; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.12); border-radius:999px; padding:5px 10px; font-size:13px; }
@@ -1418,7 +1418,7 @@
 @keyframes racePop{ 0%{ transform:scale(1.6); opacity:0; } 25%{ transform:scale(1); opacity:1; } 80%{ opacity:1; } 100%{ transform:scale(.92); opacity:0; } }
 .race-tip{ position:absolute; left:10px; right:10px; bottom:44px; text-align:center; color:#fff; font-size:12.5px; font-weight:700; background:rgba(8,8,16,.7); border-radius:12px; padding:7px 10px; pointer-events:none; }
 .race-banner{ position:absolute; left:50%; top:60px; transform:translateX(-50%); background:linear-gradient(180deg,#fff0b3,#e9bd45); color:#241a05; font-weight:900; font-size:15px; padding:8px 16px; border-radius:999px; box-shadow:0 6px 22px rgba(0,0,0,.55); white-space:nowrap; }
-.race-result{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(5,5,12,.66); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); animation:raceFade .35s ease-out; padding:12px; }
+.race-result{ position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; background:rgba(5,5,12,.66); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); animation:raceFade .35s ease-out; padding:12px; }
 @keyframes raceFade{ from{ opacity:0; } to{ opacity:1; } }
 .race-res-card{ width:100%; max-width:330px; text-align:center; padding:16px 14px; border-radius:20px; background:linear-gradient(180deg,#2a2746,#15131f); border:1px solid rgba(242,210,122,.45); box-shadow:0 14px 40px rgba(0,0,0,.6); }
 .race-res-ico{ font-size:46px; }
@@ -2104,7 +2104,11 @@ html, body, .phone{ overflow-x:clip; }
 .race-how-h{ color:var(--neon-hi) !important; font-family:var(--font-d); }
 
 /* result cards */
-.pen-result, .race-result{ background:rgba(2,6,9,.78) !important; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.pen-result{ background:rgba(2,6,9,.78) !important; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+/* Race result covers the whole race view now (not just the track), so its
+   backdrop is darker: the track frame, chips and drive controls underneath
+   must not show through and compete with the card. */
+.race-result{ background:rgba(2,6,9,.92) !important; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
 .fxc{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
 .pen-result-card, .race-res-card{ position:relative; z-index:1; background:linear-gradient(170deg,#0b1a15,#05090c) !important; border:1px solid var(--ring) !important; box-shadow:0 18px 50px rgba(0,0,0,.65), 0 0 46px rgba(43,255,136,.16) !important; }
 .pen-result-card.win, .race-res-card:not(.lose):not(.draw){ border-color:rgba(43,255,136,.6) !important; }
@@ -3047,18 +3051,6 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         <div class="race-countdown hidden" id="raceCountdown">۳</div>
         <div class="race-tip hidden" id="raceTip">◀ ▶ فرمان · ⚡ نیترو · روی پدهای سبز برو</div>
         <div class="race-banner hidden" id="raceBanner"></div>
-        <div class="race-result hidden" id="raceResult">
-          <div class="race-res-card">
-            <div class="race-res-ico" id="raceResIco">🏆</div>
-            <div class="race-res-title" id="raceResTitle"></div>
-            <div class="race-res-sub" id="raceResSub"></div>
-            <div class="race-res-stats" id="raceResStats"></div>
-            <div class="race-res-btns">
-              <button class="btn gold" type="button" id="raceRematch">مسابقه‌ی دوباره</button>
-              <button class="btn ghost" type="button" id="raceResLobby">لابی</button>
-            </div>
-          </div>
-        </div>
       </div>
       <div class="race-autorow">
         <button type="button" class="race-chip on" id="raceAutoBtn">⚙️ گاز خودکار: روشن</button>
@@ -3073,6 +3065,24 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           <button type="button" id="raceNitro" aria-label="نیترو">⚡<small>نیترو</small></button>
           <button type="button" id="raceBrake" aria-label="ترمز">ترمز</button>
           <button type="button" id="raceGas" class="hidden" aria-label="گاز">گاز</button>
+        </div>
+      </div>
+      <!-- Result overlay: a child of #raceGame (not of the track wrap), so it
+           covers the WHOLE race view — top bar, track, chips and drive
+           controls — instead of sitting inside the track's wooden frame.
+           Before, the card's own border nested inside the track frame's
+           border (two frames in each other) while the drive controls stayed
+           visible underneath; now there is one frame and two clear buttons. -->
+      <div class="race-result hidden" id="raceResult">
+        <div class="race-res-card">
+          <div class="race-res-ico" id="raceResIco">🏆</div>
+          <div class="race-res-title" id="raceResTitle"></div>
+          <div class="race-res-sub" id="raceResSub"></div>
+          <div class="race-res-stats" id="raceResStats"></div>
+          <div class="race-res-btns">
+            <button class="btn gold" type="button" id="raceRematch">مسابقه‌ی دوباره</button>
+            <button class="btn ghost" type="button" id="raceResLobby">لابی</button>
+          </div>
         </div>
       </div>
     </div>
