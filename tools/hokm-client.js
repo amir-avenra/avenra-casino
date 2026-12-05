@@ -1190,6 +1190,11 @@
         if (!HK.matchActive || HK.left) return;
         stats.negatives++;
         recordResult(false, 0);
+        // Report the negative point to the server so it hits the level right
+        // away (-50 XP each; the fresh stats push re-renders it at once).
+        // Silent when offline: the local counter still shows it, and the
+        // level catches up on the next stats push.
+        try { if (typeof PKO !== "undefined" && PKO.ws && PKO.ws.readyState === 1) pkSend({ type: "hokm_forfeit" }); } catch (e) {}
         addLog("خروج از مسابقه حکم — امتیاز منفی", 0);
         toast("از مسابقه خارج شدی؛ امتیاز منفی ثبت شد و ربات جای تو بازی را تا پایان ادامه می‌دهد");
         /* The bot takes seat 0 and plays that match out for the other three
