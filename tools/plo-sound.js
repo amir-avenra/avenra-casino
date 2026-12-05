@@ -385,14 +385,22 @@
             })();
           } catch (e) {}
         };
-        S.ambientStop = function(){
+        // immediate=true: silence NOW (leaving the table / backgrounding) —
+        // no 2.2 s fade. The plain call keeps the gentle fade (settings toggle).
+        S.ambientStop = function(immediate){
           S._wantAmb = false;
           clearTimeout(S._ambTimer);
           var a = S._amb; if (!a || !S.ctx) return;
           S._amb = null;
           try {
-            a.g.gain.cancelScheduledValues(now()); a.g.gain.setTargetAtTime(0, now(), 0.4);
-            setTimeout(function(){ a.nodes.forEach(function(n){ try { n.stop(); } catch (e) {} }); try { a.g.disconnect(); } catch (e) {} }, 2200);
+            if (immediate) {
+              try { a.g.gain.cancelScheduledValues(now()); a.g.gain.value = 0; } catch (e2) {}
+              a.nodes.forEach(function(n){ try { n.stop(); } catch (e) {} });
+              try { a.g.disconnect(); } catch (e) {}
+            } else {
+              a.g.gain.cancelScheduledValues(now()); a.g.gain.setTargetAtTime(0, now(), 0.4);
+              setTimeout(function(){ a.nodes.forEach(function(n){ try { n.stop(); } catch (e) {} }); try { a.g.disconnect(); } catch (e) {} }, 2200);
+            }
           } catch (e) {}
         };
 
