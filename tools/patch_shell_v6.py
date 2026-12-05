@@ -75,6 +75,8 @@ rep("""        ws.onclose = function(){
           }, 1000);
         };""", """        ws.onclose = function(ev){
           PKO.ws = null; PKO.authed = false;
+          if (PKO.hbTimer) { clearInterval(PKO.hbTimer); PKO.hbTimer = null; }
+          PKO.wasDown = true;
           pkConn(false);
           if (ev && ev.code === 4001) { // the same account was opened somewhere else
             toast('این حساب در جای دیگری باز شد.');
@@ -83,8 +85,9 @@ rep("""        ws.onclose = function(){
           }
           pkStatus('اتصال به سرور قطع شد؛ در حال تلاش دوباره…');
           if (PKO.reconnectTimer) clearTimeout(PKO.reconnectTimer);
-          // Reconnect from ANY screen (a race / penalty player must not be stranded), with back-off.
-          PKO._retry = Math.min(8000, (PKO._retry || 400) * 1.7);
+          // Reconnect from ANY screen (a race / penalty player must not be stranded), fast first retry:
+          // ~300 ms, then ~500 / ~850 / ~1450 ms, capped at 2 s.
+          PKO._retry = Math.min(2000, (PKO._retry || 175) * 1.7);
           PKO.reconnectTimer = setTimeout(pkConnect, PKO._retry);
         };""")
 rep("        var d = document.getElementById('pokerConnDot'); if (d) d.classList.toggle('off', !ok);",
