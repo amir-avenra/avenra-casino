@@ -529,10 +529,22 @@ function raceDrawFrame(m, dt, now) {
   ctx.translate(ax, ay); ctx.scale(z, z); ctx.rotate(rot); ctx.translate(-cx, -cy);
   ctx.drawImage(RACE._bg, 0, 0);
   raceDrawPads(ctx, now);
-  // Skid marks.
-  for (var s = 0; s < RACE._skids.length; s++) {
-    var sk = RACE._skids[s], age2 = (now - sk.t) / 7000; if (age2 >= 1) continue;
-    ctx.save(); ctx.globalAlpha = (1 - age2) * 0.55; ctx.fillStyle = '#111'; ctx.translate(sk.x, sk.y); ctx.rotate(sk.a); ctx.fillRect(-7, -2.5, 14, 5); ctx.restore();
+  // Skid marks, batched into two strokes (young / fading) instead of one
+  // save/restore per mark: the old version did up to 260 canvas state
+  // changes per frame, the single biggest per-frame cost on a phone.
+  // A skid is a 14x5 rect at an angle, drawn here as a thick line segment.
+  ctx.lineCap = 'round';
+  for (var bk = 0; bk < 2; bk++) {
+    ctx.strokeStyle = bk ? 'rgba(17,17,17,0.18)' : 'rgba(17,17,17,0.5)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (var s = 0; s < RACE._skids.length; s++) {
+      var sk = RACE._skids[s], age2 = (now - sk.t) / 7000; if (age2 >= 1) continue;
+      if ((age2 >= 0.5 ? 1 : 0) !== bk) continue;
+      var cs2 = Math.cos(sk.a) * 7, sn2 = Math.sin(sk.a) * 7;
+      ctx.moveTo(sk.x - cs2, sk.y - sn2); ctx.lineTo(sk.x + cs2, sk.y + sn2);
+    }
+    ctx.stroke();
   }
   // Cars: opponent first.
   var order = m.myIdx === 0 ? [1, 0] : [0, 1];
@@ -569,9 +581,14 @@ function raceDrawPads(ctx, now) {
   for (var i = 0; i < pads.length; i++) {
     var p = pads[i], tg = raceTangent(RACE._padIdx[i]);
     ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(Math.atan2(tg[1], tg[0]));
-    ctx.shadowColor = 'rgba(80,255,140,' + pulse + ')'; ctx.shadowBlur = 18;
+    // No shadowBlur: on a phone WebView it is the most expensive canvas op
+    // and the pads are redrawn every frame (5 pads x a blur pass). The
+    // pulse (alpha) alone still reads as a glowing pad; the bright border
+    // keeps its edge.
+    ctx.globalAlpha = 0.75 + 0.25 * pulse;
     ctx.fillStyle = 'rgba(20,120,60,0.9)'; ctx.fillRect(-30, -22, 60, 44);
-    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(150,255,180,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(150,255,180,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.strokeRect(-30, -22, 60, 44);
     for (var k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(k * 16 - 7, -13); ctx.lineTo(k * 16 + 6, 0); ctx.lineTo(k * 16 - 7, 13); ctx.stroke(); }
     ctx.restore();
   }
@@ -589,14 +606,20 @@ function raceDrawCar(ctx, v, car, color, isMe, now) {
   ctx.rotate(v.a);
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(3, 5, 25 * K, 13 * K, 0, 0, 6.3); ctx.fill();
-  // headlight cone for me
-  if (isMe) { var g = ctx.createLinearGradient(20 * K, 0, 150, 0); g.addColorStop(0, 'rgba(255,240,180,.28)'); g.addColorStop(1, 'rgba(255,240,180,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(20 * K, -6); ctx.lineTo(150, -46); ctx.lineTo(150, 46); ctx.lineTo(20 * K, 6); ctx.closePath(); ctx.fill(); }
+  // headlight cone for me (gradient cached: it is the same every frame,
+  // and creating a gradient per frame is a known mobile cost — the stops
+  // are added only once, at creation, never per frame).
+  if (isMe) {
+    if (!RACE._headGrad) { RACE._headGrad = ctx.createLinearGradient(20 * K, 0, 150, 0); RACE._headGrad.addColorStop(0, 'rgba(255,240,180,.28)'); RACE._headGrad.addColorStop(1, 'rgba(255,240,180,0)'); }
+    ctx.fillStyle = RACE._headGrad; ctx.beginPath(); ctx.moveTo(20 * K, -6); ctx.lineTo(150, -46); ctx.lineTo(150, 46); ctx.lineTo(20 * K, 6); ctx.closePath(); ctx.fill();
+  }
   // wheels
   ctx.fillStyle = '#0c0c10';
   [[-14, -12.5], [-14, 12.5], [13, -12.5], [13, 12.5]].forEach(function (w) { raceRR(ctx, w[0] * K - 5 * K, w[1] * K - 3 * K, 10 * K, 6 * K, 2); ctx.fill(); });
-  // body
-  var bg = ctx.createLinearGradient(0, -12 * K, 0, 12 * K); bg.addColorStop(0, '#fff'); bg.addColorStop(0.15, color); bg.addColorStop(1, '#000');
+  // body — the gradient is the same every frame for a given colour, so it
+  // is cached per colour instead of allocated per car per frame.
+  var bg = RACE._carGrads && RACE._carGrads[color];
+  if (!bg) { bg = ctx.createLinearGradient(0, -12 * K, 0, 12 * K); bg.addColorStop(0, '#fff'); bg.addColorStop(0.15, color); bg.addColorStop(1, '#000'); (RACE._carGrads = RACE._carGrads || {})[color] = bg; }
   ctx.fillStyle = color; raceRR(ctx, -22 * K, -10 * K, 44 * K, 20 * K, 8 * K); ctx.fill();
   ctx.globalAlpha = 0.35; ctx.fillStyle = bg; raceRR(ctx, -22 * K, -10 * K, 44 * K, 20 * K, 8 * K); ctx.fill(); ctx.globalAlpha = 1;
   ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; raceRR(ctx, -22 * K, -10 * K, 44 * K, 20 * K, 8 * K); ctx.stroke();
