@@ -101,7 +101,11 @@
         font-family:Georgia,'Times New Roman',serif; font-weight:900; font-size:24px; letter-spacing:4px; white-space:nowrap; color:rgba(255,255,255,.07); text-shadow:0 1px 0 rgba(0,0,0,.25); }
 
       /* centre: pot + deck + board + banner */
-      .plo-center{ position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); width:84%; text-align:center; z-index:4; }
+      /* The centre (pot + board + win banner) sits a touch higher so the
+         board clears the lower side seats' cards: with the old 42% the
+         board's bottom edge overlapped the winning side seat's hole cards
+         by ~8px at showdown (see the seat-position note above). */
+      .plo-center{ position:absolute; left:50%; top:40%; transform:translate(-50%,-50%); width:84%; text-align:center; z-index:4; }
       .plo-label{ display:none; }
       .plo-potrow{ position:relative; display:flex; align-items:center; justify-content:center; gap:8px; min-height:34px; margin-bottom:8px; }
       .plo-pot{ display:inline-flex; align-items:center; gap:7px; padding:3px 14px 3px 10px; border-radius:999px; background:rgba(0,0,0,.42); border:1px solid rgba(233,189,69,.45); font-size:12px; color:#f5e7b8; box-shadow:0 3px 12px rgba(0,0,0,.4); }
