@@ -79,7 +79,8 @@ function createStore(dataDir) {
   }
 
   function statsOf(userId) {
-    if (!userStats[userId]) userStats[userId] = { played: 0, wins: 0, losses: 0, draws: 0, best: 0, net: 0 };
+    if (!userStats[userId]) userStats[userId] = { played: 0, wins: 0, losses: 0, draws: 0, best: 0, net: 0, negatives: 0 };
+    if (userStats[userId].negatives == null) userStats[userId].negatives = 0;
     return userStats[userId];
   }
 
@@ -129,6 +130,15 @@ function createStore(dataDir) {
       save();
     },
     getStats(userId) { return { ...statsOf(userId) }; },
+    // A negative point (e.g. leaving a Hokm match mid-game): it does NOT
+    // count as a played game — it only subtracts from the level (see
+    // shell-lvl.js: -50 XP each). It only ever hurts the player's own level,
+    // so there is nothing to gain by spamming it.
+    recordNegative(userId) {
+      const s = statsOf(userId);
+      s.negatives = (s.negatives || 0) + 1;
+      save();
+    },
     // A public line in the "recent wins" feed. Only the first name is shown.
     pushFeed(entry) {
       feed.unshift({ at: Date.now(), game: String(entry.game).slice(0, 20), name: String(entry.name || '').slice(0, 24), stake: entry.stake | 0, payout: entry.payout | 0 });
