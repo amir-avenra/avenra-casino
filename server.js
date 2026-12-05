@@ -684,6 +684,13 @@ wss.on('connection', (ws, req) => {
       }
       case 'stats':
         return send(ws, { type: 'stats', stats: store.getStats(me.userId) });
+      // Hokm is a local demo game (no balance effect), but leaving a match
+      // mid-game records a negative point — and a negative point hits the
+      // level directly (shell-lvl.js: -50 XP each). The client reports it
+      // from hkConfirmExit; the fresh stats push re-renders the level at once.
+      case 'hokm_forfeit':
+        store.recordNegative(me.userId);
+        return send(ws, { type: 'stats', stats: store.getStats(me.userId) });
       case 'feed':
         return send(ws, { type: 'feed', feed: store.getFeed() });
       default:
