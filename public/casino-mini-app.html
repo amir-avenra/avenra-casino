@@ -976,12 +976,19 @@
       /* ===== Playing cards (v2) ===== */
       .pk-card{ --cw:44px; position:relative; flex:0 0 auto; width:var(--cw); height:calc(var(--cw)*1.4); border-radius:calc(var(--cw)*.15); perspective:700px; direction:ltr;
         font-family:Georgia,'Times New Roman',serif; color:#161922; transition:transform .35s cubic-bezier(.2,.9,.3,1.4), opacity .4s ease, filter .4s ease; }
-      /* Card collect at showdown end: board + winner hole cards fly toward
-         the winner's seat and fade (0.8s, the server's collecting window).
-         --cx/--cy are set in JS from the winner's seat (clamped 170px). */
+      /* Card collect at showdown end: the board cards sweep toward the
+         winner's seat and tuck into their pile (0.45s flight + up to 0.2s
+         stagger = 0.65s, inside the server's 0.8s collecting window). The
+         old version drifted for 0.8s with ease-in (slow start, then a
+         rush), stopped 170px short of the winner and faded mid-air — it
+         read as lag and felt lifeless. The new one flies the FULL distance
+         to the winner, each card staggered and slightly rotated like a
+         dealer sweeping the cards in, and only fades in the last stretch
+         as it lands. --cx/--cy/--cr are set in JS; the per-card stagger
+         is a two-value transition-delay (flight, fade). */
       .pk-card.collect{
-        transition:transform .8s ease-in, opacity .8s ease-in;
-        transform:translate(var(--cx, 0px), var(--cy, 0px)) scale(.45) !important;
+        transition:transform .45s cubic-bezier(.25,.7,.35,1), opacity .18s ease-in .27s;
+        transform:translate(var(--cx, 0px), var(--cy, 0px)) rotate(var(--cr, 0deg)) scale(.45) !important;
         opacity:0;
       }
       .pk-card .in{ position:absolute; inset:0; transform-style:preserve-3d; transition:transform .6s cubic-bezier(.3,.8,.25,1); border-radius:inherit; }
@@ -5692,21 +5699,26 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         if (!board || !pos || !winEl) return;
         var from = pkElPx(board), to = pkTablePx(pos);
         var dx = to.x - from.x, dy = to.y - from.y;
-        var len = Math.sqrt(dx * dx + dy * dy), max = 170;
-        if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-        if (len < 1) { dx = 0; dy = 0; }
-        Array.prototype.forEach.call(board.children, function(c){
+        if (Math.sqrt(dx * dx + dy * dy) < 1) { dx = 0; dy = 0; }
+        // Board cards sweep the FULL distance to the winner (no clamp: the
+        // old 170px clamp stopped them mid-air) one after another, each
+        // slightly rotated, like a dealer gathering the cards in.
+        Array.prototype.forEach.call(board.children, function(c, i){
           if (c.classList && !c.classList.contains('empty')) {
             c.style.setProperty('--cx', dx.toFixed(0) + 'px');
             c.style.setProperty('--cy', dy.toFixed(0) + 'px');
+            c.style.setProperty('--cr', ((i - 2) * 4) + 'deg');
+            c.style.transitionDelay = (i * 50) + 'ms, ' + (i * 50 + 270) + 'ms';
             c.classList.add('collect');
           }
         });
-        // The winner's hole cards are already at their seat: they drift a
+        // The winner's hole cards are already at their seat: they tuck a
         // little toward the seat centre and fade with the board cards.
-        Array.prototype.forEach.call(winEl.querySelectorAll('.ocards .pk-card'), function(c){
-          c.style.setProperty('--cx', (dx * 0.3).toFixed(0) + 'px');
-          c.style.setProperty('--cy', (dy * 0.3).toFixed(0) + 'px');
+        Array.prototype.forEach.call(winEl.querySelectorAll('.ocards .pk-card'), function(c, ci){
+          c.style.setProperty('--cx', '0px');
+          c.style.setProperty('--cy', '14px');
+          c.style.setProperty('--cr', (ci === 0 ? -5 : 5) + 'deg');
+          c.style.transitionDelay = '100ms, 370ms';
           c.classList.add('collect');
         });
       }
@@ -6297,7 +6309,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           if (justMyTurn) {
             setTimeout(function(){
               var act = $("pokerActions");
-              if (act && !act.classList.contains('hidden')) act.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              if (act && !act.classList.contains('hidden') && act.scrollIntoView) act.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }, 120);
           }
           // My turn just ended: glide back to the table (once, minimally)
@@ -6306,7 +6318,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           if (myTurnEnded) {
             setTimeout(function(){
               var tbl = $("ploTable");
-              if (tbl) tbl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              if (tbl && tbl.scrollIntoView) tbl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }, 300);
           }
           // Pot odds: what share of the final pot you must put in to call.
@@ -6463,13 +6475,63 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         var bar = $("pokerActions"); if (bar) bar.classList.add('sending');
         ['pkFold', 'pkCall', 'pkRaiseBtn'].forEach(function(id){ var b = $(id); if (b) b.disabled = true; });
       }
-      function pkDoFold(){ if (PKO.table && PKO.table.myAction && !$("pkFold").disabled) { PLO_SND.ensure(); PLO_SND.haptic('light'); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'fold' }); pkActionSent(); } }
-      function pkDoCall(){ if (PKO.table && PKO.table.myAction && !$("pkCall").disabled) { PLO_SND.ensure(); PLO_SND.haptic('light'); pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'call' }); pkActionSent(); } }
+      // Optimistic action: the moment the player taps, the game reacts
+      // locally — the action pill appears on my seat, my chips move into
+      // the pot, a fold dims my seat at once, the action bar goes away —
+      // instead of waiting for the server's next state (phone → VPN →
+      // tunnel → server → bot think 1.5–3.5s), which made every tap feel
+      // heavy and slow. The server stays authoritative: its next state
+      // re-renders everything through the seat sig (stack / bet / folded /
+      // lastAction are all in it), so a rejected action self-corrects
+      // within one round trip. Only called when pkSend actually sent.
+      function pkOptimisticAction(type, amount){
+        var t = PKO.table; if (!t) return;
+        var mySeat = t.mySeat; if (mySeat == null || mySeat < 0) return;
+        var seat = t.seats[mySeat]; if (!seat) return;
+        var el = PKO._seatEls && PKO._seatEls[mySeat]; if (!el) return;
+        // 1. My action pill, right now.
+        var old = el.querySelector('.oact'); if (old && old.parentNode) old.parentNode.removeChild(old);
+        var actTxt = PLO_ACT_FA[type] || '';
+        var actCls = 'oact ' + (type === 'raise' ? 'bet' : type);
+        if (amount && type !== 'fold' && type !== 'check') actTxt += ' ' + pkUsd(amount);
+        if (actTxt) { var act = document.createElement('div'); act.className = actCls; act.textContent = actTxt; el.appendChild(act); }
+        // 2. Chips move now (call / raise): stack down, pot up, bet pill up.
+        // (The bet pill is built exactly like the render loop below does.)
+        if (type === 'call' || type === 'raise') {
+          var moved = type === 'call' ? Math.min(t.myAction.toCall, seat.stack) : Math.max(0, amount - (seat.bet || 0));
+          if (moved > 0) {
+            seat.stack -= moved; seat.bet = (seat.bet || 0) + moved; t.pot += moved;
+            var sv = el.querySelector('.stack-val'); if (sv) sv.textContent = fmtUsd(seat.stack);
+            var potEl = $("pokerPot"); if (potEl) potEl.textContent = fmtUsd(t.pot);
+            var betEl = PKO._betEls && PKO._betEls[mySeat];
+            if (!betEl) {
+              var d = pkDisp(mySeat, mySeat), pos = PLO_BET_POS[d];
+              betEl = document.createElement('div'); betEl.className = 'betspot';
+              betEl.style.left = pos.left; betEl.style.top = pos.top;
+              PKO._betEls[mySeat] = betEl; $("ploBets").appendChild(betEl);
+            }
+            betEl._amt = seat.bet; betEl.innerHTML = '';
+            betEl.appendChild(pkChipsEl(seat.bet, 3));
+            var am = document.createElement('div'); am.className = 'amt'; am.textContent = fmtUsd(seat.bet); betEl.appendChild(am);
+          }
+        }
+        // 3. Fold: my seat dims at once (same .folded look the server
+        // state will give it), the hand hint clears.
+        if (type === 'fold') {
+          el.classList.add('folded');
+          var hint = el.querySelector('.hand-hint'); if (hint) hint.textContent = '';
+        }
+        // 4. The action bar is done: hide it now (the next state rebuilds it).
+        var bar = $("pokerActions"); if (bar) bar.classList.add('hidden');
+        pkStatus('منتظر بقیه…');
+      }
+      function pkDoFold(){ if (PKO.table && PKO.table.myAction && !$("pkFold").disabled) { PLO_SND.ensure(); PLO_SND.haptic('light'); if (pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'fold' })) pkOptimisticAction('fold', 0); pkActionSent(); } }
+      function pkDoCall(){ if (PKO.table && PKO.table.myAction && !$("pkCall").disabled) { PLO_SND.ensure(); PLO_SND.haptic('light'); if (pkSend({ type: 'action', tableId: PKO.table.tableId, action: 'call' })) pkOptimisticAction('call', PKO.table.myAction.toCall); pkActionSent(); } }
       function pkDoRaise(){
         var t = PKO.table; if (!t || !t.myAction || $("pkRaiseBtn").disabled) return;
         var v = parseInt($("pkRaiseRange").value, 10);
         PLO_SND.ensure(); PLO_SND.haptic('medium');
-        pkSend({ type: 'action', tableId: t.tableId, action: 'raise', amount: v });
+        if (pkSend({ type: 'action', tableId: t.tableId, action: 'raise', amount: v })) pkOptimisticAction('raise', v);
         pkActionSent();
       }
       $("pkFold").addEventListener('click', pkDoFold);
