@@ -759,7 +759,7 @@
           var sig = pkSeatSig(seat, t, mySeat, winSeatSet, revealedHand, resultKey);
           var el = PKO._seatEls[seat.seat];
           if (!el) { el = document.createElement('div'); PKO._seatEls[seat.seat] = el; }
-          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '') + (winSeatSet[seat.seat] ? ' winner' : '');
+          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '') + (winSeatSet[seat.seat] ? ' winner' : '') + (t.stage === 'showdown' ? ' showdown' : '');
           el.style.left = pos.left; el.style.top = pos.top;
           el.style.zIndex = seat.seat === mySeat ? 5 : 3;
           if (el._sig !== sig) {
