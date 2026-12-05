@@ -23,6 +23,11 @@ assert.strictEqual(s.getCoins('tg:1'), START_COINS + 50, 'balance untouched by r
 s.recordMatch('tg:1', 'win', 25); s.recordMatch('tg:1', 'loss', -25); s.recordMatch('tg:1', 'win', 40);
 const st = s.getStats('tg:1');
 assert.deepStrictEqual([st.played, st.wins, st.losses, st.best, st.net], [3, 2, 1, 40, 40]);
+// A negative point never counts as a played game — it only feeds the level.
+assert.strictEqual(st.negatives, 0, 'fresh users start with no negative points');
+s.recordNegative('tg:1'); s.recordNegative('tg:1');
+assert.strictEqual(s.getStats('tg:1').negatives, 2, 'negatives accumulate');
+assert.strictEqual(s.getStats('tg:1').played, 3, 'negatives do not inflate played games');
 for (let i = 0; i < 30; i++) s.pushFeed({ game: 'race', name: 'N' + i, stake: 10, payout: 20 });
 assert.strictEqual(s.getFeed().length, 10);
 assert.strictEqual(s.getFeed()[0].name, 'N29', 'newest first');
