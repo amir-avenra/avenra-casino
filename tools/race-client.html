@@ -51,18 +51,6 @@
         <div class="race-countdown hidden" id="raceCountdown">۳</div>
         <div class="race-tip hidden" id="raceTip">◀ ▶ فرمان · ⚡ نیترو · روی پدهای سبز برو</div>
         <div class="race-banner hidden" id="raceBanner"></div>
-        <div class="race-result hidden" id="raceResult">
-          <div class="race-res-card">
-            <div class="race-res-ico" id="raceResIco">🏆</div>
-            <div class="race-res-title" id="raceResTitle"></div>
-            <div class="race-res-sub" id="raceResSub"></div>
-            <div class="race-res-stats" id="raceResStats"></div>
-            <div class="race-res-btns">
-              <button class="btn gold" type="button" id="raceRematch">مسابقه‌ی دوباره</button>
-              <button class="btn ghost" type="button" id="raceResLobby">لابی</button>
-            </div>
-          </div>
-        </div>
       </div>
       <div class="race-autorow">
         <button type="button" class="race-chip on" id="raceAutoBtn">⚙️ گاز خودکار: روشن</button>
@@ -77,6 +65,24 @@
           <button type="button" id="raceNitro" aria-label="نیترو">⚡<small>نیترو</small></button>
           <button type="button" id="raceBrake" aria-label="ترمز">ترمز</button>
           <button type="button" id="raceGas" class="hidden" aria-label="گاز">گاز</button>
+        </div>
+      </div>
+      <!-- Result overlay: a child of #raceGame (not of the track wrap), so it
+           covers the WHOLE race view — top bar, track, chips and drive
+           controls — instead of sitting inside the track's wooden frame.
+           Before, the card's own border nested inside the track frame's
+           border (two frames in each other) while the drive controls stayed
+           visible underneath; now there is one frame and two clear buttons. -->
+      <div class="race-result hidden" id="raceResult">
+        <div class="race-res-card">
+          <div class="race-res-ico" id="raceResIco">🏆</div>
+          <div class="race-res-title" id="raceResTitle"></div>
+          <div class="race-res-sub" id="raceResSub"></div>
+          <div class="race-res-stats" id="raceResStats"></div>
+          <div class="race-res-btns">
+            <button class="btn gold" type="button" id="raceRematch">مسابقه‌ی دوباره</button>
+            <button class="btn ghost" type="button" id="raceResLobby">لابی</button>
+          </div>
         </div>
       </div>
     </div>
