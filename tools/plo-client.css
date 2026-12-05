@@ -134,12 +134,19 @@
       /* ===== Playing cards (v2) ===== */
       .pk-card{ --cw:44px; position:relative; flex:0 0 auto; width:var(--cw); height:calc(var(--cw)*1.4); border-radius:calc(var(--cw)*.15); perspective:700px; direction:ltr;
         font-family:Georgia,'Times New Roman',serif; color:#161922; transition:transform .35s cubic-bezier(.2,.9,.3,1.4), opacity .4s ease, filter .4s ease; }
-      /* Card collect at showdown end: board + winner hole cards fly toward
-         the winner's seat and fade (0.8s, the server's collecting window).
-         --cx/--cy are set in JS from the winner's seat (clamped 170px). */
+      /* Card collect at showdown end: the board cards sweep toward the
+         winner's seat and tuck into their pile (0.45s flight + up to 0.2s
+         stagger = 0.65s, inside the server's 0.8s collecting window). The
+         old version drifted for 0.8s with ease-in (slow start, then a
+         rush), stopped 170px short of the winner and faded mid-air — it
+         read as lag and felt lifeless. The new one flies the FULL distance
+         to the winner, each card staggered and slightly rotated like a
+         dealer sweeping the cards in, and only fades in the last stretch
+         as it lands. --cx/--cy/--cr are set in JS; the per-card stagger
+         is a two-value transition-delay (flight, fade). */
       .pk-card.collect{
-        transition:transform .8s ease-in, opacity .8s ease-in;
-        transform:translate(var(--cx, 0px), var(--cy, 0px)) scale(.45) !important;
+        transition:transform .45s cubic-bezier(.25,.7,.35,1), opacity .18s ease-in .27s;
+        transform:translate(var(--cx, 0px), var(--cy, 0px)) rotate(var(--cr, 0deg)) scale(.45) !important;
         opacity:0;
       }
       .pk-card .in{ position:absolute; inset:0; transform-style:preserve-3d; transition:transform .6s cubic-bezier(.3,.8,.25,1); border-radius:inherit; }
