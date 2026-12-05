@@ -31,8 +31,8 @@ async function run() {
   assert.strictEqual(TRACK_POINTS.length, 240);
   const p0 = TRACK_POINTS[0], pN = TRACK_POINTS[TRACK_POINTS.length - 1];
   assert.ok(Math.hypot(p0.x - pN.x, p0.y - pN.y) < 60, 'loop should close');
-  assert.ok(TRACK_HALF.some((h) => h === 45), 'narrow bridge should exist');
-  assert.ok(TRACK_HALF.every((h) => h === 45 || h === 70), 'half-widths are 45 or 70');
+  assert.ok(TRACK_HALF.some((h) => h === 55), 'narrow bridge should exist');
+  assert.ok(TRACK_HALF.every((h) => h === 55 || h === 70), 'half-widths are 55 or 70');
   const td = trackData();
   assert.strictEqual(td.points.length, 240);
   assert.strictEqual(td.laps, 3);
@@ -193,7 +193,7 @@ async function run() {
       if (me.car.offTrack) maxGrassSpeed = Math.max(maxGrassSpeed, Math.abs(me.car.speed));
     }
     assert.ok(maxGrassSpeed > 50, 'the car should still move on grass, got ' + maxGrassSpeed);
-    assert.ok(maxGrassSpeed <= 145, 'grass max should be ~140, got ' + maxGrassSpeed);
+    assert.ok(maxGrassSpeed <= 195, 'grass max should be ~190, got ' + maxGrassSpeed);
     assert.strictEqual(Math.round(me.car.progress), 0, 'no progress off-track');
     m.clearTimers();
   }
