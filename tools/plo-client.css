@@ -66,6 +66,9 @@
       .hud-title span{ display:block; font-size:10.5px; letter-spacing:1.2px; color:#bfe8cf; opacity:.9; }
       .conn-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; background:#2bff88; box-shadow:0 0 6px rgba(43,255,136,.9); }
       .conn-dot.off{ background:#ff5b5b; box-shadow:0 0 6px rgba(255,91,91,.9); animation:ploBlink 1s ease-in-out infinite; }
+      /* Action just sent, waiting for the server's next state: dim the bar so
+         the tap reads as "sent" instead of "ignored". */
+      #pokerActions.sending{ opacity:.55; }
       @keyframes ploBlink{ 50%{ opacity:.35; } }
 
       /* ===== Table: wood rail, leather bumper, textured felt ===== */
