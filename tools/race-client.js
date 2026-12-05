@@ -431,6 +431,9 @@ function raceShowResult(m) {
   var me = m.players[m.myIdx], op = m.players[1 - m.myIdx];
   var card = document.querySelector('.race-res-card'), win = m.winner === m.myIdx, draw = m.winner === -2;
   card.classList.toggle('lose', !win && !draw);
+  card.classList.toggle('draw', draw); /* a draw is neither win nor loss:
+    without this the v9 CSS rule .race-res-card:not(.lose) paints the
+    card green while the title says "مساوی". (v10 integration, 2026-12-05) */
   raceEl('raceResIco').textContent = draw ? '🤝' : win ? '🏆' : '🏁';
   raceEl('raceResTitle').textContent = draw ? 'مساوی' : win ? 'بردی!' : 'باختی';
   raceEl('raceResSub').textContent = draw ? 'ورودی‌ات برگشت' : win ? '+' + fmtUsd(m.pot) + ' به حسابت اضافه شد' : 'برنده: ' + (op ? op.name : '') + ' · ' + fmtUsd(m.stake) + ' از دست رفت';
