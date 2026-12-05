@@ -69,6 +69,12 @@
       /* Action just sent, waiting for the server's next state: dim the bar so
          the tap reads as "sent" instead of "ignored". */
       #pokerActions.sending{ opacity:.55; }
+      /* The action bar fades + slides in when your turn starts instead of
+         snapping into the layout; no fill mode, so the .sending dim above
+         still applies after the entrance finishes. */
+      #pokerActions:not(.hidden){ animation:pkActionsIn .25s ease; }
+      @keyframes pkActionsIn{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:translateY(0); } }
+      @keyframes pkFadeIn{ from{ opacity:0; } to{ opacity:1; } }
       @keyframes ploBlink{ 50%{ opacity:.35; } }
 
       /* ===== Table: wood rail, leather bumper, textured felt ===== */
@@ -163,12 +169,15 @@
       .plo-table[data-cardback=gold] .pk-card .bk::after{ content:"♠"; color:#f2d27a; text-shadow:0 0 8px rgba(233,189,69,.6); }
       .plo-table .board-row .pk-card{ --cw:46px; }
       .pk-card.dim{ opacity:.8; filter:saturate(.75); }
-      .pk-card.win-card{ transform:translateY(-8px) scale(1.12); z-index:3; }
-      /* The win glow is static now, not a pulsing animation: the infinite
-         box-shadow pulse forced the phone to repaint the winning cards
-         every frame for the whole 8s showdown (see the smoothness note
-         below the turn rule). The lift + scale + glow still mark the winner. */
-      .pk-card.win-card .face{ box-shadow:0 0 0 3px #7ef3ff, 0 0 22px rgba(0,217,255,.95), 0 4px 10px rgba(0,0,0,.5); }
+      /* Winning cards glow neon green — the table's own black + neon-green
+         theme, not cyan. The ring + glow are a static box-shadow (set once,
+         no repaint loop); the life is a gentle float that animates ONLY
+         transform, which the GPU composites cheaply — unlike the box-shadow
+         pulse it replaces. The cascade delay is set per card in JS, so the
+         winning hand ripples left to right. */
+      .pk-card.win-card{ transform:translateY(-8px) scale(1.12); z-index:3; animation:pkWinFloat 1.6s ease-in-out infinite; }
+      @keyframes pkWinFloat{ 0%,100%{ transform:translateY(-8px) scale(1.12); } 50%{ transform:translateY(-12px) scale(1.12); } }
+      .pk-card.win-card .face{ box-shadow:0 0 0 2px #2bff88, 0 0 20px rgba(43,255,136,.85), 0 4px 10px rgba(0,0,0,.5); }
       .pk-card.empty{ background:rgba(0,0,0,.2); box-shadow:inset 0 0 0 2px rgba(255,255,255,.14); }
       .pk-card.empty .in{ display:none; }
 
@@ -188,7 +197,8 @@
       .oseat.me .ocards{ min-height:62px; margin-bottom:2px; }
       .oseat.me .ocards .pk-card{ --cw:42px; margin-inline-start:-5px; transform-origin:50% 100%; }
       .oseat.me .ocards .pk-card:first-child{ margin-inline-start:0; }
-      .oseat .ocards .pk-card.win-card{ transform:translateY(-9px) scale(1.18); }
+      .oseat .ocards .pk-card.win-card{ transform:translateY(-9px) scale(1.18); animation:pkWinFloatSeat 1.6s ease-in-out infinite; }
+      @keyframes pkWinFloatSeat{ 0%,100%{ transform:translateY(-9px) scale(1.18); } 50%{ transform:translateY(-13px) scale(1.18); } }
       .oseat .ocards .pk-card.deal-in{ animation:ploCardIn .42s cubic-bezier(.25,.8,.35,1.1) both; }
       @keyframes ploCardIn{ from{ transform:translateY(-40px) scale(.5) rotate(-14deg); opacity:0; } to{ opacity:1; } }
       .oseat .hand-hint{ margin:0 0 3px; min-height:19px; padding:1px 10px; font-size:11.5px; font-weight:900; color:#7ef3ff; text-align:center; white-space:nowrap; background:rgba(4,14,20,.85); border:1px solid rgba(0,217,255,.55); border-radius:999px; box-shadow:0 0 12px rgba(0,217,255,.25); }
@@ -200,7 +210,8 @@
       .oseat .av::before{ content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(from 200deg,#8c6a1f,#ffe18a,#b98a1d,#ffe18a,#8c6a1f); box-shadow:0 3px 10px rgba(0,0,0,.6); }
       .oseat .av .face-img, .oseat .av .init{ z-index:1; box-shadow:0 0 0 2px rgba(0,0,0,.55); }
       .oseat.me .av::before{ background:conic-gradient(from 200deg,#0aa,#7ef3ff,#0aa,#7ef3ff,#0aa); }
-      .oseat .av .turn-timer{ position:absolute; inset:-5px; width:calc(100% + 10px); height:calc(100% + 10px); z-index:2; pointer-events:none; }
+      .oseat .av .turn-timer{ position:absolute; inset:-5px; width:calc(100% + 10px); height:calc(100% + 10px); z-index:2; pointer-events:none; animation:pkTimerIn .3s ease; }
+      @keyframes pkTimerIn{ from{ opacity:0; transform:scale(.8); } to{ opacity:1; transform:scale(1); } }
       .oseat .av .turn-timer .turn-ring{ stroke:#2bff88; filter:drop-shadow(0 0 4px rgba(43,255,136,.8)); }
       .oseat .av .turn-timer .track{ stroke:rgba(255,255,255,.14); }
       .oseat .av .turn-timer.low .turn-ring{ stroke:#ff9f43; filter:drop-shadow(0 0 4px rgba(255,159,67,.9)); }
@@ -210,7 +221,7 @@
       .oseat .av .on-dot.on{ background:#2bff88; box-shadow:0 0 6px rgba(43,255,136,.9); }
       .oseat .av .on-dot.off{ background:#5b6472; }
       .oseat .meta{ position:relative; z-index:2; margin-top:-9px; min-width:76px; max-width:96px; padding:2px 8px 3px; text-align:center; line-height:1.35; border-radius:11px;
-        background:linear-gradient(180deg,rgba(26,20,40,.96),rgba(8,5,16,.96)); border:1px solid rgba(255,255,255,.22); box-shadow:0 4px 10px rgba(0,0,0,.55); }
+        background:linear-gradient(180deg,rgba(26,20,40,.96),rgba(8,5,16,.96)); border:1px solid rgba(255,255,255,.22); box-shadow:0 4px 10px rgba(0,0,0,.55); transition:border-color .3s ease, box-shadow .3s ease; }
       .oseat .meta .nm{ display:block; font-size:10.5px; font-weight:800; color:#e9eef5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .oseat .meta .disc{ color:#ffb3b3; font-weight:700; }
       .oseat .meta .stack-val{ display:block; font-size:12px; font-weight:900; color:#ffd868; direction:ltr; }
@@ -222,16 +233,16 @@
          The green border + static glow + timer ring still mark the turn. */
       .oseat.turn .meta{ border-color:#2bff88; box-shadow:0 0 10px rgba(43,255,136,.5); }
       .oseat.folded{ opacity:.42; filter:grayscale(.5); }
-      .oseat.winner .meta{ box-shadow:0 0 0 2px #00d9ff, 0 0 20px rgba(0,217,255,.9); }
-      .oseat.winner .av::before{ box-shadow:0 0 0 3px #00d9ff, 0 0 22px rgba(0,217,255,.95); }
+      .oseat.winner .meta{ box-shadow:0 0 0 2px #2bff88, 0 0 20px rgba(43,255,136,.9); }
+      .oseat.winner .av::before{ box-shadow:0 0 0 3px #2bff88, 0 0 22px rgba(43,255,136,.95); }
       .oseat .stack-val.counting{ color:#4ade80; text-shadow:0 0 12px rgba(74,222,128,.95); }
-      .oseat .oact{ margin-top:4px; max-width:92px; overflow:hidden; text-overflow:ellipsis; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:900; line-height:1.7; white-space:nowrap; background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.25); color:#dfe7ea; box-shadow:0 2px 6px rgba(0,0,0,.45); }
+      .oseat .oact{ margin-top:4px; max-width:92px; overflow:hidden; text-overflow:ellipsis; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:900; line-height:1.7; white-space:nowrap; background:rgba(5,12,8,.92); border:1px solid rgba(255,255,255,.25); color:#dfe7ea; box-shadow:0 2px 6px rgba(0,0,0,.45); animation:pkFadeIn .2s ease; }
       .oseat .oact.fold{ color:#f2a5a5; border-color:rgba(242,120,120,.55); }
       .oseat .oact.call{ color:#9fd8ff; border-color:rgba(120,190,255,.5); }
       .oseat .oact.bet{ color:#ffe9a3; border-color:rgba(233,189,69,.65); }
       .oseat .oact.allin{ color:#ff6a6a; border-color:rgba(255,93,93,.8); animation:ploTurnRing 1.1s ease-in-out infinite; }
       @keyframes ploTurnRing{ 0%,100%{ box-shadow:0 0 6px rgba(255,93,93,.45); } 50%{ box-shadow:0 0 18px rgba(255,93,93,.95); } }
-      .oseat .showdown-hand{ margin-top:3px; max-width:96px; text-align:center; white-space:normal; line-height:1.3; font-size:9.5px; font-weight:900; color:#7ef3ff; background:rgba(0,40,50,.8); border:1px solid rgba(0,217,255,.5); border-radius:10px; padding:1px 8px; }
+      .oseat .showdown-hand{ margin-top:3px; max-width:96px; text-align:center; white-space:normal; line-height:1.3; font-size:9.5px; font-weight:900; color:#a7f3d0; background:rgba(0,40,26,.85); border:1px solid rgba(43,255,136,.55); border-radius:10px; padding:1px 8px; }
       .oseat .dealer{ position:absolute; z-index:4; top:0; inset-inline-start:-2px; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:11px; color:#1a1a1a;
         background:radial-gradient(circle at 35% 30%,#fff,#e6e6e6 60%,#bdbdbd); box-shadow:0 0 0 2px #e9bd45, 0 0 12px rgba(255,255,255,.7), 0 2px 5px rgba(0,0,0,.6); }
       .oseat .crown{ position:absolute; z-index:5; top:-12px; left:78%; transform:translateX(-50%); font-size:22px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); animation:ploCrown .8s ease-in-out infinite alternate; }
@@ -376,6 +387,6 @@
         .plo-table .board-row{ gap:5px; }
       }
       @media (prefers-reduced-motion: reduce){
-        .plo-table, .plo-table.win, .oseat.turn .meta, .plo-pot.hot b, .pk-card.win-card .face, .plo-win-amount, .oseat .oact.allin, .oseat .sit-btn, .conn-dot.off, .oseat .crown{ animation:none !important; }
+        .plo-table, .plo-table.win, .oseat.turn .meta, .plo-pot.hot b, .pk-card.win-card, .pk-card.win-card .face, .plo-win-amount, .oseat .oact.allin, .oseat .sit-btn, .conn-dot.off, .oseat .crown, .oseat .av .turn-timer, #pokerActions, .oseat .oact{ animation:none !important; }
         .pk-card, .pk-card .in{ transition:none !important; }
       }
