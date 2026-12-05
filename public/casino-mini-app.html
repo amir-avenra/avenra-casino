@@ -2108,7 +2108,7 @@ html, body, .phone{ overflow-x:clip; }
 .fxc{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
 .pen-result-card, .race-res-card{ position:relative; z-index:1; background:linear-gradient(170deg,#0b1a15,#05090c) !important; border:1px solid var(--ring) !important; box-shadow:0 18px 50px rgba(0,0,0,.65), 0 0 46px rgba(43,255,136,.16) !important; }
 .pen-result-card.win, .race-res-card:not(.lose):not(.draw){ border-color:rgba(43,255,136,.6) !important; }
-.pen-result-card.lose, .race-res-card.lose{ border-color:rgba(255,46,109,.4) !important; box-shadow:0 18px 50px rgba(0,0,0,.65), 0 0 46px rgba(255,46,109,.12) !important; }
+.pen-result-card.lose, .race-res-card.lose{ border-color:rgba(255,91,91,.45) !important; box-shadow:0 18px 50px rgba(0,0,0,.65), 0 0 46px rgba(255,91,91,.14) !important; }
 /* a draw is neither a win nor a loss: neutral border, title and icon */
 .race-res-card.draw{ border-color:var(--line) !important; box-shadow:0 18px 50px rgba(0,0,0,.65) !important; }
 .race-res-card.draw .race-res-title{ color:var(--text) !important; text-shadow:none !important; }
@@ -2117,10 +2117,15 @@ html, body, .phone{ overflow-x:clip; }
 .pen-result-ico::before, .race-res-ico::before, .pen-result-ico::after, .race-res-ico::after{ content:""; position:absolute; clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%); }
 .pen-result-ico::before, .race-res-ico::before{ inset:0; z-index:-2; background:var(--grad); filter:drop-shadow(0 0 12px rgba(43,255,136,.7)); }
 .pen-result-ico::after, .race-res-ico::after{ inset:3px; z-index:-1; background:#061014; }
-.lose .pen-result-ico::before, .lose .race-res-ico::before, .pen-result-card.lose .pen-result-ico::before{ background:linear-gradient(135deg,#ff2e6d,#a3194a); filter:drop-shadow(0 0 12px rgba(255,46,109,.55)); }
+/* A loss is the theme's own red (#ff5b5b — the same red as the fold button,
+   the brake button and the disconnect dot), not hot pink: the old magenta
+   hexagon + pink title clashed with the black + neon-green page. */
+.lose .pen-result-ico::before, .lose .race-res-ico::before, .pen-result-card.lose .pen-result-ico::before{ background:linear-gradient(135deg,#ff5b5b,#a11f1f); filter:drop-shadow(0 0 12px rgba(255,91,91,.55)); }
 .pen-result-title, .race-res-title{ font-family:var(--font-d); font-weight:800; font-size:26px !important; }
 .pen-result-card.win .pen-result-title, .race-res-card:not(.lose):not(.draw) .race-res-title{ color:var(--neon) !important; text-shadow:0 0 20px rgba(43,255,136,.5); }
-.pen-result-card.lose .pen-result-title, .race-res-card.lose .race-res-title{ color:#ff7aa0 !important; }
+.pen-result-card.lose .pen-result-title, .race-res-card.lose .race-res-title{ color:#ff8a8a !important; }
+/* A loss line ("$0.10 از دست رفت") in neon green read as a win: neutral. */
+.race-res-card.lose .race-res-sub{ color:#cfc9e0 !important; }
 .pen-result-score, .pen-result-money, .race-res-sub, .race-res-stats b{ font-family:var(--font-n); }
 .pen-result-money, .race-res-sub{ color:var(--neon-hi) !important; }
 .pen-result-btns .btn, .race-res-btns .btn{ min-height:46px; border-radius:12px; font-family:var(--font-d); font-weight:700; }
@@ -9092,10 +9097,22 @@ function raceDrawFrame(m, dt, now) {
   ctx.translate(ax, ay); ctx.scale(z, z); ctx.rotate(rot); ctx.translate(-cx, -cy);
   ctx.drawImage(RACE._bg, 0, 0);
   raceDrawPads(ctx, now);
-  // Skid marks.
-  for (var s = 0; s < RACE._skids.length; s++) {
-    var sk = RACE._skids[s], age2 = (now - sk.t) / 7000; if (age2 >= 1) continue;
-    ctx.save(); ctx.globalAlpha = (1 - age2) * 0.55; ctx.fillStyle = '#111'; ctx.translate(sk.x, sk.y); ctx.rotate(sk.a); ctx.fillRect(-7, -2.5, 14, 5); ctx.restore();
+  // Skid marks, batched into two strokes (young / fading) instead of one
+  // save/restore per mark: the old version did up to 260 canvas state
+  // changes per frame, the single biggest per-frame cost on a phone.
+  // A skid is a 14x5 rect at an angle, drawn here as a thick line segment.
+  ctx.lineCap = 'round';
+  for (var bk = 0; bk < 2; bk++) {
+    ctx.strokeStyle = bk ? 'rgba(17,17,17,0.18)' : 'rgba(17,17,17,0.5)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (var s = 0; s < RACE._skids.length; s++) {
+      var sk = RACE._skids[s], age2 = (now - sk.t) / 7000; if (age2 >= 1) continue;
+      if ((age2 >= 0.5 ? 1 : 0) !== bk) continue;
+      var cs2 = Math.cos(sk.a) * 7, sn2 = Math.sin(sk.a) * 7;
+      ctx.moveTo(sk.x - cs2, sk.y - sn2); ctx.lineTo(sk.x + cs2, sk.y + sn2);
+    }
+    ctx.stroke();
   }
   // Cars: opponent first.
   var order = m.myIdx === 0 ? [1, 0] : [0, 1];
@@ -9132,9 +9149,14 @@ function raceDrawPads(ctx, now) {
   for (var i = 0; i < pads.length; i++) {
     var p = pads[i], tg = raceTangent(RACE._padIdx[i]);
     ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(Math.atan2(tg[1], tg[0]));
-    ctx.shadowColor = 'rgba(80,255,140,' + pulse + ')'; ctx.shadowBlur = 18;
+    // No shadowBlur: on a phone WebView it is the most expensive canvas op
+    // and the pads are redrawn every frame (5 pads x a blur pass). The
+    // pulse (alpha) alone still reads as a glowing pad; the bright border
+    // keeps its edge.
+    ctx.globalAlpha = 0.75 + 0.25 * pulse;
     ctx.fillStyle = 'rgba(20,120,60,0.9)'; ctx.fillRect(-30, -22, 60, 44);
-    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(150,255,180,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(150,255,180,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.strokeRect(-30, -22, 60, 44);
     for (var k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(k * 16 - 7, -13); ctx.lineTo(k * 16 + 6, 0); ctx.lineTo(k * 16 - 7, 13); ctx.stroke(); }
     ctx.restore();
   }
@@ -9152,14 +9174,20 @@ function raceDrawCar(ctx, v, car, color, isMe, now) {
   ctx.rotate(v.a);
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(3, 5, 25 * K, 13 * K, 0, 0, 6.3); ctx.fill();
-  // headlight cone for me
-  if (isMe) { var g = ctx.createLinearGradient(20 * K, 0, 150, 0); g.addColorStop(0, 'rgba(255,240,180,.28)'); g.addColorStop(1, 'rgba(255,240,180,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(20 * K, -6); ctx.lineTo(150, -46); ctx.lineTo(150, 46); ctx.lineTo(20 * K, 6); ctx.closePath(); ctx.fill(); }
+  // headlight cone for me (gradient cached: it is the same every frame,
+  // and creating a gradient per frame is a known mobile cost — the stops
+  // are added only once, at creation, never per frame).
+  if (isMe) {
+    if (!RACE._headGrad) { RACE._headGrad = ctx.createLinearGradient(20 * K, 0, 150, 0); RACE._headGrad.addColorStop(0, 'rgba(255,240,180,.28)'); RACE._headGrad.addColorStop(1, 'rgba(255,240,180,0)'); }
+    ctx.fillStyle = RACE._headGrad; ctx.beginPath(); ctx.moveTo(20 * K, -6); ctx.lineTo(150, -46); ctx.lineTo(150, 46); ctx.lineTo(20 * K, 6); ctx.closePath(); ctx.fill();
+  }
   // wheels
   ctx.fillStyle = '#0c0c10';
   [[-14, -12.5], [-14, 12.5], [13, -12.5], [13, 12.5]].forEach(function (w) { raceRR(ctx, w[0] * K - 5 * K, w[1] * K - 3 * K, 10 * K, 6 * K, 2); ctx.fill(); });
-  // body
-  var bg = ctx.createLinearGradient(0, -12 * K, 0, 12 * K); bg.addColorStop(0, '#fff'); bg.addColorStop(0.15, color); bg.addColorStop(1, '#000');
+  // body — the gradient is the same every frame for a given colour, so it
+  // is cached per colour instead of allocated per car per frame.
+  var bg = RACE._carGrads && RACE._carGrads[color];
+  if (!bg) { bg = ctx.createLinearGradient(0, -12 * K, 0, 12 * K); bg.addColorStop(0, '#fff'); bg.addColorStop(0.15, color); bg.addColorStop(1, '#000'); (RACE._carGrads = RACE._carGrads || {})[color] = bg; }
   ctx.fillStyle = color; raceRR(ctx, -22 * K, -10 * K, 44 * K, 20 * K, 8 * K); ctx.fill();
   ctx.globalAlpha = 0.35; ctx.fillStyle = bg; raceRR(ctx, -22 * K, -10 * K, 44 * K, 20 * K, 8 * K); ctx.fill(); ctx.globalAlpha = 1;
   ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; raceRR(ctx, -22 * K, -10 * K, 44 * K, 20 * K, 8 * K); ctx.stroke();
