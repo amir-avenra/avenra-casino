@@ -548,6 +548,12 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
+    // Client heartbeat (before the auth gate on purpose): a pong proves the
+    // link is alive even while auth is still in flight. The browser answers
+    // the server's ws ping frames internally, so without this the client has
+    // no way to notice a silent drop (VPN / tunnel cut).
+    if (msg.type === 'ping') return send(ws, { type: 'pong' });
+
     if (!me) return send(ws, { type: 'auth_error', error: 'اول احراز هویت کن.' });
     const client = clients.get(me.userId);
     if (!client) return;
