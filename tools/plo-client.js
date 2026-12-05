@@ -19,13 +19,20 @@
         hbTimer: null, hbLast: 0, hbDead: false, wasDown: false,
         _connectTimer: null, _actionSent: false,
       };
+      // Seat positions around the oval (display seats, me always at the
+      // bottom). The LOWER side seats (disp 1 and 5) sit at 89%/11% and 72% —
+      // stuck to the rim and lower than the old 86%/14% at 67%: with the old
+      // spot their hole cards (top of the seat column) overlapped the board's
+      // outer cards by ~8px at showdown, worse with the win lift. The new
+      // spot leaves ~25px clear of the board (16px even with the lift), and
+      // the bet pills (PLO_BET_POS disp 1/5) moved down with them.
       var PLO_SEAT_POS = [
         { left: '50%', top: '85%' },
-        { left: '86%', top: '67%' },
+        { left: '89%', top: '72%' },
         { left: '86%', top: '24%' },
         { left: '50%', top: '4%' },
         { left: '14%', top: '24%' },
-        { left: '14%', top: '67%' },
+        { left: '11%', top: '72%' },
       ];
       var PLO_STAGE_FA = { idle: 'در انتظار بازیکن…', preflop: 'پری‌فلاپ', flop: 'فلاپ', turn: 'ترن', river: 'ریور', showdown: 'شو‌داون' };
 
@@ -88,8 +95,8 @@
 
       /* ================= v2 CLIENT: settings, helpers, effects ================= */
       var PLO_BET_POS = [
-        { left: '50%', top: '58%' }, { left: '66%', top: '64%' }, { left: '67%', top: '27%' },
-        { left: '50%', top: '21%' }, { left: '33%', top: '27%' }, { left: '34%', top: '64%' },
+        { left: '50%', top: '58%' }, { left: '70%', top: '68%' }, { left: '67%', top: '27%' },
+        { left: '50%', top: '21%' }, { left: '33%', top: '27%' }, { left: '30%', top: '68%' },
       ];
       var PLO_STREETS = ['preflop', 'flop', 'turn', 'river'];
       var PLO_ACT_FA = { fold: 'فولد', check: 'چک', call: 'کال', bet: 'شرط', raise: 'ریز', allin: 'آل‌این' };
