@@ -236,3 +236,50 @@ for good in ['shell v8', 'brand8', 'hero8', 'poster p-poker', 'poster p-race',
 for bad in ['FEED_PLAYERS', 'FEED_GAMES', 'claimBonus', 'changeBalance(250', 'RTP']:
     assert bad not in patched, 'shell v8 patch leftover: ' + bad
 print('shell v8 patch OK:', OUT, len(patched), 'bytes')
+
+# 10. v9 shell sound, cinematic entry, in-game unification, result FX
+# (shell sounds via SHELLSND, intro on game entry, poster banners in the
+# penalty/race/poker lobbies, confetti + count-up on result screens).
+# Runs after v8. Same post-build-patch reasoning as steps 8-9; the patch
+# is portable (paths from __file__) and asserts every anchor.
+# Integration fixes (2026-12-05): the intro-skip bug is fixed in
+# tools/shell-fx.js (the document capture handler used to swallow the
+# click before #intro's own handler could run), and the draw styling in
+# tools/shell-v9.css (a draw is neutral, not green).
+r = subprocess.run([sys.executable, TOOLS + '/patch_shell_v9.py'])
+if r.returncode != 0:
+    raise SystemExit('shell v9 patch failed')
+patched = open(OUT, encoding='utf-8').read()
+for good in ['shell v9', 'SHELLSND', 'sndBtn', 'swSound', 'swIntro',
+             'poster p-penalty', 'introPoster', 'race-res-card.draw']:
+    assert good in patched, 'shell v9 patch missing: ' + good
+for bad in ['claimBonus', 'changeBalance(250', 'RTP']:
+    assert bad not in patched, 'shell v9 patch leftover: ' + bad
+print('shell v9 patch OK:', OUT, len(patched), 'bytes')
+
+# 11. v10 tables, levels/badges, skeletons, number format, a11y.
+# (Graphite/neon poker table, Hokm/Crash/Nardi lobby unification, levels
+# and badges derived ONLY from real server stats, skeleton placeholders
+# until first server data, $1,234.56 money formatting, 44px touch
+# targets scoped to lobby/local-game buttons.) Runs last, after v9.
+# Integration fixes (2026-12-05): the RTP removal in patch_shell_v10.py
+# is conditional (step 9 already stripped the tag); the wallet skeleton
+# selector covers span#walletBalance; the dead .pos/.neg rules were
+# removed (P&L colouring already lives in shell.js + shell-polish.css);
+# the 44px rule is scoped so it cannot stretch the poker table or the
+# admin panel.
+r = subprocess.run([sys.executable, TOOLS + '/patch_shell_v10.py'])
+if r.returncode != 0:
+    raise SystemExit('shell v10 patch failed')
+patched = open(OUT, encoding='utf-8').read()
+for good in ['shell v10', 'badgeGrid', 'lvlHex', 'lvlNum', 'lvlRank',
+             'walletBalance']:
+    assert good in patched, 'shell v10 patch missing: ' + good
+for bad in ['claimBonus', 'changeBalance(250', 'RTP']:
+    assert bad not in patched, 'shell v10 patch leftover: ' + bad
+# fcdfe0d fixes must survive the whole chain (avatar hardening + the
+# ~14px alignment shift + the duplicate wallet $):
+for good in ['overflow-x:clip', 'naturalWidth']:
+    assert good in patched, 'fcdfe0d fix lost: ' + good
+assert '<small>$</small>' not in patched, 'fcdfe0d fix lost: duplicate wallet $'
+print('shell v10 patch OK:', OUT, len(patched), 'bytes')
