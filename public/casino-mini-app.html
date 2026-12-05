@@ -1661,11 +1661,6 @@
       .wrow .p{ color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .wrow .n{ direction:ltr; text-align:center; font-weight:700; white-space:nowrap; }
       .wrow .pay{ color:#8be3ae; display:flex; align-items:center; justify-content:flex-end; gap:6px; direction:ltr; }
-      .wrow .pay::before{
-        content:""; width:14px; height:14px; flex:none; border-radius:50%;
-        background:radial-gradient(circle at 35% 30%, #ffe89a, var(--gold) 55%, var(--gold-deep));
-        box-shadow:inset 0 0 0 2px rgba(77,56,3,.35);
-      }
       .wrow.mine{ background:rgba(47,140,255,.09); }
       .wthumb{ width:26px; height:34px; border-radius:5px; object-fit:cover; flex:none; border:1px solid rgba(255,255,255,.18); }
       .wthumb.txt{ display:flex; align-items:center; justify-content:center; background:radial-gradient(120% 150% at 50% -10%, #128a44, #032a12); color:#fff; font-size:14px; }
@@ -2502,7 +2497,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
                 <li>از دست دوم به بعد، اگر تیم حاکم دست را ببازد حاکمی به نفر سمت راستش می‌رسد، وگرنه حاکم سر جایش می‌ماند.</li>
                 <li>باید از خالِ کارتِ اول بازی کنی، اگر از آن خال داری؛ اگر نداری می‌توانی حکم ببری یا هر کارتی بندازی.</li>
                 <li>برنده‌ی هر دست (۴ کارت روی میز) دست را می‌برد و دست بعد را شروع می‌کند.</li>
-                <li>خروج وسط مسابقه <b>یک امتیاز منفی</b> ثبت می‌کند و شرط برنمی‌گردد.</li>
+                <li>خروج وسط مسابقه <b>یک امتیاز منفی</b> ثبت می‌کند — <b>۵۰ امتیاز از سطحت کم می‌شود</b> — و شرط برنمی‌گردد.</li>
               </ul>
               <div class="row">
                 <button class="btn gold" type="button" id="hkRulesClose">باشه، فهمیدم</button>
@@ -2613,7 +2608,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
             <h3 id="hkExitTitle">از مسابقه خارج می‌شوی؟</h3>
             <p>خروج در هر لحظه از بازی ممکن است، اما قبل از تأیید این‌ها را بدان:</p>
             <ul>
-              <li>خروج وسط مسابقه برایت <b>یک امتیاز منفی</b> ثبت می‌کند و در پروفایلت می‌ماند.</li>
+              <li>خروج وسط مسابقه برایت <b>یک امتیاز منفی</b> ثبت می‌کند — <b>۵۰ امتیاز از سطحت کم می‌شود</b> — و در پروفایلت می‌ماند.</li>
               <li>این مسابقه برای تو <b>باخت</b> حساب می‌شود و شرط مسابقه برنمی‌گردد.</li>
               <li>برای اینکه بازی سه بازیکن دیگر ناتمام نماند، <b>یک ربات جای تو می‌نشیند</b> و مسابقه را تا پایان ادامه می‌دهد.</li>
               <li>آن مسابقه دیگر به تو نشان داده نمی‌شود؛ بعد از خروج می‌توانی <b>مسابقه تازه‌ای</b> شروع کنی.</li>
@@ -3183,7 +3178,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
       function addLog(text, amount){
         logItems.unshift({ text: text, amount: amount });
         var feed = $("winFeed"); if (!feed) return;
-        var row = winRowEl(text, "تو", "—", "—", (amount > 0 ? "+" : "") + faNum(amount), true);
+        var row = winRowEl(text, "تو", "—", "—", (amount < 0 ? "-" : amount > 0 ? "+" : "") + fmtUsd(Math.abs(amount)), true);
         row.querySelector(".pay").style.color = amount > 0 ? "#8be3ae" : (amount < 0 ? "#ff9d9d" : "");
         feed.insertBefore(row, feed.firstChild);
         capWinFeed();
@@ -4603,6 +4598,11 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         if (!HK.matchActive || HK.left) return;
         stats.negatives++;
         recordResult(false, 0);
+        // Report the negative point to the server so it hits the level right
+        // away (-50 XP each; the fresh stats push re-renders it at once).
+        // Silent when offline: the local counter still shows it, and the
+        // level catches up on the next stats push.
+        try { if (typeof PKO !== "undefined" && PKO.ws && PKO.ws.readyState === 1) pkSend({ type: "hokm_forfeit" }); } catch (e) {}
         addLog("خروج از مسابقه حکم — امتیاز منفی", 0);
         toast("از مسابقه خارج شدی؛ امتیاز منفی ثبت شد و ربات جای تو بازی را تا پایان ادامه می‌دهد");
         /* The bot takes seat 0 and plays that match out for the other three
@@ -10112,14 +10112,17 @@ shellRenderFeed([]);
     { id: "big",       t: "برد بزرگ",   d: "در شرط ۰٫۵۰$ یک بازی را ببر", ic: "gem",   ok: function(s){ return s.best >= 50; } }
   ];
   function calc(s){
-    var xp = (s.played || 0) * 10 + (s.wins || 0) * 20, L = Math.min(50, Math.floor(Math.sqrt(xp / 25)) + 1);
+    // A negative point costs 50 XP — about two and a half wins. It can drop
+    // a level outright at low levels, and visibly shrinks the progress bar
+    // at high ones. XP never goes below 0 (level 1 is the floor).
+    var xp = Math.max(0, (s.played || 0) * 10 + (s.wins || 0) * 20 - (s.negatives || 0) * 50), L = Math.min(50, Math.floor(Math.sqrt(xp / 25)) + 1);
     var a = 25 * (L - 1) * (L - 1), b = 25 * L * L, rank = "";
     for (var i = 0; i < RANKS.length; i++) if (L < RANKS[i][0]) { rank = RANKS[i][1]; break; }
     return { xp: xp, L: L, a: a, b: b, p: L >= 50 ? 1 : (xp - a) / (b - a), rank: rank };
   }
   function note(msg){ try { if (typeof window.toast === "function") window.toast(msg); } catch (e) {} }
   function render(stats){
-    var s = { played: 0, wins: 0, losses: 0, draws: 0, best: 0, net: 0 };
+    var s = { played: 0, wins: 0, losses: 0, draws: 0, best: 0, net: 0, negatives: 0 };
     if (stats) for (var k in s) s[k] = Number(stats[k]) || 0;
     var c = calc(s);
     if (stats) ready();
@@ -10127,7 +10130,7 @@ shellRenderFeed([]);
     if (hx) hx.textContent = c.L;
     if (mini) mini.textContent = c.L;
     if (rk) rk.textContent = c.rank;
-    if (sm) sm.textContent = c.L >= 50 ? "بالاترین سطح" : "تا سطح " + (c.L + 1) + ": " + (c.b - c.xp) + " امتیاز";
+    if (sm) sm.textContent = (c.L >= 50 ? "بالاترین سطح" : "تا سطح " + (c.L + 1) + ": " + (c.b - c.xp) + " امتیاز") + (s.negatives > 0 ? " · امتیاز منفی: " + s.negatives : "");
     if (bar) bar.style.width = Math.round(c.p * 100) + "%";
     if (xp) xp.textContent = c.xp + " / " + c.b + " XP";
     var prevL = lsGet("shellLvl"), got = (lsGet("shellBadges") || "").split(",").filter(Boolean), have = [], fresh = [];
@@ -10143,7 +10146,8 @@ shellRenderFeed([]);
       box.appendChild(el);
     });
     if (stats) {   /* announce only real changes after the first run */
-      if (prevL !== null && Number(prevL) < c.L) { note("سطح جدید: " + c.L + " — " + c.rank); if (window.SHELLSND) window.SHELLSND.win(); }
+      if (prevL !== null && Number(prevL) > c.L) { note("امتیاز منفی ثبت شد — سطحت به " + c.L + " رسید"); }
+      else if (prevL !== null && Number(prevL) < c.L) { note("سطح جدید: " + c.L + " — " + c.rank); if (window.SHELLSND) window.SHELLSND.win(); }
       else if (prevL !== null && got.length >= 0 && lsGet("shellBadges") !== null && fresh.length) { note("نشان جدید: «" + fresh[0].t + "»"); if (window.SHELLSND) window.SHELLSND.win(); }
       lsSet("shellLvl", String(c.L)); lsSet("shellBadges", have.join(","));
     }
