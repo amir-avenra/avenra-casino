@@ -33,14 +33,17 @@
     { id: "big",       t: "برد بزرگ",   d: "در شرط ۰٫۵۰$ یک بازی را ببر", ic: "gem",   ok: function(s){ return s.best >= 50; } }
   ];
   function calc(s){
-    var xp = (s.played || 0) * 10 + (s.wins || 0) * 20, L = Math.min(50, Math.floor(Math.sqrt(xp / 25)) + 1);
+    // A negative point costs 50 XP — about two and a half wins. It can drop
+    // a level outright at low levels, and visibly shrinks the progress bar
+    // at high ones. XP never goes below 0 (level 1 is the floor).
+    var xp = Math.max(0, (s.played || 0) * 10 + (s.wins || 0) * 20 - (s.negatives || 0) * 50), L = Math.min(50, Math.floor(Math.sqrt(xp / 25)) + 1);
     var a = 25 * (L - 1) * (L - 1), b = 25 * L * L, rank = "";
     for (var i = 0; i < RANKS.length; i++) if (L < RANKS[i][0]) { rank = RANKS[i][1]; break; }
     return { xp: xp, L: L, a: a, b: b, p: L >= 50 ? 1 : (xp - a) / (b - a), rank: rank };
   }
   function note(msg){ try { if (typeof window.toast === "function") window.toast(msg); } catch (e) {} }
   function render(stats){
-    var s = { played: 0, wins: 0, losses: 0, draws: 0, best: 0, net: 0 };
+    var s = { played: 0, wins: 0, losses: 0, draws: 0, best: 0, net: 0, negatives: 0 };
     if (stats) for (var k in s) s[k] = Number(stats[k]) || 0;
     var c = calc(s);
     if (stats) ready();
@@ -48,7 +51,7 @@
     if (hx) hx.textContent = c.L;
     if (mini) mini.textContent = c.L;
     if (rk) rk.textContent = c.rank;
-    if (sm) sm.textContent = c.L >= 50 ? "بالاترین سطح" : "تا سطح " + (c.L + 1) + ": " + (c.b - c.xp) + " امتیاز";
+    if (sm) sm.textContent = (c.L >= 50 ? "بالاترین سطح" : "تا سطح " + (c.L + 1) + ": " + (c.b - c.xp) + " امتیاز") + (s.negatives > 0 ? " · امتیاز منفی: " + s.negatives : "");
     if (bar) bar.style.width = Math.round(c.p * 100) + "%";
     if (xp) xp.textContent = c.xp + " / " + c.b + " XP";
     var prevL = lsGet("shellLvl"), got = (lsGet("shellBadges") || "").split(",").filter(Boolean), have = [], fresh = [];
@@ -64,7 +67,8 @@
       box.appendChild(el);
     });
     if (stats) {   /* announce only real changes after the first run */
-      if (prevL !== null && Number(prevL) < c.L) { note("سطح جدید: " + c.L + " — " + c.rank); if (window.SHELLSND) window.SHELLSND.win(); }
+      if (prevL !== null && Number(prevL) > c.L) { note("امتیاز منفی ثبت شد — سطحت به " + c.L + " رسید"); }
+      else if (prevL !== null && Number(prevL) < c.L) { note("سطح جدید: " + c.L + " — " + c.rank); if (window.SHELLSND) window.SHELLSND.win(); }
       else if (prevL !== null && got.length >= 0 && lsGet("shellBadges") !== null && fresh.length) { note("نشان جدید: «" + fresh[0].t + "»"); if (window.SHELLSND) window.SHELLSND.win(); }
       lsSet("shellLvl", String(c.L)); lsSet("shellBadges", have.join(","));
     }
