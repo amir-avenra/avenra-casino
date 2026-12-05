@@ -74,7 +74,7 @@
 .fxc{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
 .pen-result-card, .race-res-card{ position:relative; z-index:1; background:linear-gradient(170deg,#0b1a15,#05090c) !important; border:1px solid var(--ring) !important; box-shadow:0 18px 50px rgba(0,0,0,.65), 0 0 46px rgba(43,255,136,.16) !important; }
 .pen-result-card.win, .race-res-card:not(.lose):not(.draw){ border-color:rgba(43,255,136,.6) !important; }
-.pen-result-card.lose, .race-res-card.lose{ border-color:rgba(255,46,109,.4) !important; box-shadow:0 18px 50px rgba(0,0,0,.65), 0 0 46px rgba(255,46,109,.12) !important; }
+.pen-result-card.lose, .race-res-card.lose{ border-color:rgba(255,91,91,.45) !important; box-shadow:0 18px 50px rgba(0,0,0,.65), 0 0 46px rgba(255,91,91,.14) !important; }
 /* a draw is neither a win nor a loss: neutral border, title and icon */
 .race-res-card.draw{ border-color:var(--line) !important; box-shadow:0 18px 50px rgba(0,0,0,.65) !important; }
 .race-res-card.draw .race-res-title{ color:var(--text) !important; text-shadow:none !important; }
@@ -83,10 +83,15 @@
 .pen-result-ico::before, .race-res-ico::before, .pen-result-ico::after, .race-res-ico::after{ content:""; position:absolute; clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%); }
 .pen-result-ico::before, .race-res-ico::before{ inset:0; z-index:-2; background:var(--grad); filter:drop-shadow(0 0 12px rgba(43,255,136,.7)); }
 .pen-result-ico::after, .race-res-ico::after{ inset:3px; z-index:-1; background:#061014; }
-.lose .pen-result-ico::before, .lose .race-res-ico::before, .pen-result-card.lose .pen-result-ico::before{ background:linear-gradient(135deg,#ff2e6d,#a3194a); filter:drop-shadow(0 0 12px rgba(255,46,109,.55)); }
+/* A loss is the theme's own red (#ff5b5b — the same red as the fold button,
+   the brake button and the disconnect dot), not hot pink: the old magenta
+   hexagon + pink title clashed with the black + neon-green page. */
+.lose .pen-result-ico::before, .lose .race-res-ico::before, .pen-result-card.lose .pen-result-ico::before{ background:linear-gradient(135deg,#ff5b5b,#a11f1f); filter:drop-shadow(0 0 12px rgba(255,91,91,.55)); }
 .pen-result-title, .race-res-title{ font-family:var(--font-d); font-weight:800; font-size:26px !important; }
 .pen-result-card.win .pen-result-title, .race-res-card:not(.lose):not(.draw) .race-res-title{ color:var(--neon) !important; text-shadow:0 0 20px rgba(43,255,136,.5); }
-.pen-result-card.lose .pen-result-title, .race-res-card.lose .race-res-title{ color:#ff7aa0 !important; }
+.pen-result-card.lose .pen-result-title, .race-res-card.lose .race-res-title{ color:#ff8a8a !important; }
+/* A loss line ("$0.10 از دست رفت") in neon green read as a win: neutral. */
+.race-res-card.lose .race-res-sub{ color:#cfc9e0 !important; }
 .pen-result-score, .pen-result-money, .race-res-sub, .race-res-stats b{ font-family:var(--font-n); }
 .pen-result-money, .race-res-sub{ color:var(--neon-hi) !important; }
 .pen-result-btns .btn, .race-res-btns .btn{ min-height:46px; border-radius:12px; font-family:var(--font-d); font-weight:700; }
