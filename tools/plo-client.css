@@ -155,7 +155,7 @@
       .plo-table[data-cardback=gold] .pk-card .bk{ border-color:#f2d27a; background:radial-gradient(circle at 50% 50%, rgba(233,189,69,.35) 0 14%, transparent 15%), repeating-linear-gradient(45deg, rgba(233,189,69,.18) 0 2px, transparent 2px 9px), repeating-linear-gradient(-45deg, rgba(233,189,69,.18) 0 2px, transparent 2px 9px), linear-gradient(150deg,#26211a,#0d0b08); }
       .plo-table[data-cardback=gold] .pk-card .bk::after{ content:"♠"; color:#f2d27a; text-shadow:0 0 8px rgba(233,189,69,.6); }
       .plo-table .board-row .pk-card{ --cw:46px; }
-      .pk-card.dim{ opacity:.3; filter:saturate(.35); }
+      .pk-card.dim{ opacity:.8; filter:saturate(.75); }
       .pk-card.win-card{ transform:translateY(-8px) scale(1.12); z-index:3; }
       .pk-card.win-card .face{ box-shadow:0 0 0 3px #7ef3ff, 0 0 22px rgba(0,217,255,.95), 0 4px 10px rgba(0,0,0,.5); animation:ploWinCard 1.2s ease-in-out infinite; }
       @keyframes ploWinCard{ 50%{ box-shadow:0 0 0 3px #bff8ff, 0 0 34px rgba(0,217,255,1), 0 4px 10px rgba(0,0,0,.5); } }
