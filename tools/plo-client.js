@@ -730,6 +730,7 @@
           var bWin = t.board[i] && winCardSet[t.board[i].s + '-' + t.board[i].r];
           var bDim = t.board[i] && t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold) && !bWin;
           existing.classList.toggle('win-card', !!bWin);
+          if (bWin) existing.style.animationDelay = (i * 90) + 'ms'; // cascade: the winning hand ripples left to right
           existing.classList.toggle('dim', !!bDim);
         }
         while (board.children.length > 5) board.removeChild(board.lastChild);
@@ -798,7 +799,7 @@
                 seat.hole.forEach(function(c, ci){
                   var hc = pkCardEl(c, { down: freshHole || flipOpp });
                   if (isMe) { var tilt = (ci - (n - 1) / 2) * 4; hc.style.transform = 'rotate(' + tilt + 'deg) translateY(' + (Math.abs(ci - (n - 1) / 2) * 1.5) + 'px)'; hc._tilt = hc.style.transform; }
-                  if (winCardSet[c.s + '-' + c.r]) hc.classList.add('win-card');
+                  if (winCardSet[c.s + '-' + c.r]) { hc.classList.add('win-card'); hc.style.animationDelay = (ci * 90) + 'ms'; } // cascade with the board
                   else if (t.stage === 'showdown' && !(t.lastResult && t.lastResult.byFold)) hc.classList.add('dim');
                   if (freshHole) { hc.classList.add('deal-in'); hc.style.animationDelay = (450 + ci * 70) + 'ms'; pkFlipUp(hc, 1000 + ci * 90, pkPan(disp)); }
                   else if (flipOpp) pkFlipUp(hc, 450 + ci * 90, pkPan(disp));
@@ -871,6 +872,7 @@
         var showActions = !!(t.myAction && t.stage !== 'showdown');
         $("pokerActions").classList.toggle('hidden', !showActions);
         var justMyTurn = showActions && !PKO.wasMyTurn;
+        var myTurnEnded = !showActions && PKO.wasMyTurn;
         PKO.wasMyTurn = showActions;
         var bottomBar = $("pokerBottomBar");
         if (bottomBar) bottomBar.classList.toggle('my-turn', showActions);
@@ -889,12 +891,24 @@
           // Turn just started: bring the whole action bar into view so every
           // button (fold / call / raise, bet sizes, slider) is reachable
           // without manual scrolling. Only once per turn, so it never fights
-          // the player if they scroll up to look at the table.
+          // the player if they scroll up to look at the table. 'nearest'
+          // scrolls only when the bar is actually off-screen, and by the
+          // minimum amount — the old 'end' yanked the viewport down on
+          // every one of my turns even when the bar was already visible.
           if (justMyTurn) {
             setTimeout(function(){
               var act = $("pokerActions");
-              if (act && !act.classList.contains('hidden')) act.scrollIntoView({ behavior: 'smooth', block: 'end' });
+              if (act && !act.classList.contains('hidden')) act.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }, 120);
+          }
+          // My turn just ended: glide back to the table (once, minimally)
+          // instead of leaving the viewport stranded at the bottom bar
+          // while the game goes on above it.
+          if (myTurnEnded) {
+            setTimeout(function(){
+              var tbl = $("ploTable");
+              if (tbl) tbl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 300);
           }
           // Pot odds: what share of the final pot you must put in to call.
           var odds = $("pkOdds");
