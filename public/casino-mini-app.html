@@ -1002,8 +1002,11 @@
       .plo-table .board-row .pk-card{ --cw:46px; }
       .pk-card.dim{ opacity:.8; filter:saturate(.75); }
       .pk-card.win-card{ transform:translateY(-8px) scale(1.12); z-index:3; }
-      .pk-card.win-card .face{ box-shadow:0 0 0 3px #7ef3ff, 0 0 22px rgba(0,217,255,.95), 0 4px 10px rgba(0,0,0,.5); animation:ploWinCard 1.2s ease-in-out infinite; }
-      @keyframes ploWinCard{ 50%{ box-shadow:0 0 0 3px #bff8ff, 0 0 34px rgba(0,217,255,1), 0 4px 10px rgba(0,0,0,.5); } }
+      /* The win glow is static now, not a pulsing animation: the infinite
+         box-shadow pulse forced the phone to repaint the winning cards
+         every frame for the whole 8s showdown (see the smoothness note
+         below the turn rule). The lift + scale + glow still mark the winner. */
+      .pk-card.win-card .face{ box-shadow:0 0 0 3px #7ef3ff, 0 0 22px rgba(0,217,255,.95), 0 4px 10px rgba(0,0,0,.5); }
       .pk-card.empty{ background:rgba(0,0,0,.2); box-shadow:inset 0 0 0 2px rgba(255,255,255,.14); }
       .pk-card.empty .in{ display:none; }
 
@@ -1012,6 +1015,14 @@
       .oseat .ocards{ display:flex; align-items:flex-end; justify-content:center; direction:ltr; min-height:34px; margin-bottom:-2px; }
       .oseat .ocards .pk-card{ --cw:24px; margin-inline-start:-13px; }
       .oseat .ocards .pk-card:first-child{ margin-inline-start:0; }
+      /* At showdown the hole cards spread apart so every revealed hand is
+         fully readable: with the normal -13px fan the second card hides
+         behind the first (only ~11px of it shows), so the winner's cards
+         were unreadable even while glowing. Scoped to showdown only, so the
+         in-hand fan look is untouched; 50px still fits the 96px seat and
+         the spread stays inside the seat's own column. */
+      .oseat.showdown .ocards .pk-card{ margin-inline-start:2px; }
+      .oseat.showdown .ocards .pk-card:first-child{ margin-inline-start:0; }
       .oseat.me .ocards{ min-height:62px; margin-bottom:2px; }
       .oseat.me .ocards .pk-card{ --cw:42px; margin-inline-start:-5px; transform-origin:50% 100%; }
       .oseat.me .ocards .pk-card:first-child{ margin-inline-start:0; }
@@ -1042,8 +1053,12 @@
       .oseat .meta .disc{ color:#ffb3b3; font-weight:700; }
       .oseat .meta .stack-val{ display:block; font-size:12px; font-weight:900; color:#ffd868; direction:ltr; }
       .oseat.me .meta{ border-color:rgba(126,243,255,.7); }
-      .oseat.turn .meta{ border-color:#2bff88; animation:ploTurnGreen 1.1s ease-in-out infinite; }
-      @keyframes ploTurnGreen{ 0%,100%{ box-shadow:0 0 6px rgba(43,255,136,.4); } 50%{ box-shadow:0 0 18px rgba(43,255,136,.95); } }
+      /* Smoothness: the turn seat's glow is static now. The old infinite
+         box-shadow pulse (ploTurnGreen) ran for the whole of every turn —
+         animating box-shadow forces a repaint every frame, and on a phone
+         WebView that is the classic cause of a game feeling "not smooth".
+         The green border + static glow + timer ring still mark the turn. */
+      .oseat.turn .meta{ border-color:#2bff88; box-shadow:0 0 10px rgba(43,255,136,.5); }
       .oseat.folded{ opacity:.42; filter:grayscale(.5); }
       .oseat.winner .meta{ box-shadow:0 0 0 2px #00d9ff, 0 0 20px rgba(0,217,255,.9); }
       .oseat.winner .av::before{ box-shadow:0 0 0 3px #00d9ff, 0 0 22px rgba(0,217,255,.95); }
@@ -6128,7 +6143,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           var sig = pkSeatSig(seat, t, mySeat, winSeatSet, revealedHand, resultKey);
           var el = PKO._seatEls[seat.seat];
           if (!el) { el = document.createElement('div'); PKO._seatEls[seat.seat] = el; }
-          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '') + (winSeatSet[seat.seat] ? ' winner' : '');
+          el.className = 'oseat' + (seat.seat === mySeat ? ' me' : '') + (seat.folded ? ' folded' : '') + (seat.turn ? ' turn' : '') + (winSeatSet[seat.seat] ? ' winner' : '') + (t.stage === 'showdown' ? ' showdown' : '');
           el.style.left = pos.left; el.style.top = pos.top;
           el.style.zIndex = seat.seat === mySeat ? 5 : 3;
           if (el._sig !== sig) {
