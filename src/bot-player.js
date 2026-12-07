@@ -62,16 +62,18 @@ function decideBotAction(table, seatIdx) {
   return rnd < 0.2 ? 'call' : 'fold';
 }
 
-// Delay before the bot acts: 0.8–1.5s in production; tests can fix it with
-// the BOT_ACT_DELAY_MS env var. It used to be 1.5–3.5s, but once the
-// player's own action became instant (optimistic tap feedback), the bot's
-// long think time felt like a lag — the bot's reply and the action pill on
-// its profile arrived visibly out of sync with the player's move. A
-// shorter pause keeps the bot human-like without that desync.
+// Delay before the bot acts: ZERO in production — the bot replies
+// instantly ("درجا"), in the same moment as the player's move. Amir
+// asked for this explicitly (2026-12-07): the bot's action and the
+// action pill on its profile must appear together with the player's
+// own action, with no think-time gap. The earlier 1.5–3.5s, then
+// 0.8–1.5s, delays both felt like a lag once the player's own tap
+// became instant (optimistic feedback). Tests can fix a delay with
+// the BOT_ACT_DELAY_MS env var.
 function botDelayMs() {
   const fixed = Number(process.env.BOT_ACT_DELAY_MS);
   if (Number.isFinite(fixed) && fixed >= 0) return fixed;
-  return 800 + Math.random() * 700; // 0.8–1.5s: prompt, still readable
+  return 0; // instant: bot acts on the next tick, in sync with the player
 }
 
 function attachHouseBot(table) {
