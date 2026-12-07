@@ -140,8 +140,11 @@ function createStore(dataDir) {
       save();
     },
     // A public line in the "recent wins" feed. Only the first name is shown.
+    // vsBot is stored too — the client appends "(ربات)" when the win was
+    // against the house bot (settleMatch and the poker hook pass it, but
+    // it used to be dropped here, so the label never showed).
     pushFeed(entry) {
-      feed.unshift({ at: Date.now(), game: String(entry.game).slice(0, 20), name: String(entry.name || '').slice(0, 24), stake: entry.stake | 0, payout: entry.payout | 0 });
+      feed.unshift({ at: Date.now(), game: String(entry.game).slice(0, 20), name: String(entry.name || '').slice(0, 24), stake: entry.stake | 0, payout: entry.payout | 0, vsBot: !!entry.vsBot });
       if (feed.length > FEED_MAX) feed.length = FEED_MAX;
       save();
     },
