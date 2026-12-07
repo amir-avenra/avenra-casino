@@ -6058,15 +6058,24 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           var as = t.seats[prev.turn];
           if (as && !as.empty && as.lastAction) {
             var la = as.lastAction, d2 = pkDisp(as.seat, mySeat), pan = pkPan(d2), scale = (la.amount || 0) / bb / 6;
-            var txt = PLO_ACT_FA[la.type] || '';
-            if (la.amount) txt += ' ' + pkUsd(la.amount);
-            pkPop(d2, txt, la.type === 'raise' ? 'bet' : la.type);
-            if (la.type === 'fold') S.fold(pan);
-            else if (la.type === 'check') S.check(pan);
-            else if (la.type === 'call') S.call(pan);
-            else if (la.type === 'bet') S.bet(scale, pan);
-            else if (la.type === 'raise') S.raise(scale, pan);
-            else if (la.type === 'allin') { S.allin(pan); S.haptic('heavy'); }
+            // My own action already popped (with sound) the moment I
+            // tapped, in pkOptimisticAction — the server echo arriving
+            // a round-trip later would show the same label and play the
+            // same sound a second time. Skip it when it is mine and
+            // recent (3 s); other players' (bot's) actions still pop.
+            var isMine = prev.turn === mySeat;
+            var dupOpt = isMine && PKO._optPop && (Date.now() - PKO._optPop.at < 3000);
+            if (!dupOpt) {
+              var txt = PLO_ACT_FA[la.type] || '';
+              if (la.amount) txt += ' ' + pkUsd(la.amount);
+              pkPop(d2, txt, la.type === 'raise' ? 'bet' : la.type);
+              if (la.type === 'fold') S.fold(pan);
+              else if (la.type === 'check') S.check(pan);
+              else if (la.type === 'call') S.call(pan);
+              else if (la.type === 'bet') S.bet(scale, pan);
+              else if (la.type === 'raise') S.raise(scale, pan);
+              else if (la.type === 'allin') { S.allin(pan); S.haptic('heavy'); }
+            }
           }
         }
 
@@ -6553,6 +6562,28 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         var actCls = 'oact ' + (type === 'raise' ? 'bet' : type);
         if (amount && type !== 'fold' && type !== 'check') actTxt += ' ' + pkUsd(amount);
         if (actTxt) { var act = document.createElement('div'); act.className = actCls; act.textContent = actTxt; el.appendChild(act); }
+        // 1b. The floating notification + sound, right now too — not after
+        // the server round-trip. The popup used to fire only in pkFx when
+        // the turn moved (state B), which needs a full phone→VPN→tunnel→
+        // server→phone round trip — so the player's own call/fold
+        // notification arrived visibly late, after the tap, even though
+        // the pill above was already instant. Fire it on tap; pkFx skips
+        // the duplicate for my own action (PKO._optPop, 3 s window).
+        // A call with nothing to call is a check on the server.
+        var effType = (type === 'call' && !amount) ? 'check' : type;
+        var popTxt = PLO_ACT_FA[effType] || '';
+        if (amount && effType !== 'fold' && effType !== 'check') popTxt += ' ' + pkUsd(amount);
+        if (popTxt) {
+          pkPop(0, popTxt, effType === 'raise' ? 'bet' : effType);
+          var S2 = PLO_SND, pan2 = pkPan(0), bb2 = pkBB(t), scale2 = (amount || 0) / bb2 / 6;
+          if (effType === 'fold') S2.fold(pan2);
+          else if (effType === 'check') S2.check(pan2);
+          else if (effType === 'call') S2.call(pan2);
+          else if (effType === 'bet') S2.bet(scale2, pan2);
+          else if (effType === 'raise') S2.raise(scale2, pan2);
+          else if (effType === 'allin') { S2.allin(pan2); S2.haptic('heavy'); }
+          PKO._optPop = { type: effType, at: Date.now() };
+        }
         // 2. Chips move now (call / raise): stack down, pot up, bet pill up.
         // (The bet pill is built exactly like the render loop below does.)
         if (type === 'call' || type === 'raise') {
