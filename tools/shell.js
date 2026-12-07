@@ -22,6 +22,9 @@ function shellRenderFeed(list) {
     e.className = 'win-empty';
     e.innerHTML = '<b>🏁</b>هنوز نتیجه‌ای ثبت نشده.<br>اولین برنده‌ی پنالتی یا مسابقه‌ی ماشین تو باش!';
     feed.appendChild(e);
+    // Even with an empty server feed, the player's own demo results
+    // (hokm / crash / nardi, persisted by addLog) still show.
+    shellRenderLocalLog(feed);
     return;
   }
   SHELL.feed.forEach(function (it, i) {
@@ -29,6 +32,29 @@ function shellRenderFeed(list) {
     var row = winRowEl(it.game, it.name + (it.vsBot ? ' (ربات)' : ''), fmtUsd(it.stake), '×' + mult.toFixed(2), fmtUsd(it.payout), false);
     if (i === 0) row.classList.add('fresh');
     feed.appendChild(row);
+  });
+  // The player's own demo-game results (hokm / crash / nardi) are local
+  // only — they live in localStorage via addLog. Re-render them on top
+  // here, because this rebuild wipes #winFeed and would otherwise erase
+  // them on every server feed update.
+  shellRenderLocalLog(feed);
+  if (typeof capWinFeed === 'function') capWinFeed();
+}
+
+// Re-render the persisted local log (demo games) at the top of the feed.
+function shellRenderLocalLog(feed) {
+  var list = [];
+  try { list = JSON.parse(localStorage.getItem('bb_local_log') || '[]'); } catch (e) { list = []; }
+  if (!Array.isArray(list) || !list.length) return;
+  if (typeof winRowEl !== 'function' || typeof fmtUsd !== 'function') return;
+  // Newest first in storage; insert oldest-first so the newest ends up
+  // on top (each insertBefore pushes the previous one down).
+  list.slice(0, 5).reverse().forEach(function (it) {
+    var amt = Number(it.amount) || 0;
+    var row = winRowEl(it.text, 'تو', '—', '—', (amt < 0 ? '-' : amt > 0 ? '+' : '') + fmtUsd(Math.abs(amt)), true);
+    var pay = row.querySelector('.pay');
+    if (pay) pay.style.color = amt > 0 ? '#8be3ae' : (amt < 0 ? '#ff9d9d' : '');
+    feed.insertBefore(row, feed.firstChild);
   });
 }
 
