@@ -322,7 +322,9 @@ class Table {
     this.armBot();
   }
 
-  // The house bot acts on its own turn after a short human-like delay.
+  // The house bot acts on its own turn — instantly (botDelayMs() is 0
+  // in production, so its reply and profile pill land in the same
+  // moment as the player's move, with no think-time gap).
   armBot() {
     this.clearBotTimer();
     const seat = this.turn >= 0 ? this.seats[this.turn] : null;
