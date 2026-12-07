@@ -49,6 +49,7 @@ class Table {
     this.handPlayers = []; // seat indexes dealt into the current hand
     this.handContrib = Array(MAX_SEATS).fill(0); // chips put in per seat (kept even if the seat leaves mid-hand)
     this.onState = null; // set by server: () => broadcast()
+    this.onHandEnd = null; // set by server: (table) => record result to feed/stats
     this._turnTimer = null;
     this._startTimer = null;
     this._brokeTimers = {}; // userId -> timeout (broke player top-up grace)
@@ -591,6 +592,12 @@ class Table {
     this.stage = 'showdown';
     this.turn = -1;
     this.emit();
+    // Record the hand result (feed + player stats) while lastResult,
+    // handPlayers and handContrib are still intact — the 8s timer below
+    // clears the seats, so this must happen here, not in a timeout.
+    if (this.onHandEnd && this.lastResult) {
+      try { this.onHandEnd(this); } catch (err) { console.error('[table] onHandEnd failed:', err.message); }
+    }
     // Return chips of disconnected players, then schedule the next hand.
     this.seats.forEach((s, i) => {
       if (s && s.disconnected) {
@@ -632,6 +639,7 @@ class Table {
       tableId: this.id,
       name: this.name,
       game: 'Holdem',
+      handNo: this.handNo,
       stakes: fmtUsd(SB) + '/' + fmtUsd(BB),
       stage: this.stage,
       board: this.board,
