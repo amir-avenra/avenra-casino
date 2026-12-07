@@ -13,7 +13,7 @@ const { WebSocketServer } = require('ws');
 const { verifyInitData } = require('./src/telegram');
 const { createStore } = require('./src/store');
 const { Table } = require('./src/table');
-const { attachHouseBot } = require('./src/bot-player');
+const { attachHouseBot, BOT_USER_ID } = require('./src/bot-player');
 const { PenaltyMatch, PENALTY_STAKES, PENALTY_BOT_USER_ID, PENALTY_BOT_NAME } = require('./src/penalty');
 const { RaceMatch, RACE_STAKES, RACE_BOT_USER_ID, RACE_BOT_NAME, trackData } = require('./src/race');
 const { fetchAvatar, avatarRouter } = require('./src/avatars');
@@ -382,7 +382,17 @@ app.post('/api/wheel/spin', (req, res) => {
   const u = resolveUser(req);
   if (u.error) return res.status(401).json({ error: u.error });
   if (store.isBanned(u.userId)) return res.status(403).json({ error: 'حساب شما مسدود شده است.' });
-  res.json(wheel.spin(u.userId));
+  const r = wheel.spin(u.userId);
+  // A wheel prize is a real result: record it to the player stats and
+  // the public History feed (it used to only bump the balance, so wheel
+  // wins never appeared in the feed). stake = prize, so the row reads
+  // as a ×1.00 win on a free spin.
+  if (!r.alreadySpun && r.prize > 0) {
+    store.recordMatch(u.userId, 'win', r.prize);
+    store.pushFeed({ game: 'گردونه', name: String(u.name || '').split(' ')[0], stake: r.prize, payout: r.prize, vsBot: false });
+    broadcastFeed();
+  }
+  res.json(r);
 });
 
 app.use((err, req, res, next) => {
@@ -450,6 +460,40 @@ function broadcastLobby() {
 
 tables.forEach((t) => {
   t.onState = () => { broadcastTable(t); broadcastLobby(); };
+  // A finished Hold'em hand is a real result: record every human's
+  // outcome to the player stats and the public results feed, the same
+  // way settleMatch does for penalty/race. Without this, poker wins
+  // never appeared in the History feed at all.
+  t.onHandEnd = (table) => {
+    const res = table.lastResult;
+    if (!res || !res.winners || !res.winners.length) return;
+    const winnerSeats = new Set(res.winners.map((w) => w.seat));
+    const vsBot = (table.handPlayers || []).some((i) => table.seats[i] && table.seats[i].userId === BOT_USER_ID);
+    const firstName = (n) => String(n || '').split(' ')[0];
+    // Winners: stats win (net = won − contributed) + a feed line.
+    for (const w of res.winners) {
+      const seat = table.seats[w.seat];
+      if (!seat || !seat.userId || seat.userId === BOT_USER_ID) continue;
+      const contrib = (table.handContrib && table.handContrib[w.seat]) || 0;
+      store.recordMatch(seat.userId, 'win', w.amount - contrib);
+      store.pushFeed({ game: 'پوکر', name: firstName(seat.name), stake: contrib, payout: w.amount, vsBot });
+    }
+    // Everyone else who was dealt in and lost: stats loss.
+    for (const i of (table.handPlayers || [])) {
+      if (winnerSeats.has(i)) continue;
+      const seat = table.seats[i];
+      if (!seat || !seat.userId || seat.userId === BOT_USER_ID) continue;
+      const contrib = (table.handContrib && table.handContrib[i]) || 0;
+      store.recordMatch(seat.userId, 'loss', -contrib);
+    }
+    broadcastFeed();
+    for (const i of (table.handPlayers || [])) {
+      const seat = table.seats[i];
+      if (!seat || !seat.userId || seat.userId === BOT_USER_ID) continue;
+      const c = clients.get(seat.userId);
+      if (c) send(c.ws, { type: 'stats', stats: store.getStats(seat.userId) });
+    }
+  };
   t._onStand = (userId, back) => {
     if (back > 0) store.addCoins(userId, back);
     const c = clients.get(userId);
