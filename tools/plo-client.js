@@ -876,9 +876,20 @@
         // Action bar.
         var showActions = !!(t.myAction && t.stage !== 'showdown');
         $("pokerActions").classList.toggle('hidden', !showActions);
-        var justMyTurn = showActions && !PKO.wasMyTurn;
-        var myTurnEnded = !showActions && PKO.wasMyTurn;
-        PKO.wasMyTurn = showActions;
+        // Turn key: identifies THIS turn (hand + street + seat + bet +
+        // pot + board). A new turn always changes at least one part — a
+        // bet changes the pot/currentBet, a new street changes
+        // stage/board, a new hand changes handNo — so the key, not a
+        // wasMyTurn boolean, decides whether to scroll. The boolean
+        // needed an intermediate not-my-turn render between two of my
+        // turns, and the server can go from my turn back to my turn
+        // without one (fast bot / coalesced states), so the second turn
+        // never scrolled. The key has no such gap.
+        var turnKey = showActions ? [(t.handNo || 0), t.stage, t.turn, t.currentBet, t.pot, (t.board || []).length].join(':') : null;
+        var isNewTurn = showActions && turnKey !== PKO._turnScrollKey;
+        var turnEnded = !showActions && PKO._turnScrollKey != null;
+        if (isNewTurn) PKO._turnScrollKey = turnKey;
+        if (turnEnded) PKO._turnScrollKey = null;
         var bottomBar = $("pokerBottomBar");
         if (bottomBar) bottomBar.classList.toggle('my-turn', showActions);
         if (!showActions) { $("pkRaiseWrap").classList.add('hidden'); $("pkQuick").classList.add('hidden'); $("pkOdds").classList.add('hidden'); }
@@ -900,20 +911,18 @@
           // scrolls only when the bar is actually off-screen, and by the
           // minimum amount — the old 'end' yanked the viewport down on
           // every one of my turns even when the bar was already visible.
-          if (justMyTurn) {
-            setTimeout(function(){
+          // A new turn also cancels any pending scroll-back to the table
+          // (scheduled when the previous turn ended) — otherwise that
+          // scroll-back fires after this scroll and yanks the bar back
+          // out of view on back-to-back turns.
+          if (isNewTurn) {
+            if (PKO._scrollToTableTimer) { clearTimeout(PKO._scrollToTableTimer); PKO._scrollToTableTimer = null; }
+            if (PKO._scrollToBarTimer) clearTimeout(PKO._scrollToBarTimer);
+            PKO._scrollToBarTimer = setTimeout(function(){
+              PKO._scrollToBarTimer = null;
               var act = $("pokerActions");
               if (act && !act.classList.contains('hidden') && act.scrollIntoView) act.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }, 120);
-          }
-          // My turn just ended: glide back to the table (once, minimally)
-          // instead of leaving the viewport stranded at the bottom bar
-          // while the game goes on above it.
-          if (myTurnEnded) {
-            setTimeout(function(){
-              var tbl = $("ploTable");
-              if (tbl && tbl.scrollIntoView) tbl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }, 300);
           }
           // Pot odds: what share of the final pot you must put in to call.
           var odds = $("pkOdds");
@@ -924,9 +933,27 @@
               : '<span>رایگان چک کن یا شرط ببند</span>');
           } else odds.classList.add('hidden');
           pkStatus('نوبت توست. ' + (toCall > 0 ? 'برای ماندن باید ' + fmtUsd(toCall) + ' کال کنی تا شرطت بشه ' + fmtUsd(t.currentBet) + '.' : 'می‌توانی چک کنی یا شرط ببندی.') + countTxt + '.');
-        } else if (t.stage !== 'idle') {
-          pkStatus('مرحله: ' + (PLO_STAGE_FA[t.stage] || t.stage) +
-            (t.turn >= 0 && t.seats[t.turn] && !t.seats[t.turn].empty ? ' · نوبت ' + (t.seats[t.turn].seat === mySeat ? 'تو' : pkEsc(t.seats[t.turn].name)) : '') + countTxt + '.');
+        } else {
+          // My turn just ended: glide back to the table (once, minimally)
+          // instead of leaving the viewport stranded at the bottom bar
+          // while the game goes on above it. This used to sit inside the
+          // showActions branch, where turnEnded is always false, so it
+          // never fired at all. A pending scroll-to-bar (from a turn
+          // that started a moment ago) is cancelled first, so the two
+          // scrolls never fight on back-to-back turns.
+          if (turnEnded) {
+            if (PKO._scrollToBarTimer) { clearTimeout(PKO._scrollToBarTimer); PKO._scrollToBarTimer = null; }
+            if (PKO._scrollToTableTimer) clearTimeout(PKO._scrollToTableTimer);
+            PKO._scrollToTableTimer = setTimeout(function(){
+              PKO._scrollToTableTimer = null;
+              var tbl = $("ploTable");
+              if (tbl && tbl.scrollIntoView) tbl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 300);
+          }
+          if (t.stage !== 'idle') {
+            pkStatus('مرحله: ' + (PLO_STAGE_FA[t.stage] || t.stage) +
+              (t.turn >= 0 && t.seats[t.turn] && !t.seats[t.turn].empty ? ' · نوبت ' + (t.seats[t.turn].seat === mySeat ? 'تو' : pkEsc(t.seats[t.turn].name)) : '') + countTxt + '.');
+          }
         }
         if (t.lastResult) {
           $("pokerResult").textContent = t.lastResult.text;
