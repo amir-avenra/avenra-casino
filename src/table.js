@@ -19,6 +19,21 @@ const BROKE_TIMEOUT_MS = 30000;
 function fmtUsd(cents) { return '$' + (Number(cents) / 100).toFixed(2); }
 const MAX_SEATS = 6;
 
+// Pause between two turns, for HUMAN players: after someone acts, the
+// next player cannot act for this long, so everyone can watch the game
+// and understand what just happened instead of cards being played one
+// after another with no rhythm. Amir asked for this explicitly
+// (2026-12-10): "اگه قرار باشه افراد واقعی پشت هم کارت بزارن دیگه خیلی
+// بدون قانون میشه". Default 3s; the 30s turn timer starts only AFTER
+// the pause, so it never eats into anyone's thinking time. The bot
+// does NOT get this pause on top of its own delay — its random 4–7s
+// (botDelayMs) already is the gap. Tests set TURN_PAUSE_MS=0.
+function turnPauseMs() {
+  const fixed = Number(process.env.TURN_PAUSE_MS);
+  if (Number.isFinite(fixed) && fixed >= 0) return fixed;
+  return 3000; // 3s breather between human turns
+}
+
 function nextSeat(seats, from, pred) {
   for (let i = 1; i <= MAX_SEATS; i++) {
     const s = (from + i) % MAX_SEATS;
@@ -51,6 +66,7 @@ class Table {
     this.onState = null; // set by server: () => broadcast()
     this.onHandEnd = null; // set by server: (table) => record result to feed/stats
     this._turnTimer = null;
+    this._pauseTimer = null; // pending inter-turn pause (startTurn)
     this._startTimer = null;
     this._brokeTimers = {}; // userId -> timeout (broke player top-up grace)
   }
@@ -322,9 +338,9 @@ class Table {
     this.armBot();
   }
 
-  // The house bot acts on its own turn — instantly (botDelayMs() is 0
-  // in production, so its reply and profile pill land in the same
-  // moment as the player's move, with no think-time gap).
+  // The house bot acts on its own turn after its random 4–7s delay
+  // (botDelayMs) — that delay IS the breather before a bot turn, so no
+  // extra inter-turn pause is added for the bot in startTurn().
   armBot() {
     this.clearBotTimer();
     const seat = this.turn >= 0 ? this.seats[this.turn] : null;
@@ -349,8 +365,36 @@ class Table {
 
   clearTurnTimer() {
     this.clearBotTimer();
+    if (this._pauseTimer) { clearTimeout(this._pauseTimer); this._pauseTimer = null; }
     this._turnEndsAt = 0;
     if (this._turnTimer) { clearTimeout(this._turnTimer); this._turnTimer = null; }
+  }
+
+  // Hand the turn to seat nxt. For a human, first leave a short pause
+  // (turnPauseMs, default 3s) with NO active player (turn = -1): the
+  // previous player's action pill stays on screen, nobody's timer runs
+  // and nobody can act yet, so everyone can follow the game. Then the
+  // turn starts and the 30s timer begins. For the bot there is no extra
+  // pause — its own random 4–7s delay is the gap.
+  startTurn(nxt) {
+    const seat = this.seats[nxt];
+    if (!seat || seat.isBot || turnPauseMs() <= 0) {
+      this.turn = nxt;
+      this.armTurnTimer();
+      this.emit();
+      return;
+    }
+    this.turn = -1;
+    this.clearTurnTimer();
+    this.emit();
+    this._pauseTimer = setTimeout(() => {
+      this._pauseTimer = null;
+      if (this.stage === 'idle' || this.stage === 'showdown') return;
+      if (this.turn !== -1) return; // something else already moved on
+      this.turn = nxt;
+      this.armTurnTimer();
+      this.emit();
+    }, turnPauseMs());
   }
 
   timeoutTurn() {
@@ -464,9 +508,7 @@ class Table {
       this.nextStreet();
       return;
     }
-    this.turn = nxt;
-    this.armTurnTimer();
-    this.emit();
+    this.startTurn(nxt);
   }
 
   // Deal every remaining street at once (no more betting is possible),
@@ -508,10 +550,9 @@ class Table {
       return;
     }
     // First to act postflop: first active player after the dealer.
-    this.turn = nextSeat(this.seats, this.dealer, (s) => s.inHand && !s.folded && s.stack > 0);
-    if (this.turn < 0) { this.showdown(); return; }
-    this.armTurnTimer();
-    this.emit();
+    const first = nextSeat(this.seats, this.dealer, (s) => s.inHand && !s.folded && s.stack > 0);
+    if (first < 0) { this.showdown(); return; }
+    this.startTurn(first);
   }
 
   endByFold(winnerIdx) {
