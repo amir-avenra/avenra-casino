@@ -62,19 +62,19 @@ function decideBotAction(table, seatIdx) {
   return rnd < 0.2 ? 'call' : 'fold';
 }
 
-// Delay before the bot acts: 2 seconds (2000ms) in production — the
+// Delay before the bot acts: RANDOM 4–7 seconds in production — the
 // player's own action stays instant (optimistic feedback), but the bot
-// waits a beat before replying so the flow is readable and its action
-// pill can be seen before the turn moves on. Amir asked for this
-// explicitly (2026-12-10): his own tap must stay instant, the pause
-// comes only before the NEXT player's turn. This replaces the earlier
-// zero delay ("درجا", 2026-12-07, head dc55447), which made the
-// human-then-bot sequence a blur. Tests can fix a delay with
+// waits a few seconds before replying so everyone can follow the game:
+// its action pill stays visible and the flow never becomes a blur.
+// Amir asked for this explicitly (2026-12-10): first a fixed 2s pause
+// (head b1d0efe), then — still too fast, "بازی مشخص نیست" — random
+// 4–7s. Random, not fixed, so the bot feels like a thinking human
+// instead of a metronome. Tests can fix a delay with
 // the BOT_ACT_DELAY_MS env var.
 function botDelayMs() {
   const fixed = Number(process.env.BOT_ACT_DELAY_MS);
   if (Number.isFinite(fixed) && fixed >= 0) return fixed;
-  return 2000; // 2s pause before the bot replies
+  return 4000 + Math.random() * 3000; // random 4–7s pause before the bot replies
 }
 
 function attachHouseBot(table) {
