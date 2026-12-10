@@ -46,7 +46,7 @@
       .plo-help .stack-line{ margin-top:6px; }
 
       /* ===== Room (the stage around the table) ===== */
-      .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:100px 0 14px; overflow:hidden;
+      .pk-stage{ flex:1; display:flex; align-items:stretch; justify-content:center; min-height:0; position:relative; padding:100px 0 28px; overflow:hidden;
         background:
           radial-gradient(40% 22% at 15% 8%, rgba(255,196,110,.16), transparent 70%),
           radial-gradient(40% 22% at 85% 8%, rgba(255,196,110,.16), transparent 70%),
