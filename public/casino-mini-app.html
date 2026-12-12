@@ -997,10 +997,34 @@
       .pk-card .face{ background:linear-gradient(158deg,#ffffff 0%,#fbf7ea 55%,#ece3cb 100%);
         box-shadow:0 4px 10px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.4), inset 0 0 0 1px rgba(50,38,12,.28), inset 0 0 0 calc(var(--cw)*.07) #fffdf6, inset 0 0 0 calc(var(--cw)*.075) rgba(120,96,40,.25); }
       .pk-card .face::after{ content:""; position:absolute; inset:0; background:linear-gradient(115deg, rgba(255,255,255,.55) 0%, transparent 38%); pointer-events:none; }
-      .pk-card .ix{ position:absolute; left:9%; top:5%; display:flex; flex-direction:column; align-items:center; line-height:.92; font-weight:800; font-size:calc(var(--cw)*.4); letter-spacing:-.02em; }
-      .pk-card .ix small{ font-size:.78em; margin-top:1px; font-weight:400; }
-      .pk-card .ix.b{ left:auto; right:9%; top:auto; bottom:5%; transform:rotate(180deg); }
-      .pk-card .pip{ position:absolute; left:50%; top:56%; transform:translate(-50%,-50%); font-size:calc(var(--cw)*.72); line-height:1; text-shadow:0 1px 0 rgba(255,255,255,.9), 0 3px 6px rgba(0,0,0,.18); }
+      /* ---- card face (v3): drawn suits, real pip layouts ---------------
+         Default = compact face (small cards): index + one big suit. The full
+         face (index + pip layout / court frame) switches on by container
+         width, so the small opponent cards never get crowded. */
+      .pk-card .face{ container-type:size; color:#161922; fill:currentColor; }
+      .pk-card .face svg{ display:block; width:100%; height:100%; fill:currentColor; }
+      .pk-card .ix{ position:absolute; left:4.5%; top:4.5%; width:22%; z-index:1; display:flex; flex-direction:column; align-items:center; gap:calc(var(--cw)*.025); line-height:1; }
+      .pk-card .ix b{ display:block; font:700 calc(var(--cw)*.4)/1 Georgia,'Times New Roman',serif; letter-spacing:0; }
+      .pk-card .ix svg{ width:calc(var(--cw)*.24); height:calc(var(--cw)*.24); }
+      .pk-card .ix.r10 b{ transform:scaleX(.8); letter-spacing:-.1em; margin-inline-end:.1em; }
+      .pk-card .ix.b{ left:auto; right:4.5%; top:auto; bottom:4.5%; transform:rotate(180deg); display:none; }
+      .pk-card .big{ z-index:1; position:absolute; left:50%; top:60%; width:calc(var(--cw)*.56); height:calc(var(--cw)*.56); transform:translate(-50%,-50%); filter:drop-shadow(0 1px 1px rgba(0,0,0,.18)); }
+      .pk-card .big svg{ width:100%; height:100%; }
+      .pk-card .mid{ display:none; position:absolute; inset:0; z-index:1; }
+      .pk-card .mid .p{ position:absolute; width:calc(var(--cw)*.175); height:calc(var(--cw)*.175); transform:translate(-50%,-50%); }
+      .pk-card .mid .p.dn{ transform:translate(-50%,-50%) rotate(180deg); }
+      .pk-card .mid .p.ace{ width:calc(var(--cw)*.46); height:calc(var(--cw)*.46); }
+      .pk-card .court{ position:absolute; left:27%; right:27%; top:13.5%; bottom:13.5%; }
+      .pk-card .court::before{ content:""; position:absolute; inset:0; border:calc(var(--cw)*.02) solid currentColor; opacity:.5; border-radius:calc(var(--cw)*.03); }
+      .pk-card .court::after{ content:""; position:absolute; inset:calc(var(--cw)*.02); background:currentColor; opacity:.06; border-radius:calc(var(--cw)*.02); }
+      .pk-card .court svg{ position:absolute; inset:calc(var(--cw)*.02); width:calc(100% - var(--cw)*.04); height:calc(100% - var(--cw)*.04); z-index:1; overflow:hidden; }
+      @container (min-width:38px){
+        .pk-card .ix b{ font-size:calc(var(--cw)*.28); }
+        .pk-card .ix svg{ width:calc(var(--cw)*.2); height:calc(var(--cw)*.2); }
+        .pk-card .ix.b{ display:flex; }
+        .pk-card .mid{ display:block; }
+        .pk-card .big{ display:none; }
+      }
       .pk-card.s-h .face, .pk-card.s-d .face{ color:#c8102e; }
       .plo-table.fc .pk-card.s-d .face{ color:#1d5fd1; }
       .plo-table.fc .pk-card.s-c .face{ color:#16803a; }
@@ -5559,13 +5583,66 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
       }
 
       /* ---------- cards (flip-capable) ---------- */
+      /* Card faces are drawn, not typed: the four suits are SVG shapes from
+         ONE shared sprite, so a heart is the same heart on every phone (the
+         old text glyphs ♠♥♦♣ came from whatever font the device had, which
+         made them uneven and collide with the index). Pips follow the real
+         playing-card layouts; the lower half is turned upside down like a
+         printed card. */
+      var PK_SPRITE_DONE = false;
+      function pkSprite(){
+        if (PK_SPRITE_DONE || !document.body) return;
+        PK_SPRITE_DONE = true;
+        var d = document.createElement('div');
+        d.setAttribute('aria-hidden', 'true');
+        d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+        d.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" focusable="false"><defs>' +
+          '<symbol id="pks-h" viewBox="0 0 100 100"><path d="M50 94C46 90 4 60 4 32 4 15 17 5 30 5c9 0 16 5 20 13 4-8 11-13 20-13 13 0 26 10 26 27 0 28-42 58-46 62z"/></symbol>' +
+          '<symbol id="pks-d" viewBox="0 0 100 100"><path d="M50 3C60 22 76 38 88 50 76 62 60 78 50 97 40 78 24 62 12 50 24 38 40 22 50 3z"/></symbol>' +
+          '<symbol id="pks-s" viewBox="0 0 100 100"><path d="M50 3C54 22 96 42 96 64c0 15-11 25-24 25-9 0-17-4-21-12 1 9 5 15 13 19H36c8-4 12-10 13-19-4 8-12 12-21 12C15 89 4 79 4 64 4 42 46 22 50 3z"/></symbol>' +
+          '<symbol id="pks-c" viewBox="0 0 100 100"><circle cx="50" cy="27" r="23"/><circle cx="25" cy="63" r="23"/><circle cx="75" cy="63" r="23"/><path d="M50 40L30 62h40zM49 55c0 18-4 31-14 41h30C55 86 51 73 51 55z"/></symbol>' +
+          '<symbol id="pkc-k" viewBox="0 0 46 50"><rect x="39.6" y="20" width="1.8" height="30" fill="#e0a93a" stroke="#7a5a14" stroke-width=".4"/><circle cx="40.5" cy="19" r="2.4" fill="#e0a93a" stroke="#7a5a14" stroke-width=".4"/><path d="M5 50L8 34Q23 26 38 34L41 50z" fill="currentColor"/><path d="M12 33Q23 42 34 33L33 38Q23 47 13 38z" fill="#fff" stroke="currentColor" stroke-width=".5"/><ellipse cx="23" cy="19" rx="7" ry="8.5" fill="#f2cfa8" stroke="#3a2a1a" stroke-width=".5"/><path d="M15.6 19Q15.6 33 23 34Q30.4 33 30.4 19Q28 26.5 23 26.5Q18 26.5 15.6 19z" fill="#5b4a38"/><path d="M19 24.2Q23 22.6 27 24.2Q23 26 19 24.2z" fill="#5b4a38"/><circle cx="20" cy="17.6" r=".95" fill="#2a1a10"/><circle cx="26" cy="17.6" r=".95" fill="#2a1a10"/><path d="M23 18.6v3" stroke="#a77" stroke-width=".5" fill="none"/><path d="M14.4 12L15.4 3.5 19.4 7.6 23 1.6 26.6 7.6 30.6 3.5 31.6 12z" fill="#e0a93a" stroke="#7a5a14" stroke-width=".5" stroke-linejoin="round"/><rect x="14.4" y="10.4" width="17.2" height="3.2" fill="#e0a93a" stroke="#7a5a14" stroke-width=".5"/><circle cx="19" cy="12" r=".8" fill="currentColor"/><circle cx="23" cy="12" r=".8" fill="currentColor"/><circle cx="27" cy="12" r=".8" fill="currentColor"/></symbol><symbol id="pkc-q" viewBox="0 0 46 50"><path d="M5 50L9 36Q23 29 37 36L41 50z" fill="currentColor"/><path d="M11.5 20Q10.5 6 23 6.5 35.5 6 34.5 20L36.6 37Q30.5 35.5 30 28L16 28Q15.5 35.5 9.4 37z" fill="#3b2a1c"/><ellipse cx="23" cy="20" rx="6.4" ry="8" fill="#f2cfa8" stroke="#3a2a1a" stroke-width=".5"/><path d="M16.6 17Q23 11.5 29.4 17Q23 14.8 16.6 17z" fill="#3b2a1c"/><circle cx="20.2" cy="19" r=".9" fill="#2a1a10"/><circle cx="25.8" cy="19" r=".9" fill="#2a1a10"/><path d="M21.2 24.2Q23 25.4 24.8 24.2" stroke="#b44" stroke-width=".7" fill="none" stroke-linecap="round"/><path d="M15 11L16 4.6 19.6 8.2 23 2.8 26.4 8.2 30 4.6 31 11z" fill="#e0a93a" stroke="#7a5a14" stroke-width=".5" stroke-linejoin="round"/><rect x="15" y="9.6" width="16" height="2.8" fill="#e0a93a" stroke="#7a5a14" stroke-width=".5"/><circle cx="23" cy="11" r=".8" fill="currentColor"/><path d="M14 36Q23 44 32 36" stroke="#e0a93a" stroke-width="1.6" fill="none"/><circle cx="23" cy="41" r="1.7" fill="#e0a93a" stroke="#7a5a14" stroke-width=".4"/><g transform="translate(37 40)"><circle cx="0" cy="-2.6" r="1.9" fill="#fff" stroke="#555" stroke-width=".3"/><circle cx="2.5" cy="-.8" r="1.9" fill="#fff" stroke="#555" stroke-width=".3"/><circle cx="1.5" cy="2" r="1.9" fill="#fff" stroke="#555" stroke-width=".3"/><circle cx="-1.5" cy="2" r="1.9" fill="#fff" stroke="#555" stroke-width=".3"/><circle cx="-2.5" cy="-.8" r="1.9" fill="#fff" stroke="#555" stroke-width=".3"/><circle r="1.3" fill="#e0a93a"/></g></symbol><symbol id="pkc-j" viewBox="0 0 46 50"><line x1="5" y1="12" x2="5" y2="50" stroke="#8a8f98" stroke-width="1.5"/><path d="M5 12L1 16.5 1 24 5 20z" fill="#e0a93a" stroke="#7a5a14" stroke-width=".4"/><path d="M5 50L9 35Q23 28 37 35L41 50z" fill="currentColor"/><path d="M16.4 32.6L23 41 29.6 32.6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linejoin="round"/><path d="M14.4 15Q11.6 25 15.6 30L17 18zM31.6 15Q34.4 25 30.4 30L29 18z" fill="#7a4a22"/><ellipse cx="23" cy="20.4" rx="6.3" ry="7.6" fill="#f2cfa8" stroke="#3a2a1a" stroke-width=".5"/><circle cx="20.2" cy="19.4" r=".9" fill="#2a1a10"/><circle cx="25.8" cy="19.4" r=".9" fill="#2a1a10"/><path d="M21.2 24.6Q23 25.8 24.8 24.6" stroke="#a44" stroke-width=".7" fill="none" stroke-linecap="round"/><path d="M30 9.5Q42 1 41.5 14Q39 7.6 33.4 11z" fill="#e0a93a" stroke="#7a5a14" stroke-width=".5" stroke-linejoin="round"/><path d="M12.6 15.6Q13 4.4 23.6 5Q33.4 5.4 33.4 15.6Q23 11.6 12.6 15.6z" fill="currentColor"/><path d="M12.8 14.4Q23 10.6 33.2 14.4" stroke="#e0a93a" stroke-width="1.5" fill="none"/></symbol>' +
+          '</defs></svg>';
+        document.body.appendChild(d);
+      }
+      function pkSu(k){ return '<svg viewBox="0 0 100 100" focusable="false"><use href="#pks-' + k + '"/></svg>'; }
+      /* [column 0|1|2, vertical position as % of the card height] */
+      var PK_PIPS = {
+        2:  [[1,20],[1,80]],
+        3:  [[1,20],[1,50],[1,80]],
+        4:  [[0,20],[2,20],[0,80],[2,80]],
+        5:  [[0,20],[2,20],[1,50],[0,80],[2,80]],
+        6:  [[0,20],[2,20],[0,50],[2,50],[0,80],[2,80]],
+        7:  [[0,20],[2,20],[1,35],[0,50],[2,50],[0,80],[2,80]],
+        8:  [[0,20],[2,20],[1,35],[0,50],[2,50],[1,65],[0,80],[2,80]],
+        9:  [[0,20],[2,20],[0,40],[2,40],[1,50],[0,60],[2,60],[0,80],[2,80]],
+        10: [[0,20],[2,20],[1,30],[0,40],[2,40],[0,60],[2,60],[1,70],[0,80],[2,80]]
+      };
+      var PK_COL = [35, 50, 65];
       function pkCardEl(c, o){
         o = o || {};
+        pkSprite();
         var d = document.createElement('div');
         d.className = 'pk-card s-' + c.s + (o.down ? ' down' : '');
-        var r = rankTxt(c.r), sym = SUIT_SYM[c.s];
-        d.innerHTML = '<div class="in"><div class="face"><div class="ix">' + r + '<small>' + sym + '</small></div><div class="pip">' + sym +
-          '</div><div class="ix b">' + r + '<small>' + sym + '</small></div></div><div class="bk"></div></div>';
+        var r = rankTxt(c.r), su = pkSu(c.s), mid = '';
+        var ix = '<div class="ix' + (r === '10' ? ' r10' : '') + '"><b>' + r + '</b>' + su + '</div>';
+        if (c.r >= 11 && c.r <= 13) {
+          var cid = c.r === 13 ? 'k' : c.r === 12 ? 'q' : 'j';
+          mid = '<div class="court"><svg viewBox="0 0 46 100" focusable="false" aria-hidden="true">' +
+            '<use href="#pkc-' + cid + '" x="0" y="0" width="46" height="50"/>' +
+            '<use href="#pkc-' + cid + '" x="0" y="50" width="46" height="50" transform="rotate(180 23 75)"/>' +
+            '<path d="M0 50H46" stroke="currentColor" stroke-width=".6" opacity=".35"/>' +
+            '<use href="#pks-' + c.s + '" x="3" y="3" width="7" height="7"/>' +
+            '<use href="#pks-' + c.s + '" x="3" y="3" width="7" height="7" transform="rotate(180 23 50)"/></svg></div>';
+        } else if (c.r === 14) {
+          mid = '<span class="p ace" style="left:50%;top:50%">' + su + '</span>';
+        } else {
+          (PK_PIPS[c.r] || []).forEach(function(p){
+            mid += '<span class="p' + (p[1] > 50 ? ' dn' : '') + '" style="left:' + PK_COL[p[0]] + '%;top:' + p[1] + '%">' + su + '</span>';
+          });
+        }
+        d.innerHTML = '<div class="in"><div class="face">' + ix + '<div class="mid">' + mid + '</div>' +
+          '<span class="big">' + su + '</span>' + ix.replace('class="ix', 'class="ix b') + '</div><div class="bk"></div></div>';
         return d;
       }
       function pkBackEl(){
