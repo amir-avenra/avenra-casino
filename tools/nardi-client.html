@@ -1,0 +1,114 @@
+        <!-- ======= GAME: BACKGAMMON ======= -->
+        <section class="view" id="view-nardi">
+          <div class="game-head">
+            <button class="back-btn" type="button" data-back aria-label="بازگشت">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+            <h2>تخته نرد</h2>
+            <span class="tag">تو: مهره سفید</span>
+            <div class="spacer"></div>
+            <div class="bg-icons">
+              <button class="bg-ibtn" id="bgSndBtn" type="button" aria-label="صدا" title="صدا">
+                <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg>
+              </button>
+              <button class="bg-ibtn" id="bgSetBtn" type="button" aria-label="تنظیمات" title="تنظیمات">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+              </button>
+              <button class="bg-ibtn" id="bgHelpBtn" type="button" aria-label="قوانین" title="قوانین">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 015 .9c0 1.7-2.5 2.1-2.5 3.9M12 17.2h.01"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-setup" id="bgSetup">
+            <h3>تخته نرد کلاسیک (بک‌گمن)</h3>
+            <div class="bg-modes" id="bgMode" role="tablist">
+              <button type="button" role="tab" data-mode="local" class="sel">🤖 با کامپیوتر</button>
+              <button type="button" role="tab" data-mode="online">👥 آنلاین</button>
+              <button type="button" role="tab" data-mode="friend">🤝 با دوست</button>
+            </div>
+            <p class="bg-sub" id="bgSub">با تمام قوانین رسمی: ضربه‌زدن، بار، جمع‌کردن مهره‌ها، گمون و بک‌گمن و مکعب دوبل. تو مهره‌های سفیدی و از خانهٔ ۲۴ به سمت ۱ می‌روی.</p>
+            <div class="bg-row"><span class="lbl">شرط:</span>
+              <div class="bg-seg" id="bgBets">
+                <button type="button" data-bet="10">$0.10</button>
+                <button type="button" data-bet="25" class="sel">$0.25</button>
+                <button type="button" data-bet="50">$0.50</button>
+              </div>
+            </div>
+            <div class="bg-row bg-local"><span class="lbl">حریف:</span>
+              <div class="bg-seg" id="bgLevels">
+                <button type="button" data-level="easy">آسان</button>
+                <button type="button" data-level="normal" class="sel">متوسط</button>
+                <button type="button" data-level="pro">حرفه‌ای</button>
+              </div>
+            </div>
+            <label class="bg-check bg-local"><input type="checkbox" id="bgCubeOn" checked>
+              <span>مکعب دوبل<small>هر کدام از شما می‌تواند پیش از پرتاب، شرط را دوبرابر کند (تا ×۸).</small></span></label>
+            <div class="bg-onl" id="bgOnlInfo" hidden>
+              <div class="bg-onl-line" id="bgOnlLine">—</div>
+              <label class="bg-check"><input type="checkbox" id="bgOnlCube"><span>مکعب دوبل<small id="bgOnlCubeTxt">هر دو نفر موافقید که شرط تا ×۸ دوبرابر شود.</small></span></label>
+              <div class="bg-onl-rules" id="bgOnlRules"></div>
+              <div class="bg-queue" id="bgQueue" hidden><span class="bg-spin"></span><span id="bgQueueTxt">در انتظار حریف…</span><button class="bg-btn sm" id="bgQueueCancel" type="button">لغو</button></div>
+            </div>
+            <div class="bg-fr" id="bgFriend" hidden>
+              <div class="bg-fr-new" id="bgFrNew">
+                <label class="bg-check"><input type="checkbox" id="bgFrCube"><span>مکعب دوبل<small>تا ×۸ — حداکثر کسر هر نفر ۸ برابر شرط است.</small></span></label>
+                <button class="bg-btn pri block" id="bgRoomCreate" type="button" style="margin-top:8px">ساخت اتاق و دعوت دوست</button>
+                <div class="bg-onl-rules">یک لینک دعوت می‌گیری و برای دوستت می‌فرستی. با باز کردن لینک، بازی شروع می‌شود. پات و قوانین مثل بازی آنلاین است، ولی این بازی در جدول برنده‌ها و آمار حساب نمی‌شود.</div>
+                <div class="bg-or">یا کد دوستت را داری؟</div>
+                <div class="bg-join"><input id="bgJoinCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="کد اتاق" dir="ltr" spellcheck="false"><button class="bg-btn pri" id="bgJoinBtn" type="button">ورود</button></div>
+              </div>
+              <div class="bg-room" id="bgRoom" hidden>
+                <div class="bg-room-h">اتاق آمادهٔ توست — شرط <b id="bgRoomStake">$0.25</b> <span id="bgRoomCube"></span></div>
+                <div class="bg-room-code" id="bgRoomCode" dir="ltr">------</div>
+                <div class="bg-room-actions">
+                  <button class="bg-btn pri" id="bgRoomShare" type="button">📨 ارسال به دوست</button>
+                  <button class="bg-btn" id="bgRoomCopyLink" type="button">کپی لینک</button>
+                  <button class="bg-btn" id="bgRoomCopyCode" type="button">کپی کد</button>
+                </div>
+                <div class="bg-queue"><span class="bg-spin"></span><span id="bgRoomTxt">در انتظار دوستت…</span><button class="bg-btn sm" id="bgRoomCancel" type="button">بستن اتاق</button></div>
+                <div class="bg-onl-rules" id="bgRoomHint">لینک فقط برای یک نفر و تا ده دقیقه معتبر است. این صفحه را باز نگه دار؛ همین که دوستت وارد شود بازی شروع می‌شود.</div>
+              </div>
+            </div>
+            <div class="bg-balance">موجودی تو: <b id="bgBal">$0.00</b></div>
+            <div class="bg-row bg-pub" style="margin-top:12px"><button class="bg-btn pri block" id="bgStartBtn" type="button">شروع بازی</button></div>
+            <div class="bg-sess" id="bgSess"></div>
+          </div>
+
+          <div class="bg-strip" id="bgOppStrip">
+            <div class="bg-av b" id="bgOppAv" aria-hidden="true">PC</div>
+            <div class="bg-who"><b id="bgOppName">حریف کامپیوتری</b><small id="bgOppSub">مهره‌های مشکی</small></div>
+            <div class="bg-stats">
+              <div class="bg-chip">پیپ<b id="bgPipB">۱۶۷</b></div>
+              <div class="bg-chip">جمع‌شده<b id="bgOffB">۰</b></div>
+            </div>
+          </div>
+          <div class="bg-banner" id="bgBanner">شروع نشده</div>
+
+          <div class="bg-board" id="bgBoard" role="application" aria-label="تخته نرد"></div>
+
+          <div class="bg-strip" id="bgMeStrip">
+            <div class="bg-av w" aria-hidden="true">تو</div>
+            <div class="bg-who"><b>تو</b><small>مهره‌های سفید — از ۲۴ به ۱</small></div>
+            <div class="bg-stats">
+              <div class="bg-chip">پیپ<b id="bgPipW">۱۶۷</b></div>
+              <div class="bg-chip">جمع‌شده<b id="bgOffW">۰</b></div>
+            </div>
+          </div>
+
+          <div class="bg-controls" id="bgControls" hidden>
+            <button class="bg-btn sm" id="bgUndoBtn" type="button" disabled>↶ برگشت</button>
+            <button class="bg-btn sm" id="bgHintBtn" type="button" disabled>💡 راهنما</button>
+            <div class="grow"></div>
+            <button class="bg-btn sm danger" id="bgResignBtn" type="button">تسلیم</button>
+          </div>
+          <div class="bg-controls" id="bgActions" hidden>
+            <button class="bg-btn gold" id="bgDoubleBtn" type="button" hidden>دوبل ×۲</button>
+            <button class="bg-btn pri grow pulse" id="bgMainBtn" type="button">پرتاب تاس</button>
+          </div>
+          <div class="bg-status" id="bgStatus" aria-live="polite">شرط و سطح حریف را انتخاب کن و بازی را شروع کن.</div>
+          <details class="bg-log" id="bgLogBox" hidden>
+            <summary>تاریخچهٔ حرکت‌ها</summary>
+            <ol id="bgLog"></ol>
+          </details>
+        </section>

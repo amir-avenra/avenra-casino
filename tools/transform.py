@@ -136,6 +136,27 @@ hk_js_end += 1
 hk_js = open(TOOLS + '/hokm-client.js', encoding='utf-8').read()
 replace_range(hk_js_start, hk_js_end, '    <script>\n' + hk_js + '    </script>\n')
 
+# 5e. Backgammon (v2): full-rules engine + new UI replace the old demo.
+#   CSS : from the backgammon marker up to the raika-style lobby marker
+#   HTML: from GAME: BACKGAMMON up to </main>
+#   JS  : the whole old <script> block that holds the backgammon code
+nd_css_start = find(lambda l: '/* ---------- backgammon ---------- */' in l)
+nd_css_end = find(lambda l: '/* ---------- raika-style lobby ---------- */' in l, nd_css_start)
+replace_range(nd_css_start, nd_css_end, open(TOOLS + '/nardi-client.css', encoding='utf-8').read())
+nd_h_start = find(lambda l: 'GAME: BACKGAMMON' in l)
+nd_h_end = find(lambda l: l.strip() == '</main>', nd_h_start)
+replace_range(nd_h_start, nd_h_end, open(TOOLS + '/nardi-client.html', encoding='utf-8').read())
+nd_anchor = find(lambda l: '/* ================= BACKGAMMON ================= */' in l)
+nd_js_start = nd_anchor
+while not lines[nd_js_start].strip().startswith('<script'):
+    nd_js_start -= 1
+nd_js_end = nd_anchor
+while '</script>' not in lines[nd_js_end]:
+    nd_js_end += 1
+nd_js_end += 1
+nd_js = open(TOOLS + '/../src/nardi-engine.js', encoding='utf-8').read() + '\n' + open(TOOLS + '/nardi-client.js', encoding='utf-8').read()
+replace_range(nd_js_start, nd_js_end, '    <script>\n' + nd_js + '    </script>\n')
+
 # 6. Economy: NO daily bonus, server-side wheel only.
 # (a) Home texts: no more "daily prize".
 for i, l in enumerate(lines):
@@ -187,12 +208,13 @@ open(OUT, 'w', encoding='utf-8').write(''.join(lines))
 out = ''.join(lines)
 for bad in ['PK_NAMES', 'pkBotAct', 'pkBotStrength',
           'claimBonus', 'bonusClaimed', 'data-bonus-btn', 'جایزه روزانه',
-          'WHEEL_PRIZES = [50, 25, 150', 'data:audio/mpeg', 'PLO_SND_FILES']:
+          'WHEEL_PRIZES = [50, 25, 150', 'ndStatus', 'nardiRollBtn', 'data:audio/mpeg', 'PLO_SND_FILES']:
     assert bad not in out, 'leftover: ' + bad
 for good in ["Hold'em", 'پوکر هولدم', 'plo-table', 'pokerTableList', 'initData', 'WebSocket', 'view-admin', 'adminEntryBtn',
              'PLO_SND', 'pokerSettings', 'pkRenderTable',
              'penalty', 'view-penalty', 'penCanvas', 'penResult', 'PenScene', 'penJoin', 'penalty_choose',
              'race', 'view-race', 'raceCanvas', 'raceGas', 'raceJoin', 'race_input', 'RACE_SND', 'raceCountdown',
+             'view-nardi', 'NardiEngine', 'bgBoard', 'bgStartBtn', 'bgMainBtn', 'bgDoubleBtn',
              'view-hokm', 'hkTable', 'hkLobby', 'hkQuickJoin', 'hkRulesModal', 'hkTrumpFx', 'hkSndBtn', 'hkSlap', 'hkAceRace', 'hkExitModal']:
     assert good in out, 'missing: ' + good
 print('transform OK:', OUT, len(lines), 'lines')

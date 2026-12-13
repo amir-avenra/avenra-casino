@@ -150,7 +150,7 @@ info = {  # game: (category, search name, title, line, exp?)
  'race':    ('original popular', 'مسابقه ماشین race سرعت', 'مسابقه ماشین', '۳ دور، یک برنده', False),
  'hokm':    ('card popular', 'حکم hokm کارت تیمی', 'حکم', 'تیمی با دو ربات', True),
  'crash':   ('original popular', 'کرش crash انفجار ضریب', 'کرش', 'قبل از انفجار برداشت کن', True),
- 'nardi':   ('original', 'تخته نرد نرد backgammon تاس', 'تخته‌نرد', 'دو نفره', True),
+ 'nardi':   ('original', 'تخته نرد نرد backgammon تاس', 'تخته‌نرد', 'با کامپیوتر', True),
 }
 def tile(g):
     cat, nm, title, line, exp = info[g]

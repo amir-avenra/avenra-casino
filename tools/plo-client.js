@@ -478,6 +478,8 @@
           try { m = JSON.parse(ev.data); } catch (e) { return; }
           // Any message — table_state, coins, pong — proves the link is alive.
           PKO.hbLast = Date.now(); PKO.hbDead = false;
+          // Backgammon (online) listens to the same socket; it must never break poker.
+          if (typeof window.nardiOnWs === 'function') { try { window.nardiOnWs(m); } catch (e) { console.error('nardi ws', e); } }
           if (m.type === 'authed') {
             PKO.authed = true; PKO.userId = m.userId; PKO.name = m.name;
             pkCoins(m.coins);

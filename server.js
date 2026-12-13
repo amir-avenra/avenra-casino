@@ -15,6 +15,8 @@ const { createStore } = require('./src/store');
 const { Table } = require('./src/table');
 const { attachHouseBot, BOT_USER_ID } = require('./src/bot-player');
 const { PenaltyMatch, PENALTY_STAKES, PENALTY_BOT_USER_ID, PENALTY_BOT_NAME } = require('./src/penalty');
+const { NardiMatch, NARDI_STAKES } = require('./src/nardi');
+const { NardiRooms } = require('./src/nardi-rooms');
 const { RaceMatch, RACE_STAKES, RACE_BOT_USER_ID, RACE_BOT_NAME, trackData } = require('./src/race');
 const { fetchAvatar, avatarRouter } = require('./src/avatars');
 const { startBot, isAdminId } = require('./src/bot');
@@ -88,6 +90,7 @@ app.get('/health', (req, res) => {
       game: 'Holdem online',
       tables: tables.map((t) => t.lobbyInfo()),
       penalty: penaltyLobbyInfo(),
+      nardi: nardiLobbyInfo(),
       race: raceLobbyInfo(),
       guestMode: ALLOW_GUEST,
       online: clients.size,
@@ -203,6 +206,132 @@ setInterval(() => {
   }
 }, 1000);
 
+// ---- Backgammon (online 1v1, server-authoritative) ----
+// One waiting queue per stake. Only humans play each other here (the
+// computer opponent lives in the client, with local demo coins). The
+// stake is collected from both players when the match starts; the winner
+// takes the pot. A disconnect gets the usual grace window, then forfeits.
+const nqKey = (stake, cube) => stake + ':' + (cube ? 1 : 0);
+const nardiQueues = new Map(); // 'stake:cube' -> [{ userId, name, joinedAt }]
+for (const s of NARDI_STAKES) { nardiQueues.set(nqKey(s, false), []); nardiQueues.set(nqKey(s, true), []); }
+const nardiMatches = new Map(); // matchId -> NardiMatch
+
+function nardiLobbyInfo() {
+  const out = [];
+  for (const s of NARDI_STAKES) {
+    for (const cube of [false, true]) {
+      out.push({
+        stake: s, cube,
+        waiting: (nardiQueues.get(nqKey(s, cube)) || []).length,
+        playing: [...nardiMatches.values()].filter((m) => m.stake === s && m.cubeOn === cube && !m.priv && m.phase !== 'finished').length,
+      });
+    }
+  }
+  return out;
+}
+function nardiClientMatch(userId) {
+  for (const m of nardiMatches.values()) {
+    if (m.phase !== 'finished' && m.players.some((p) => p.userId === userId)) return m;
+  }
+  return null;
+}
+function nardiInQueue(userId) {
+  for (const q of nardiQueues.values()) if (q.some((e) => e.userId === userId)) return true;
+  return false;
+}
+function sendNardiState(match, userId) {
+  const c = clients.get(userId);
+  if (c) send(c.ws, { type: 'nardi_state', match: match.stateFor(userId), coins: store.getCoins(userId) });
+}
+function broadcastNardi(match) {
+  for (const p of match.players) sendNardiState(match, p.userId);
+}
+function broadcastNardiLobby() {
+  const msg = { type: 'nardi_lobby', lobbies: nardiLobbyInfo() };
+  for (const c of clients.values()) send(c.ws, msg);
+}
+function startNardiMatch(stake, a, b, priv, cube) {
+  const paid = [];
+  for (const p of [a, b]) {
+    if (store.addCoins(p.userId, -stake) === null) {
+      for (const q of paid) store.addCoins(q.userId, stake); // refund the other player
+      const c = clients.get(p.userId);
+      if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: 'nardi_dequeued' }); }
+      const other = [a, b].find((x) => x !== p);
+      if (!priv && other) nardiQueues.get(nqKey(stake, cube)).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
+      return { fail: p.userId };
+    }
+    paid.push(p);
+  }
+  const m = new NardiMatch(stake, {
+    priv: !!priv, cube: !!cube,
+    // Money hooks for the doubling cube: both must afford the extra charge,
+    // and it is taken from both or neither.
+    canAfford: (uid, cents) => store.getCoins(uid) >= cents,
+    charge: (cents) => {
+      const done = [];
+      for (const pl of m.players) {
+        if (store.addCoins(pl.userId, -cents) === null) {
+          for (const q of done) store.addCoins(q.userId, cents);
+          return { ok: false, failed: pl.userId };
+        }
+        done.push(pl);
+      }
+      for (const pl of m.players) { const c = clients.get(pl.userId); if (c) send(c.ws, { type: 'coins', coins: store.getCoins(pl.userId) }); }
+      return { ok: true };
+    },
+  });
+  m.onState = () => broadcastNardi(m);
+  m.onEnd = (mm) => {
+    settleMatch('nardi', 'تخته نرد', mm);
+    setTimeout(() => nardiMatches.delete(mm.id), 30000);
+    broadcastNardi(mm);
+    broadcastNardiLobby();
+  };
+  m.addPlayer(a.userId, a.name);
+  m.addPlayer(b.userId, b.name);
+  nardiMatches.set(m.id, m);
+  m.start();
+  for (const p of [a, b]) { const c = clients.get(p.userId); if (c) send(c.ws, { type: 'coins', coins: store.getCoins(p.userId) }); }
+  broadcastNardiLobby();
+  return m;
+}
+// ---- Backgammon: play with a friend (private room + invite link) ----
+// Link: https://t.me/<bot>[/<short name>]?startapp=nd_<CODE>. Needs
+// TELEGRAM_BOT_USERNAME (and TELEGRAM_MINI_APP_SHORTNAME for a direct-link
+// Mini App); without them players share the 6-letter code instead.
+const BOT_USERNAME = (process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '').trim();
+const MINI_APP_SHORT = (process.env.TELEGRAM_MINI_APP_SHORTNAME || '').trim();
+const nardiRooms = new NardiRooms();
+function nardiInviteUrl(code) {
+  if (!BOT_USERNAME) return '';
+  return 'https://t.me/' + BOT_USERNAME + (MINI_APP_SHORT ? '/' + MINI_APP_SHORT : '') + '?startapp=nd_' + code;
+}
+function nardiRoomView(room) {
+  return room ? { code: room.code, stake: room.stake, cube: !!room.cube, expiresInMs: Math.max(0, room.expiresAt - Date.now()), inviteUrl: nardiInviteUrl(room.code) } : null;
+}
+function sendNardiRoom(userId, reason) {
+  const c = clients.get(userId);
+  if (c) send(c.ws, { type: 'nardi_room', room: nardiRoomView(nardiRooms.roomOf(userId)), reason: reason || null });
+}
+setInterval(() => {
+  for (const room of nardiRooms.sweep()) sendNardiRoom(room.hostId, 'expired');
+}, 5000);
+setInterval(() => {
+  for (const stake of NARDI_STAKES) {
+    for (const cube of [false, true]) {
+      const q = nardiQueues.get(nqKey(stake, cube));
+      if (!q || q.length === 0) continue;
+      dropBrokeFromQueue(q, stake, 'nardi_dequeued');
+      while (q.length >= 2) {
+        const a = q.shift();
+        const b = q.shift();
+        startNardiMatch(stake, a, b, false, cube);
+      }
+    }
+  }
+}, 1000);
+
 // Drop anyone who can no longer pay the entry (spent it elsewhere).
 function dropBrokeFromQueue(q, stake, dequeuedType) {
   for (let i = q.length - 1; i >= 0; i--) {
@@ -220,15 +349,18 @@ function settleMatch(game, gameFa, mm) {
   const humans = mm.players.filter((p) => !p.isBot);
   const vsBot = mm.players.some((p) => p.isBot);
   if (mm.winner === -2) {
-    for (const p of humans) { store.addCoins(p.userId, mm.stake); store.recordMatch(p.userId, 'draw', 0); }
+    for (const p of humans) { store.addCoins(p.userId, mm.paid != null ? mm.paid : mm.stake); store.recordMatch(p.userId, 'draw', 0); }
   } else {
     const w = mm.players[mm.winner];
     for (const p of humans) {
       if (p === w) {
         store.addCoins(p.userId, mm.pot);
-        store.recordMatch(p.userId, 'win', mm.pot - mm.stake);
-        store.pushFeed({ game: gameFa, name: String(p.name).split(' ')[0], stake: mm.stake, payout: mm.pot, vsBot });
-      } else store.recordMatch(p.userId, 'loss', -mm.stake);
+        if (!mm.priv) {
+          const each = mm.paid != null ? mm.paid : mm.stake;     // backgammon: grows with the cube
+          store.recordMatch(p.userId, 'win', mm.pot - each);
+          store.pushFeed({ game: gameFa, name: String(p.name).split(' ')[0], stake: each, payout: mm.pot, vsBot });
+        }
+      } else if (!mm.priv) store.recordMatch(p.userId, 'loss', -(mm.paid != null ? mm.paid : mm.stake));
     }
   }
   for (const p of humans) {
@@ -350,9 +482,11 @@ setInterval(() => {
 function removeFromQueuesAndMatches(userId) {
   for (const q of penaltyQueues.values()) { const i = q.findIndex((e) => e.userId === userId); if (i >= 0) q.splice(i, 1); }
   for (const q of raceQueues.values()) { const i = q.findIndex((e) => e.userId === userId); if (i >= 0) q.splice(i, 1); }
+  for (const q of nardiQueues.values()) { const i = q.findIndex((e) => e.userId === userId); if (i >= 0) q.splice(i, 1); }
   const pm = penaltyClientMatch(userId); if (pm) pm.playerDisconnected(userId);
   const rm = raceClientMatch(userId); if (rm) rm.playerDisconnected(userId);
-  broadcastPenaltyLobby(); broadcastRaceLobby();
+  const nm = nardiClientMatch(userId); if (nm) nm.playerDisconnected(userId);
+  broadcastPenaltyLobby(); broadcastRaceLobby(); broadcastNardiLobby();
 }
 
 function resolveUser(req) {
@@ -431,6 +565,9 @@ function clearGrace(userId) {
 function resendActive(userId, ws) {
   const pm = penaltyClientMatch(userId);
   if (pm) send(ws, { type: 'penalty_state', match: pm.stateFor(userId), coins: store.getCoins(userId) });
+  if (nardiRooms.roomOf(userId)) send(ws, { type: 'nardi_room', room: nardiRoomView(nardiRooms.roomOf(userId)), reason: null });
+  const nm = nardiClientMatch(userId);
+  if (nm) send(ws, { type: 'nardi_state', match: nm.stateFor(userId), coins: store.getCoins(userId) });
   const rm = raceClientMatch(userId);
   if (rm) {
     send(ws, { type: 'race_track', matchId: rm.id, track: trackData() });
@@ -602,7 +739,7 @@ wss.on('connection', (ws, req) => {
     const client = clients.get(me.userId);
     if (!client) return;
     // Banned users can watch the lobby but cannot join, sit, top up or act.
-    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action', 'penalty_join', 'penalty_choose', 'race_join', 'race_input'].includes(msg.type)) {
+    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action', 'penalty_join', 'penalty_choose', 'nardi_join', 'nardi_create_room', 'nardi_join_room', 'nardi_double', 'nardi_double_reply', 'nardi_roll', 'nardi_move', 'race_join', 'race_input'].includes(msg.type)) {
       return send(ws, { type: 'error', error: 'حساب شما مسدود شده است.' });
     }
 
@@ -692,6 +829,99 @@ wss.on('connection', (ws, req) => {
         m.forfeit(me.userId);
         return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
       }
+      // ---- Backgammon online ----
+      case 'nardi_lobby':
+        return send(ws, { type: 'nardi_lobby', lobbies: nardiLobbyInfo() });
+      case 'nardi_join': {
+        const stake = Number(msg.stake);
+        if (!NARDI_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
+        if (nardiClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی تخته نرد هستی' });
+        if (nardiInQueue(me.userId)) return send(ws, { type: 'error', error: 'الان تو صف تخته نرد هستی' });
+        if (nardiRooms.roomOf(me.userId)) return send(ws, { type: 'error', error: 'اول اتاق دوستانه‌ات را ببند' });
+        if (store.getCoins(me.userId) < stake) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        nardiQueues.get(nqKey(stake, !!msg.cube)).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
+        broadcastNardiLobby();
+        return send(ws, { type: 'nardi_queued', stake, cube: !!msg.cube });
+      }
+      case 'nardi_create_room': {
+        const stake = Number(msg.stake);
+        if (!NARDI_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
+        if (nardiClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی تخته نرد هستی' });
+        if (nardiInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف تخته نرد بیا بیرون' });
+        if (store.getCoins(me.userId) < stake) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        const r = nardiRooms.create(me.userId, me.name, stake, Date.now(), !!msg.cube);
+        if (!r.ok) return send(ws, { type: 'error', error: r.error });
+        return sendNardiRoom(me.userId);
+      }
+      case 'nardi_cancel_room': {
+        nardiRooms.cancel(me.userId);
+        return sendNardiRoom(me.userId, 'cancelled');
+      }
+      case 'nardi_join_room': {
+        if (nardiClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی تخته نرد هستی' });
+        if (nardiInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف تخته نرد بیا بیرون' });
+        const o = nardiRooms.open(msg.code, me.userId);
+        if (!o.ok) return send(ws, { type: 'error', error: o.error });
+        const room = o.room;
+        if (!clients.has(room.hostId)) return send(ws, { type: 'error', error: 'میزبان الان آنلاین نیست؛ کمی بعد دوباره امتحان کن' });
+        if (nardiClientMatch(room.hostId) || nardiInQueue(room.hostId)) return send(ws, { type: 'error', error: 'میزبان الان درگیر بازی دیگری است' });
+        if (store.getCoins(me.userId) < room.stake) return send(ws, { type: 'error', error: 'دلار کافی نداری (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' دلار است)' });
+        // Leaving our own open room (if any) so we can't be in two games.
+        if (nardiRooms.roomOf(me.userId)) { nardiRooms.cancel(me.userId); sendNardiRoom(me.userId, 'cancelled'); }
+        const host = { userId: room.hostId, name: room.hostName };
+        const res = startNardiMatch(room.stake, host, { userId: me.userId, name: me.name }, true, !!room.cube);
+        if (res && res.fail) {
+          // The guest could not pay: the room (and its link) stays open.
+          // The host could not pay: close the room.
+          if (res.fail === room.hostId) { nardiRooms.remove(room.code); sendNardiRoom(room.hostId, 'host_broke'); }
+          return;
+        }
+        nardiRooms.remove(room.code);
+        sendNardiRoom(room.hostId, 'started');
+        return;
+      }
+      case 'nardi_leave_queue': {
+        for (const q of nardiQueues.values()) {
+          const i = q.findIndex((e) => e.userId === me.userId);
+          if (i >= 0) q.splice(i, 1);
+        }
+        broadcastNardiLobby();
+        return send(ws, { type: 'nardi_lobby', lobbies: nardiLobbyInfo() });
+      }
+      case 'nardi_double': {
+        const m = nardiClientMatch(me.userId);
+        if (!m) return send(ws, { type: 'error', error: 'تو بازی تخته نرد نیستی' });
+        const r = m.offerDouble(me.userId);
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendNardiState(m, me.userId); }
+        return;
+      }
+      case 'nardi_double_reply': {
+        const m = nardiClientMatch(me.userId);
+        if (!m) return send(ws, { type: 'error', error: 'تو بازی تخته نرد نیستی' });
+        const r = m.respondDouble(me.userId, !!msg.accept);
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendNardiState(m, me.userId); }
+        return;
+      }
+      case 'nardi_roll': {
+        const m = nardiClientMatch(me.userId);
+        if (!m) return send(ws, { type: 'error', error: 'تو بازی تخته نرد نیستی' });
+        const r = m.roll(me.userId);
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendNardiState(m, me.userId); }
+        return;
+      }
+      case 'nardi_move': {
+        const m = nardiClientMatch(me.userId);
+        if (!m) return send(ws, { type: 'error', error: 'تو بازی تخته نرد نیستی' });
+        const r = m.move(me.userId, msg.from, msg.to, msg.die);
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendNardiState(m, me.userId); }
+        return;
+      }
+      case 'nardi_resign': {
+        const m = nardiClientMatch(me.userId);
+        if (!m) return send(ws, { type: 'nardi_lobby', lobbies: nardiLobbyInfo() });
+        m.resign(me.userId);
+        return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
+      }
       case 'race_lobby':
         return send(ws, { type: 'race_lobby', lobbies: raceLobbyInfo() });
       case 'race_join': {
@@ -767,6 +997,11 @@ wss.on('connection', (ws, req) => {
       if (i >= 0) q.splice(i, 1);
     }
     broadcastPenaltyLobby();
+    for (const q of nardiQueues.values()) {
+      const i = q.findIndex((e) => e.userId === me.userId);
+      if (i >= 0) q.splice(i, 1);
+    }
+    broadcastNardiLobby();
     // Leave a race queue, or forfeit a live race.
     for (const q of raceQueues.values()) {
       const i = q.findIndex((e) => e.userId === me.userId);
@@ -776,7 +1011,7 @@ wss.on('connection', (ws, req) => {
     void client;
     // Live penalty / race match: give the player a short window to come
     // back before the match is forfeited.
-    if (penaltyClientMatch(me.userId) || raceClientMatch(me.userId)) {
+    if (penaltyClientMatch(me.userId) || raceClientMatch(me.userId) || nardiClientMatch(me.userId)) {
       const uid = me.userId;
       clearGrace(uid);
       graceTimers.set(uid, setTimeout(() => {
@@ -784,6 +1019,7 @@ wss.on('connection', (ws, req) => {
         if (clients.has(uid)) return; // came back
         const pm = penaltyClientMatch(uid); if (pm) pm.playerDisconnected(uid);
         const rm = raceClientMatch(uid); if (rm) rm.playerDisconnected(uid);
+        const nm = nardiClientMatch(uid); if (nm) nm.playerDisconnected(uid);
       }, RECONNECT_GRACE_MS));
     }
   });
