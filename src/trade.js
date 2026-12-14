@@ -39,7 +39,9 @@ let _nextId = 1;
 
 class TradeMatch {
   // opts: { priv, feed, targetPoints, expiryMs, disconnectMs, feedWaitMs,
-  //         candleMs, feedRetryMs }
+  //         candleMs, feedRetryMs, vsBot, difficulty }
+  // vsBot: solo match against the house bot (src/trade-bot.js). The bot is
+  // a normal player here; stake 0 = free practice (priv, no stats/feed).
   // feed: { getPrice(): number|null, isFresh(): boolean } — the server BTC
   // feed; tests inject a mock. Without a feed no trade can ever be entered.
   constructor(stake, opts = {}) {
@@ -47,6 +49,8 @@ class TradeMatch {
     this.stake = stake;
     this.paid = stake;      // what EACH player has paid in (fixed: no cube)
     this.priv = !!opts.priv; // friend match: unranked, not shown in the public feed
+    this.vsBot = !!opts.vsBot;
+    this.difficulty = opts.difficulty || null; // bot difficulty key, vsBot only
     this.feed = opts.feed || { getPrice: () => null, isFresh: () => false };
     this.targetPoints = opts.targetPoints || TRADE_TARGET_POINTS;
     this.expiryMs = opts.expiryMs || TRADE_EXPIRY_MS;
@@ -54,7 +58,7 @@ class TradeMatch {
     this.feedWaitMs = opts.feedWaitMs != null ? opts.feedWaitMs : TRADE_FEED_WAIT_MS;
     this.candleMs = opts.candleMs || TRADE_CANDLE_MS;
     this.feedRetryMs = opts.feedRetryMs || FEED_RETRY_MS;
-    this.players = [];      // { userId, name, points, connected, open, last, history }
+    this.players = [];      // { userId, name, isBot, points, connected, open, last, history }
     this.phase = 'waiting'; // waiting | playing | finished
     this.winner = -1;
     this.result = null;     // { how: 'points' | 'resign' | 'left' }
@@ -67,10 +71,10 @@ class TradeMatch {
 
   get pot() { return 2 * this.paid; }
 
-  addPlayer(userId, name) {
+  addPlayer(userId, name, isBot) {
     if (this.players.length >= 2) return { ok: false, error: 'بازی پر است' };
     if (this.players.some((p) => p.userId === userId)) return { ok: false, error: 'قبلاً وارد شدی' };
-    this.players.push({ userId, name, points: 0, connected: true, open: null, last: null, history: [] });
+    this.players.push({ userId, name, isBot: !!isBot, points: 0, connected: true, open: null, last: null, history: [] });
     return { ok: true };
   }
   isFull() { return this.players.length === 2; }
@@ -235,6 +239,8 @@ class TradeMatch {
       stake: this.stake,
       pot: this.pot,
       priv: this.priv,
+      vsBot: this.vsBot,
+      difficulty: this.difficulty,
       phase: this.phase,
       myIdx,
       target: this.targetPoints,
@@ -248,6 +254,7 @@ class TradeMatch {
       players: this.players.map((p, i) => ({
         userId: p.userId,
         name: p.name,
+        isBot: !!p.isBot,
         points: p.points,
         connected: p.connected,
         // Own open trade in full; the opponent's is redacted to timing only

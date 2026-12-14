@@ -24,10 +24,12 @@
             </div>
             <div class="tr-modes" id="trMode" role="tablist">
               <button type="button" role="tab" data-mode="online" class="sel">👥 آنلاین</button>
+              <button type="button" role="tab" data-mode="bot">🤖 با ربات</button>
               <button type="button" role="tab" data-mode="friend">🤝 با دوست</button>
             </div>
             <div class="tr-row"><span class="lbl">شرط هر نفر:</span>
               <div class="tr-seg" id="trBets">
+                <button type="button" data-bet="0" id="trBetFree" hidden>رایگان</button>
                 <button type="button" data-bet="10">$0.10</button>
                 <button type="button" data-bet="25" class="sel">$0.25</button>
                 <button type="button" data-bet="50">$0.50</button>
@@ -37,6 +39,16 @@
             <div class="tr-onl" id="trOnlInfo">
               <div class="tr-onl-line" id="trOnlLine">—</div>
               <div class="tr-queue" id="trQueue" hidden><span class="tr-spin"></span><span id="trQueueTxt">در انتظار حریف…</span><button class="tr-btn sm" id="trQueueCancel" type="button">لغو</button></div>
+            </div>
+            <div class="tr-bot" id="trBotInfo" hidden>
+              <div class="tr-row"><span class="lbl">سطح ربات:</span>
+                <div class="tr-seg" id="trDiff">
+                  <button type="button" data-diff="easy">آسان</button>
+                  <button type="button" data-diff="medium" class="sel">متوسط</button>
+                  <button type="button" data-diff="hard">حرفه‌ای</button>
+                </div>
+              </div>
+              <div class="tr-note">تنهایی با ربات خانه بازی می‌کنی؛ همان قوانین آنلاین: هر معامله ۶۰ ثانیه، اولین نفر به ۳ امتیاز کل پات را می‌برد و جهت معاملهٔ ربات تا پایانش مخفی است. شرط «رایگان» تمرینی است و از موجودی‌ات کم نمی‌شود.</div>
             </div>
             <div class="tr-fr" id="trFriend" hidden>
               <div id="trFrNew">
@@ -60,7 +72,7 @@
             <div class="tr-balance">موجودی تو: <b id="trBal">$0.00</b></div>
             <div class="tr-row tr-pub"><button class="tr-btn pri block big" id="trStartBtn" type="button">پیدا کردن حریف</button></div>
             <div class="tr-rules">
-              <b>قوانین:</b> هر معامله دقیقاً <b>۶۰ ثانیه</b> طول می‌کشد؛ جهت درست = <b>۱ امتیاز</b>، جهت غلط = صفر، قیمت دقیقاً برابرِ ورود = <b>باطل</b>. هر بار فقط یک معاملهٔ باز داری و برای تحلیل هر چقدر بخواهی وقت داری. اولین نفر به <b>۳ امتیاز</b> کل پات را می‌برد. جهت معاملهٔ حریف تا پایان معامله‌اش مخفی است.
+              <b>قوانین:</b> هر معامله دقیقاً <b>۶۰ ثانیه</b> طول می‌کشد؛ جهت درست = <b>۱ امتیاز</b>، جهت غلط = صفر، قیمت دقیقاً برابرِ ورود = <b>باطل</b>. هر بار فقط یک معاملهٔ باز داری و برای تحلیل هر چقدر بخواهی وقت داری. اولین نفر به <b>۳ امتیاز</b> کل پات را می‌برد. جهت معاملهٔ حریف تا پایان معامله‌اش مخفی است. در حالت «با ربات» حریفت ربات خانه است و با شرط رایگان می‌توانی تمرینی بازی کنی.
             </div>
           </div>
 

@@ -73,6 +73,9 @@
         border:2.5px solid rgba(177,140,255,.25); border-top-color:var(--tr-amber); animation:trSpin .9s linear infinite; }
       @keyframes trSpin{ to{ transform:rotate(360deg); } }
       #view-trade .tr-fr{ margin-top:11px; }
+      #view-trade .tr-bot{ margin-top:10px; border:1px dashed var(--tr-line); border-radius:12px; padding:9px 11px; }
+      #view-trade .tr-bot .tr-row{ margin:0; }
+      #view-trade .tr-av.bot{ font-size:19px; }
       #view-trade .tr-or{ text-align:center; font-size:12px; color:var(--tr-mut); margin:12px 0 6px; }
       #view-trade .tr-join{ display:flex; gap:8px; }
       #view-trade .tr-join input{ flex:1; min-width:0; min-height:46px; border-radius:12px;

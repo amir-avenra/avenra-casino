@@ -146,6 +146,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   R3.tx({ type: 'race_join', stake: 10 });
   assert.ok(R3.last('race_queued'), 'rematch is possible right after a finished match (no 30 s lock)');
 
+
+  // Trading Race vs house bot: stake escrowed from the human only (bot is
+  // the house), free practice stake 0 deducts nothing and records no stats.
+  const T = connect();
+  T.tx({ type: 'auth', initData: signedInitData(5550010, 'Trader') });
+  assert.strictEqual(T.last('authed').coins, 200);
+  T.tx({ type: 'trade_bot_join', stake: 7, difficulty: 'hard' });
+  assert.ok(T.last('error'), 'invalid bot stake rejected');
+  T.tx({ type: 'trade_bot_join', stake: 25, difficulty: 'hard' });
+  const tstate = T.last('trade_state');
+  assert.ok(tstate && tstate.match.vsBot === true, 'bot match started');
+  assert.strictEqual(tstate.match.difficulty, 'hard');
+  assert.strictEqual(tstate.match.players[1].isBot, true, 'opponent is the house bot');
+  assert.strictEqual(tstate.coins, 175, 'human stake escrowed, bot pays nothing');
+  T.tx({ type: 'trade_bot_join', stake: 25, difficulty: 'easy' });
+  assert.ok(T.last('error') && /هستی/.test(T.last('error').error), 'cannot start a second bot match');
+  T.tx({ type: 'trade_resign' });
+  assert.strictEqual(T.last('trade_state').match.phase, 'finished');
+  assert.strictEqual(T.last('trade_state').match.winner, 1, 'resign = bot wins the pot');
+  assert.strictEqual(T.last('coins').coins, 175, 'stake lost to the house');
+  T.tx({ type: 'trade_bot_join', stake: 0, difficulty: 'bogus' });
+  const pstate = T.last('trade_state');
+  assert.ok(pstate && pstate.match.stake === 0 && pstate.match.vsBot === true, 'free practice vs bot');
+  assert.strictEqual(pstate.match.difficulty, 'medium', 'unknown difficulty normalized');
+  assert.strictEqual(pstate.coins, 175, 'practice deducts nothing');
+  T.tx({ type: 'trade_resign' });
+  assert.strictEqual(T.last('coins').coins, 175, 'practice resign costs nothing');
+  T.tx({ type: 'stats' });
+  const tst = T.last('stats').stats;
+  assert.deepStrictEqual([tst.played, tst.wins, tst.losses], [1, 0, 1],
+    'paid bot match recorded once; practice not recorded');
+
   console.log('server-ws: all checks passed');
   fs.rmSync(DATA, { recursive: true, force: true });
   process.exit(0);

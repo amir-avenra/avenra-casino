@@ -57,10 +57,14 @@
   }
 
   /* ---------- state ---------- */
-  var CFG = { mode: "online", stake: 25 };
+  var CFG = { mode: "online", stake: 25, difficulty: "medium" };
   try {
-    var sm = localStorage.getItem("tr_mode"); if (sm === "online" || sm === "friend") CFG.mode = sm;
-    var ss = +localStorage.getItem("tr_stake"); if (ss === 10 || ss === 25 || ss === 50) CFG.stake = ss;
+    var sm = localStorage.getItem("tr_mode"); if (sm === "online" || sm === "friend" || sm === "bot") CFG.mode = sm;
+    var ss = +localStorage.getItem("tr_stake");
+    if (ss === 10 || ss === 25 || ss === 50) CFG.stake = ss;
+    else if (ss === 0 && CFG.mode === "bot") CFG.stake = 0; // free practice is bot-only
+    var sd = localStorage.getItem("tr_diff");
+    if (sd === "easy" || sd === "medium" || sd === "hard") CFG.difficulty = sd;
   } catch (e) {}
   var S = {
     lobbies: [], price: 0, fresh: false, queued: false, queueStake: 0, room: null,
@@ -154,11 +158,17 @@
     [].forEach.call($q("trBets").children, function (b) {
       b.classList.toggle("sel", +b.getAttribute("data-bet") === CFG.stake);
       b.disabled = S.queued || !!S.room;
+      if (+b.getAttribute("data-bet") === 0) b.hidden = CFG.mode !== "bot";
     });
-    var onl = CFG.mode === "online";
+    [].forEach.call($q("trDiff").children, function (b) {
+      b.classList.toggle("sel", b.getAttribute("data-diff") === CFG.difficulty);
+      b.disabled = S.queued || !!S.room;
+    });
+    var onl = CFG.mode === "online", bot = CFG.mode === "bot";
     $q("trOnlInfo").hidden = !onl;
-    $q("trFriend").hidden = onl;
-    $q("trStartBtn").parentNode.hidden = !onl;
+    $q("trBotInfo").hidden = !bot;
+    $q("trFriend").hidden = onl || bot;
+    $q("trStartBtn").parentNode.hidden = !(onl || bot);
     if (onl) {
       var l = null;
       S.lobbies.forEach(function (x) { if (x.stake === CFG.stake) l = x; });
@@ -170,6 +180,11 @@
       var btn = $q("trStartBtn");
       btn.disabled = bal() < CFG.stake || S.queued;
       btn.textContent = bal() < CFG.stake ? "موجودی کافی نیست" : (S.queued ? "در حال جستجو…" : "پیدا کردن حریف");
+    } else if (bot) {
+      var bbtn = $q("trStartBtn");
+      bbtn.disabled = bal() < CFG.stake;
+      bbtn.textContent = bal() < CFG.stake ? "موجودی کافی نیست"
+        : (CFG.stake === 0 ? "شروع بازی تمرینی با ربات" : "شروع بازی با ربات · پات " + usd(CFG.stake * 2));
     } else {
       renderRoom();
       $q("trRoomCreate").disabled = bal() < CFG.stake;
@@ -249,11 +264,13 @@
     var me = myP(), opp = oppP(), now = Date.now(), target = m.target || 3;
     $q("trOppName").textContent = (opp && opp.name) || "حریف";
     $q("trMeName").textContent = (me && me.name) || "تو";
-    $q("trOppAv").textContent = ((opp && opp.name) || "؟").trim().charAt(0) || "؟";
+    var oppAv = $q("trOppAv");
+    oppAv.textContent = opp && opp.isBot ? "🤖" : (((opp && opp.name) || "؟").trim().charAt(0) || "؟");
+    oppAv.classList.toggle("bot", !!(opp && opp.isBot));
     pips($q("trOppPips"), opp ? opp.points || 0 : 0, target);
     pips($q("trMePips"), me ? me.points || 0 : 0, target);
     $q("trPot").textContent = usd(m.pot != null ? m.pot : m.stake * 2);
-    $q("trStakeTxt").textContent = "شرط هر نفر " + usd(m.stake);
+    $q("trStakeTxt").textContent = m.stake ? ("شرط هر نفر " + usd(m.stake)) : "بازی تمرینی رایگان";
     paintStatuses(now);
     paintPriceHead();
     paintFeed();
@@ -388,14 +405,15 @@
     t.className = "tr-result-title " + (won ? "win" : "lose");
     var amt = $q("trResultAmt");
     var profit = won ? ((m.pot != null ? m.pot : m.stake * 2) - m.stake) : m.stake;
-    amt.textContent = (won ? "+" : "−") + usd(profit);
+    amt.textContent = m.stake ? ((won ? "+" : "−") + usd(profit)) : "تمرینی رایگان";
     amt.className = "tr-result-amt " + (won ? "pos" : "neg");
     $q("trResultWhy").textContent = howText(m, won);
     $q("trResultScore").textContent =
       "امتیاز نهایی: تو " + fa(me ? me.points || 0 : 0) + " — " + fa(opp ? opp.points || 0 : 0) + " " +
-      ((opp && opp.name) || "حریف") + (m.priv ? " · بازی دوستانه" : "");
+      ((opp && opp.name) || "حریف") +
+      (!m.stake ? " · بازی تمرینی" : m.vsBot ? " · بازی با ربات" : m.priv ? " · بازی دوستانه" : "");
     var again = $q("trAgainBtn");
-    again.hidden = !!m.priv;
+    again.hidden = !!m.priv && !m.vsBot;
     again.disabled = bal() < m.stake;
     again.textContent = bal() < m.stake ? "موجودی کافی نیست" : "مسابقهٔ دوباره";
   }
@@ -660,6 +678,13 @@
     ctx();
     tSend({ type: "trade_join", stake: CFG.stake });   // 'trade_queued' confirms
   }
+  function botJoin() {
+    if (S.room) { tToast("اول اتاق دوستانه‌ات را ببند"); return; }
+    if (S.match && S.match.phase === "playing") { tToast("الان در یک مسابقه هستی"); return; }
+    if (bal() < CFG.stake) { tToast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
+    ctx();
+    tSend({ type: "trade_bot_join", stake: CFG.stake, difficulty: CFG.difficulty });
+  }
   function createRoom() {
     if (S.match && S.match.phase === "playing") { tToast("الان در یک مسابقه هستی"); return; }
     if (bal() < CFG.stake) { tToast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
@@ -868,6 +893,7 @@
       b.addEventListener("click", function () {
         if (S.queued || S.room) return;
         CFG.mode = b.getAttribute("data-mode");
+        if (CFG.mode !== "bot" && CFG.stake === 0) CFG.stake = 25; // free stake is bot-only
         try { localStorage.setItem("tr_mode", CFG.mode); } catch (e) {}
         if (CFG.mode === "online") tSend({ type: "trade_lobby" });
         renderSetup(); sfx("tick");
@@ -881,7 +907,17 @@
         renderSetup(); sfx("tick");
       });
     });
-    $q("trStartBtn").addEventListener("click", onlineJoin);
+    [].forEach.call($q("trDiff").children, function (b) {
+      b.addEventListener("click", function () {
+        if (S.queued || S.room) return;
+        CFG.difficulty = b.getAttribute("data-diff");
+        try { localStorage.setItem("tr_diff", CFG.difficulty); } catch (e) {}
+        renderSetup(); sfx("tick");
+      });
+    });
+    $q("trStartBtn").addEventListener("click", function () {
+      if (CFG.mode === "bot") botJoin(); else onlineJoin();
+    });
     $q("trQueueCancel").addEventListener("click", function () {
       tSend({ type: "trade_leave_queue" });
       S.queued = false; renderSetup();
@@ -927,9 +963,11 @@
     $q("trResultBtn").addEventListener("click", dismissResult);
     $q("trAgainBtn").addEventListener("click", function () {
       var stake = S.match ? S.match.stake : CFG.stake;
-      CFG.mode = "online"; CFG.stake = stake;
+      var vsBot = !!(S.match && S.match.vsBot);
+      if (S.match && S.match.difficulty) CFG.difficulty = S.match.difficulty;
+      CFG.mode = vsBot ? "bot" : "online"; CFG.stake = stake;
       dismissResult();
-      onlineJoin();
+      if (vsBot) botJoin(); else onlineJoin();
     });
     $q("trSndBtn").addEventListener("click", function () {
       soundOn = !soundOn;

@@ -9,6 +9,7 @@ const {
   TRADE_CANDLE_MS, TRADE_DISCONNECT_MS, TRADE_FEED_WAIT_MS,
 } = require('../src/trade');
 const { TradeRooms, CODE_LEN } = require('../src/trade-rooms');
+const { TradeBot, TRADE_BOT_NAME, normalizeDifficulty, momentumSignal } = require('../src/trade-bot');
 const { BtcFeed } = require('../src/btc-feed');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -336,6 +337,108 @@ function mk(feed, opts) {
     assert.strictEqual(f.getPrice(), 555);
     assert.strictEqual(f.isFresh(), true);
     f.stop();
+  }
+
+
+  // 14. Bot: decide() follows past momentum by difficulty probability,
+  //     never anything else; flat/no history = coin flip.
+  {
+    const rising = [];
+    for (let i = 0; i < 12; i++) rising.push({ t: i * 60000, o: 100 + i, h: 101 + i, l: 99 + i, c: 100 + i });
+    assert(momentumSignal(rising) > 0, 'rising closes = positive momentum');
+    assert(momentumSignal(rising.slice().reverse()) < 0, 'falling closes = negative');
+    assert.strictEqual(momentumSignal([]), 0);
+    assert.strictEqual(normalizeDifficulty('nope'), 'medium');
+    assert.strictEqual(normalizeDifficulty('hard'), 'hard');
+    const feed = mockFeed(111); feed.candles = () => rising;
+    const m = mk(feed);
+    const follow = new TradeBot(m, 'BOT', { difficulty: 'hard', rng: () => 0 });
+    assert.strictEqual(follow.decide(), 'up', 'rng under follow prob = with trend');
+    const fade = new TradeBot(m, 'BOT', { difficulty: 'easy', rng: () => 0.99 });
+    assert.strictEqual(fade.decide(), 'down', 'rng over follow prob = against trend');
+    const flat = mockFeed(100); flat.candles = () => [];
+    const coin = new TradeBot(mk(flat), 'BOT', { rng: () => 0.1 });
+    assert.strictEqual(coin.decide(), 'up', 'no signal = coin flip');
+    m.clearTimers();
+  }
+
+  // 15. Bot match: bot enters on its own after thinking, direction hidden
+  //     from the human, resolves by the same 60s rules, then re-enters.
+  {
+    const feed = mockFeed(100);
+    feed.candles = () => { const a = []; for (let i = 0; i < 12; i++) a.push({ t: i, o: 90 + i, h: 91 + i, l: 89 + i, c: 90 + i }); return a; };
+    const m = new TradeMatch(25, { feed, expiryMs: 80, disconnectMs: 5000, feedWaitMs: 150, vsBot: true, difficulty: 'hard' });
+    m.addPlayer('H', 'انسان', false);
+    m.addPlayer('BOT', TRADE_BOT_NAME, true);
+    const bot = new TradeBot(m, 'BOT', { difficulty: 'hard', rng: () => 0, thinkRange: [5, 10], skipProb: 0 });
+    m.onState = () => bot.notify();
+    m.onEnd = () => bot.stop();
+    m.start(); bot.start();
+    await sleep(40);
+    const bp = m.players[1];
+    assert(bp.open, 'bot entered a trade by itself');
+    assert.strictEqual(bp.open.entryPrice, 100, 'bot entry = server feed price');
+    const forH = m.stateFor('H');
+    assert.strictEqual(forH.vsBot, true); assert.strictEqual(forH.difficulty, 'hard');
+    assert.strictEqual(forH.players[1].isBot, true);
+    assert.strictEqual(forH.players[1].open.dir, undefined, 'bot direction hidden from human');
+    assert.strictEqual(forH.players[1].open.entryPrice, undefined, 'bot entry price hidden');
+    assert(forH.players[1].open.expiresAt > 0, 'human sees bot countdown timing only');
+    feed.price = 101; // bot followed rising momentum = up
+    await sleep(75);
+    assert.strictEqual(bp.points, 1, 'bot scored by the same rules');
+    assert.strictEqual(bp.last.result, 'win');
+    await sleep(35);
+    assert(bp.open, 'bot re-entered after settling');
+    m.resign('H');
+    assert.strictEqual(m.phase, 'finished'); assert.strictEqual(m.winner, 1);
+    await sleep(60);
+    assert.strictEqual(bp.open, null, 'bot stops at match end');
+  }
+
+  // 16. Race to 3 vs bot + free practice stake 0.
+  {
+    const feed = mockFeed(100);
+    feed.candles = () => { const a = []; for (let i = 0; i < 12; i++) a.push({ t: i, o: 90 + i, h: 91 + i, l: 89 + i, c: 90 + i }); return a; };
+    const m = new TradeMatch(0, { feed, expiryMs: 50, disconnectMs: 5000, feedWaitMs: 150, priv: true, vsBot: true, difficulty: 'medium' });
+    assert.strictEqual(m.pot, 0, 'practice pot is zero');
+    m.addPlayer('H', 'انسان', false);
+    m.addPlayer('BOT', TRADE_BOT_NAME, true);
+    const bot = new TradeBot(m, 'BOT', { rng: () => 0, thinkRange: [5, 8], skipProb: 0 });
+    let ends = 0;
+    m.onState = () => bot.notify();
+    m.onEnd = () => { ends++; bot.stop(); };
+    m.start(); bot.start();
+    // Human plays too, always wrong (down into a rising price); bot always
+    // right (up). Both under identical rules; bot must reach 3 first.
+    for (let i = 0; i < 40 && m.phase === 'playing'; i++) {
+      if (!m.players[0].open) m.enter('H', 'down');
+      await sleep(30);
+      feed.price += 1;
+    }
+    assert.strictEqual(m.phase, 'finished', 'race vs bot finished');
+    assert.strictEqual(m.players[1].points, 3, 'bot reached 3 points');
+    assert.strictEqual(m.winner, 1);
+    assert.strictEqual(m.result.how, 'points');
+    assert.strictEqual(ends, 1, 'onEnd once');
+  }
+
+  // 17. Bot never enters on a stale feed; enters once it recovers.
+  {
+    const feed = mockFeed(100); feed.fresh = false; feed.candles = () => [];
+    const m = new TradeMatch(10, { feed, expiryMs: 50, disconnectMs: 5000, feedWaitMs: 100, vsBot: true });
+    m.addPlayer('H', 'انسان', false);
+    m.addPlayer('BOT', TRADE_BOT_NAME, true);
+    const bot = new TradeBot(m, 'BOT', { rng: () => 0, thinkRange: [5, 8], skipProb: 0, retryMs: 10 });
+    m.onState = () => bot.notify();
+    m.onEnd = () => bot.stop();
+    m.start(); bot.start();
+    await sleep(70);
+    assert.strictEqual(m.players[1].open, null, 'no bot entry while feed stale');
+    feed.fresh = true;
+    await sleep(70);
+    assert(m.players[1].open, 'bot enters after feed recovers');
+    bot.stop(); m.resign('H');
   }
 
   console.log('trade.test.js: all tests passed');
