@@ -11,7 +11,8 @@
         left: false, botForYou: false,   /* player left mid-match: a bot plays seat 0 to the end */
         aceDeck: null, aceTurn: 0, aceDealt: 0, aceWinner: -1,
         nextHakem: null, hakemHow: "random",   /* hakem rotation, decided at each hand's end */
-        mem: null, lastTrick: null, fromRect: null, emoteAt: 0, timerId: null, timerPlayer: -1, timerDeadline: 0, timerToken: 0, timerDur: 15000, lastPlayAt: 0
+        mem: null, lastTrick: null, fromRect: null, emoteAt: 0, timerId: null, timerPlayer: -1, timerDeadline: 0, timerToken: 0, timerDur: 15000, lastPlayAt: 0,
+        heat: 0, heartT: null
       };
       var HK_NAMES = ["تو", "رامین", "آرش", "سامان"];
       var HK_FLY = { /* where each player's card flies in FROM, and its resting tilt —
@@ -74,7 +75,15 @@
           },
           unlock: function(){ call("ensure"); },
           room: function(on){ call(on ? "ambientStart" : "ambientStop"); },
-          card: function(p){ call("hkSlap", PAN[p] || 0, p === 0 ? 1.1 : 0.95); },
+          card: function(p, lvl){
+            if (lvl == null || !HK_FX_ON) call("hkSlap", PAN[p] || 0, p === 0 ? 1.1 : 0.95);
+            else call("hkCard", lvl, PAN[p] || 0, p === 0 ? 1.1 : 0.95);
+          },
+          ruffAt: function(p, over){ if (HK_FX_ON) call("hkRuffCrash", PAN[p] || 0, !!over); else call("hkRuff"); },
+          claim: function(mine, lvl){ if (HK_FX_ON) call("hkClaim", !!mine, lvl || 2); else if (mine) call("hkTrickWin", false); else call("hkTrickLose"); },
+          kot: function(mine){ call("hkKot", !!mine); },
+          heart: function(l){ call("hkHeart", l); },
+          clutch: function(l){ call("hkClutch", l); },
           sweep: function(p){ call("hkSweep", PAN[p] || 0); },
           deal: function(n){ call("hkDeal", n || 5, [0, 0.55, 0, -0.55]); },
           shuffle: function(){ call("shuffle"); },
@@ -112,6 +121,197 @@
         var rim = document.querySelector(".hk-rim");
         if (rim && rim.scrollIntoView) rim.scrollIntoView({ behavior: "smooth", block: "center" });
       }
+      /* ---------- EXCITEMENT ("juice"): how hard a card is thrown ----------
+         A card laid on a table does not always sound the same. The card that
+         is winning a trick is slammed; a trump that cuts a side suit is
+         crashed down; a card that is merely discarded is slid in quietly.
+         Pressure builds as a hand nears its end (one trick from winning →
+         heartbeat, 6–6 → the final trick). Everything here is presentation
+         only: no rule, score or bet depends on it, and the player can turn
+         it off with the bolt button (his choice is remembered). */
+      var HK_FX_ON = true;
+      try { HK_FX_ON = localStorage.getItem("hkFx") !== "0"; } catch (e) {}
+      var HK_RM = false;
+      try { HK_RM = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
+      /* flight time and the moment of impact (ms) for each throw strength */
+      var HK_THROW = { 0: [540, 500], 1: [460, 430], 2: [400, 350], 3: [480, 380], 4: [560, 430] };
+      var hkFxMap = {};          /* card id → { lvl, ruff, over, winning } while it flies in */
+      function hkCardPower(p, card){
+        var info = { lvl: 1, ruff: false, over: false, winning: false };
+        if (!HK_FX_ON) return info;
+        var tr = HK.trick, n = tr.length, T = HK.trump;
+        var clutch = (HK.tricksUs === 6 || HK.tricksThem === 6);
+        if (n <= 1){
+          var master = hkIsMaster(card, HK.hands[p] || []);
+          info.winning = true;
+          info.lvl = card.s === T ? (master ? 3 : 2) : (master ? 2 : 1);
+        } else {
+          var led = tr[0].card.s, win = hkCurrentWinner();
+          info.winning = (win === p);
+          if (card.s === T && led !== T){
+            info.ruff = true;
+            if (info.winning){
+              info.over = tr.slice(0, -1).some(function(t){ return t.card.s === T; });
+              info.lvl = 4;
+            } else info.lvl = 1;   /* an under-ruff: a trump that still lost */
+          } else if (card.s === led){
+            if (info.winning) info.lvl = (card.s === T || card.r === 14 || n === 4) ? 3 : 2;
+            else info.lvl = 1;
+          } else {
+            info.lvl = 0;   /* a discard: slid in quietly */
+          }
+        }
+        if (clutch && info.winning && info.lvl >= 1) info.lvl = Math.min(4, info.lvl + 1);
+        return info;
+      }
+      function hkFxLayer(){
+        var t = $("hkTable"); if (!t) return null;
+        var l = $("hkFxLayer");
+        if (!l){ l = document.createElement("div"); l.id = "hkFxLayer"; l.className = "hk-fx"; t.appendChild(l); }
+        return l;
+      }
+      function hkShake(level){
+        if (!HK_FX_ON || HK_RM || level < 1) return;
+        var rim = document.querySelector(".hk-rim"); if (!rim) return;
+        rim.classList.remove("shk1", "shk2", "shk3");
+        void rim.offsetWidth;
+        rim.classList.add("shk" + Math.min(3, level));
+        clearTimeout(rim._shk);
+        rim._shk = setTimeout(function(){ rim.classList.remove("shk1", "shk2", "shk3"); }, 560);
+      }
+      function hkFlash(kind){
+        var l = hkFxLayer(); if (!l || !HK_FX_ON || HK_RM) return;
+        var f = document.createElement("div");
+        f.className = "hk-flash " + kind;
+        l.appendChild(f);
+        setTimeout(function(){ if (f.parentNode) f.parentNode.removeChild(f); }, 760);
+      }
+      function hkCallout(text, kind){
+        var l = hkFxLayer(); if (!l || !HK_FX_ON || HK.left) return;
+        var old = l.querySelectorAll(".hk-call");
+        for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+        var c = document.createElement("div");
+        c.className = "hk-call k-" + kind;
+        c.textContent = text;
+        l.appendChild(c);
+        setTimeout(function(){ if (c.parentNode) c.parentNode.removeChild(c); }, 1700);
+      }
+      /* ring + sparks centred on an element of the table */
+      function hkBurst(el, level, hot){
+        var l = hkFxLayer(); if (!l || !el || !HK_FX_ON || HK_RM || level < 2) return;
+        var tb = $("hkTable").getBoundingClientRect(), r = el.getBoundingClientRect();
+        var x = r.left - tb.left + r.width / 2, y = r.top - tb.top + r.height / 2;
+        var ring = document.createElement("span");
+        ring.className = "hk-shock" + (hot ? " hot" : "");
+        ring.style.left = x + "px"; ring.style.top = y + "px";
+        var big = level >= 4 ? 190 : level === 3 ? 150 : 100;
+        ring.style.setProperty("--sz", big + "px");
+        l.appendChild(ring);
+        setTimeout(function(){ if (ring.parentNode) ring.parentNode.removeChild(ring); }, 620);
+        if (level < 3 || !ring.animate) return;
+        var n = level >= 4 ? 14 : 8, cols = hot ? ["#ff8a5c", "#ffd36b", "#fff2c2"] : ["#ffe08a", "#fff6d6", "#ffffff"];
+        for (var i = 0; i < n; i++){
+          var sp = document.createElement("span");
+          sp.className = "hk-spark";
+          sp.style.left = x + "px"; sp.style.top = y + "px";
+          sp.style.background = cols[i % cols.length];
+          l.appendChild(sp);
+          var a = (Math.PI * 2 * i / n) + Math.random() * 0.5, d = (level >= 4 ? 52 : 36) + Math.random() * 34;
+          sp.animate([
+            { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+            { transform: "translate(" + (Math.cos(a) * d - 2) + "px," + (Math.sin(a) * d - 2) + "px) scale(.2)", opacity: 0 }
+          ], { duration: 420 + Math.random() * 220, easing: "cubic-bezier(.1,.7,.3,1)" });
+          (function(q){ setTimeout(function(){ if (q.parentNode) q.parentNode.removeChild(q); }, 700); })(sp);
+        }
+      }
+      /* everything that happens at the instant a thrown card hits the felt */
+      function hkImpact(p, card, info){
+        var slot = hkTrickSlots[card.id];
+        if (info.ruff && info.winning) SFX.ruffAt(p, info.over);
+        else SFX.card(p, info.lvl);
+        if (!HK_FX_ON || HK.left) return;
+        if (slot){
+          slot.classList.remove("slam");
+          void slot.offsetWidth;
+          if (info.lvl >= 3) slot.classList.add("slam");
+          hkBurst(slot, info.lvl, info.ruff);
+        }
+        hkShake(info.lvl >= 4 ? 3 : info.lvl === 3 ? 2 : info.lvl === 2 ? 1 : 0);
+        if (info.ruff && info.winning){
+          hkFlash("ruff");
+          hkCallout(info.over ? "برش روی برش! 🔥" : "برش! ✂️", "ruff");
+        }
+      }
+      /* the winner "claims" the trick: his card is hit down once more */
+      function hkClaimFx(winner, clinch){
+        var wc = HK.lastTrick && HK.lastTrick.cards ? HK.lastTrick.cards.filter(function(t){ return t.p === winner; })[0] : null;
+        var mine = winner % 2 === 0;
+        var heavy = clinch || (wc && (wc.card.s === HK.trump || wc.card.r === 14));
+        var lvl = clinch ? 4 : (heavy ? 3 : 2);
+        SFX.claim(mine, lvl);
+        if (!HK_FX_ON) return;
+        var slot = wc ? hkTrickSlots[wc.card.id] : null;
+        if (slot){
+          var cardEl0 = slot.firstChild;
+          if (cardEl0 && cardEl0.animate && !HK_RM){
+            cardEl0.animate([
+              { transform: cardEl0.style.transform + " scale(1.34)", offset: 0 },
+              { transform: cardEl0.style.transform + " scale(.95)", offset: 0.5 },
+              { transform: cardEl0.style.transform + " scale(1)", offset: 1 }
+            ], { duration: 320, easing: "cubic-bezier(.3,0,.2,1)" });
+          }
+          hkBurst(slot, lvl, false);
+        }
+        hkShake(lvl >= 4 ? 3 : lvl === 3 ? 2 : 1);
+        if (clinch){ hkFlash(mine ? "win" : "lose"); hkCallout(mine ? "ضربهٔ نهایی! 💪" : "ضربهٔ نهایی حریف 😬", mine ? "win" : "lose"); }
+      }
+      /* ---------- mounting pressure near the end of a hand ---------- */
+      function hkHeatLevel(){
+        if (!HK.matchActive || HK.phase !== "play" || HK.left) return 0;
+        if (HK.tricksUs === 6 && HK.tricksThem === 6) return 3;
+        if (HK.tricksUs === 6 || HK.tricksThem === 6) return 2;
+        return 0;
+      }
+      function hkHeatStop(){
+        clearInterval(HK.heartT); HK.heartT = null; HK.heat = 0;
+        var rim = document.querySelector(".hk-rim");
+        if (rim) rim.classList.remove("heat2", "heat3");
+      }
+      function hkHeatSync(){
+        if (HK.trick.length >= 4) return;   /* a finished trick is still on the table: wait until it is cleared */
+        var lvl = hkHeatLevel();
+        if (!HK_FX_ON) lvl = 0;
+        if (lvl === (HK.heat || 0)) return;
+        var prev = HK.heat || 0;
+        HK.heat = lvl;
+        var rim = document.querySelector(".hk-rim");
+        if (rim){ rim.classList.toggle("heat2", lvl === 2); rim.classList.toggle("heat3", lvl === 3); }
+        clearInterval(HK.heartT); HK.heartT = null;
+        if (!lvl) return;
+        if (lvl > prev){
+          SFX.clutch(lvl);
+          hkCallout(lvl === 3 ? "دست آخر! ۶ به ۶ 🔥" : (HK.tricksUs === 6 ? "یک دست تا بردن! 🔥" : "حریف یک دست مانده! ⚠️"), lvl === 3 ? "final" : "heat");
+        }
+        var g = HK.gen;
+        HK.heartT = setInterval(function(){
+          if (g !== HK.gen || HK.phase !== "play" || !HK.matchActive || HK.left){ hkHeatStop(); return; }
+          SFX.heart(lvl);
+        }, lvl === 3 ? 950 : 1250);
+      }
+      (function(){
+        var b = $("hkFxBtn"); if (!b) return;
+        function paint(){ b.classList.toggle("off", !HK_FX_ON); b.setAttribute("aria-pressed", HK_FX_ON ? "true" : "false"); }
+        paint();
+        b.addEventListener("click", function(){
+          HK_FX_ON = !HK_FX_ON;
+          try { localStorage.setItem("hkFx", HK_FX_ON ? "1" : "0"); } catch (e) {}
+          paint();
+          if (!HK_FX_ON) hkHeatStop();
+          toast(HK_FX_ON ? "جلوه‌های هیجانی روشن شد" : "جلوه‌های هیجانی خاموش شد");
+          if (HK_FX_ON) SFX.card(0, 3);
+        });
+      })();
+
       function hkStatus(html){ $("hkStatus").innerHTML = html; }
       /* the card-place sound must land WITH the card: it fires only when the
          card's flight animation ends and the card settles on the table —
@@ -378,6 +578,7 @@
             lc.innerHTML = "خال دست: <span class=\"" + ((ls === "h" || ls === "d") ? "rs" : "") + "\">" + SUIT_SYM[ls] + "</span>";
           } else lc.classList.remove("show");
         }
+        hkHeatSync();
       }
 
       /* trick rendering is STABLE, like the hand: a slot is created once when
@@ -390,25 +591,54 @@
         var r = box.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       }
-      function hkFlyCard(el, slot, p, rot){
+      function hkFlyCard(el, slot, p, rot, info){
         if (!el.animate) return;
+        var lvl = info ? info.lvl : 1;
         var sr = slot.getBoundingClientRect();
         var to = { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 };
         var from = (p === 0 && HK.fromRect) ? { x: HK.fromRect.left + HK.fromRect.width / 2, y: HK.fromRect.top + HK.fromRect.height / 2 } : hkSeatCenter(p);
         HK.fromRect = null;
         var dx = from.x - to.x, dy = from.y - to.y;
         var spin = (p % 2 ? 1 : -1) * (14 + Math.random() * 10);
-        el.animate([
-          { transform: "translate(" + dx + "px," + dy + "px) rotate(" + spin + "deg) scale(" + (p === 0 ? 1.05 : 0.72) + ")", opacity: p === 0 ? 1 : 0.2, offset: 0 },
-          { transform: "translate(" + (dx * 0.35) + "px," + (dy * 0.35 - 22) + "px) rotate(" + (spin * 0.35) + "deg) scale(1.14)", opacity: 1, offset: 0.55 },
-          { transform: "translate(0,0) rotate(" + rot + ") scale(1)", opacity: 1, offset: 1 }
-        ], { duration: 460, easing: "cubic-bezier(.25,.75,.3,1)" });
+        var tm = HK_THROW[lvl] || HK_THROW[1], dur = tm[0], hit = tm[1] / tm[0];
+        var T = function(x, y, r, sc){ return "translate(" + x + "px," + y + "px) rotate(" + r + ") scale(" + sc + ")"; };
+        var frames;
+        if (lvl <= 1 || HK_RM || !HK_FX_ON){
+          /* the original flight (and a gentler, slower one for a discard) */
+          frames = [
+            { transform: T(dx, dy, spin + "deg", p === 0 ? 1.05 : 0.72), opacity: p === 0 ? 1 : 0.2, offset: 0 },
+            { transform: T(dx * 0.35, dy * 0.35 - (lvl === 0 ? 8 : 22), (spin * 0.35) + "deg", lvl === 0 ? 1.04 : 1.14), opacity: 1, offset: 0.55 },
+            { transform: T(0, 0, rot, 1), opacity: 1, offset: 1 }
+          ];
+          dur = HK_FX_ON ? dur : 460;
+        } else if (lvl === 2){
+          /* a firm throw: straight and quick, lands a touch large, then settles */
+          frames = [
+            { transform: T(dx, dy, spin + "deg", p === 0 ? 1.05 : 0.72), opacity: p === 0 ? 1 : 0.2, offset: 0, easing: "cubic-bezier(.2,.6,.4,1)" },
+            { transform: T(dx * 0.3, dy * 0.3 - 12, (spin * 0.3) + "deg", 1.16), opacity: 1, offset: 0.5, easing: "cubic-bezier(.5,0,.9,.5)" },
+            { transform: T(0, 0, rot, 1.12), opacity: 1, offset: hit },
+            { transform: T(0, 0, rot, 1), opacity: 1, offset: 1 }
+          ];
+        } else {
+          /* a hard throw / a slam: the card is raised high, then driven into the
+             table; it lands oversized, squashes and settles */
+          var rise = lvl >= 4 ? 84 : 62, big = lvl >= 4 ? 1.5 : 1.34, sq = lvl >= 4 ? 0.9 : 0.94;
+          frames = [
+            { transform: T(dx, dy, spin + "deg", p === 0 ? 1.05 : 0.72), opacity: p === 0 ? 1 : 0.2, offset: 0, easing: "cubic-bezier(.2,.7,.3,1)" },
+            { transform: T(dx * 0.22, dy * 0.22 - rise, (spin * 0.15) + "deg", big), opacity: 1, offset: 0.4, easing: "cubic-bezier(.7,0,1,.45)" },
+            { transform: T(0, 0, rot, lvl >= 4 ? 1.3 : 1.2), opacity: 1, offset: hit, easing: "cubic-bezier(.2,.7,.3,1)" },
+            { transform: T(0, 0, rot, sq), opacity: 1, offset: hit + (1 - hit) * 0.5, easing: "ease-out" },
+            { transform: T(0, 0, rot, 1), opacity: 1, offset: 1 }
+          ];
+        }
+        el.animate(frames, { duration: dur, easing: "cubic-bezier(.25,.75,.3,1)" });
         /* a soft shadow ripple where the card lands */
         var ring = document.createElement("span");
         ring.style.cssText = "position:absolute;inset:-4px;border-radius:12px;border:2px solid rgba(255,255,255,.35);opacity:0;pointer-events:none";
         slot.appendChild(ring);
-        ring.animate([{ opacity: 0, transform: "scale(.9)", offset: 0 }, { opacity: 0, offset: 0.85 }, { opacity: 0.6, transform: "scale(1)", offset: 0.9 }, { opacity: 0, transform: "scale(1.35)", offset: 1 }], { duration: 620 });
-        setTimeout(function(){ if (ring.parentNode) ring.parentNode.removeChild(ring); }, 700);
+        var rs = Math.max(0.5, Math.min(0.92, hit));
+        ring.animate([{ opacity: 0, transform: "scale(.9)", offset: 0 }, { opacity: 0, offset: rs - 0.02 }, { opacity: 0.6, transform: "scale(1)", offset: rs }, { opacity: 0, transform: "scale(1.35)", offset: 1 }], { duration: dur + 160 });
+        setTimeout(function(){ if (ring.parentNode) ring.parentNode.removeChild(ring); }, dur + 240);
       }
       function hkRenderTrick(winner){
         var zone = $("hkTrick");
@@ -430,7 +660,8 @@
             slot.appendChild(el);
             hkTrickSlots[t.card.id] = slot;
             zone.appendChild(slot);
-            hkFlyCard(el, slot, t.p, f.rot);
+            var finfo = hkFxMap[t.card.id]; delete hkFxMap[t.card.id];
+            hkFlyCard(el, slot, t.p, f.rot, finfo);
           }
           slot.classList.toggle("win", winner === t.p);
           slot.classList.toggle("lose", winner != null && winner !== t.p);
@@ -904,12 +1135,17 @@
         HK.trick.push({ p: p, card: card });
         HK.lastPlayAt = Date.now();
         HK.busy = true;   /* stays busy through the pace pause, so nobody can rush */
-        hkCardLandSound(p, 430);   /* the slap sounds exactly when the card lands and settles on the table */
-        if (HK.trick.length > 1 && card.s === HK.trump && HK.trick[0].card.s !== HK.trump){
-          /* a trump cuts a side suit: an accent, and the bot may gloat */
-          var gg = HK.gen;
-          setTimeout(function(){ if (gg === HK.gen) SFX.ruff(); }, 470);
-          if (p !== 0 && Math.random() < 0.5) hkSay(p, p === 2 ? "حکم بود ✂️" : ["بُریدم ✂️", "حکم زدم 😎", "ببخشید 😏"][Math.floor(Math.random() * 3)]);
+        /* how hard is this card thrown? (see "EXCITEMENT" above) — the sound,
+           the flight and the impact all land together, at the moment the card
+           actually touches the felt */
+        var info = hkCardPower(p, card);
+        hkFxMap[card.id] = info;
+        var gg = HK.gen, hitMs = (HK_THROW[info.lvl] || HK_THROW[1])[1];
+        if (!HK_FX_ON) hitMs = 430;
+        setTimeout(function(){ if (gg === HK.gen) hkImpact(p, card, info); }, hitMs);
+        if (info.ruff && info.winning && p !== 0 && Math.random() < 0.5){
+          /* a trump cuts a side suit: the bot may gloat */
+          hkSay(p, info.over ? "روی حکمت حکم زدم 😈" : (p === 2 ? "حکم بود ✂️" : ["بُریدم ✂️", "حکم زدم 😎", "ببخشید 😏"][Math.floor(Math.random() * 3)]));
         }
         hkRender(); hkRenderTrick(null);
         if (HK.trick.length === 4){ hkDelay(hkFinishTrick, HK_PACE_MS + 150); return; }
@@ -1079,7 +1315,8 @@
         /* 1) highlight the winning card on the table */
         hkRenderTrick(winner);
         hkRender();
-        if (winner % 2 === 0) SFX.trickWin(); else SFX.trickLose();
+        var clinch = (HK.tricksUs >= 7 || HK.tricksThem >= 7);
+        hkClaimFx(winner, clinch);   /* the winner's card is slammed down once more */
         /* 2) cards glide off toward the winner's seat */
         hkDelay(function(){
           SFX.sweep(winner);
@@ -1113,6 +1350,11 @@
         HK.hakemHow = hakemTeamWon ? "stayed" : "moved";
         HK.phase = "between"; HK.busy = true;
         hkRender();
+        if (kot && HK_FX_ON){
+          SFX.kot(usWon);
+          hkShake(3); hkFlash(usWon ? "win" : "lose");
+          hkCallout(usWon ? "کُت! 💥" : "کُت شدید! 😱", usWon ? "win" : "lose");
+        }
         if (usWon) SFX.handWin(kot); else SFX.handLose();
         if (usWon && kot) hkConfetti(2600);
         var rb = usWon ? [2, 2, 1, 3] : [1, 3, 3, 1];

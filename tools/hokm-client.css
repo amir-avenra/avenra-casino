@@ -298,3 +298,69 @@
 #hkRulesModal .box ul{ margin:0 0 13px; padding-inline-start:18px; color:var(--muted); font-size:12.5px; line-height:2.05; }
 #hkRulesModal .box ul b{ color:var(--text); }
 
+
+
+/* ---------- HOKM excitement: slams, shocks, shakes, callouts, pressure ---------- */
+#hkFxBtn{ color:var(--hk-gold); }
+#hkFxBtn.off{ color:#7f8d86; opacity:.7; }
+#hkFxBtn svg{ width:18px; height:18px; }
+.hk-fx{ position:absolute; inset:0; z-index:11; pointer-events:none; }
+.hk-shock{ position:absolute; width:var(--sz,120px); height:var(--sz,120px); margin:calc(var(--sz,120px) / -2) 0 0 calc(var(--sz,120px) / -2); border-radius:50%;
+  border:3px solid rgba(255,240,190,.9); box-shadow:0 0 18px rgba(255,220,120,.55), inset 0 0 14px rgba(255,220,120,.35); opacity:0; animation:hkShock .56s cubic-bezier(.1,.7,.3,1) both; }
+.hk-shock.hot{ border-color:rgba(255,150,100,.95); box-shadow:0 0 20px rgba(255,110,70,.65), inset 0 0 16px rgba(255,110,70,.4); }
+@keyframes hkShock{ 0%{ transform:scale(.18); opacity:.95; } 100%{ transform:scale(1); opacity:0; } }
+.hk-spark{ position:absolute; width:5px; height:5px; border-radius:50%; box-shadow:0 0 6px rgba(255,230,150,.9); }
+
+/* flashes at the table edge */
+.hk-flash{ position:absolute; inset:0; border-radius:22px; opacity:0; animation:hkFlash .7s ease-out both; }
+.hk-flash.ruff{ box-shadow:inset 0 0 70px 14px rgba(255,70,50,.7), inset 0 0 0 3px rgba(255,150,100,.8); }
+.hk-flash.win{ box-shadow:inset 0 0 70px 14px rgba(255,210,90,.65), inset 0 0 0 3px rgba(255,235,160,.8); }
+.hk-flash.lose{ box-shadow:inset 0 0 70px 14px rgba(255,60,60,.55), inset 0 0 0 3px rgba(255,120,110,.7); }
+@keyframes hkFlash{ 0%{ opacity:0; } 14%{ opacity:1; } 100%{ opacity:0; } }
+
+/* the big word that flashes on the felt */
+.hk-call{ position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); white-space:nowrap; font-weight:900; font-size:30px; line-height:1; letter-spacing:0;
+  color:#fff; text-shadow:0 3px 0 rgba(0,0,0,.5), 0 0 22px currentColor, 0 0 3px rgba(0,0,0,.9); -webkit-text-stroke:1px rgba(0,0,0,.35); animation:hkCall 1.55s cubic-bezier(.2,1.4,.4,1) both; }
+.hk-call.k-ruff{ color:#ff8f6b; }
+.hk-call.k-win{ color:#ffe08a; }
+.hk-call.k-lose{ color:#ff8e86; }
+.hk-call.k-heat{ color:#ffc86b; font-size:24px; }
+.hk-call.k-final{ color:#ff7a6b; font-size:28px; }
+@keyframes hkCall{
+  0%{ opacity:0; transform:translate(-50%,-50%) scale(2.4) rotate(-7deg); }
+  14%{ opacity:1; transform:translate(-50%,-50%) scale(.92) rotate(2deg); }
+  24%{ transform:translate(-50%,-50%) scale(1.08) rotate(-1deg); }
+  34%{ transform:translate(-50%,-50%) scale(1) rotate(0); }
+  80%{ opacity:1; transform:translate(-50%,-56%) scale(1); }
+  100%{ opacity:0; transform:translate(-50%,-90%) scale(.9); }
+}
+
+/* a slammed card: a hot glow behind it for a moment */
+.tslot.slam{ animation:hkSlamGlow .7s ease-out both; }
+@keyframes hkSlamGlow{
+  0%{ filter:drop-shadow(0 0 0 rgba(255,220,120,0)); }
+  18%{ filter:drop-shadow(0 0 14px rgba(255,220,120,.95)) drop-shadow(0 0 4px rgba(255,255,255,.9)); }
+  100%{ filter:drop-shadow(0 0 0 rgba(255,220,120,0)); }
+}
+
+/* the whole table takes the blow */
+.hk-rim.shk1{ animation:hkShk1 .3s linear both; }
+.hk-rim.shk2{ animation:hkShk2 .42s linear both; }
+.hk-rim.shk3{ animation:hkShk3 .55s linear both; }
+@keyframes hkShk1{ 0%,100%{ transform:none; } 25%{ transform:translate(0,1.5px); } 55%{ transform:translate(0,-1px); } 80%{ transform:translate(0,.5px); } }
+@keyframes hkShk2{ 0%,100%{ transform:none; } 14%{ transform:translate(-2px,3px); } 32%{ transform:translate(2px,-2.5px); } 52%{ transform:translate(-1.5px,1.5px); } 74%{ transform:translate(1px,-1px); } }
+@keyframes hkShk3{ 0%,100%{ transform:none; } 10%{ transform:translate(-3px,5px) rotate(-.25deg); } 24%{ transform:translate(3px,-4px) rotate(.25deg); } 40%{ transform:translate(-2.5px,3px) rotate(-.15deg); } 58%{ transform:translate(2px,-2px); } 78%{ transform:translate(-1px,1px); } }
+
+/* one trick from the end of a hand: the rim glows and breathes */
+.hk-rim.heat2{ animation:hkHeat2 1.25s ease-in-out infinite; }
+.hk-rim.heat3{ animation:hkHeat3 .95s ease-in-out infinite; }
+@keyframes hkHeat2{ 0%,100%{ box-shadow:0 20px 40px rgba(0,0,0,.7), 0 0 0 rgba(255,190,80,0), inset 0 1px 0 rgba(255,225,170,.45), inset 0 -3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); }
+  45%{ box-shadow:0 20px 40px rgba(0,0,0,.7), 0 0 26px 3px rgba(255,190,80,.55), inset 0 1px 0 rgba(255,225,170,.45), inset 0 -3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); } }
+@keyframes hkHeat3{ 0%,100%{ box-shadow:0 20px 40px rgba(0,0,0,.7), 0 0 0 rgba(255,90,70,0), inset 0 1px 0 rgba(255,225,170,.45), inset 0 -3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); }
+  40%{ box-shadow:0 20px 40px rgba(0,0,0,.7), 0 0 34px 5px rgba(255,90,70,.7), inset 0 1px 0 rgba(255,225,170,.45), inset 0 -3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); } }
+
+@media (prefers-reduced-motion: reduce){
+  .hk-rim.shk1,.hk-rim.shk2,.hk-rim.shk3,.hk-rim.heat2,.hk-rim.heat3,.tslot.slam,.hk-shock,.hk-flash{ animation:none; }
+  .hk-call{ animation:hkCallRM 1.4s ease both; }
+  @keyframes hkCallRM{ 0%{ opacity:0; } 15%,80%{ opacity:1; } 100%{ opacity:0; } }
+}

@@ -657,6 +657,102 @@
           nz({ f: 5200, q: 2.5, dur: 0.05, gain: 0.08 });
           tn({ f: 220, f2: 90, dur: 0.18, gain: 0.1, lp: 700, type: 'triangle' });
         };
+        /* ---------- HOKM excitement kit ----------
+           A card thrown in anger sounds different from one laid down: the
+           harder the throw, the lower the thud, the sharper the crack and
+           the longer the room rings. Levels:
+             0 laid gently (a discard / a losing card)
+             1 normal play (the original slap)
+             2 firm  — the card that takes the lead in the trick
+             3 hard  — a master card, or a decisive trick
+             4 slam  — a ruff, an over-ruff, or the card that settles a hand */
+        S.hkCard = function(level, pan, vol){
+          S.ensure(); if (!can()) return;
+          var v = (vol || 1), f = rnd(0.94, 1.08);
+          if (level <= 0){
+            nz({ f: 2400 * f, f2: 900, q: 0.7, dur: 0.11, gain: 0.04 * v, attack: 0.012, pan: pan, send: 0.08 });
+            nz({ t: 0.06, f: 1500 * f, q: 0.9, dur: 0.04, gain: 0.04 * v, pan: pan, type: 'lowpass' });
+            tn({ t: 0.06, f: 120 * f, f2: 70, dur: 0.07, gain: 0.04 * v, pan: pan, lp: 420 });
+            return;
+          }
+          if (level === 1){ S.hkSlap(pan, vol); return; }
+          var k = level === 2 ? 1 : level === 3 ? 1.6 : 2.3;
+          // air swish just before contact
+          nz({ f: 3200 * f, f2: 1000, q: 0.8, dur: 0.07, gain: 0.05 * v, attack: 0.01, pan: pan });
+          // the crack of paper on a hard surface
+          nz({ t: 0.06, f: 4600 * f, q: 1.2, dur: 0.035, gain: 0.11 * k * v, pan: pan });
+          nz({ t: 0.062, f: 1300 * f, q: 0.7, dur: 0.07, gain: 0.1 * k * v, pan: pan, type: 'lowpass', send: 0.12 });
+          // body of the table: a wooden knock plus a low thump
+          tn({ t: 0.062, f: 190 * f, f2: 85, dur: 0.14, gain: 0.12 * k * v, pan: pan, lp: 700, type: 'triangle', send: 0.1 });
+          tn({ t: 0.062, f: 110 * f, f2: 48, dur: 0.2 + 0.05 * k, gain: 0.15 * k * v, pan: pan, lp: 260 });
+          if (level >= 3){
+            // the whole table rings
+            nz({ t: 0.07, f: 520, q: 4, dur: 0.22, gain: 0.05 * k * v, pan: pan, send: 0.35 });
+            tn({ t: 0.07, f: 62, f2: 38, dur: 0.38, gain: 0.17 * v, pan: pan, lp: 160 });
+          }
+          if (level >= 4){
+            // loose chips and wood rattle after a real slam
+            for (var i = 0; i < 4; i++) nz({ t: 0.16 + i * 0.045 + rnd(0, 0.02), f: rnd(2600, 5200), q: 2, dur: 0.02, gain: 0.03 * v, pan: rnd(-0.4, 0.4), send: 0.2 });
+            nz({ t: 0.07, f: 900, f2: 200, q: 0.6, dur: 0.5, gain: 0.07 * v, attack: 0.01, send: 0.5 });
+          }
+          S.haptic(level >= 4 ? 'heavy' : level === 3 ? 'medium' : 'light');
+        };
+        // a trump cuts a side suit: a rising scissor-like cut, then a dark hit
+        S.hkRuffCrash = function(pan, over){
+          S.ensure(); if (!can()) return;
+          nz({ f: 1200, f2: 7600, q: 1.6, dur: 0.16, gain: 0.07, attack: 0.1, pan: pan, send: 0.2 });
+          nz({ t: 0.15, f: 7400, q: 3, dur: 0.07, gain: 0.1, pan: pan });
+          tn({ t: 0.15, f: 2480, f2: 2380, dur: 0.22, gain: 0.04, type: 'square', lp: 4200, pan: pan, send: 0.4 });
+          tn({ t: 0.15, f: 3320, f2: 3200, dur: 0.18, gain: 0.03, type: 'square', lp: 4600, pan: pan, send: 0.4 });
+          tn({ t: 0.15, f: 80, f2: 34, dur: 0.5, gain: 0.22, lp: 180, pan: 0 });
+          tn({ t: 0.15, f: 196, f2: 90, dur: 0.22, gain: 0.12, type: 'sawtooth', lp: 520, pan: pan });
+          // tritone stab: the sound of something going wrong for someone
+          ep(311.13, 0.16, 0.8, 0.07, 0, 0.5); ep(220, 0.16, 0.8, 0.07, 0, 0.5);
+          if (over){
+            // a ruff over a ruff: a second, higher cut and a longer boom
+            nz({ t: 0.3, f: 1600, f2: 8800, q: 1.6, dur: 0.12, gain: 0.07, attack: 0.07, pan: pan });
+            nz({ t: 0.4, f: 8200, q: 3, dur: 0.06, gain: 0.09, pan: pan });
+            tn({ t: 0.4, f: 66, f2: 30, dur: 0.7, gain: 0.2, lp: 150 });
+            ep(369.99, 0.42, 0.9, 0.06, 0, 0.6);
+          }
+          S.haptic('heavy');
+        };
+        // two low heartbeats, for a trick that can decide the hand
+        S.hkHeart = function(level){
+          S.ensure(); if (!can()) return;
+          var g = level >= 2 ? 0.2 : 0.13;
+          tn({ f: 74, f2: 46, dur: 0.16, gain: g, lp: 170 });
+          tn({ t: 0.2, f: 66, f2: 42, dur: 0.18, gain: g * 0.8, lp: 160 });
+          if (level >= 2) S.haptic('light');
+        };
+        // the tension riser when the deciding trick begins
+        S.hkClutch = function(level){
+          S.ensure(); if (!can()) return;
+          nz({ f: 400, f2: level >= 2 ? 5200 : 2600, q: 1.2, dur: 0.9, gain: 0.06, attack: 0.7, send: 0.35 });
+          tn({ f: 98, f2: level >= 2 ? 196 : 147, dur: 0.9, gain: 0.07, type: 'sawtooth', lp: 420, attack: 0.6 });
+          tn({ t: 0.9, f: 58, f2: 36, dur: 0.5, gain: 0.16, lp: 140 });
+        };
+        // a trick won with weight: ours bright and heavy, theirs dark and heavy
+        S.hkClaim = function(mine, level){
+          S.ensure(); if (!can()) return;
+          var k = level >= 3 ? 1.5 : 1;
+          nz({ f: 3800, q: 1.1, dur: 0.04, gain: 0.08 * k });
+          tn({ f: 96, f2: 44, dur: 0.3, gain: 0.15 * k, lp: 200 });
+          if (mine){ ep(523.25, 0.03, 0.9, 0.06 * k, 0, 0.5); ep(783.99, 0.1, 1.1, 0.055 * k, 0, 0.6); if (level >= 3) ep(1046.5, 0.18, 1.2, 0.05, 0, 0.7); }
+          else { ep(207.65, 0.03, 0.9, 0.06 * k, 0, 0.5); ep(155.56, 0.12, 1.2, 0.055 * k, 0, 0.6); }
+          S.haptic(mine ? (level >= 3 ? 'heavy' : 'medium') : 'warn');
+        };
+        // kot: a shutout. a huge hit with a long tail, for whoever it favours
+        S.hkKot = function(mine){
+          S.ensure(); if (!can()) return;
+          nz({ f: 5200, q: 1, dur: 0.07, gain: 0.16 });
+          nz({ f: 800, f2: 120, q: 0.6, dur: 0.9, gain: 0.12, attack: 0.01, send: 0.6 });
+          tn({ f: 70, f2: 28, dur: 0.9, gain: 0.3, lp: 150 });
+          tn({ t: 0.02, f: 140, f2: 55, dur: 0.4, gain: 0.16, type: 'triangle', lp: 380 });
+          for (var i = 0; i < 6; i++) nz({ t: 0.12 + i * 0.05, f: rnd(2400, 6000), q: 2, dur: 0.02, gain: 0.04, pan: rnd(-0.6, 0.6), send: 0.3 });
+          if (!mine) ep(138.59, 0.1, 1.6, 0.06, 0, 0.7);
+          S.haptic('heavy');
+        };
         S.hkHandWin = function(kot){
           S.ensure(); if (!can()) return;
           var n = kot ? [392, 493.88, 587.33, 783.99, 987.77] : [329.63, 415.3, 493.88, 659.25];
