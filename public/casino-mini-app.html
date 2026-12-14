@@ -1734,6 +1734,252 @@
       #view-nardi .bg-room-actions{ display:flex; gap:6px; flex-wrap:wrap; }
       #view-nardi .bg-room-actions .bg-btn{ flex:1; min-width:96px; }
       #view-nardi .bg-room-actions .bg-btn.pri{ flex:2 1 150px; }
+      /* ---------- trading race (binary options) ---------- */
+      /* Deep-space indigo/violet arena + amber BTC accent — deliberately
+         unlike the casino green and any exchange blue. Everything scoped
+         under #view-trade / .tr-*. Animations touch transform/opacity only
+         (Hokm FX lesson: no animated shadow/filter/text-shadow). */
+      #view-trade{ --tr-ink:#0b0820; --tr-panel:#171233; --tr-panel2:#1f1850; --tr-violet:#7c5cff;
+        --tr-violet2:#b18cff; --tr-amber:#ffb52e; --tr-amberHi:#ffd76a; --tr-mint:#2ee6a8;
+        --tr-coral:#ff5d73; --tr-line:rgba(177,140,255,.22); --tr-mut:#a79fd0; }
+      #view-trade [hidden]{ display:none !important; }
+      #view-trade .tr-icons{ display:flex; gap:6px; }
+      #view-trade .tr-ibtn{ width:38px; height:38px; border-radius:11px; display:grid; place-items:center; cursor:pointer;
+        background:rgba(124,92,255,.1); border:1px solid var(--tr-line); color:var(--text,#fff); padding:0; }
+      #view-trade .tr-ibtn svg{ width:19px; height:19px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+      #view-trade .tr-ibtn.off{ opacity:.45; }
+      #view-trade button:focus-visible, #view-trade input:focus-visible{ outline:2px solid var(--tr-amber); outline-offset:2px; }
+
+      /* buttons */
+      #view-trade .tr-btn{ min-height:44px; border-radius:12px; border:1.5px solid var(--tr-line);
+        background:rgba(124,92,255,.1); color:var(--text,#fff); font:inherit; font-size:14px; font-weight:800;
+        cursor:pointer; padding:6px 14px; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+        transition:transform .12s ease, opacity .15s ease; }
+      #view-trade .tr-btn:active{ transform:scale(.97); }
+      #view-trade .tr-btn:disabled{ opacity:.4; cursor:not-allowed; }
+      #view-trade .tr-btn.pri{ background:linear-gradient(180deg,var(--tr-amberHi),#f59b12); color:#2a1800;
+        border-color:transparent; box-shadow:0 6px 22px rgba(255,181,46,.3); }
+      #view-trade .tr-btn.danger{ background:rgba(255,93,115,.12); border-color:rgba(255,93,115,.45); color:#ffb3bc; }
+      #view-trade .tr-btn.danger.armed{ background:linear-gradient(180deg,#ff7d8f,#e83a52); color:#fff; border-color:transparent; }
+      #view-trade .tr-btn.sm{ min-height:38px; font-size:12.5px; padding:4px 11px; }
+      #view-trade .tr-btn.block{ width:100%; }
+      #view-trade .tr-btn.big{ min-height:52px; font-size:16px; border-radius:14px; }
+
+      /* setup */
+      #view-trade .tr-setup{ background:linear-gradient(165deg,#1d1550 0%,#120c33 55%,#0b0820 100%);
+        border:1px solid var(--tr-line); border-radius:18px; padding:14px 13px; margin-bottom:10px;
+        box-shadow:0 14px 40px rgba(4,2,20,.55); }
+      #view-trade .tr-hero{ display:flex; gap:11px; align-items:center; }
+      #view-trade .tr-hero-coin{ flex:none; width:52px; height:52px; border-radius:50%; display:grid; place-items:center;
+        font-size:27px; font-weight:900; color:#2a1800; font-family:var(--font-n,system-ui,sans-serif);
+        background:radial-gradient(circle at 35% 30%,#ffe9a8,#ffb52e 60%,#e08a00);
+        box-shadow:0 0 0 3px rgba(255,181,46,.25), 0 8px 24px rgba(255,181,46,.35); }
+      #view-trade .tr-hero-txt h3{ margin:0 0 2px; font-size:15.5px; }
+      #view-trade .tr-hero-txt p{ margin:0; font-size:12px; line-height:1.9; color:var(--tr-mut); }
+      #view-trade .tr-modes{ display:flex; gap:6px; margin:13px 0 4px; }
+      #view-trade .tr-modes button{ flex:1; min-height:42px; border-radius:12px; border:1.5px solid var(--tr-line);
+        background:rgba(124,92,255,.06); color:var(--tr-mut); font:inherit; font-size:13px; font-weight:800; cursor:pointer;
+        transition:transform .12s ease, opacity .15s ease; }
+      #view-trade .tr-modes button.sel{ border-color:var(--tr-violet); color:#fff; background:rgba(124,92,255,.22); }
+      #view-trade .tr-modes button:disabled{ opacity:.45; cursor:not-allowed; }
+      #view-trade .tr-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:11px; }
+      #view-trade .tr-row .lbl{ font-size:12px; color:var(--tr-mut); min-width:76px; }
+      #view-trade .tr-seg{ display:flex; gap:6px; flex:1; min-width:0; }
+      #view-trade .tr-seg button{ flex:1; min-height:42px; border-radius:11px; border:1.5px solid var(--tr-line);
+        background:rgba(124,92,255,.06); color:var(--text,#fff); font:inherit; font-size:13.5px; font-weight:800;
+        cursor:pointer; padding:4px 6px; font-variant-numeric:tabular-nums;
+        transition:transform .12s ease, opacity .15s ease; }
+      #view-trade .tr-seg button.sel{ border-color:var(--tr-amber); color:var(--tr-amberHi);
+        background:rgba(255,181,46,.1); box-shadow:0 0 14px rgba(255,181,46,.22); }
+      #view-trade .tr-seg button:disabled{ opacity:.45; cursor:not-allowed; }
+      #view-trade .tr-live{ display:flex; align-items:center; gap:7px; margin-top:12px; font-size:12.5px; color:var(--tr-mut);
+        background:rgba(11,8,32,.55); border:1px solid var(--tr-line); border-radius:11px; padding:8px 11px; }
+      #view-trade .tr-live b{ color:var(--tr-amberHi); font-size:15px; font-variant-numeric:tabular-nums;
+        font-family:var(--font-n,system-ui,sans-serif); letter-spacing:.02em; }
+      #view-trade .tr-dot{ flex:none; width:8px; height:8px; border-radius:50%; background:var(--tr-mint);
+        box-shadow:0 0 8px rgba(46,230,168,.8); animation:trBlink 1.6s ease-in-out infinite; }
+      #view-trade .tr-dot.down{ background:var(--tr-coral); box-shadow:0 0 8px rgba(255,93,115,.8); animation:none; }
+      @keyframes trBlink{ 50%{ opacity:.35; } }
+      #view-trade .tr-onl{ margin-top:10px; border:1px dashed var(--tr-line); border-radius:12px; padding:9px 11px; }
+      #view-trade .tr-onl-line{ font-size:13px; font-weight:800; }
+      #view-trade .tr-note{ font-size:11.5px; color:var(--tr-mut); margin-top:6px; line-height:1.85; }
+      #view-trade .tr-queue{ display:flex; align-items:center; gap:9px; margin-top:9px; font-size:13px; font-weight:800; }
+      #view-trade .tr-queue .tr-btn{ margin-inline-start:auto; }
+      #view-trade .tr-spin{ flex:none; width:16px; height:16px; border-radius:50%;
+        border:2.5px solid rgba(177,140,255,.25); border-top-color:var(--tr-amber); animation:trSpin .9s linear infinite; }
+      @keyframes trSpin{ to{ transform:rotate(360deg); } }
+      #view-trade .tr-fr{ margin-top:11px; }
+      #view-trade .tr-or{ text-align:center; font-size:12px; color:var(--tr-mut); margin:12px 0 6px; }
+      #view-trade .tr-join{ display:flex; gap:8px; }
+      #view-trade .tr-join input{ flex:1; min-width:0; min-height:46px; border-radius:12px;
+        border:1.5px solid var(--tr-line); background:rgba(11,8,32,.6); color:var(--text,#fff); font:inherit;
+        font-size:18px; font-weight:900; letter-spacing:.28em; text-align:center; text-transform:uppercase; padding:0 10px; }
+      #view-trade .tr-room{ border:1px solid rgba(255,181,46,.4); border-radius:14px; padding:12px; background:rgba(255,181,46,.05); }
+      #view-trade .tr-room-h{ font-size:13px; font-weight:800; }
+      #view-trade .tr-room-code{ font-size:34px; font-weight:900; letter-spacing:.3em; text-align:center;
+        padding:8px 0 6px; color:var(--tr-amberHi); user-select:all; font-family:var(--font-n,system-ui,sans-serif); }
+      #view-trade .tr-room-actions{ display:flex; gap:6px; flex-wrap:wrap; }
+      #view-trade .tr-room-actions .tr-btn{ flex:1; min-width:96px; }
+      #view-trade .tr-room-actions .tr-btn.pri{ flex:2 1 150px; }
+      #view-trade .tr-balance{ font-size:12.5px; color:var(--tr-mut); margin-top:11px; }
+      #view-trade .tr-balance b{ color:var(--tr-amberHi); font-variant-numeric:tabular-nums; }
+      #view-trade .tr-rules{ margin-top:12px; font-size:12px; line-height:2; color:var(--tr-mut);
+        border-top:1px solid var(--tr-line); padding-top:9px; }
+      #view-trade .tr-rules b{ color:#e6e0ff; }
+
+      /* arena */
+      #view-trade .tr-arena{ position:relative; background:linear-gradient(170deg,#1a1247 0%,#100b30 45%,#0a0722 100%);
+        border:1.5px solid var(--tr-line); border-radius:18px; padding:10px 10px 12px; margin-bottom:10px;
+        box-shadow:0 14px 40px rgba(4,2,20,.55);
+        transition:border-color .3s ease, background-color .3s ease; }
+      #view-trade .tr-arena.win{ border-color:rgba(46,230,168,.75); }
+      #view-trade .tr-arena.lose{ border-color:rgba(255,93,115,.75); }
+      #view-trade .tr-strip{ display:flex; align-items:center; gap:9px; padding:4px 2px; }
+      #view-trade .tr-av{ width:38px; height:38px; border-radius:13px; flex:none; display:grid; place-items:center;
+        font-size:14px; font-weight:900; transform:rotate(0deg); }
+      #view-trade .tr-av.me{ background:radial-gradient(circle at 35% 30%,#ffe9a8,#ffb52e 65%,#e08a00); color:#2a1800;
+        box-shadow:0 4px 14px rgba(255,181,46,.35); }
+      #view-trade .tr-av.opp{ background:radial-gradient(circle at 35% 30%,#c4a8ff,#7c5cff 65%,#4b2fc4); color:#fff;
+        box-shadow:0 4px 14px rgba(124,92,255,.4); }
+      #view-trade .tr-who{ line-height:1.5; min-width:0; }
+      #view-trade .tr-who b{ font-size:14px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      #view-trade .tr-who small{ font-size:11.5px; color:var(--tr-mut); }
+      #view-trade .tr-who small.hot{ color:var(--tr-amberHi); font-weight:800; }
+      #view-trade .tr-pips{ margin-inline-start:auto; display:flex; gap:7px; align-items:center; padding-inline-end:2px; }
+      #view-trade .tr-pip{ width:15px; height:15px; border-radius:4px; transform:rotate(45deg);
+        border:2px solid rgba(177,140,255,.4); background:rgba(11,8,32,.6);
+        transition:transform .3s cubic-bezier(.3,1.6,.4,1), opacity .2s ease; }
+      #view-trade .tr-pips.me .tr-pip.on{ background:linear-gradient(135deg,var(--tr-amberHi),#f59b12);
+        border-color:var(--tr-amberHi); box-shadow:0 0 12px rgba(255,181,46,.65); transform:rotate(45deg) scale(1.18); }
+      #view-trade .tr-pips.opp .tr-pip.on{ background:linear-gradient(135deg,#c4a8ff,#7c5cff);
+        border-color:var(--tr-violet2); box-shadow:0 0 12px rgba(124,92,255,.65); transform:rotate(45deg) scale(1.18); }
+      #view-trade .tr-scorebar{ display:flex; align-items:center; justify-content:space-between; gap:8px;
+        margin:7px 0 9px; padding:6px 10px; border-radius:11px; background:rgba(11,8,32,.55);
+        border:1px solid var(--tr-line); font-size:11.5px; color:var(--tr-mut); }
+      #view-trade .tr-pot{ font-size:13px; font-weight:900; color:#2a1800; border-radius:999px; padding:3px 13px;
+        background:linear-gradient(180deg,var(--tr-amberHi),#f59b12); box-shadow:0 4px 16px rgba(255,181,46,.4);
+        font-variant-numeric:tabular-nums; white-space:nowrap; }
+      #view-trade .tr-score-lbl{ white-space:nowrap; }
+
+      /* chart stage */
+      #view-trade .tr-stage{ border-radius:15px; overflow:hidden; border:1px solid var(--tr-line);
+        background:linear-gradient(180deg,#150f3d,#0b0820); transition:border-color .3s ease; }
+      #view-trade .tr-arena.win .tr-stage{ border-color:rgba(46,230,168,.6); }
+      #view-trade .tr-arena.lose .tr-stage{ border-color:rgba(255,93,115,.6); }
+      #view-trade .tr-pricehead{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px 4px; }
+      #view-trade .tr-pair{ display:flex; align-items:center; gap:7px; font-weight:900; font-size:13px; letter-spacing:.04em;
+        font-family:var(--font-n,system-ui,sans-serif); }
+      #view-trade .tr-btc{ width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:14px;
+        color:#2a1800; background:radial-gradient(circle at 35% 30%,#ffe9a8,#ffb52e 65%,#e08a00); }
+      #view-trade .tr-livechip{ display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:800;
+        color:var(--tr-mint); border:1px solid rgba(46,230,168,.4); border-radius:999px; padding:2px 8px;
+        font-family:var(--font,system-ui,sans-serif); letter-spacing:0; }
+      #view-trade .tr-livechip.down{ color:var(--tr-coral); border-color:rgba(255,93,115,.45); }
+      #view-trade .tr-pricebox{ text-align:end; }
+      #view-trade .tr-price{ font-size:23px; font-weight:900; line-height:1.15; color:#fff;
+        font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; letter-spacing:.01em; }
+      #view-trade .tr-change{ font-size:11.5px; font-weight:800; color:var(--tr-mut);
+        font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; }
+      #view-trade .tr-change.up{ color:var(--tr-mint); }
+      #view-trade .tr-change.down{ color:var(--tr-coral); }
+      #view-trade .tr-feed{ margin:6px 10px 0; text-align:center; font-size:12.5px; font-weight:900; color:#ffd9de;
+        background:rgba(255,93,115,.16); border:1px solid rgba(255,93,115,.5); border-radius:10px; padding:7px 10px; }
+      #view-trade .tr-chartwrap{ position:relative; width:100%; height:292px; direction:ltr; }
+      #view-trade .tr-chartwrap canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+      /* countdown + entry */
+      #view-trade .tr-count{ display:flex; align-items:center; gap:12px; margin-top:10px; padding:9px 12px;
+        border-radius:14px; background:rgba(11,8,32,.55); border:1px solid var(--tr-line); }
+      #view-trade .tr-ringbox{ position:relative; flex:none; width:56px; height:56px; }
+      #view-trade .tr-ring{ width:56px; height:56px; transform:rotate(-90deg); }
+      #view-trade .tr-ring circle{ fill:none; stroke-width:5; stroke-linecap:round; }
+      #view-trade .tr-ring-bg{ stroke:rgba(177,140,255,.18); }
+      #view-trade .tr-ring-fg{ stroke:var(--tr-amber); stroke-dasharray:150.8; stroke-dashoffset:0; }
+      #view-trade .tr-count.urgent .tr-ring-fg{ stroke:var(--tr-coral); }
+      #view-trade .tr-count-sec{ position:absolute; inset:0; display:grid; place-items:center;
+        font-size:19px; font-weight:900; font-variant-numeric:tabular-nums; }
+      #view-trade .tr-count.urgent .tr-count-sec{ color:#ffb3bc; animation:trUrgent .5s ease-in-out infinite alternate; }
+      @keyframes trUrgent{ from{ transform:scale(1); } to{ transform:scale(1.16); } }
+      #view-trade .tr-count-txt{ flex:1; min-width:0; }
+      #view-trade .tr-entry{ font-size:13px; font-weight:800; line-height:1.7; }
+      #view-trade .tr-entry .up{ color:var(--tr-mint); }
+      #view-trade .tr-entry .down{ color:var(--tr-coral); }
+      #view-trade .tr-diff{ font-size:16px; font-weight:900; font-variant-numeric:tabular-nums;
+        font-family:var(--font-n,system-ui,sans-serif); line-height:1.5; color:var(--tr-mut); }
+      #view-trade .tr-diff.win{ color:var(--tr-mint); }
+      #view-trade .tr-diff.lose{ color:var(--tr-coral); }
+      #view-trade .tr-countbar{ height:6px; border-radius:4px; background:rgba(177,140,255,.16);
+        overflow:hidden; margin-top:5px; direction:ltr; }
+      #view-trade .tr-countfill{ height:100%; width:100%; border-radius:4px; transform-origin:left center;
+        background:linear-gradient(90deg,var(--tr-violet),var(--tr-amber)); }
+      #view-trade .tr-count.urgent .tr-countfill{ background:linear-gradient(90deg,#e83a52,var(--tr-coral)); }
+
+      /* UP / DOWN */
+      #view-trade .tr-actions{ display:flex; gap:10px; margin-top:11px; }
+      #view-trade .tr-dir{ flex:1; min-height:76px; border-radius:17px; border:none; cursor:pointer; color:#fff;
+        font:inherit; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+        transition:transform .12s ease, opacity .18s ease; -webkit-tap-highlight-color:transparent; }
+      #view-trade .tr-dir:active{ transform:scale(.96); }
+      #view-trade .tr-dir:disabled{ opacity:.38; cursor:not-allowed; }
+      #view-trade .tr-dir.up{ background:linear-gradient(180deg,#3df0b4,#0db97e); color:#02281a;
+        box-shadow:0 10px 28px rgba(46,230,168,.35), inset 0 1px 0 rgba(255,255,255,.5); }
+      #view-trade .tr-dir.down{ background:linear-gradient(180deg,#ff8296,#e83a52); color:#fff;
+        box-shadow:0 10px 28px rgba(255,93,115,.35), inset 0 1px 0 rgba(255,255,255,.45); }
+      #view-trade .tr-dir-arrow{ font-size:21px; line-height:1; }
+      #view-trade .tr-dir-lbl{ font-size:19px; font-weight:900; line-height:1.35; }
+      #view-trade .tr-dir small{ font-size:10.5px; font-weight:800; opacity:.75; }
+      #view-trade .tr-arena.win .tr-dir.up, #view-trade .tr-arena.lose .tr-dir.down{ opacity:1; }
+      #view-trade .tr-flash{ animation:trFlash .65s ease-out; }
+      @keyframes trFlash{ 0%{ transform:scale(1.012); } 100%{ transform:scale(1); } }
+
+      /* history + status */
+      #view-trade .tr-histrow{ display:flex; align-items:center; gap:8px; margin-top:11px; }
+      #view-trade .tr-hist-lbl{ font-size:11.5px; color:var(--tr-mut); white-space:nowrap; }
+      #view-trade .tr-hist{ display:flex; gap:5px; flex-wrap:wrap; flex:1; min-width:0; }
+      #view-trade .tr-hist-empty{ font-size:11.5px; color:var(--tr-mut); }
+      #view-trade .tr-chip{ display:inline-flex; align-items:center; gap:3px; font-size:11.5px; font-weight:900;
+        border-radius:999px; padding:3px 9px; border:1px solid var(--tr-line); background:rgba(11,8,32,.55);
+        font-variant-numeric:tabular-nums; }
+      #view-trade .tr-chip.win{ color:var(--tr-mint); border-color:rgba(46,230,168,.5); }
+      #view-trade .tr-chip.lose{ color:#ffb3bc; border-color:rgba(255,93,115,.45); }
+      #view-trade .tr-chip.void{ color:var(--tr-mut); }
+      #view-trade .tr-status{ margin-top:10px; background:rgba(11,8,32,.55); border:1px solid var(--tr-line);
+        border-radius:12px; padding:8px 11px; min-height:42px; font-size:13px; line-height:1.85;
+        display:flex; align-items:center; }
+
+      /* result overlay */
+      #view-trade .tr-result{ position:absolute; inset:0; z-index:5; display:grid; place-items:center;
+        padding:18px; background:rgba(7,4,26,.72); border-radius:18px; animation:trFade .25s ease; }
+      @keyframes trFade{ from{ opacity:0; } to{ opacity:1; } }
+      #view-trade .tr-result-card{ width:100%; max-width:340px; text-align:center; border-radius:18px;
+        padding:22px 18px 18px; background:linear-gradient(170deg,#241a63,#130d38);
+        border:1.5px solid rgba(255,181,46,.5); box-shadow:0 22px 60px rgba(0,0,0,.65);
+        animation:trPop .38s cubic-bezier(.3,1.5,.4,1); }
+      @keyframes trPop{ from{ transform:scale(.82); opacity:0; } to{ transform:scale(1); opacity:1; } }
+      #view-trade .tr-result-title{ font-size:31px; font-weight:900; line-height:1.5; }
+      #view-trade .tr-result-title.win{ color:var(--tr-amberHi); }
+      #view-trade .tr-result-title.lose{ color:#ffb3bc; }
+      #view-trade .tr-result-amt{ font-size:21px; font-weight:900; margin:2px 0 6px;
+        font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; }
+      #view-trade .tr-result-amt.pos{ color:var(--tr-mint); }
+      #view-trade .tr-result-amt.neg{ color:#ffb3bc; }
+      #view-trade .tr-result-why{ font-size:13px; line-height:1.95; color:#e6e0ff; }
+      #view-trade .tr-result-score{ font-size:12.5px; color:var(--tr-mut); margin-top:5px; }
+      #view-trade .tr-result-acts{ display:flex; gap:8px; margin-top:16px; }
+      #view-trade .tr-result-acts .tr-btn{ flex:1; }
+
+      @media (max-width:380px){
+        #view-trade .tr-chartwrap{ height:252px; }
+        #view-trade .tr-price{ font-size:20px; }
+        #view-trade .tr-score-lbl{ font-size:10.5px; }
+        #view-trade .tr-dir{ min-height:68px; }
+      }
+      @media (prefers-reduced-motion:reduce){
+        #view-trade .tr-dot, #view-trade .tr-count.urgent .tr-count-sec,
+        #view-trade .tr-result, #view-trade .tr-result-card, #view-trade .tr-flash{ animation:none !important; }
+        #view-trade .tr-pip, #view-trade .tr-btn, #view-trade .tr-dir{ transition-duration:.01ms !important; }
+      }
+
       /* ---------- raika-style lobby ---------- */
       .hero{
         border-radius:18px; padding:18px 16px; position:relative; overflow:hidden;
@@ -2124,6 +2370,7 @@ button:not(:disabled):active{ transform:scale(.97); }
 .poster.p-hokm{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 400%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3CradialGradient id=%22bg%22 cx=%2250%25%22 cy=%2258%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffc94d%22 stop-opacity=%22.30%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23ffc94d%22 stop-opacity=%22.06%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3Cfilter id=%22g%22 x=%22-60%25%22 y=%22-60%25%22 width=%22220%25%22 height=%22220%25%22%3E%3CfeGaussianBlur stdDeviation=%225%22 result=%22b%22/%3E%3CfeMerge%3E%3CfeMergeNode in=%22b%22/%3E%3CfeMergeNode in=%22SourceGraphic%22/%3E%3C/feMerge%3E%3C/filter%3E%3Cfilter id=%22G%22 x=%22-80%25%22 y=%22-80%25%22 width=%22260%25%22 height=%22260%25%22%3E%3CfeGaussianBlur stdDeviation=%2212%22/%3E%3C/filter%3E%3ClinearGradient id=%22card%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2312201b%22/%3E%3Cstop offset=%221%22 stop-color=%22%23070d0b%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%2304070a%22/%3E%3Crect width=%22400%22 height=%22400%22 fill=%22url(%23bg)%22/%3E%3Cg stroke=%22%23ffc94d%22 stroke-opacity=%22.14%22%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22500.0%22 y2=%22200.0%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22489.8%22 y2=%22277.6%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22459.8%22 y2=%22350.0%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22412.1%22 y2=%22412.1%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22350.0%22 y2=%22459.8%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22277.6%22 y2=%22489.8%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22200.0%22 y2=%22500.0%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22122.4%22 y2=%22489.8%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%2250.0%22 y2=%22459.8%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22-12.1%22 y2=%22412.1%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22-59.8%22 y2=%22350.0%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22-89.8%22 y2=%22277.6%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22-100.0%22 y2=%22200.0%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22-89.8%22 y2=%22122.4%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22-59.8%22 y2=%2250.0%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22-12.1%22 y2=%22-12.1%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%2250.0%22 y2=%22-59.8%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22122.4%22 y2=%22-89.8%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22200.0%22 y2=%22-100.0%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22277.6%22 y2=%22-89.8%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22350.0%22 y2=%22-59.8%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22412.1%22 y2=%22-12.1%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22459.8%22 y2=%2250.0%22/%3E%3Cline x1=%22200%22 y1=%22200%22 x2=%22489.8%22 y2=%22122.4%22/%3E%3C/g%3E%3Cpolygon points=%22200.0,93.0 297.0,149.0 297.0,261.0 200.0,317.0 103.0,261.0 103.0,149.0%22 fill=%22%23060a09%22 fill-opacity=%22.85%22 stroke=%22%23ffc94d%22 stroke-width=%223%22 filter=%22url(%23g)%22/%3E%3Cpolygon points=%22200.0,113.0 279.7,159.0 279.7,251.0 200.0,297.0 120.3,251.0 120.3,159.0%22 fill=%22none%22 stroke=%22%23ffc94d%22 stroke-opacity=%22.4%22/%3E%3Cg transform=%22translate(200 238) scale(1.7)%22 fill=%22%23ffc94d%22 filter=%22url(%23g)%22%3E%3Cpath d=%22M0,-26 C0,-26 26,-6 26,10 a13,13 0 0 1 -24,6.5 c.4,9 3,15 8,21 h-20 c5,-6 7.6,-12 8,-21 A13,13 0 0 1 -26,10 C-26,-6 0,-26 0,-26Z%22/%3E%3C/g%3E%3Cg transform=%22translate(200 160)%22 filter=%22url(%23g)%22%3E%3Cpath d=%22M-40,18 L-44,-14 L-22,2 L0,-26 L22,2 L44,-14 L40,18Z%22 fill=%22%23ffc94d%22 fill-opacity=%22.18%22 stroke=%22%23ffc94d%22 stroke-width=%223%22 stroke-linejoin=%22round%22/%3E%3Cg fill=%22%23ffc94d%22%3E%3Ccircle cx=%22-44%22 cy=%22-17%22 r=%224.5%22/%3E%3Ccircle cx=%220%22 cy=%22-30%22 r=%225%22/%3E%3Ccircle cx=%2244%22 cy=%22-17%22 r=%224.5%22/%3E%3C/g%3E%3Cline x1=%22-38%22 y1=%2226%22 x2=%2238%22 y2=%2226%22 stroke=%22%23ffc94d%22 stroke-width=%223%22 stroke-linecap=%22round%22/%3E%3C/g%3E%3Cg transform=%22translate(70 90) scale(.7)%22 fill=%22%23ff2e6d%22 opacity=%22.75%22%3E%3Cpath d=%22M0,-8 C-14,-26 -34,-6 0,24 C34,-6 14,-26 0,-8Z%22/%3E%3C/g%3E%3Cg transform=%22translate(330 90) scale(.7)%22 fill=%22%23ffc94d%22 opacity=%22.75%22%3E%3Cpath d=%22M0,-28 L20,0 L0,28 L-20,0Z%22/%3E%3C/g%3E%3Cg transform=%22translate(70 320) scale(.7)%22 fill=%22%23ffc94d%22 opacity=%22.75%22%3E%3Cpath d=%22M0,-28 L20,0 L0,28 L-20,0Z%22/%3E%3C/g%3E%3Cg transform=%22translate(330 320) scale(.7)%22 fill=%22%23ff2e6d%22 opacity=%22.75%22%3E%3Cpath d=%22M0,-8 C-14,-26 -34,-6 0,24 C34,-6 14,-26 0,-8Z%22/%3E%3C/g%3E%3C/svg%3E")}
 .poster.p-crash{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 400%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3CradialGradient id=%22bg%22 cx=%2250%25%22 cy=%2258%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%2335e0ff%22 stop-opacity=%22.30%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%2335e0ff%22 stop-opacity=%22.06%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3Cfilter id=%22g%22 x=%22-60%25%22 y=%22-60%25%22 width=%22220%25%22 height=%22220%25%22%3E%3CfeGaussianBlur stdDeviation=%225%22 result=%22b%22/%3E%3CfeMerge%3E%3CfeMergeNode in=%22b%22/%3E%3CfeMergeNode in=%22SourceGraphic%22/%3E%3C/feMerge%3E%3C/filter%3E%3Cfilter id=%22G%22 x=%22-80%25%22 y=%22-80%25%22 width=%22260%25%22 height=%22260%25%22%3E%3CfeGaussianBlur stdDeviation=%2212%22/%3E%3C/filter%3E%3ClinearGradient id=%22card%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2312201b%22/%3E%3Cstop offset=%221%22 stop-color=%22%23070d0b%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22area%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2335e0ff%22 stop-opacity=%22.35%22/%3E%3Cstop offset=%221%22 stop-color=%22%2335e0ff%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22curve%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%2300e5c3%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%2304070a%22/%3E%3Crect width=%22400%22 height=%22400%22 fill=%22url(%23bg)%22/%3E%3Cg stroke=%22%2335e0ff%22 stroke-opacity=%22.10%22%3E%3Cline x1=%2244%22 y1=%2240%22 x2=%2244%22 y2=%22360%22/%3E%3Cline x1=%2288%22 y1=%2240%22 x2=%2288%22 y2=%22360%22/%3E%3Cline x1=%22132%22 y1=%2240%22 x2=%22132%22 y2=%22360%22/%3E%3Cline x1=%22176%22 y1=%2240%22 x2=%22176%22 y2=%22360%22/%3E%3Cline x1=%22220%22 y1=%2240%22 x2=%22220%22 y2=%22360%22/%3E%3Cline x1=%22264%22 y1=%2240%22 x2=%22264%22 y2=%22360%22/%3E%3Cline x1=%22308%22 y1=%2240%22 x2=%22308%22 y2=%22360%22/%3E%3Cline x1=%22352%22 y1=%2240%22 x2=%22352%22 y2=%22360%22/%3E%3Cline x1=%2230%22 y1=%2264%22 x2=%22380%22 y2=%2264%22/%3E%3Cline x1=%2230%22 y1=%22108%22 x2=%22380%22 y2=%22108%22/%3E%3Cline x1=%2230%22 y1=%22152%22 x2=%22380%22 y2=%22152%22/%3E%3Cline x1=%2230%22 y1=%22196%22 x2=%22380%22 y2=%22196%22/%3E%3Cline x1=%2230%22 y1=%22240%22 x2=%22380%22 y2=%22240%22/%3E%3Cline x1=%2230%22 y1=%22284%22 x2=%22380%22 y2=%22284%22/%3E%3Cline x1=%2230%22 y1=%22328%22 x2=%22380%22 y2=%22328%22/%3E%3C/g%3E%3Cpath d=%22M36,336 C150,332 240,300 318,118 L318,360 L36,360Z%22 fill=%22url(%23area)%22/%3E%3Cpath d=%22M36,336 C150,332 240,300 318,118%22 fill=%22none%22 stroke=%22url(%23curve)%22 stroke-width=%225%22 stroke-linecap=%22round%22 filter=%22url(%23g)%22/%3E%3Cg stroke=%22%2335e0ff%22 stroke-opacity=%22.45%22 stroke-dasharray=%224 6%22%3E%3Cline x1=%2230%22 y1=%22118%22 x2=%22318%22 y2=%22118%22/%3E%3Cline x1=%22318%22 y1=%22118%22 x2=%22318%22 y2=%22360%22/%3E%3C/g%3E%3Cg transform=%22translate(318 118) rotate(-8)%22 filter=%22url(%23g)%22%3E%3Cpath d=%22M0,-34 C10,-22 12,-6 8,10 H-8 C-12,-6 -10,-22 0,-34Z%22 fill=%22%23e9fffd%22/%3E%3Cpath d=%22M-8,6 L-20,20 L-8,16Z M8,6 L20,20 L8,16Z%22 fill=%22%2335e0ff%22/%3E%3Ccircle cx=%220%22 cy=%22-12%22 r=%224%22 fill=%22%2306202b%22/%3E%3Cpath d=%22M-5,10 Q0,40 5,10Z%22 fill=%22%23ff8a3d%22/%3E%3C/g%3E%3Cg fill=%22%2335e0ff%22%3E%3Ccircle cx=%22290%22 cy=%22170%22 r=%222.5%22/%3E%3Ccircle cx=%22270%22 cy=%22210%22 r=%222%22/%3E%3Ccircle cx=%22342%22 cy=%22156%22 r=%222%22/%3E%3Ccircle cx=%22238%22 cy=%22262%22 r=%221.8%22/%3E%3C/g%3E%3Cg stroke=%22%23fff%22 stroke-width=%223%22 stroke-linecap=%22round%22 opacity=%22.9%22%3E%3Cline x1=%2266%22 y1=%2282%22 x2=%2282%22 y2=%2298%22/%3E%3Cline x1=%2282%22 y1=%2282%22 x2=%2266%22 y2=%2298%22/%3E%3C/g%3E%3C/svg%3E")}
 .poster.p-nardi{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 400%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3CradialGradient id=%22bg%22 cx=%2250%25%22 cy=%2258%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff8a3d%22 stop-opacity=%22.30%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23ff8a3d%22 stop-opacity=%22.06%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3Cfilter id=%22g%22 x=%22-60%25%22 y=%22-60%25%22 width=%22220%25%22 height=%22220%25%22%3E%3CfeGaussianBlur stdDeviation=%225%22 result=%22b%22/%3E%3CfeMerge%3E%3CfeMergeNode in=%22b%22/%3E%3CfeMergeNode in=%22SourceGraphic%22/%3E%3C/feMerge%3E%3C/filter%3E%3Cfilter id=%22G%22 x=%22-80%25%22 y=%22-80%25%22 width=%22260%25%22 height=%22260%25%22%3E%3CfeGaussianBlur stdDeviation=%2212%22/%3E%3C/filter%3E%3ClinearGradient id=%22card%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2312201b%22/%3E%3Cstop offset=%221%22 stop-color=%22%23070d0b%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%2304070a%22/%3E%3Crect width=%22400%22 height=%22400%22 fill=%22url(%23bg)%22/%3E%3Cpolygon points=%2258,60 94,60 76,160%22 fill=%22%23ff8a3d%22 fill-opacity=%220.85%22/%3E%3Cpolygon points=%2258,340 94,340 76,240%22 fill=%22%233a2418%22 fill-opacity=%220.9%22/%3E%3Cpolygon points=%2294,60 130,60 112,160%22 fill=%22%233a2418%22 fill-opacity=%220.9%22/%3E%3Cpolygon points=%2294,340 130,340 112,240%22 fill=%22%23ff8a3d%22 fill-opacity=%220.85%22/%3E%3Cpolygon points=%22130,60 166,60 148,160%22 fill=%22%23ff8a3d%22 fill-opacity=%220.85%22/%3E%3Cpolygon points=%22130,340 166,340 148,240%22 fill=%22%233a2418%22 fill-opacity=%220.9%22/%3E%3Cpolygon points=%22166,60 202,60 184,160%22 fill=%22%233a2418%22 fill-opacity=%220.9%22/%3E%3Cpolygon points=%22166,340 202,340 184,240%22 fill=%22%23ff8a3d%22 fill-opacity=%220.85%22/%3E%3Cpolygon points=%22202,60 238,60 220,160%22 fill=%22%23ff8a3d%22 fill-opacity=%220.85%22/%3E%3Cpolygon points=%22202,340 238,340 220,240%22 fill=%22%233a2418%22 fill-opacity=%220.9%22/%3E%3Cpolygon points=%22238,60 274,60 256,160%22 fill=%22%233a2418%22 fill-opacity=%220.9%22/%3E%3Cpolygon points=%22238,340 274,340 256,240%22 fill=%22%23ff8a3d%22 fill-opacity=%220.85%22/%3E%3Cpolygon points=%22274,60 310,60 292,160%22 fill=%22%23ff8a3d%22 fill-opacity=%220.85%22/%3E%3Cpolygon points=%22274,340 310,340 292,240%22 fill=%22%233a2418%22 fill-opacity=%220.9%22/%3E%3Cpolygon points=%22310,60 346,60 328,160%22 fill=%22%233a2418%22 fill-opacity=%220.9%22/%3E%3Cpolygon points=%22310,340 346,340 328,240%22 fill=%22%23ff8a3d%22 fill-opacity=%220.85%22/%3E%3Crect x=%2254%22 y=%2254%22 width=%22292%22 height=%22292%22 rx=%2210%22 fill=%22none%22 stroke=%22%23ff8a3d%22 stroke-width=%223%22 filter=%22url(%23g)%22/%3E%3Crect x=%22196%22 y=%2254%22 width=%2212%22 height=%22292%22 fill=%22%230a0d10%22 stroke=%22%23ff8a3d%22 stroke-opacity=%22.5%22/%3E%3Cg transform=%22translate(170 204) rotate(-14)%22 filter=%22url(%23g)%22%3E%3Crect x=%22-34%22 y=%22-34%22 width=%2268%22 height=%2268%22 rx=%2214%22 fill=%22url(%23card)%22 stroke=%22%23fff%22 stroke-opacity=%22.9%22 stroke-width=%222.4%22/%3E%3Cg fill=%22none%22%3E%3Ccircle cx=%22-12%22 cy=%22-12%22 r=%224.4%22 fill=%22%23ff8a3d%22/%3E%3Ccircle cx=%2212%22 cy=%22-12%22 r=%224.4%22 fill=%22%23ff8a3d%22/%3E%3Ccircle cx=%220%22 cy=%220%22 r=%224.4%22 fill=%22%23ff8a3d%22/%3E%3Ccircle cx=%22-12%22 cy=%2212%22 r=%224.4%22 fill=%22%23ff8a3d%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%224.4%22 fill=%22%23ff8a3d%22/%3E%3C/g%3E%3C/g%3E%3Cg transform=%22translate(238 198) rotate(16)%22 filter=%22url(%23g)%22%3E%3Crect x=%22-34%22 y=%22-34%22 width=%2268%22 height=%2268%22 rx=%2214%22 fill=%22url(%23card)%22 stroke=%22%23fff%22 stroke-opacity=%22.9%22 stroke-width=%222.4%22/%3E%3Cg fill=%22none%22%3E%3Ccircle cx=%22-12%22 cy=%22-12%22 r=%224.4%22 fill=%22%23ff8a3d%22/%3E%3Ccircle cx=%220%22 cy=%220%22 r=%224.4%22 fill=%22%23ff8a3d%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%224.4%22 fill=%22%23ff8a3d%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")}
+.poster.p-trade{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 400%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3CradialGradient id=%22bg%22 cx=%2250%25%22 cy=%2258%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffb340%22 stop-opacity=%22.32%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%237c5cff%22 stop-opacity=%22.10%22/%3E%3Cstop offset=%221%22 stop-color=%22%23000%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22up%22 x1=%220%22 y1=%221%22 x2=%220%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%2310b981%22/%3E%3Cstop offset=%221%22 stop-color=%22%2334f5c5%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22dn%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff5c7a%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c9184a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23070a1e%22/%3E%3Crect width=%22400%22 height=%22400%22 fill=%22url(%23bg)%22/%3E%3Cg stroke=%22%23a5b4fc%22 stroke-opacity=%22.14%22%3E%3Cline x1=%220%22 y1=%22100%22 x2=%22400%22 y2=%22100%22/%3E%3Cline x1=%220%22 y1=%22200%22 x2=%22400%22 y2=%22200%22/%3E%3Cline x1=%220%22 y1=%22300%22 x2=%22400%22 y2=%22300%22/%3E%3C/g%3E%3Cg stroke-width=%226%22 stroke-linecap=%22round%22%3E%3Cline x1=%2285%22 y1=%22230%22 x2=%2285%22 y2=%22320%22 stroke=%22%23ff5c7a%22/%3E%3Cline x1=%22155%22 y1=%22180%22 x2=%22155%22 y2=%22290%22 stroke=%22%2334f5c5%22/%3E%3Cline x1=%22225%22 y1=%22130%22 x2=%22225%22 y2=%22240%22 stroke=%22%2334f5c5%22/%3E%3Cline x1=%22295%22 y1=%2290%22 x2=%22295%22 y2=%22190%22 stroke=%22%23ffb340%22/%3E%3C/g%3E%3Crect x=%2262%22 y=%22250%22 width=%2246%22 height=%2252%22 rx=%229%22 fill=%22url(%23dn)%22/%3E%3Crect x=%22132%22 y=%22200%22 width=%2246%22 height=%2264%22 rx=%229%22 fill=%22url(%23up)%22/%3E%3Crect x=%22202%22 y=%22150%22 width=%2246%22 height=%2264%22 rx=%229%22 fill=%22url(%23up)%22/%3E%3Crect x=%22272%22 y=%22108%22 width=%2246%22 height=%2260%22 rx=%229%22 fill=%22%23ffb340%22/%3E%3Cpath d=%22M295,58 L322,96 H268Z%22 fill=%22%23ffb340%22/%3E%3Ccircle cx=%22340%22 cy=%2270%22 r=%2230%22 fill=%22none%22 stroke=%22%23ffb340%22 stroke-width=%225%22/%3E%3Ctext x=%22340%22 y=%2282%22 font-size=%2234%22 font-weight=%22900%22 fill=%22%23ffb340%22 text-anchor=%22middle%22 font-family=%22sans-serif%22%3E%E2%82%BF%3C/text%3E%3C/svg%3E")}
 /* ===== shell v8 — black + neon green ===== */
 :root{
   --bg:#03060a; --app:#05090c; --panel:#0a1216; --panel2:#0f1b20; --line:#15262b;
@@ -2588,7 +2835,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           <h2 class="sec-title" id="gamesAnchor">بازی‌ها</h2>
           </div>
           <h2 class="sec-title">بازی‌ها</h2>
-          <div class="tiles" id="tilesGrid"><button class="tile" type="button" data-goto="poker" data-cat="card" data-name="پوکر هولدم poker"><span class="poster p-poker"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پوکر هولدم</h3><span class="prov">میز زنده با بازیکن واقعی</span></span></button><button class="tile" type="button" data-goto="penalty" data-cat="original popular" data-name="پنالتی penalty شوت دروازه"><span class="poster p-penalty"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پنالتی</h3><span class="prov">دوئل ۵ ضربه‌ای</span></span></button><button class="tile" type="button" data-goto="race" data-cat="original popular" data-name="مسابقه ماشین race سرعت"><span class="poster p-race"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ماشین</h3><span class="prov">۳ دور، یک برنده</span></span></button><button class="tile is-exp" type="button" data-goto="hokm" data-cat="card popular" data-name="حکم hokm کارت تیمی"><span class="poster p-hokm"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>حکم</h3><span class="prov">تیمی با دو ربات</span></span></button><button class="tile is-exp" type="button" data-goto="crash" data-cat="original popular" data-name="کرش crash انفجار ضریب"><span class="poster p-crash"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>کرش</h3><span class="prov">قبل از انفجار برداشت کن</span></span></button><button class="tile is-exp" type="button" data-goto="nardi" data-cat="original" data-name="تخته نرد نرد backgammon تاس"><span class="poster p-nardi"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>تخته‌نرد</h3><span class="prov">با کامپیوتر</span></span></button></div>
+          <div class="tiles" id="tilesGrid"><button class="tile" type="button" data-goto="poker" data-cat="card" data-name="پوکر هولدم poker"><span class="poster p-poker"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پوکر هولدم</h3><span class="prov">میز زنده با بازیکن واقعی</span></span></button><button class="tile" type="button" data-goto="penalty" data-cat="original popular" data-name="پنالتی penalty شوت دروازه"><span class="poster p-penalty"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پنالتی</h3><span class="prov">دوئل ۵ ضربه‌ای</span></span></button><button class="tile" type="button" data-goto="race" data-cat="original popular" data-name="مسابقه ماشین race سرعت"><span class="poster p-race"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ماشین</h3><span class="prov">۳ دور، یک برنده</span></span></button><button class="tile is-exp" type="button" data-goto="hokm" data-cat="card popular" data-name="حکم hokm کارت تیمی"><span class="poster p-hokm"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>حکم</h3><span class="prov">تیمی با دو ربات</span></span></button><button class="tile is-exp" type="button" data-goto="crash" data-cat="original popular" data-name="کرش crash انفجار ضریب"><span class="poster p-crash"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>کرش</h3><span class="prov">قبل از انفجار برداشت کن</span></span></button><button class="tile is-exp" type="button" data-goto="nardi" data-cat="original" data-name="تخته نرد نرد backgammon تاس"><span class="poster p-nardi"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>تخته‌نرد</h3><span class="prov">با کامپیوتر</span></span></button><button class="tile" type="button" data-goto="trade" data-cat="original popular" data-name="مسابقه ترید باینری آپشن بیت کوین trade binary btc"><span class="poster p-trade"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ترید</h3><span class="prov">باینری آپشن · اولین ۳ امتیاز</span></span></button></div>
           <p class="note8">پوکر، پنالتی و مسابقه ماشین با حریف واقعی‌اند و نتیجه‌شان روی موجودی ثبت می‌شود. حکم، کرش و نرد هنوز آزمایشی‌اند و روی موجودی اثری ندارند.</p>
           <p class="no-result" id="noResult">بازی‌ای با این جستجو پیدا نشد.</p>
 
@@ -3445,6 +3692,147 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
             <ol id="bgLog"></ol>
           </details>
         </section>
+        <!-- ======= GAME: TRADING RACE (binary options, 1v1) ======= -->
+        <section class="view" id="view-trade">
+          <div class="game-head">
+            <button class="back-btn" type="button" data-back aria-label="بازگشت">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+            <h2>مسابقه ترید</h2>
+            <span class="tag">باینری آپشن · BTC</span>
+            <div class="spacer"></div>
+            <div class="tr-icons">
+              <button class="tr-ibtn" id="trSndBtn" type="button" aria-label="صدا" title="صدا">
+                <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="tr-setup" id="trSetup">
+            <div class="tr-hero">
+              <div class="tr-hero-coin" aria-hidden="true">₿</div>
+              <div class="tr-hero-txt">
+                <h3>مسابقهٔ ترید — دوئل ۶۰ ثانیه‌ای</h3>
+                <p>جهت قیمت بیت‌کوین را حدس بزن؛ هر حدس درست یک امتیاز. اولین نفر به ۳ امتیاز، کل پات را می‌برد.</p>
+              </div>
+            </div>
+            <div class="tr-modes" id="trMode" role="tablist">
+              <button type="button" role="tab" data-mode="online" class="sel">👥 آنلاین</button>
+              <button type="button" role="tab" data-mode="friend">🤝 با دوست</button>
+            </div>
+            <div class="tr-row"><span class="lbl">شرط هر نفر:</span>
+              <div class="tr-seg" id="trBets">
+                <button type="button" data-bet="10">$0.10</button>
+                <button type="button" data-bet="25" class="sel">$0.25</button>
+                <button type="button" data-bet="50">$0.50</button>
+              </div>
+            </div>
+            <div class="tr-live"><span class="tr-dot" id="trSetupDot" aria-hidden="true"></span><span>قیمت زندهٔ بیت‌کوین:</span><b id="trSetupPrice" dir="ltr">—</b></div>
+            <div class="tr-onl" id="trOnlInfo">
+              <div class="tr-onl-line" id="trOnlLine">—</div>
+              <div class="tr-queue" id="trQueue" hidden><span class="tr-spin"></span><span id="trQueueTxt">در انتظار حریف…</span><button class="tr-btn sm" id="trQueueCancel" type="button">لغو</button></div>
+            </div>
+            <div class="tr-fr" id="trFriend" hidden>
+              <div id="trFrNew">
+                <button class="tr-btn pri block" id="trRoomCreate" type="button">ساخت اتاق و دعوت دوست</button>
+                <div class="tr-note">یک لینک دعوت می‌گیری و برای دوستت می‌فرستی. با باز کردن لینک، مسابقه شروع می‌شود. شرط هر دو نفر هنگام شروع کم می‌شود و برنده کل پات را می‌برد.</div>
+                <div class="tr-or">یا کد دوستت را داری؟</div>
+                <div class="tr-join"><input id="trJoinCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="کد اتاق" dir="ltr" spellcheck="false"><button class="tr-btn pri" id="trJoinBtn" type="button">ورود</button></div>
+              </div>
+              <div class="tr-room" id="trRoom" hidden>
+                <div class="tr-room-h">اتاق آمادهٔ توست — شرط هر نفر <b id="trRoomStake">$0.25</b></div>
+                <div class="tr-room-code" id="trRoomCode" dir="ltr">------</div>
+                <div class="tr-room-actions">
+                  <button class="tr-btn pri" id="trRoomShare" type="button">📨 ارسال به دوست</button>
+                  <button class="tr-btn" id="trRoomCopyLink" type="button">کپی لینک</button>
+                  <button class="tr-btn" id="trRoomCopyCode" type="button">کپی کد</button>
+                </div>
+                <div class="tr-queue"><span class="tr-spin"></span><span id="trRoomTxt">در انتظار دوستت…</span><button class="tr-btn sm" id="trRoomCancel" type="button">بستن اتاق</button></div>
+                <div class="tr-note">لینک فقط برای یک نفر و مدت محدودی معتبر است. این صفحه را باز نگه دار؛ همین که دوستت وارد شود مسابقه شروع می‌شود.</div>
+              </div>
+            </div>
+            <div class="tr-balance">موجودی تو: <b id="trBal">$0.00</b></div>
+            <div class="tr-row tr-pub"><button class="tr-btn pri block big" id="trStartBtn" type="button">پیدا کردن حریف</button></div>
+            <div class="tr-rules">
+              <b>قوانین:</b> هر معامله دقیقاً <b>۶۰ ثانیه</b> طول می‌کشد؛ جهت درست = <b>۱ امتیاز</b>، جهت غلط = صفر، قیمت دقیقاً برابرِ ورود = <b>باطل</b>. هر بار فقط یک معاملهٔ باز داری و برای تحلیل هر چقدر بخواهی وقت داری. اولین نفر به <b>۳ امتیاز</b> کل پات را می‌برد. جهت معاملهٔ حریف تا پایان معامله‌اش مخفی است.
+            </div>
+          </div>
+
+          <div class="tr-arena" id="trArena" hidden>
+            <div class="tr-strip opp">
+              <div class="tr-av opp" id="trOppAv" aria-hidden="true">؟</div>
+              <div class="tr-who"><b id="trOppName">حریف</b><small id="trOppStatus">در حال تحلیل…</small></div>
+              <div class="tr-pips opp" id="trOppPips" aria-label="امتیاز حریف"></div>
+            </div>
+
+            <div class="tr-scorebar">
+              <span class="tr-score-lbl">اولین نفر به ۳ امتیاز</span>
+              <span class="tr-pot">پات <b id="trPot" dir="ltr">$0.50</b></span>
+              <span class="tr-score-lbl" id="trStakeTxt">شرط هر نفر $0.25</span>
+            </div>
+
+            <div class="tr-stage" id="trStage">
+              <div class="tr-pricehead">
+                <div class="tr-pair"><span class="tr-btc" aria-hidden="true">₿</span><span dir="ltr">BTC/USDT</span><span class="tr-livechip"><span class="tr-dot" id="trFeedDot" aria-hidden="true"></span>زنده</span></div>
+                <div class="tr-pricebox">
+                  <div class="tr-price" id="trPrice" dir="ltr">—</div>
+                  <div class="tr-change" id="trChange" dir="ltr">—</div>
+                </div>
+              </div>
+              <div class="tr-feed" id="trFeedBanner" hidden>اتصال قیمت قطع شده — ورود موقتاً بسته است</div>
+              <div class="tr-chartwrap" id="trChartWrap">
+                <canvas id="trChart" aria-label="نمودار زندهٔ قیمت بیت‌کوین"></canvas>
+              </div>
+            </div>
+
+            <div class="tr-strip me">
+              <div class="tr-av me" id="trMeAv" aria-hidden="true">تو</div>
+              <div class="tr-who"><b id="trMeName">تو</b><small id="trMeStatus">در حال تحلیل…</small></div>
+              <div class="tr-pips me" id="trMePips" aria-label="امتیاز تو"></div>
+            </div>
+
+            <div class="tr-count" id="trCountWrap" hidden>
+              <div class="tr-ringbox" aria-hidden="true">
+                <svg class="tr-ring" viewBox="0 0 56 56">
+                  <circle class="tr-ring-bg" cx="28" cy="28" r="24"></circle>
+                  <circle class="tr-ring-fg" id="trRingFg" cx="28" cy="28" r="24"></circle>
+                </svg>
+                <span class="tr-count-sec" id="trCountSec">۶۰</span>
+              </div>
+              <div class="tr-count-txt">
+                <div class="tr-entry" id="trEntryInfo">—</div>
+                <div class="tr-diff" id="trDiff" dir="ltr">—</div>
+                <div class="tr-countbar" aria-hidden="true"><div class="tr-countfill" id="trCountFill"></div></div>
+              </div>
+            </div>
+
+            <div class="tr-actions">
+              <button class="tr-dir up" id="trUpBtn" type="button"><span class="tr-dir-arrow" aria-hidden="true">▲</span><span class="tr-dir-lbl">بالا</span><small>۶۰ ثانیه</small></button>
+              <button class="tr-dir down" id="trDownBtn" type="button"><span class="tr-dir-arrow" aria-hidden="true">▼</span><span class="tr-dir-lbl">پایین</span><small>۶۰ ثانیه</small></button>
+            </div>
+
+            <div class="tr-histrow">
+              <span class="tr-hist-lbl">معامله‌های تو:</span>
+              <div class="tr-hist" id="trHist"><span class="tr-hist-empty">هنوز معامله‌ای نکردی</span></div>
+              <button class="tr-btn sm danger" id="trResignBtn" type="button">تسلیم</button>
+            </div>
+            <div class="tr-status" id="trStatus" aria-live="polite">نمودار را نگاه کن و هر وقت آماده بودی جهت را انتخاب کن.</div>
+
+            <div class="tr-result" id="trResult" hidden>
+              <div class="tr-result-card">
+                <div class="tr-result-title" id="trResultTitle">بردی!</div>
+                <div class="tr-result-amt" id="trResultAmt" dir="ltr">+$0.25</div>
+                <div class="tr-result-why" id="trResultWhy"></div>
+                <div class="tr-result-score" id="trResultScore"></div>
+                <div class="tr-result-acts">
+                  <button class="tr-btn pri" id="trAgainBtn" type="button">مسابقهٔ دوباره</button>
+                  <button class="tr-btn" id="trResultBtn" type="button">بازگشت به لابی</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
       </main>
 
       <!-- ======= TAB BAR ======= -->
@@ -3587,7 +3975,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
 
       /* ---------- navigation ---------- */
       var TABS = ["games", "wallet", "bonus", "profile"];
-      var GAMES = ["hokm", "crash", "poker", "nardi", "penalty", "race"];
+      var GAMES = ["hokm", "crash", "poker", "nardi", "penalty", "race", "trade"];
       function showView(name){
         TABS.concat(GAMES).forEach(function(v){
           $("view-" + v).classList.toggle("on", v === name);
@@ -6573,6 +6961,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           PKO.hbLast = Date.now(); PKO.hbDead = false;
           // Backgammon (online) listens to the same socket; it must never break poker.
           if (typeof window.nardiOnWs === 'function') { try { window.nardiOnWs(m); } catch (e) { console.error('nardi ws', e); } }
+          if (typeof window.tradeOnWs === 'function') { try { window.tradeOnWs(m); } catch (e) { console.error('trade ws', e); } }
           if (m.type === 'avatar') {
             if (window.shellAvatar) window.shellAvatar(m.url);
           } else if (m.type === 'authed') {
@@ -12306,7 +12695,8 @@ shellRenderFeed([]);
     race:    { t: "مسابقه ماشین", s: "۳ دور، اولین نفر همه‌چیز را می‌برد" },
     hokm:    { t: "حکم",          s: "حکم‌ات را بگو و دست را ببر" },
     crash:   { t: "کرش",          s: "قبل از انفجار برداشت کن" },
-    nardi:   { t: "تخته‌نرد",     s: "تاس را بینداز" }
+    nardi:   { t: "تخته‌نرد",     s: "تاس را بینداز" },
+    trade:   { t: "مسابقه ترید",  s: "بالا یا پایین؟ اولین ۳ امتیاز همه‌چیز را می‌برد" }
   };
   var intro = null, busy = false, timers = [];
   function build(){
@@ -12496,5 +12886,964 @@ shellRenderFeed([]);
 })();
 
 </script>
+    <script>
+/* ================= TRADING RACE (binary options, 1v1) =================
+   Server-authoritative: the server owns the BTC price, entries, the 60s
+   expiry and scoring. This client only renders state, draws the chart and
+   sends intents. Shell globals used (same as nardi): pkSend, pkCoins,
+   balance, fmtUsd, faNum, toast, showView. */
+(function () {
+  "use strict";
+  var $q = function (id) { return document.getElementById(id); };
+  function fa(n) { return (typeof faNum === "function") ? faNum(n) : String(n); }
+  function usd(c) { return (typeof fmtUsd === "function") ? fmtUsd(c) : ("$" + (c / 100).toFixed(2)); }
+  function bal() { return (typeof balance === "number") ? balance : 0; }
+  function tToast(t) { if (typeof toast === "function") toast(t); }
+  function tSend(o) { return (typeof pkSend === "function") ? pkSend(o) : false; }
+  var REDUCED = false;
+  try { REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+
+  /* ---------- prefs / sound / haptics ---------- */
+  var soundOn = true;
+  try { soundOn = localStorage.getItem("tr_sound") !== "0"; } catch (e) {}
+  var actx = null;
+  function ctx() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+    if (actx && actx.state === "suspended") { try { actx.resume(); } catch (e) {} }
+    return actx;
+  }
+  function tone(f0, f1, dur, type, vol, delay) {
+    var a = ctx(); if (!a) return;
+    try {
+      var t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+      o.type = type || "triangle";
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(35, f1 || f0), t + dur);
+      g.gain.setValueAtTime(vol || 0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.03);
+    } catch (e) {}
+  }
+  var SFX = {
+    tick: function () { tone(880, 880, 0.045, "sine", 0.07); },
+    count: function () { tone(1180, 1180, 0.05, "sine", 0.09); },
+    start: function () { tone(523, 784, 0.16, "triangle", 0.15); tone(784, 1047, 0.2, "triangle", 0.13, 0.1); },
+    enterUp: function () { tone(494, 988, 0.18, "triangle", 0.17); tone(988, 1319, 0.14, "sine", 0.1, 0.09); },
+    enterDown: function () { tone(740, 370, 0.18, "triangle", 0.17); tone(370, 262, 0.14, "sine", 0.1, 0.09); },
+    win: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, f, 0.2, "triangle", 0.15, i * 0.08); }); },
+    lose: function () { tone(220, 82, 0.34, "sine", 0.22); tone(165, 65, 0.3, "triangle", 0.12, 0.05); },
+    voidS: function () { tone(587, 587, 0.12, "sine", 0.11); tone(587, 587, 0.12, "sine", 0.09, 0.16); },
+    opp: function () { tone(392, 330, 0.16, "triangle", 0.09); },
+    matchWin: function () { [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, f, 0.3, "triangle", 0.16, i * 0.11); }); },
+    matchLose: function () { [494, 415, 349, 262].forEach(function (f, i) { tone(f, f * 0.94, 0.3, "triangle", 0.13, i * 0.15); }); }
+  };
+  function sfx(name) { if (soundOn && SFX[name]) { try { SFX[name](); } catch (e) {} } }
+  function haptic(kind) {
+    try {
+      var h = window.Telegram && Telegram.WebApp && Telegram.WebApp.HapticFeedback;
+      if (h) { if (kind === "ok") h.notificationOccurred("success"); else if (kind === "bad") h.notificationOccurred("error"); else h.impactOccurred("light"); }
+    } catch (e) {}
+  }
+
+  /* ---------- state ---------- */
+  var CFG = { mode: "online", stake: 25 };
+  try {
+    var sm = localStorage.getItem("tr_mode"); if (sm === "online" || sm === "friend") CFG.mode = sm;
+    var ss = +localStorage.getItem("tr_stake"); if (ss === 10 || ss === 25 || ss === 50) CFG.stake = ss;
+  } catch (e) {}
+  var S = {
+    lobbies: [], price: 0, fresh: false, queued: false, queueStake: 0, room: null,
+    match: null, pendingCode: null, authed: false, lobbySeen: false, inView: false,
+    enterPending: false, enterTimer: 0, resultDismissedFor: null, resignArmAt: 0, backArmAt: 0
+  };
+  var PREV = { matchId: null, myResolvedAt: 0, oppPoints: 0, finishedId: null, countSec: -1 };
+  // Invite link: https://t.me/<bot>?startapp=tr_ABC123 reaches us as start_param.
+  (function () {
+    try {
+      var tg = window.Telegram && window.Telegram.WebApp, p = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+      if (!p) {
+        var q = new URLSearchParams(location.search); p = q.get("tgWebAppStartParam") || q.get("startapp") || "";
+        if (!p && location.hash) { var hm = /tgWebAppStartParam=([^&]+)/.exec(location.hash); if (hm) p = decodeURIComponent(hm[1]); }
+      }
+      var mm = /^tr_([A-Za-z0-9]{6})$/.exec(p);
+      if (mm) S.pendingCode = mm[1].toUpperCase();
+    } catch (e) {}
+  })();
+
+  /* ---------- formatting ---------- */
+  function fmtPrice(p) {
+    if (!p || !isFinite(p)) return "—";
+    return "$" + p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtAxis(p) { return p.toLocaleString("en-US", { maximumFractionDigits: 0 }); }
+  function myP() { return S.match ? S.match.players[S.match.myIdx] : null; }
+  function oppP() { return S.match ? S.match.players[1 - S.match.myIdx] : null; }
+  // S.fresh is the live value: trade_price updates it tick by tick and
+  // trade_state re-seeds it from match.feedFresh on every sync.
+  function feedFresh() { return S.fresh; }
+  function setStatus(t) { $q("trStatus").textContent = t; }
+
+  /* ---------- chart data ---------- */
+  var CH = {
+    candles: [], disp: 0, target: 0, dMin: 0, dMax: 0, raf: 0, lastT: 0,
+    w: 0, h: 0, dpr: 1, bgGrad: null, areaGrad: null, stars: []
+  };
+  (function () { // deterministic starfield for the deep-space backdrop
+    var seed = 1234567;
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    for (var i = 0; i < 70; i++) CH.stars.push({ x: rnd(), y: rnd(), r: 0.6 + rnd() * 1.3, ph: rnd() * 6.28 });
+  })();
+  function setCandles(arr) {
+    if (!Array.isArray(arr) || !arr.length) return;
+    var out = [];
+    arr.forEach(function (c) {
+      if (c && isFinite(c.t) && isFinite(c.o) && isFinite(c.h) && isFinite(c.l) && isFinite(c.c) && c.c > 0)
+        out.push({ t: +c.t, o: +c.o, h: +c.h, l: +c.l, c: +c.c });
+    });
+    if (!out.length) return;
+    out.sort(function (a, b) { return a.t - b.t; });
+    CH.candles = out.slice(-120);
+    if (!CH.disp) { CH.disp = CH.target = CH.candles[CH.candles.length - 1].c; }
+  }
+  function setPrice(p, ts, fresh) {
+    if (typeof fresh === "boolean") S.fresh = fresh;
+    if (!p || !isFinite(p) || p <= 0) return;
+    S.price = p; CH.target = p;
+    if (!CH.disp) CH.disp = p;
+    var t = (ts && isFinite(ts)) ? ts : Date.now();
+    var minute = Math.floor(t / 60000) * 60000;
+    var last = CH.candles[CH.candles.length - 1];
+    if (!last || last.t < minute) {
+      CH.candles.push({ t: minute, o: p, h: p, l: p, c: p });
+      if (CH.candles.length > 120) CH.candles.splice(0, CH.candles.length - 120);
+    } else if (last.t === minute) {
+      last.c = p; if (p > last.h) last.h = p; if (p < last.l) last.l = p;
+    }
+  }
+  function change1m() {
+    var n = CH.candles.length;
+    if (!n || !S.price) return null;
+    var ref = n >= 2 ? CH.candles[n - 2].c : CH.candles[n - 1].o;
+    if (!ref) return null;
+    return (S.price - ref) / ref * 100;
+  }
+
+  /* ---------- setup rendering ---------- */
+  function renderSetup() {
+    var inMatch = !!S.match && S.resultDismissedFor !== S.match.matchId;
+    $q("trSetup").hidden = inMatch;
+    $q("trArena").hidden = !inMatch;
+    $q("trBal").textContent = usd(bal());
+    $q("trSetupPrice").textContent = fmtPrice(S.price);
+    $q("trSetupDot").className = "tr-dot" + (S.fresh ? "" : " down");
+    [].forEach.call($q("trMode").children, function (b) {
+      b.classList.toggle("sel", b.getAttribute("data-mode") === CFG.mode);
+      b.disabled = S.queued || !!S.room;
+    });
+    [].forEach.call($q("trBets").children, function (b) {
+      b.classList.toggle("sel", +b.getAttribute("data-bet") === CFG.stake);
+      b.disabled = S.queued || !!S.room;
+    });
+    var onl = CFG.mode === "online";
+    $q("trOnlInfo").hidden = !onl;
+    $q("trFriend").hidden = onl;
+    $q("trStartBtn").parentNode.hidden = !onl;
+    if (onl) {
+      var l = null;
+      S.lobbies.forEach(function (x) { if (x.stake === CFG.stake) l = x; });
+      $q("trOnlLine").textContent = l
+        ? (fa(l.waiting || 0) + " نفر منتظر · " + fa(l.playing || 0) + " مسابقه در جریان — پات " + usd(CFG.stake * 2))
+        : ("پات " + usd(CFG.stake * 2) + " — برنده همه‌اش را می‌برد");
+      $q("trQueue").hidden = !S.queued;
+      $q("trQueueTxt").textContent = "در انتظار حریف برای شرط " + usd(S.queueStake || CFG.stake) + "…";
+      var btn = $q("trStartBtn");
+      btn.disabled = bal() < CFG.stake || S.queued;
+      btn.textContent = bal() < CFG.stake ? "موجودی کافی نیست" : (S.queued ? "در حال جستجو…" : "پیدا کردن حریف");
+    } else {
+      renderRoom();
+      $q("trRoomCreate").disabled = bal() < CFG.stake;
+      $q("trRoomCreate").textContent = bal() < CFG.stake ? "موجودی کافی نیست" : "ساخت اتاق و دعوت دوست";
+    }
+  }
+  function renderRoom() {
+    var r = S.room;
+    $q("trFrNew").hidden = !!r;
+    $q("trRoom").hidden = !r;
+    if (!r) return;
+    $q("trRoomStake").textContent = usd(r.stake);
+    $q("trRoomCode").textContent = r.code;
+    $q("trRoomCopyLink").hidden = !r.inviteUrl;
+    paintRoomClock();
+  }
+  function paintRoomClock() {
+    var r = S.room; if (!r) return;
+    var left = Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000));
+    $q("trRoomTxt").textContent = "در انتظار دوستت… " + fa(Math.floor(left / 60)) + ":" + (left % 60 < 10 ? "۰" : "") + fa(left % 60);
+  }
+  function copyText(t) {
+    function fb() {
+      try {
+        var ta = document.createElement("textarea"); ta.value = t;
+        ta.style.cssText = "position:fixed;opacity:0;top:0;left:0";
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        var ok = document.execCommand("copy"); ta.remove(); return ok;
+      } catch (e) { return false; }
+    }
+    return new Promise(function (res) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(t).then(function () { res(true); }, function () { res(fb()); });
+          return;
+        }
+      } catch (e) {}
+      res(fb());
+    });
+  }
+  function shareInvite() {
+    var r = S.room; if (!r) return;
+    var text = "بیا مسابقه ترید بازی کنیم! 📈 شرط هر نفر " + usd(r.stake) + (r.inviteUrl ? "" : " — کد اتاق: " + r.code);
+    var tg = window.Telegram && window.Telegram.WebApp;
+    if (r.inviteUrl) {
+      if (tg && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(r.inviteUrl) + "&text=" + encodeURIComponent(text));
+        return;
+      }
+      if (navigator.share) { navigator.share({ text: text, url: r.inviteUrl }).catch(function () {}); return; }
+    }
+    copyText(r.inviteUrl ? text + "\n" + r.inviteUrl : text).then(function (ok) {
+      tToast(ok ? (r.inviteUrl ? "لینک دعوت کپی شد" : "متن دعوت با کد کپی شد") : "کپی نشد؛ کد را دستی بفرست: " + r.code);
+    });
+  }
+
+  /* ---------- arena rendering ---------- */
+  function pips(el, points, target) {
+    el.innerHTML = "";
+    for (var i = 0; i < target; i++) {
+      var s = document.createElement("span");
+      s.className = "tr-pip" + (i < points ? " on" : "");
+      el.appendChild(s);
+    }
+  }
+  function playerStatus(p, isMe, now) {
+    if (!p) return "—";
+    if (p.connected === false) return "قطع شده…";
+    if (p.open && p.open.expiresAt) {
+      var sec = Math.max(0, Math.ceil((p.open.expiresAt - now) / 1000));
+      return isMe ? "در معامله…" : ("در معامله · " + fa(sec) + " ثانیه مانده");
+    }
+    return "در حال تحلیل…";
+  }
+  function renderArena() {
+    var m = S.match; if (!m) return;
+    var me = myP(), opp = oppP(), now = Date.now(), target = m.target || 3;
+    $q("trOppName").textContent = (opp && opp.name) || "حریف";
+    $q("trMeName").textContent = (me && me.name) || "تو";
+    $q("trOppAv").textContent = ((opp && opp.name) || "؟").trim().charAt(0) || "؟";
+    pips($q("trOppPips"), opp ? opp.points || 0 : 0, target);
+    pips($q("trMePips"), me ? me.points || 0 : 0, target);
+    $q("trPot").textContent = usd(m.pot != null ? m.pot : m.stake * 2);
+    $q("trStakeTxt").textContent = "شرط هر نفر " + usd(m.stake);
+    paintStatuses(now);
+    paintPriceHead();
+    paintFeed();
+    paintEntry();
+    paintHistory();
+    paintButtons();
+    paintResult();
+    paintCountdown(now);
+  }
+  function paintStatuses(now) {
+    var me = myP(), opp = oppP();
+    var os = $q("trOppStatus"), ms = $q("trMeStatus");
+    os.textContent = playerStatus(opp, false, now);
+    os.className = opp && opp.open ? "hot" : "";
+    ms.textContent = playerStatus(me, true, now);
+    ms.className = me && me.open ? "hot" : "";
+  }
+  function paintPriceHead() {
+    $q("trPrice").textContent = fmtPrice(S.price);
+    var ch = change1m(), el = $q("trChange");
+    if (ch == null) { el.textContent = "—"; el.className = "tr-change"; }
+    else {
+      el.textContent = (ch >= 0 ? "▲ +" : "▼ ") + ch.toFixed(3) + "% · 1m";
+      el.className = "tr-change " + (ch >= 0 ? "up" : "down");
+    }
+  }
+  function paintFeed() {
+    var fresh = feedFresh();
+    $q("trFeedBanner").hidden = fresh;
+    $q("trFeedDot").className = "tr-dot" + (fresh ? "" : " down");
+    var chip = $q("trFeedDot").parentNode;
+    if (chip) chip.classList.toggle("down", !fresh);
+  }
+  function canEnter() {
+    var m = S.match, me = myP();
+    return !!m && m.phase === "playing" && !!me && !me.open && feedFresh() && !S.enterPending;
+  }
+  function paintButtons() {
+    var ok = canEnter();
+    $q("trUpBtn").disabled = !ok;
+    $q("trDownBtn").disabled = !ok;
+    var m = S.match;
+    $q("trResignBtn").disabled = !m || m.phase !== "playing";
+  }
+  function paintEntry() {
+    var me = myP(), wrap = $q("trCountWrap");
+    if (!me || !me.open) {
+      wrap.hidden = true;
+      $q("trArena").classList.remove("win", "lose");
+      return;
+    }
+    wrap.hidden = false;
+    var up = me.open.dir === "up";
+    var info = $q("trEntryInfo");
+    info.innerHTML = "";
+    var a = document.createElement("span");
+    a.className = up ? "up" : "down";
+    a.textContent = up ? "▲ بالا" : "▼ پایین";
+    info.appendChild(a);
+    info.appendChild(document.createTextNode(" · ورود در "));
+    var b = document.createElement("b");
+    b.setAttribute("dir", "ltr");
+    b.textContent = fmtPrice(me.open.entryPrice);
+    info.appendChild(b);
+    paintDiff();
+  }
+  function paintDiff() {
+    var me = myP(), el = $q("trDiff"), arena = $q("trArena");
+    if (!me || !me.open || !S.price) { el.textContent = "—"; el.className = "tr-diff"; return; }
+    var entry = me.open.entryPrice, diff = S.price - entry;
+    var pct = entry ? diff / entry * 100 : 0;
+    var winning = me.open.dir === "up" ? diff > 0 : diff < 0;
+    var flat = diff === 0;
+    el.textContent = (diff >= 0 ? "+" : "−") + "$" + Math.abs(diff).toFixed(2) +
+      "  (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(3) + "%)" +
+      (flat ? "" : winning ? "  ✓" : "  ✗");
+    el.className = "tr-diff" + (flat ? "" : winning ? " win" : " lose");
+    arena.classList.toggle("win", !flat && winning);
+    arena.classList.toggle("lose", !flat && !winning);
+  }
+  function paintHistory() {
+    var me = myP(), box = $q("trHist");
+    box.innerHTML = "";
+    var hist = (me && Array.isArray(me.history)) ? me.history : [];
+    if (!hist.length) {
+      var e = document.createElement("span");
+      e.className = "tr-hist-empty"; e.textContent = "هنوز معامله‌ای نکردی";
+      box.appendChild(e);
+      return;
+    }
+    hist.slice(-10).forEach(function (h) {
+      var c = document.createElement("span");
+      var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
+      c.className = "tr-chip " + kind;
+      c.textContent = (h.dir === "up" ? "▲" : "▼") + " " +
+        (kind === "win" ? "✓" : kind === "lose" ? "✗" : "—");
+      c.title = "ورود " + fmtPrice(h.entryPrice) + " ← خروج " + fmtPrice(h.exitPrice);
+      box.appendChild(c);
+    });
+  }
+  function paintCountdown(now) {
+    var me = myP(), wrap = $q("trCountWrap");
+    if (!me || !me.open || !me.open.expiresAt) { PREV.countSec = -1; return; }
+    var total = (S.match && S.match.expiryMs) || 60000;
+    var left = Math.max(0, me.open.expiresAt - now);
+    var frac = Math.max(0, Math.min(1, left / total));
+    $q("trRingFg").style.strokeDashoffset = String((150.8 * (1 - frac)).toFixed(1));
+    $q("trCountFill").style.transform = "scaleX(" + frac.toFixed(3) + ")";
+    var sec = Math.ceil(left / 1000);
+    wrap.classList.toggle("urgent", left <= 10000 && left > 0);
+    if (sec !== PREV.countSec) {
+      PREV.countSec = sec;
+      $q("trCountSec").textContent = fa(sec);
+      if (S.inView && sec <= 5 && sec >= 1 && S.match && S.match.phase === "playing") sfx("count");
+    }
+  }
+  function howText(m, won) {
+    var how = (m.result && m.result.how) || "points";
+    if (how === "resign") return won ? "حریف تسلیم شد." : "تسلیم شدی.";
+    if (how === "left" || how === "disconnect" || how === "timeout")
+      return won ? "حریف مسابقه را ترک کرد." : "از مسابقه خارج شدی.";
+    return won ? "زودتر به " + fa(m.target || 3) + " امتیاز رسیدی. آفرین!" :
+                 "حریف زودتر به " + fa(m.target || 3) + " امتیاز رسید.";
+  }
+  function paintResult() {
+    var m = S.match, box = $q("trResult");
+    if (!m || m.phase !== "finished" || S.resultDismissedFor === m.matchId) { box.hidden = true; return; }
+    var won = m.winner === m.myIdx, me = myP(), opp = oppP();
+    box.hidden = false;
+    var t = $q("trResultTitle");
+    t.textContent = won ? "🏆 بردی!" : "باختی";
+    t.className = "tr-result-title " + (won ? "win" : "lose");
+    var amt = $q("trResultAmt");
+    var profit = won ? ((m.pot != null ? m.pot : m.stake * 2) - m.stake) : m.stake;
+    amt.textContent = (won ? "+" : "−") + usd(profit);
+    amt.className = "tr-result-amt " + (won ? "pos" : "neg");
+    $q("trResultWhy").textContent = howText(m, won);
+    $q("trResultScore").textContent =
+      "امتیاز نهایی: تو " + fa(me ? me.points || 0 : 0) + " — " + fa(opp ? opp.points || 0 : 0) + " " +
+      ((opp && opp.name) || "حریف") + (m.priv ? " · بازی دوستانه" : "");
+    var again = $q("trAgainBtn");
+    again.hidden = !!m.priv;
+    again.disabled = bal() < m.stake;
+    again.textContent = bal() < m.stake ? "موجودی کافی نیست" : "مسابقهٔ دوباره";
+  }
+  function dismissResult() {
+    if (S.match) S.resultDismissedFor = S.match.matchId;
+    S.match = null;
+    PREV.matchId = null; PREV.finishedId = null; PREV.myResolvedAt = 0; PREV.oppPoints = 0;
+    renderSetup();
+    tSend({ type: "trade_lobby" });
+  }
+
+  /* ---------- canvas chart ---------- */
+  var canvas = null, cctx = null;
+  function resizeChart() {
+    if (!canvas) return;
+    var wrap = $q("trChartWrap");
+    var w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return;
+    if (w === CH.w && h === CH.h) return;
+    CH.w = w; CH.h = h;
+    CH.dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * CH.dpr);
+    canvas.height = Math.round(h * CH.dpr);
+    cctx.setTransform(CH.dpr, 0, 0, CH.dpr, 0, 0);
+    var g = cctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, "#1b1250"); g.addColorStop(0.55, "#120c38"); g.addColorStop(1, "#0a0722");
+    CH.bgGrad = g;
+    var ag = cctx.createLinearGradient(0, 0, 0, h);
+    ag.addColorStop(0, "rgba(255,181,46,.28)"); ag.addColorStop(1, "rgba(255,181,46,0)");
+    CH.areaGrad = ag;
+  }
+  function rr(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    cctx.beginPath();
+    cctx.moveTo(x + r, y);
+    cctx.arcTo(x + w, y, x + w, y + h, r);
+    cctx.arcTo(x + w, y + h, x, y + h, r);
+    cctx.arcTo(x, y + h, x, y, r);
+    cctx.arcTo(x, y, x + w, y, r);
+    cctx.closePath();
+  }
+  function drawChart(now) {
+    if (!cctx || !CH.w) return;
+    var w = CH.w, h = CH.h, g = cctx;
+    g.fillStyle = CH.bgGrad || "#120c38";
+    g.fillRect(0, 0, w, h);
+    // starfield + amber nebula glow (static radial, cheap)
+    var neb = g.createRadialGradient(w * 0.78, -h * 0.25, 10, w * 0.78, -h * 0.25, h * 1.05);
+    neb.addColorStop(0, "rgba(255,181,46,.20)"); neb.addColorStop(1, "rgba(255,181,46,0)");
+    g.fillStyle = neb; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#cfc4ff";
+    CH.stars.forEach(function (s) {
+      var a = REDUCED ? 0.5 : 0.32 + 0.3 * (0.5 + 0.5 * Math.sin(now / 900 + s.ph));
+      g.globalAlpha = a;
+      g.beginPath(); g.arc(s.x * w, s.y * h, s.r, 0, 6.283); g.fill();
+    });
+    g.globalAlpha = 1;
+
+    var padL = 6, axisW = 58, padT = 12, padB = 20;
+    var plotW = w - padL - axisW, plotH = h - padT - padB, plotR = padL + plotW;
+    var vis = CH.candles.slice(-40), n = vis.length;
+    if (!n || !CH.disp) {
+      g.fillStyle = "rgba(214,205,255,.65)";
+      g.font = "700 13px system-ui, sans-serif";
+      g.textAlign = "center";
+      g.fillText(S.fresh ? "در حال دریافت قیمت…" : "اتصال قیمت قطع است", w / 2, h / 2);
+      return;
+    }
+    var me = myP(), open = me && me.open && S.match && S.match.phase === "playing" ? me.open : null;
+    // y scale (smoothed)
+    var mn = Infinity, mx = -Infinity, i, c;
+    for (i = 0; i < n; i++) { c = vis[i]; if (c.l < mn) mn = c.l; if (c.h > mx) mx = c.h; }
+    if (open) { mn = Math.min(mn, open.entryPrice); mx = Math.max(mx, open.entryPrice); }
+    mn = Math.min(mn, CH.disp); mx = Math.max(mx, CH.disp);
+    var span = Math.max(mx - mn, CH.disp * 0.0006);
+    var mid = (mx + mn) / 2;
+    mn = mid - span * 0.62; mx = mid + span * 0.62;
+    if (!CH.dMin || !CH.dMax) { CH.dMin = mn; CH.dMax = mx; }
+    else { CH.dMin += (mn - CH.dMin) * 0.08; CH.dMax += (mx - CH.dMax) * 0.08; }
+    function Y(p) { return padT + (CH.dMax - p) / (CH.dMax - CH.dMin) * plotH; }
+
+    // dotted grid + axis labels
+    g.font = "600 10px system-ui, sans-serif";
+    g.textAlign = "left";
+    for (i = 0; i <= 4; i++) {
+      var p = CH.dMin + (CH.dMax - CH.dMin) * i / 4, y = Y(p);
+      g.strokeStyle = "rgba(177,140,255,.16)";
+      g.lineWidth = 1; g.setLineDash([2, 5]);
+      g.beginPath(); g.moveTo(padL, y); g.lineTo(plotR, y); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = "rgba(199,189,240,.75)";
+      g.fillText(fmtAxis(p), plotR + 6, y + 3);
+    }
+    var slot = plotW / 40;
+    function X(idx) { return plotR - (n - idx) * slot + slot / 2; }
+    // vertical guides + time labels every 10 candles
+    g.textAlign = "center";
+    for (i = 0; i < n; i++) {
+      if ((n - 1 - i) % 10 !== 0) continue;
+      var x = X(i);
+      g.strokeStyle = "rgba(177,140,255,.10)"; g.setLineDash([2, 6]);
+      g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + plotH); g.stroke(); g.setLineDash([]);
+      var d = new Date(vis[i].t);
+      var lbl = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+      g.fillStyle = "rgba(199,189,240,.6)";
+      g.fillText(lbl, x, h - 6);
+    }
+    // win / lose zones relative to entry + direction
+    if (open) {
+      var ey = Y(open.entryPrice), up = open.dir === "up";
+      g.fillStyle = "rgba(46,230,168,.09)";
+      if (up) g.fillRect(padL, padT, plotW, Math.max(0, ey - padT));
+      else g.fillRect(padL, ey, plotW, Math.max(0, padT + plotH - ey));
+      g.fillStyle = "rgba(255,93,115,.09)";
+      if (up) g.fillRect(padL, ey, plotW, Math.max(0, padT + plotH - ey));
+      else g.fillRect(padL, padT, plotW, Math.max(0, ey - padT));
+      // entry moment marker
+      var entryMinute = Math.floor((open.enteredAt || 0) / 60000) * 60000;
+      for (i = 0; i < n; i++) {
+        if (vis[i].t === entryMinute) {
+          g.strokeStyle = "rgba(255,215,106,.45)"; g.setLineDash([3, 5]); g.lineWidth = 1;
+          g.beginPath(); g.moveTo(X(i), padT); g.lineTo(X(i), padT + plotH); g.stroke(); g.setLineDash([]);
+          g.fillStyle = "#ffd76a";
+          g.beginPath(); g.arc(X(i), ey, 3.5, 0, 6.283); g.fill();
+          break;
+        }
+      }
+    }
+    // area glow under the close-price line
+    g.beginPath();
+    for (i = 0; i < n; i++) {
+      var cx = X(i), cy = Y(i === n - 1 ? CH.disp : vis[i].c);
+      if (i === 0) g.moveTo(cx, cy); else g.lineTo(cx, cy);
+    }
+    var lastX = X(n - 1), lastY = Y(CH.disp);
+    g.lineTo(lastX, padT + plotH); g.lineTo(X(0), padT + plotH); g.closePath();
+    g.fillStyle = CH.areaGrad; g.fill();
+    // candles: rounded, glowing (wide soft pass + bright body), mint/coral
+    var bw = Math.max(3, slot * 0.62);
+    for (i = 0; i < n; i++) {
+      c = vis[i];
+      var close = i === n - 1 ? CH.disp : c.c;
+      var hi = Math.max(c.h, close), lo = Math.min(c.l, close);
+      var isUp = close >= c.o;
+      var col = isUp ? "#2ee6a8" : "#ff5d73";
+      var x0 = X(i) - bw / 2;
+      g.strokeStyle = col; g.globalAlpha = 0.75; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(X(i), Y(hi)); g.lineTo(X(i), Y(lo)); g.stroke();
+      var yTop = Y(Math.max(c.o, close)), yBot = Y(Math.min(c.o, close));
+      var bh = Math.max(2.5, yBot - yTop);
+      g.globalAlpha = i === n - 1 ? 0.34 : 0.16;
+      g.fillStyle = col;
+      rr(x0 - 2, yTop - 2, bw + 4, bh + 4, 4); g.fill();
+      g.globalAlpha = i === n - 1 ? 1 : 0.88;
+      rr(x0, yTop, bw, bh, 3); g.fill();
+      g.globalAlpha = 1;
+    }
+    // price line (soft pass + bright core)
+    g.beginPath();
+    for (i = 0; i < n; i++) {
+      var px = X(i), py = Y(i === n - 1 ? CH.disp : vis[i].c);
+      if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+    }
+    g.strokeStyle = "rgba(255,181,46,.30)"; g.lineWidth = 5; g.lineJoin = "round"; g.stroke();
+    g.strokeStyle = "#ffb52e"; g.lineWidth = 2; g.stroke();
+    // entry line + tag
+    if (open) {
+      var ey2 = Y(open.entryPrice);
+      g.strokeStyle = "#ffd76a"; g.lineWidth = 1.6; g.setLineDash([7, 5]);
+      g.beginPath(); g.moveTo(padL, ey2); g.lineTo(plotR, ey2); g.stroke(); g.setLineDash([]);
+      var tag = (open.dir === "up" ? "▲ " : "▼ ") + fmtPrice(open.entryPrice);
+      g.font = "800 10.5px system-ui, sans-serif";
+      var tw = g.measureText(tag).width + 14;
+      var ty = Math.max(padT + 2, Math.min(padT + plotH - 20, ey2 - 22));
+      g.fillStyle = "rgba(42,24,0,.88)";
+      rr(padL + 4, ty, tw, 18, 9); g.fill();
+      g.strokeStyle = "rgba(255,215,106,.8)"; g.lineWidth = 1; g.stroke();
+      g.fillStyle = "#ffd76a"; g.textAlign = "left";
+      g.fillText(tag, padL + 11, ty + 13);
+    }
+    // live dot + pulse ring (+ remaining-time arc while my trade is open)
+    if (!REDUCED && S.fresh) {
+      var ph = (now % 1400) / 1400;
+      g.strokeStyle = "rgba(255,181,46," + (0.55 * (1 - ph)).toFixed(3) + ")";
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(lastX, lastY, 6 + ph * 13, 0, 6.283); g.stroke();
+    }
+    if (open && open.expiresAt) {
+      var total = (S.match && S.match.expiryMs) || 60000;
+      var frac = Math.max(0, Math.min(1, (open.expiresAt - Date.now()) / total));
+      var winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
+      g.strokeStyle = winning ? "#2ee6a8" : "#ff5d73";
+      g.lineWidth = 3; g.lineCap = "round";
+      g.beginPath(); g.arc(lastX, lastY, 10, -Math.PI / 2, -Math.PI / 2 + frac * 6.283); g.stroke();
+      g.lineCap = "butt";
+    }
+    g.fillStyle = "#fff3d6";
+    g.beginPath(); g.arc(lastX, lastY, 4.2, 0, 6.283); g.fill();
+    g.strokeStyle = "#ffb52e"; g.lineWidth = 2; g.stroke();
+    // last-price tag on the axis
+    var ptag = fmtPrice(CH.disp);
+    g.font = "800 10.5px system-ui, sans-serif";
+    var pw2 = Math.min(axisW + 6, g.measureText(ptag).width + 12);
+    var py2 = Math.max(padT, Math.min(padT + plotH - 19, lastY - 9.5));
+    g.fillStyle = S.fresh ? "#ffb52e" : "#6d6396";
+    rr(plotR + 3, py2, pw2, 19, 6); g.fill();
+    g.fillStyle = "#2a1800"; g.textAlign = "center";
+    g.fillText(ptag, plotR + 3 + pw2 / 2, py2 + 13.5);
+    if (!S.fresh) {
+      g.fillStyle = "rgba(10,7,34,.38)";
+      g.fillRect(0, 0, w, h);
+    }
+  }
+  function rafLoop(t) {
+    CH.raf = 0;
+    if (!S.inView || !S.match || S.resultDismissedFor === S.match.matchId) return;
+    var dt = CH.lastT ? Math.min(100, t - CH.lastT) : 16;
+    CH.lastT = t;
+    if (CH.target && CH.disp) {
+      var k = REDUCED ? 1 : 1 - Math.exp(-dt / 110);
+      CH.disp += (CH.target - CH.disp) * k;
+      if (Math.abs(CH.target - CH.disp) < 0.005) CH.disp = CH.target;
+    }
+    drawChart(t);
+    CH.raf = requestAnimationFrame(rafLoop);
+  }
+  function startRaf() {
+    if (CH.raf || !S.inView || !S.match) return;
+    resizeChart();
+    CH.lastT = 0;
+    CH.raf = requestAnimationFrame(rafLoop);
+  }
+  function stopRaf() {
+    if (CH.raf) cancelAnimationFrame(CH.raf);
+    CH.raf = 0; CH.lastT = 0;
+  }
+
+  /* ---------- 250ms ticker (countdown text etc., arena only) ---------- */
+  var tickTimer = 0;
+  function startTicker() {
+    if (tickTimer) return;
+    tickTimer = setInterval(function () {
+      if (!S.inView) return;
+      if (S.room) paintRoomClock();
+      if (!S.match || S.resultDismissedFor === S.match.matchId) return;
+      var now = Date.now();
+      paintCountdown(now);
+      paintStatuses(now);
+      paintDiff();
+    }, 250);
+  }
+  function stopTicker() {
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = 0; }
+  }
+
+  /* ---------- actions ---------- */
+  function onlineJoin() {
+    if (S.room) { tToast("اول اتاق دوستانه‌ات را ببند"); return; }
+    if (S.match && S.match.phase === "playing") { tToast("الان در یک مسابقه هستی"); return; }
+    if (S.queued) return;
+    if (bal() < CFG.stake) { tToast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
+    ctx();
+    tSend({ type: "trade_join", stake: CFG.stake });   // 'trade_queued' confirms
+  }
+  function createRoom() {
+    if (S.match && S.match.phase === "playing") { tToast("الان در یک مسابقه هستی"); return; }
+    if (bal() < CFG.stake) { tToast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
+    ctx();
+    tSend({ type: "trade_create_room", stake: CFG.stake });
+  }
+  function joinByCode() {
+    if (S.match && S.match.phase === "playing") { tToast("الان در یک مسابقه هستی"); return; }
+    var code = String($q("trJoinCode").value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 6) { tToast("کد اتاق ۶ حرف است"); $q("trJoinCode").focus(); return; }
+    ctx();
+    tSend({ type: "trade_join_room", code: code });
+  }
+  function enter(dir) {
+    if (!canEnter()) return;
+    ctx();
+    S.enterPending = true;
+    paintButtons();
+    setStatus(dir === "up" ? "در حال ورود با پیش‌بینی بالا…" : "در حال ورود با پیش‌بینی پایین…");
+    if (!tSend({ type: "trade_enter", dir: dir })) {
+      S.enterPending = false;
+      paintButtons();
+      setStatus("اتصال برقرار نیست؛ چند لحظه دیگر دوباره تلاش کن.");
+      return;
+    }
+    sfx(dir === "up" ? "enterUp" : "enterDown");
+    haptic("light");
+    clearTimeout(S.enterTimer);
+    S.enterTimer = setTimeout(function () {
+      if (S.enterPending) { S.enterPending = false; paintButtons(); }
+    }, 4000);
+  }
+  function tryPending() {
+    if (!S.pendingCode || (!S.authed && !S.lobbySeen)) return;
+    var code = S.pendingCode;
+    CFG.mode = "friend";
+    try { if (typeof showView === "function") showView("trade"); } catch (e) {}
+    renderSetup();
+    if (tSend({ type: "trade_join_room", code: code })) {
+      S.pendingCode = null;
+      tToast("در حال ورود به اتاق دوستت…");
+    }
+  }
+
+  /* ---------- server messages ---------- */
+  function flashArena() {
+    if (REDUCED) return;
+    var a = $q("trArena");
+    a.classList.remove("tr-flash");
+    void a.offsetWidth;              // one reflow, on resolution only
+    a.classList.add("tr-flash");
+  }
+  function onState(m) {
+    if (typeof m.coins === "number" && typeof pkCoins === "function") pkCoins(m.coins);
+    if (Array.isArray(m.candles)) setCandles(m.candles);
+    var match = m.match || null;
+    S.enterPending = false;
+    clearTimeout(S.enterTimer);
+    if (!match) {
+      S.match = null; PREV.matchId = null;
+      stopRaf(); renderSetup();
+      return;
+    }
+    var isNew = PREV.matchId !== match.matchId;
+    S.match = match;
+    if (typeof match.price === "number") setPrice(match.price, Date.now(), match.feedFresh);
+    else if (typeof match.feedFresh === "boolean") S.fresh = match.feedFresh;
+    S.queued = false; S.room = null;
+    if (isNew) {
+      PREV.matchId = match.matchId;
+      PREV.myResolvedAt = (myP() && myP().last && myP().last.resolvedAt) || 0;
+      PREV.oppPoints = oppP() ? oppP().points || 0 : 0;
+      PREV.finishedId = null; PREV.countSec = -1;
+      CH.dMin = CH.dMax = 0;
+      if (match.phase === "playing") {
+        if (!S.inView) tToast("حریف پیدا شد! مسابقه ترید شروع شد");
+        sfx("start"); haptic("ok");
+        setStatus("مسابقه شروع شد! نمودار را نگاه کن و هر وقت آماده بودی جهت را انتخاب کن — برای تحلیل وقت نامحدود داری.");
+      }
+    } else {
+      var me = myP(), opp = oppP();
+      var resAt = (me && me.last && me.last.resolvedAt) || 0;
+      if (resAt && resAt !== PREV.myResolvedAt) {
+        PREV.myResolvedAt = resAt;
+        var r = me.last.result;
+        if (r === "win") { sfx("win"); haptic("ok"); setStatus("✓ درست حدس زدی؛ یک امتیاز گرفتی!"); }
+        else if (r === "lose") { sfx("lose"); haptic("bad"); setStatus("✗ این یکی نشد؛ معاملهٔ بعدی را بهتر بگیر."); }
+        else { sfx("voidS"); setStatus("— معامله باطل شد؛ امتیازی رد و بدل نشد."); }
+        flashArena();
+      }
+      var op = opp ? opp.points || 0 : 0;
+      if (op > PREV.oppPoints) {
+        sfx("opp");
+        if (match.phase === "playing") setStatus("حریف یک امتیاز گرفت؛ جبرانش کن!");
+      }
+      PREV.oppPoints = op;
+    }
+    if (match.phase === "finished" && PREV.finishedId !== match.matchId) {
+      PREV.finishedId = match.matchId;
+      var won = match.winner === match.myIdx;
+      sfx(won ? "matchWin" : "matchLose");
+      haptic(won ? "ok" : "bad");
+      setStatus(won ? "🏆 مسابقه تمام شد؛ برنده تویی!" : "مسابقه تمام شد.");
+      if (!S.inView) tToast(won ? "مسابقه ترید را بردی! 🏆" : "مسابقه ترید تمام شد");
+    }
+    renderSetup();
+    if (S.resultDismissedFor !== match.matchId) {
+      renderArena();
+      if (S.inView) { resizeChart(); startRaf(); startTicker(); }
+    }
+  }
+  window.tradeOnWs = function (m) {
+    if (!m || !m.type) return;
+    switch (m.type) {
+      case "trade_lobby":
+        S.lobbies = Array.isArray(m.lobbies) ? m.lobbies : [];
+        S.lobbySeen = true;
+        if (Array.isArray(m.candles)) setCandles(m.candles);
+        if (typeof m.price === "number") setPrice(m.price, m.ts, m.fresh);
+        else if (typeof m.fresh === "boolean") S.fresh = m.fresh;
+        if (!S.match) renderSetup();
+        tryPending();
+        break;
+      case "trade_queued":
+        S.queued = true; S.queueStake = m.stake || CFG.stake;
+        renderSetup();
+        break;
+      case "trade_dequeued":
+        S.queued = false;
+        renderSetup();
+        break;
+      case "trade_room":
+        S.room = m.room ? {
+          code: m.room.code, stake: m.room.stake, inviteUrl: m.room.inviteUrl || "",
+          deadline: Date.now() + (m.room.expiresInMs || 600000)
+        } : null;
+        if (m.reason === "expired") tToast("اتاق دوستانه منقضی شد؛ دوباره بساز");
+        else if (m.reason === "host_broke") tToast("موجودی‌ات برای شروع مسابقه کافی نیست");
+        else if (m.reason === "not_found" || m.reason === "join_failed") tToast("اتاقی با این کد پیدا نشد");
+        else if (m.reason === "full") tToast("این اتاق پر شده است");
+        renderSetup();
+        break;
+      case "trade_state":
+        onState(m);
+        break;
+      case "trade_price":
+        if (Array.isArray(m.candles)) setCandles(m.candles);
+        var wasFresh = S.fresh;
+        setPrice(m.price, m.ts, m.fresh);
+        if (S.match && S.resultDismissedFor !== S.match.matchId) {
+          paintPriceHead();
+          if (wasFresh !== S.fresh) { paintFeed(); paintButtons(); }
+          paintDiff();
+        } else if (!S.match) {
+          $q("trSetupPrice").textContent = fmtPrice(S.price);
+          $q("trSetupDot").className = "tr-dot" + (S.fresh ? "" : " down");
+        }
+        break;
+      case "authed":
+        S.authed = true;
+        if (S.queued) { S.queued = false; renderSetup(); tToast("اتصال دوباره برقرار شد؛ دوباره دنبال حریف بگرد"); }
+        if (S.inView) tSend({ type: "trade_watch" });
+        tSend({ type: "trade_lobby" });
+        tryPending();
+        break;
+      case "error":
+        if (S.enterPending) {
+          S.enterPending = false;
+          clearTimeout(S.enterTimer);
+          paintButtons();
+          setStatus("ورود انجام نشد؛ دوباره تلاش کن.");
+        }
+        break;
+    }
+  };
+
+  /* ---------- view enter / leave ---------- */
+  function onViewChange() {
+    var view = $q("view-trade");
+    var nowIn = view.classList.contains("on");
+    if (nowIn === S.inView) { if (nowIn) { renderSetup(); if (S.match) renderArena(); } return; }
+    S.inView = nowIn;
+    if (nowIn) {
+      tSend({ type: "trade_watch" });
+      tSend({ type: "trade_lobby" });
+      renderSetup();
+      if (S.match && S.resultDismissedFor !== S.match.matchId) renderArena();
+      resizeChart();
+      startRaf();
+      startTicker();
+    } else {
+      tSend({ type: "trade_unwatch" });
+      stopRaf();
+      stopTicker();
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  function init() {
+    if (!$q("view-trade")) return;
+    canvas = $q("trChart");
+    cctx = canvas.getContext("2d");
+    $q("trSndBtn").classList.toggle("off", !soundOn);
+    renderSetup();
+    [].forEach.call($q("trMode").children, function (b) {
+      b.addEventListener("click", function () {
+        if (S.queued || S.room) return;
+        CFG.mode = b.getAttribute("data-mode");
+        try { localStorage.setItem("tr_mode", CFG.mode); } catch (e) {}
+        if (CFG.mode === "online") tSend({ type: "trade_lobby" });
+        renderSetup(); sfx("tick");
+      });
+    });
+    [].forEach.call($q("trBets").children, function (b) {
+      b.addEventListener("click", function () {
+        if (S.queued || S.room) return;
+        CFG.stake = +b.getAttribute("data-bet");
+        try { localStorage.setItem("tr_stake", String(CFG.stake)); } catch (e) {}
+        renderSetup(); sfx("tick");
+      });
+    });
+    $q("trStartBtn").addEventListener("click", onlineJoin);
+    $q("trQueueCancel").addEventListener("click", function () {
+      tSend({ type: "trade_leave_queue" });
+      S.queued = false; renderSetup();
+    });
+    $q("trRoomCreate").addEventListener("click", createRoom);
+    $q("trRoomCancel").addEventListener("click", function () { tSend({ type: "trade_cancel_room" }); });
+    $q("trRoomShare").addEventListener("click", shareInvite);
+    $q("trRoomCopyLink").addEventListener("click", function () {
+      if (S.room && S.room.inviteUrl) copyText(S.room.inviteUrl).then(function (ok) { tToast(ok ? "لینک کپی شد" : "کپی نشد"); });
+    });
+    $q("trRoomCopyCode").addEventListener("click", function () {
+      if (S.room) copyText(S.room.code).then(function (ok) { tToast(ok ? "کد کپی شد: " + S.room.code : "کپی نشد؛ کد: " + S.room.code); });
+    });
+    $q("trJoinBtn").addEventListener("click", joinByCode);
+    $q("trJoinCode").addEventListener("input", function () {
+      this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    });
+    $q("trJoinCode").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); joinByCode(); }
+    });
+    $q("trUpBtn").addEventListener("click", function () { enter("up"); });
+    $q("trDownBtn").addEventListener("click", function () { enter("down"); });
+    $q("trResignBtn").addEventListener("click", function () {
+      if (!S.match || S.match.phase !== "playing") return;
+      var now = Date.now(), btn = $q("trResignBtn");
+      if (now - S.resignArmAt < 3500) {
+        S.resignArmAt = 0;
+        btn.textContent = "تسلیم"; btn.classList.remove("armed");
+        tSend({ type: "trade_resign" });
+        setStatus("تسلیم شدی؛ منتظر نتیجه…");
+      } else {
+        S.resignArmAt = now;
+        btn.textContent = "مطمئنی؟ پات را می‌بازی";
+        btn.classList.add("armed");
+        setTimeout(function () {
+          if (Date.now() - S.resignArmAt >= 3400) {
+            S.resignArmAt = 0;
+            btn.textContent = "تسلیم"; btn.classList.remove("armed");
+          }
+        }, 3600);
+      }
+    });
+    $q("trResultBtn").addEventListener("click", dismissResult);
+    $q("trAgainBtn").addEventListener("click", function () {
+      var stake = S.match ? S.match.stake : CFG.stake;
+      CFG.mode = "online"; CFG.stake = stake;
+      dismissResult();
+      onlineJoin();
+    });
+    $q("trSndBtn").addEventListener("click", function () {
+      soundOn = !soundOn;
+      try { localStorage.setItem("tr_sound", soundOn ? "1" : "0"); } catch (e) {}
+      $q("trSndBtn").classList.toggle("off", !soundOn);
+      if (soundOn) { ctx(); sfx("tick"); }
+    });
+    // Leaving mid-match: first back tap warns, second (within 3s) lets go.
+    $q("view-trade").addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-back]");
+      if (!b || !S.match || S.match.phase !== "playing") return;
+      var now = Date.now();
+      if (now - S.backArmAt < 3000) { S.backArmAt = 0; return; }
+      S.backArmAt = now;
+      e.stopPropagation(); e.preventDefault();
+      tToast("مسابقه در جریانه! برای رفتن، یک بار دیگر بزن — مسابقه ادامه پیدا می‌کند");
+    }, true);
+    window.addEventListener("resize", function () { if (S.inView) resizeChart(); });
+    new MutationObserver(onViewChange)
+      .observe($q("view-trade"), { attributes: true, attributeFilter: ["class"] });
+    if ($q("view-trade").classList.contains("on")) onViewChange();
+  }
+  init();
+  window.__trade = { S: S, CFG: CFG, CH: CH };
+})();
+    </script>
 </body>
 </html>

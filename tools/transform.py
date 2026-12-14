@@ -305,3 +305,14 @@ for good in ['overflow-x:clip', 'naturalWidth']:
     assert good in patched, 'fcdfe0d fix lost: ' + good
 assert '<small>$</small>' not in patched, 'fcdfe0d fix lost: duplicate wallet $'
 print('shell v10 patch OK:', OUT, len(patched), 'bytes')
+
+# 12. Trading Race (binary options on real BTC): client sources in
+# tools/trade-client.{html,css,js} embedded verbatim + lobby tile / view
+# registration / intro entry / WS dispatch. Runs last, after v10.
+r = subprocess.run([sys.executable, TOOLS + '/patch_trade.py'])
+if r.returncode != 0:
+    raise SystemExit('trade patch failed')
+patched = open(OUT, encoding='utf-8').read()
+for good in ['id="view-trade"', 'window.tradeOnWs', 'data-goto="trade"', 'trChart']:
+    assert good in patched, 'trade patch missing: ' + good
+print('trade patch OK:', OUT, len(patched), 'bytes')
