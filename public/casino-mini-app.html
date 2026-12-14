@@ -846,30 +846,30 @@
 #hkFxBtn{ color:var(--hk-gold); }
 #hkFxBtn.off{ color:#7f8d86; opacity:.7; }
 #hkFxBtn svg{ width:18px; height:18px; }
-.hk-fx{ position:absolute; inset:0; z-index:11; pointer-events:none; }
+.hk-fx{ position:absolute; inset:0; z-index:11; pointer-events:none; contain:layout style; transform:translateZ(0); }
 .hk-shock{ position:absolute; width:var(--sz,120px); height:var(--sz,120px); margin:calc(var(--sz,120px) / -2) 0 0 calc(var(--sz,120px) / -2); border-radius:50%;
-  border:3px solid rgba(255,240,190,.9); box-shadow:0 0 18px rgba(255,220,120,.55), inset 0 0 14px rgba(255,220,120,.35); opacity:0; animation:hkShock .56s cubic-bezier(.1,.7,.3,1) both; }
-.hk-shock.hot{ border-color:rgba(255,150,100,.95); box-shadow:0 0 20px rgba(255,110,70,.65), inset 0 0 16px rgba(255,110,70,.4); }
+  border:3px solid rgba(255,240,190,.9); box-shadow:0 0 10px rgba(255,220,120,.5); opacity:0; will-change:transform,opacity; animation:hkShock .56s cubic-bezier(.1,.7,.3,1) both; }
+.hk-shock.hot{ border-color:rgba(255,150,100,.95); box-shadow:0 0 12px rgba(255,110,70,.6); }
 @keyframes hkShock{ 0%{ transform:scale(.18); opacity:.95; } 100%{ transform:scale(1); opacity:0; } }
-.hk-spark{ position:absolute; width:5px; height:5px; border-radius:50%; box-shadow:0 0 6px rgba(255,230,150,.9); }
+.hk-spark{ position:absolute; width:5px; height:5px; border-radius:50%; will-change:transform,opacity; }
 
 /* flashes at the table edge */
-.hk-flash{ position:absolute; inset:0; border-radius:22px; opacity:0; animation:hkFlash .7s ease-out both; }
-.hk-flash.ruff{ box-shadow:inset 0 0 70px 14px rgba(255,70,50,.7), inset 0 0 0 3px rgba(255,150,100,.8); }
-.hk-flash.win{ box-shadow:inset 0 0 70px 14px rgba(255,210,90,.65), inset 0 0 0 3px rgba(255,235,160,.8); }
-.hk-flash.lose{ box-shadow:inset 0 0 70px 14px rgba(255,60,60,.55), inset 0 0 0 3px rgba(255,120,110,.7); }
+.hk-flash{ position:absolute; inset:0; border-radius:22px; opacity:0; will-change:opacity; animation:hkFlash .7s ease-out both; }
+.hk-flash.ruff{ background:radial-gradient(115% 90% at 50% 50%, transparent 55%, rgba(255,70,50,.55) 100%); box-shadow:inset 0 0 0 3px rgba(255,150,100,.8); }
+.hk-flash.win{ background:radial-gradient(115% 90% at 50% 50%, transparent 55%, rgba(255,210,90,.5) 100%); box-shadow:inset 0 0 0 3px rgba(255,235,160,.8); }
+.hk-flash.lose{ background:radial-gradient(115% 90% at 50% 50%, transparent 55%, rgba(255,60,60,.45) 100%); box-shadow:inset 0 0 0 3px rgba(255,120,110,.7); }
 @keyframes hkFlash{ 0%{ opacity:0; } 14%{ opacity:1; } 100%{ opacity:0; } }
 
 /* the big word that flashes on the felt */
 .hk-call{ position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); white-space:nowrap; font-weight:900; font-size:30px; line-height:1; letter-spacing:0;
-  color:#fff; text-shadow:0 3px 0 rgba(0,0,0,.5), 0 0 22px currentColor, 0 0 3px rgba(0,0,0,.9); -webkit-text-stroke:1px rgba(0,0,0,.35); animation:hkCall 1.55s cubic-bezier(.2,1.4,.4,1) both; }
+  color:#fff; text-shadow:0 3px 0 rgba(0,0,0,.5), 0 0 12px currentColor; will-change:transform,opacity; animation:hkCall 1.55s cubic-bezier(.2,1.4,.4,1) both; }
 .hk-call.k-ruff{ color:#ff8f6b; }
 .hk-call.k-win{ color:#ffe08a; }
 .hk-call.k-lose{ color:#ff8e86; }
 .hk-call.k-heat{ color:#ffc86b; font-size:24px; }
 .hk-call.k-final{ color:#ff7a6b; font-size:28px; }
 @keyframes hkCall{
-  0%{ opacity:0; transform:translate(-50%,-50%) scale(2.4) rotate(-7deg); }
+  0%{ opacity:0; transform:translate(-50%,-50%) scale(1.7) rotate(-7deg); }
   14%{ opacity:1; transform:translate(-50%,-50%) scale(.92) rotate(2deg); }
   24%{ transform:translate(-50%,-50%) scale(1.08) rotate(-1deg); }
   34%{ transform:translate(-50%,-50%) scale(1) rotate(0); }
@@ -878,11 +878,13 @@
 }
 
 /* a slammed card: a hot glow behind it for a moment */
-.tslot.slam{ animation:hkSlamGlow .7s ease-out both; }
+.tslot.slam::after{ content:""; position:absolute; inset:-16px; border-radius:50%; pointer-events:none;
+  background:radial-gradient(closest-side, rgba(255,240,190,.85), rgba(255,220,120,.35) 55%, transparent 72%);
+  opacity:0; will-change:opacity,transform; animation:hkSlamGlow .7s ease-out both; }
 @keyframes hkSlamGlow{
-  0%{ filter:drop-shadow(0 0 0 rgba(255,220,120,0)); }
-  18%{ filter:drop-shadow(0 0 14px rgba(255,220,120,.95)) drop-shadow(0 0 4px rgba(255,255,255,.9)); }
-  100%{ filter:drop-shadow(0 0 0 rgba(255,220,120,0)); }
+  0%{ opacity:0; transform:scale(.7); }
+  18%{ opacity:1; transform:scale(1); }
+  100%{ opacity:0; transform:scale(1.15); }
 }
 
 /* the whole table takes the blow */
@@ -894,15 +896,14 @@
 @keyframes hkShk3{ 0%,100%{ transform:none; } 10%{ transform:translate(-3px,5px) rotate(-.25deg); } 24%{ transform:translate(3px,-4px) rotate(.25deg); } 40%{ transform:translate(-2.5px,3px) rotate(-.15deg); } 58%{ transform:translate(2px,-2px); } 78%{ transform:translate(-1px,1px); } }
 
 /* one trick from the end of a hand: the rim glows and breathes */
-.hk-rim.heat2{ animation:hkHeat2 1.25s ease-in-out infinite; }
-.hk-rim.heat3{ animation:hkHeat3 .95s ease-in-out infinite; }
-@keyframes hkHeat2{ 0%,100%{ box-shadow:0 20px 40px rgba(0,0,0,.7), 0 0 0 rgba(255,190,80,0), inset 0 1px 0 rgba(255,225,170,.45), inset 0 -3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); }
-  45%{ box-shadow:0 20px 40px rgba(0,0,0,.7), 0 0 26px 3px rgba(255,190,80,.55), inset 0 1px 0 rgba(255,225,170,.45), inset 0 -3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); } }
-@keyframes hkHeat3{ 0%,100%{ box-shadow:0 20px 40px rgba(0,0,0,.7), 0 0 0 rgba(255,90,70,0), inset 0 1px 0 rgba(255,225,170,.45), inset 0 -3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); }
-  40%{ box-shadow:0 20px 40px rgba(0,0,0,.7), 0 0 34px 5px rgba(255,90,70,.7), inset 0 1px 0 rgba(255,225,170,.45), inset 0 -3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); } }
+.hk-rim{ position:relative; }
+.hk-rim.heat2::after,.hk-rim.heat3::after{ content:""; position:absolute; inset:0; border-radius:30px; pointer-events:none; opacity:0; will-change:opacity; }
+.hk-rim.heat2::after{ box-shadow:0 0 26px 3px rgba(255,190,80,.55), inset 0 0 0 2px rgba(255,190,80,.5); animation:hkHeatPulse 1.25s ease-in-out infinite; }
+.hk-rim.heat3::after{ box-shadow:0 0 34px 5px rgba(255,90,70,.7), inset 0 0 0 2px rgba(255,90,70,.6); animation:hkHeatPulse .95s ease-in-out infinite; }
+@keyframes hkHeatPulse{ 0%,100%{ opacity:0; } 45%{ opacity:1; } }
 
 @media (prefers-reduced-motion: reduce){
-  .hk-rim.shk1,.hk-rim.shk2,.hk-rim.shk3,.hk-rim.heat2,.hk-rim.heat3,.tslot.slam,.hk-shock,.hk-flash{ animation:none; }
+  .hk-rim.shk1,.hk-rim.shk2,.hk-rim.shk3,.hk-rim.heat2::after,.hk-rim.heat3::after,.tslot.slam::after,.hk-shock,.hk-flash{ animation:none; }
   .hk-call{ animation:hkCallRM 1.4s ease both; }
   @keyframes hkCallRM{ 0%{ opacity:0; } 15%,80%{ opacity:1; } 100%{ opacity:0; } }
 }
@@ -3970,8 +3971,10 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
       function hkShake(level){
         if (!HK_FX_ON || HK_RM || level < 1) return;
         var rim = document.querySelector(".hk-rim"); if (!rim) return;
-        rim.classList.remove("shk1", "shk2", "shk3");
-        void rim.offsetWidth;
+        if (rim.classList.contains("shk1") || rim.classList.contains("shk2") || rim.classList.contains("shk3")){
+          rim.classList.remove("shk1", "shk2", "shk3");
+          void rim.offsetWidth;
+        }
         rim.classList.add("shk" + Math.min(3, level));
         clearTimeout(rim._shk);
         rim._shk = setTimeout(function(){ rim.classList.remove("shk1", "shk2", "shk3"); }, 560);
@@ -4006,7 +4009,10 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         l.appendChild(ring);
         setTimeout(function(){ if (ring.parentNode) ring.parentNode.removeChild(ring); }, 620);
         if (level < 3 || !ring.animate) return;
-        var n = level >= 4 ? 14 : 8, cols = hot ? ["#ff8a5c", "#ffd36b", "#fff2c2"] : ["#ffe08a", "#fff6d6", "#ffffff"];
+        var nowMs = Date.now();
+        if (nowMs - (hkBurst._last || 0) < 140) return;   /* coalesce overlapping bursts */
+        hkBurst._last = nowMs;
+        var n = level >= 4 ? 8 : 6, cols = hot ? ["#ff8a5c", "#ffd36b", "#fff2c2"] : ["#ffe08a", "#fff6d6", "#ffffff"];
         for (var i = 0; i < n; i++){
           var sp = document.createElement("span");
           sp.className = "hk-spark";
@@ -4014,11 +4020,11 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           sp.style.background = cols[i % cols.length];
           l.appendChild(sp);
           var a = (Math.PI * 2 * i / n) + Math.random() * 0.5, d = (level >= 4 ? 52 : 36) + Math.random() * 34;
-          sp.animate([
+          var anim = sp.animate([
             { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
             { transform: "translate(" + (Math.cos(a) * d - 2) + "px," + (Math.sin(a) * d - 2) + "px) scale(.2)", opacity: 0 }
           ], { duration: 420 + Math.random() * 220, easing: "cubic-bezier(.1,.7,.3,1)" });
-          (function(q){ setTimeout(function(){ if (q.parentNode) q.parentNode.removeChild(q); }, 700); })(sp);
+          (function(q, an){ an.onfinish = function(){ if (q.parentNode) q.parentNode.removeChild(q); }; })(sp, anim);
         }
       }
       /* everything that happens at the instant a thrown card hits the felt */
@@ -4028,10 +4034,12 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         else SFX.card(p, info.lvl);
         if (!HK_FX_ON || HK.left) return;
         if (slot){
-          slot.classList.remove("slam");
-          void slot.offsetWidth;
-          if (info.lvl >= 3) slot.classList.add("slam");
           hkBurst(slot, info.lvl, info.ruff);
+          if (info.lvl >= 3 && !slot.classList.contains("slam")){
+            slot.classList.add("slam");
+            clearTimeout(slot._slam);
+            slot._slam = setTimeout(function(){ slot.classList.remove("slam"); }, 720);
+          }
         }
         hkShake(info.lvl >= 4 ? 3 : info.lvl === 3 ? 2 : info.lvl === 2 ? 1 : 0);
         if (info.ruff && info.winning){

@@ -173,8 +173,10 @@
       function hkShake(level){
         if (!HK_FX_ON || HK_RM || level < 1) return;
         var rim = document.querySelector(".hk-rim"); if (!rim) return;
-        rim.classList.remove("shk1", "shk2", "shk3");
-        void rim.offsetWidth;
+        if (rim.classList.contains("shk1") || rim.classList.contains("shk2") || rim.classList.contains("shk3")){
+          rim.classList.remove("shk1", "shk2", "shk3");
+          void rim.offsetWidth;
+        }
         rim.classList.add("shk" + Math.min(3, level));
         clearTimeout(rim._shk);
         rim._shk = setTimeout(function(){ rim.classList.remove("shk1", "shk2", "shk3"); }, 560);
@@ -209,7 +211,10 @@
         l.appendChild(ring);
         setTimeout(function(){ if (ring.parentNode) ring.parentNode.removeChild(ring); }, 620);
         if (level < 3 || !ring.animate) return;
-        var n = level >= 4 ? 14 : 8, cols = hot ? ["#ff8a5c", "#ffd36b", "#fff2c2"] : ["#ffe08a", "#fff6d6", "#ffffff"];
+        var nowMs = Date.now();
+        if (nowMs - (hkBurst._last || 0) < 140) return;   /* coalesce overlapping bursts */
+        hkBurst._last = nowMs;
+        var n = level >= 4 ? 8 : 6, cols = hot ? ["#ff8a5c", "#ffd36b", "#fff2c2"] : ["#ffe08a", "#fff6d6", "#ffffff"];
         for (var i = 0; i < n; i++){
           var sp = document.createElement("span");
           sp.className = "hk-spark";
@@ -217,11 +222,11 @@
           sp.style.background = cols[i % cols.length];
           l.appendChild(sp);
           var a = (Math.PI * 2 * i / n) + Math.random() * 0.5, d = (level >= 4 ? 52 : 36) + Math.random() * 34;
-          sp.animate([
+          var anim = sp.animate([
             { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
             { transform: "translate(" + (Math.cos(a) * d - 2) + "px," + (Math.sin(a) * d - 2) + "px) scale(.2)", opacity: 0 }
           ], { duration: 420 + Math.random() * 220, easing: "cubic-bezier(.1,.7,.3,1)" });
-          (function(q){ setTimeout(function(){ if (q.parentNode) q.parentNode.removeChild(q); }, 700); })(sp);
+          (function(q, an){ an.onfinish = function(){ if (q.parentNode) q.parentNode.removeChild(q); }; })(sp, anim);
         }
       }
       /* everything that happens at the instant a thrown card hits the felt */
@@ -231,10 +236,12 @@
         else SFX.card(p, info.lvl);
         if (!HK_FX_ON || HK.left) return;
         if (slot){
-          slot.classList.remove("slam");
-          void slot.offsetWidth;
-          if (info.lvl >= 3) slot.classList.add("slam");
           hkBurst(slot, info.lvl, info.ruff);
+          if (info.lvl >= 3 && !slot.classList.contains("slam")){
+            slot.classList.add("slam");
+            clearTimeout(slot._slam);
+            slot._slam = setTimeout(function(){ slot.classList.remove("slam"); }, 720);
+          }
         }
         hkShake(info.lvl >= 4 ? 3 : info.lvl === 3 ? 2 : info.lvl === 2 ? 1 : 0);
         if (info.ruff && info.winning){
