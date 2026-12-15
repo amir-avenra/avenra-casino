@@ -770,12 +770,51 @@
       g.fillText(f(p), geo.plotR + 6, y + 3.5);
     }
   }
+  function dirCol(dir) { return dir === "up" ? TR_UP : TR_DN; }
+  function dirRgba(dir, a) { return dir === "up" ? "rgba(0,255,127," + a + ")" : "rgba(255,43,74," + a + ")"; }
+  function entryShadow(g, geo, xs, xe, nowX, ey, dir) {
+    // Shadow-like entry window (Amir 2026-12-15): a translucent band from
+    // entry time to expiry + a faint entry-price line, drawn BEFORE the
+    // candles/line so the data always renders crisply on top. Elapsed part
+    // of the band is a touch stronger than the remaining part, so progress
+    // and time left read at a glance without any hard line over the data.
+    var x0 = Math.max(geo.padL, Math.min(xs, xe)), x1 = Math.min(geo.plotR, Math.max(xs, xe));
+    g.save();
+    g.beginPath(); g.rect(geo.padL, geo.padT, geo.plotW, geo.plotH); g.clip();
+    if (x1 > x0) {
+      var xm = Math.max(x0, Math.min(x1, nowX));
+      g.fillStyle = dirRgba(dir, 0.13); g.fillRect(x0, geo.padT, xm - x0, geo.plotH);
+      g.fillStyle = dirRgba(dir, 0.055); g.fillRect(xm, geo.padT, x1 - xm, geo.plotH);
+      // soft edges of the window (entry / expiry), faint and dashed
+      g.strokeStyle = dirRgba(dir, 0.4); g.lineWidth = 1; g.setLineDash([3, 5]);
+      g.beginPath(); g.moveTo(xs, geo.padT); g.lineTo(xs, geo.padT + geo.plotH); g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.32)";
+      g.beginPath(); g.moveTo(xe, geo.padT); g.lineTo(xe, geo.padT + geo.plotH); g.stroke();
+      g.setLineDash([]);
+    }
+    // faint entry-price line behind the data
+    g.strokeStyle = dirRgba(dir, 0.3); g.lineWidth = 1; g.setLineDash([5, 5]);
+    g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke();
+    g.setLineDash([]);
+    g.restore();
+  }
   function entryDot(g, x, y, dir) {
-    // Clear entry point without any line: amber disc, dark arrow, white ring
-    g.fillStyle = "#ffb02e"; g.beginPath(); g.arc(x, y, 7, 0, 6.283); g.fill();
-    g.strokeStyle = "#ffffff"; g.lineWidth = 1.8; g.stroke();
-    g.fillStyle = "#2a1700"; g.font = "900 9px system-ui, sans-serif"; g.textAlign = "center";
-    g.fillText(dir === "up" ? "▲" : "▼", x, y + 3.2);
+    // Entry arrow marker, colored by direction (neon green up / neon red
+    // down) with a soft shadow halo so it floats attractively over the
+    // entry candle without hiding it. One shadowBlur, marker only.
+    var col = dirCol(dir);
+    var halo = g.createRadialGradient(x, y, 2, x, y, 20);
+    halo.addColorStop(0, dirRgba(dir, 0.5)); halo.addColorStop(1, dirRgba(dir, 0));
+    g.fillStyle = halo; g.beginPath(); g.arc(x, y, 20, 0, 6.283); g.fill();
+    g.save();
+    g.shadowColor = col; g.shadowBlur = 12; g.shadowOffsetY = 2;
+    g.fillStyle = col; g.beginPath(); g.arc(x, y, 8.5, 0, 6.283); g.fill();
+    g.restore();
+    g.strokeStyle = "#ffffff"; g.lineWidth = 1.8;
+    g.beginPath(); g.arc(x, y, 8.5, 0, 6.283); g.stroke();
+    g.fillStyle = dir === "up" ? "#04150a" : "#ffffff";
+    g.font = "900 10px system-ui, sans-serif"; g.textAlign = "center";
+    g.fillText(dir === "up" ? "▲" : "▼", x, y + 3.6);
   }
   function entryTag(g, geo, ys, open, lastY) {
     // Entry price sits on the right price axis, never over the candles
@@ -791,8 +830,8 @@
     if (Math.abs(ty - py) < 20) ty = py >= geo.padT + 20 ? py - 20 : py + 20;
     ty = Math.max(geo.padT, Math.min(geo.padT + geo.plotH - 18, ty));
     g.fillStyle = "rgba(20,20,20,.92)"; rr(g, geo.plotR + 3, ty, w, 18, 6); g.fill();
-    g.strokeStyle = "rgba(255,176,46,.8)"; g.lineWidth = 1; rr(g, geo.plotR + 3.5, ty + 0.5, w - 1, 17, 6); g.stroke();
-    g.fillStyle = "#ffd470"; g.textAlign = "center"; g.fillText(txt, geo.plotR + 3 + w / 2, ty + 12.8);
+    g.strokeStyle = dirRgba(open.dir, 0.85); g.lineWidth = 1; rr(g, geo.plotR + 3.5, ty + 0.5, w - 1, 17, 6); g.stroke();
+    g.fillStyle = dirCol(open.dir); g.textAlign = "center"; g.fillText(txt, geo.plotR + 3 + w / 2, ty + 12.8);
   }
   function priceTag(g, geo, ys, lastY, winning, open) {
     var ptag = CH.disp.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -852,6 +891,7 @@
       });
       g.lineTo(nowX, lastY);
     }
+    if (open) entryShadow(g, geo, X(open.enteredAt), X(open.expiresAt), nowX, Y(open.entryPrice), open.dir);
     g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 4); g.clip();
     trace();
     g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
@@ -860,10 +900,9 @@
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
       var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe2 = X(open.expiresAt);
-      // No lines across the plot (Amir 2026-12-15): entry is a dot at the
-      // exact point + amber tag on the price axis; expiry is the countdown
-      // chip on the time axis. Only tiny axis stubs, never over the data.
-      g.strokeStyle = "#ffb02e"; g.lineWidth = 2.5;
+      // Shadow band + faint lines sit behind the data (entryShadow above);
+      // on top only the colored entry arrow, axis tags and countdown chip.
+      g.strokeStyle = dirCol(open.dir); g.lineWidth = 2.5;
       g.beginPath(); g.moveTo(geo.plotR - 5, ey); g.lineTo(geo.plotR, ey); g.stroke();
       if (xs >= geo.padL - 4 && xs <= geo.plotR) entryDot(g, xs, ey, open.dir);
       if (xe2 <= geo.plotR + 2 && xe2 >= geo.padL) {
@@ -958,6 +997,7 @@
     var lx = Math.min(geo.plotR - slot * 0.4, Math.max(geo.padL, X(liveT + iv / 2)));
     // candles
     var bw = Math.max(4, Math.min(slot * 0.78, 17)), n = vis.length;
+    if (open) entryShadow(g, geo, X(open.enteredAt), X(open.expiresAt), nowX, Y(open.entryPrice), open.dir);
     g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 6); g.clip();
     for (i = 0; i < n; i++) {
       c = vis[i];
@@ -979,9 +1019,9 @@
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
       var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe = X(open.expiresAt);
-      // No lines across the candles (Amir 2026-12-15): entry dot + axis
-      // tags + countdown chip only, with tiny axis stubs.
-      g.strokeStyle = "#ffb02e"; g.lineWidth = 2.5;
+      // Shadow band + faint lines sit behind the candles (entryShadow
+      // above); on top only the colored entry arrow, axis tags, chip.
+      g.strokeStyle = dirCol(open.dir); g.lineWidth = 2.5;
       g.beginPath(); g.moveTo(geo.plotR - 5, ey); g.lineTo(geo.plotR, ey); g.stroke();
       if (xs >= geo.padL - 4 && xs <= geo.plotR) entryDot(g, xs, ey, open.dir);
       if (xe <= geo.plotR + 2 && xe >= geo.padL) {
