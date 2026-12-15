@@ -11,6 +11,10 @@
 (function () {
   "use strict";
   var $q = function (id) { return document.getElementById(id); };
+  /* Candle / win-lose palette (A: classic neon). To switch palette, change
+     these two constants, the two zone rgba()s in drawZones, and the
+     --tr-mint/--tr-coral vars + rgba()s in trade-client.css. */
+  var TR_UP = "#00ff7f", TR_DN = "#ff2b4a";
   function fa(n) { return (typeof faNum === "function") ? faNum(n) : String(n); }
   function usd(c) { return (typeof fmtUsd === "function") ? fmtUsd(c) : ("$" + (c / 100).toFixed(2)); }
   function bal() { return (typeof balance === "number") ? balance : 0; }
@@ -318,15 +322,12 @@
     var mn = Infinity, mx = -Infinity;
     pts.forEach(function (t) { if (t.p < mn) mn = t.p; if (t.p > mx) mx = t.p; });
     var sp = Math.max(mx - mn, 1), t0 = pts[0].t, t1 = pts[pts.length - 1].t || 1;
-    var up = pts[pts.length - 1].p >= pts[0].p, col = up ? "#27e0a3" : "#ff5b79";
+    var up = pts[pts.length - 1].p >= pts[0].p, col = up ? TR_UP : TR_DN;
     function X(t) { return 2 + (t - t0) / Math.max(1, t1 - t0) * (w - 8); }
     function Y(p) { return 4 + (mx - p) / sp * (h - 8); }
-    var grad = g.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, up ? "rgba(39,224,163,.28)" : "rgba(255,91,121,.28)"); grad.addColorStop(1, "rgba(0,0,0,0)");
     g.beginPath();
     pts.forEach(function (t, i) { if (i) g.lineTo(X(t.t), Y(t.p)); else g.moveTo(X(t.t), Y(t.p)); });
     g.strokeStyle = col; g.lineWidth = 1.8; g.lineJoin = "round"; g.stroke();
-    g.lineTo(X(t1), h); g.lineTo(X(t0), h); g.closePath(); g.fillStyle = grad; g.fill();
     g.beginPath(); g.arc(X(t1), Y(pts[pts.length - 1].p), 2.6, 0, 6.283); g.fillStyle = col; g.fill();
   }
 
@@ -564,7 +565,7 @@
   function burst(x, y, kind) {
     if (REDUCED) return;
     var n = kind === "win" ? 34 : 14;
-    var cols = kind === "win" ? ["#ffd470", "#27e0a3", "#fff3d1", "#ffb02e"] : ["#ff5b79", "#c43a56"];
+    var cols = kind === "win" ? ["#00ff7f", "#ffd470", "#ffffff", "#ffb02e"] : ["#ff2b4a", "#ff8fa3"];
     for (var i = 0; i < n; i++) {
       var a = kind === "win" ? Math.random() * 6.283 : (Math.PI / 2 + (Math.random() - 0.5) * 1.6);
       var sp = (kind === "win" ? 1.2 + Math.random() * 3.6 : 0.8 + Math.random() * 2);
@@ -581,7 +582,7 @@
     c.width = conf.w * dpr; c.height = conf.h * dpr;
     conf.c = c; conf.g = c.getContext("2d"); conf.g.setTransform(dpr, 0, 0, dpr, 0, 0);
     conf.parts = [];
-    var cols = ["#ffd470", "#27e0a3", "#ffb02e", "#b9a4ff", "#ff7d92", "#ffffff"];
+    var cols = ["#00ff7f", "#ff2b4a", "#ffb02e", "#ffd470", "#ffffff"];
     for (var i = 0; i < 90; i++) {
       conf.parts.push({ x: Math.random() * conf.w, y: -20 - Math.random() * conf.h * 0.6, vx: (Math.random() - 0.5) * 1.6, vy: 1.6 + Math.random() * 2.6,
         r: Math.random() * 6.283, vr: (Math.random() - 0.5) * 0.3, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, c: cols[i % cols.length] });
@@ -666,9 +667,7 @@
     canvas.width = Math.round(w * CH.dpr);
     canvas.height = Math.round(h * CH.dpr);
     cctx.setTransform(CH.dpr, 0, 0, CH.dpr, 0, 0);
-    var g = cctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#141046"); g.addColorStop(0.6, "#0d0a2c"); g.addColorStop(1, "#090720");
-    CH.bgGrad = g;
+    CH.bgGrad = "#000000";
   }
   function rr(g, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
@@ -696,18 +695,18 @@
     if (!cctx || !CH.w) return;
     var g = cctx, w = CH.w, h = CH.h;
     try { g.direction = "ltr"; } catch (e) {}
-    g.fillStyle = CH.bgGrad || "#0d0a2c";
+    g.fillStyle = CH.bgGrad || "#000000";
     g.fillRect(0, 0, w, h);
     var geo = { padL: 6, padR: 72, padT: 14, padB: 20 };
     geo.plotW = w - geo.padL - geo.padR; geo.plotH = h - geo.padT - geo.padB; geo.plotR = geo.padL + geo.plotW;
     if (!CH.disp) {
-      g.fillStyle = "rgba(214,205,255,.65)"; g.font = "700 13px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillStyle = "rgba(200,200,200,.75)"; g.font = "700 13px system-ui, sans-serif"; g.textAlign = "center";
       g.fillText(S.fresh ? "در حال دریافت قیمت…" : "اتصال قیمت قطع است", w / 2, h / 2);
       return;
     }
     if (S.chartMode === "tick") drawTicks(g, geo, now); else drawCandles(g, geo, now);
     drawParts(g);
-    if (!S.fresh) { g.fillStyle = "rgba(9,7,32,.4)"; g.fillRect(0, 0, w, h); }
+    if (!S.fresh) { g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(0, 0, w, h); }
   }
   function yScale(geo, lo, hi, target) {
     // smooth the visible range so the chart never jumps
@@ -727,49 +726,53 @@
     g.font = "600 10px system-ui, sans-serif"; g.textAlign = "left";
     for (var i = 0; i <= 4; i++) {
       var p = ys.min + ys.span * i / 4, y = ys.Y(p);
-      g.strokeStyle = "rgba(176,160,255,.13)"; g.lineWidth = 1;
-      g.beginPath(); g.moveTo(geo.padL, y); g.lineTo(geo.plotR, y); g.stroke();
-      g.fillStyle = "rgba(199,189,240,.7)";
+      g.fillStyle = "rgba(160,160,160,.85)";
       g.fillText(f(p), geo.plotR + 6, y + 3.5);
     }
   }
   function drawZones(g, geo, ys, open) {
     var ey = ys.Y(open.entryPrice), up = open.dir === "up";
     var top = Math.max(geo.padT, Math.min(geo.padT + geo.plotH, ey));
-    g.fillStyle = "rgba(39,224,163,.085)";
+    g.fillStyle = "rgba(0,255,127,.06)";
     if (up) g.fillRect(geo.padL, geo.padT, geo.plotW, top - geo.padT); else g.fillRect(geo.padL, top, geo.plotW, geo.padT + geo.plotH - top);
-    g.fillStyle = "rgba(255,91,121,.085)";
+    g.fillStyle = "rgba(255,43,74,.06)";
     if (up) g.fillRect(geo.padL, top, geo.plotW, geo.padT + geo.plotH - top); else g.fillRect(geo.padL, geo.padT, geo.plotW, top - geo.padT);
   }
-  function entryTag(g, geo, ys, open) {
+  function entryTag(g, geo, ys, open, lastY) {
+    // Entry price sits on the right price axis, never over the candles
+    // (the old in-plot flag pill covered them). The full entry info is
+    // also shown in the count panel below the chart.
     var ey = ys.Y(open.entryPrice);
-    var txt = (open.dir === "up" ? "▲ " : "▼ ") + fmtPrice(open.entryPrice);
-    var ty = Math.max(geo.padT + 2, Math.min(geo.padT + geo.plotH - 20, ey - 22));
-    tag(g, txt, geo.padL + 4, ty, "rgba(42,23,0,.9)", "#ffd470");
+    var txt = (open.dir === "up" ? "▲" : "▼") + Math.round(open.entryPrice).toLocaleString("en-US");
+    g.font = "800 10.5px system-ui, sans-serif";
+    var w = Math.min(geo.padR - 2, g.measureText(txt).width + 10);
+    var ty = Math.max(geo.padT, Math.min(geo.padT + geo.plotH - 18, ey - 9));
+    // keep clear of the live price tag on the same axis
+    var py = Math.max(geo.padT, Math.min(geo.padT + geo.plotH - 19, lastY - 9.5));
+    if (Math.abs(ty - py) < 20) ty = py >= geo.padT + 20 ? py - 20 : py + 20;
+    ty = Math.max(geo.padT, Math.min(geo.padT + geo.plotH - 18, ty));
+    g.fillStyle = "rgba(20,20,20,.92)"; rr(g, geo.plotR + 3, ty, w, 18, 6); g.fill();
+    g.strokeStyle = "rgba(255,176,46,.8)"; g.lineWidth = 1; rr(g, geo.plotR + 3.5, ty + 0.5, w - 1, 17, 6); g.stroke();
+    g.fillStyle = "#ffd470"; g.textAlign = "center"; g.fillText(txt, geo.plotR + 3 + w / 2, ty + 12.8);
   }
   function priceTag(g, geo, ys, lastY, winning, open) {
     var ptag = CH.disp.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     g.font = "800 10.5px system-ui, sans-serif";
     var pw = Math.min(geo.padR - 2, g.measureText(ptag).width + 10);
     var py = Math.max(geo.padT, Math.min(geo.padT + geo.plotH - 19, lastY - 9.5));
-    g.fillStyle = !S.fresh ? "#6d6396" : open ? (winning ? "#27e0a3" : "#ff5b79") : "#ffb02e";
+    g.fillStyle = !S.fresh ? "#555555" : open ? (winning ? TR_UP : TR_DN) : "#ffffff";
     rr(g, geo.plotR + 3, py, pw, 19, 6); g.fill();
-    g.fillStyle = open ? (winning ? "#032a1b" : "#fff") : "#2a1700"; g.textAlign = "center";
+    g.fillStyle = open ? (winning ? "#04150a" : "#fff") : "#000000"; g.textAlign = "center";
     g.fillText(ptag, geo.plotR + 3 + pw / 2, py + 13.5);
   }
   function liveDot(g, x, y, open, winning, now) {
-    if (!REDUCED && S.fresh) {
-      var ph = (now % 1400) / 1400;
-      g.strokeStyle = "rgba(255,176,46," + (0.5 * (1 - ph)).toFixed(3) + ")"; g.lineWidth = 2;
-      g.beginPath(); g.arc(x, y, 6 + ph * 14, 0, 6.283); g.stroke();
-    }
     if (open && open.expiresAt) {
       var total = (S.match && S.match.expiryMs) || 60000;
       var frac = Math.max(0, Math.min(1, (open.expiresAt - nowS()) / total));
-      g.strokeStyle = winning ? "#27e0a3" : "#ff5b79"; g.lineWidth = 3; g.lineCap = "round";
+      g.strokeStyle = winning ? TR_UP : TR_DN; g.lineWidth = 3; g.lineCap = "round";
       g.beginPath(); g.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + frac * 6.283); g.stroke(); g.lineCap = "butt";
     }
-    g.fillStyle = "#fff3d6"; g.beginPath(); g.arc(x, y, 4.3, 0, 6.283); g.fill();
+    g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x, y, 4.3, 0, 6.283); g.fill();
     g.strokeStyle = "#ffb02e"; g.lineWidth = 2; g.stroke();
   }
   function drawTicks(g, geo, now) {
@@ -793,29 +796,18 @@
     for (var t = Math.ceil(tL / 15000) * 15000; t < tR; t += 15000) {
       var x = X(t); if (x < geo.padL + 14 || x > geo.plotR - 14) continue;
       var lab = (Math.round(t / 15000) % 2 === 0);
-      g.strokeStyle = lab ? "rgba(176,160,255,.12)" : "rgba(176,160,255,.06)";
-      g.beginPath(); g.moveTo(x, geo.padT); g.lineTo(x, geo.padT + geo.plotH); g.stroke();
-      if (lab) { g.fillStyle = "rgba(199,189,240,.55)"; g.fillText(clock2(t), x, geo.padT + geo.plotH + 14); }
+      if (lab) { g.fillStyle = "rgba(140,140,140,.8)"; g.fillText(clock2(t), x, geo.padT + geo.plotH + 14); }
     }
     var nowX = X(sn);
-    // the future: slightly darker, with the trade's remaining window highlighted
-    g.fillStyle = "rgba(5,4,20,.38)"; g.fillRect(nowX, geo.padT, geo.plotR - nowX, geo.plotH);
-    if (open) {
-      drawZones(g, geo, ys, open);
-      var xe = X(open.expiresAt);
-      g.fillStyle = "rgba(255,176,46,.07)"; g.fillRect(nowX, geo.padT, Math.max(0, xe - nowX), geo.plotH);
-    }
+    if (open) drawZones(g, geo, ys, open);
     // opponent's trade window (direction stays hidden)
     var op = oppP();
     if (op && op.open && S.match && S.match.phase === "playing") {
       var ox0 = Math.max(geo.padL, X(op.open.enteredAt)), ox1 = Math.min(geo.plotR, X(op.open.expiresAt));
       if (ox1 > ox0) {
-        g.fillStyle = "rgba(139,108,255,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill();
+        g.fillStyle = "rgba(255,43,74,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill();
       }
     }
-    // now line
-    g.strokeStyle = "rgba(255,244,214,.35)"; g.setLineDash([2, 4]); g.lineWidth = 1;
-    g.beginPath(); g.moveTo(nowX, geo.padT); g.lineTo(nowX, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
     // price path (decimated to ~1.5px, smoothed through midpoints)
     var path = [], lastx = -9;
     pts.forEach(function (p) { var px = X(p.t); if (px - lastx >= 1.5 || p === pts[pts.length - 1]) { path.push([px, Y(p.p)]); lastx = px; } });
@@ -832,24 +824,14 @@
     }
     g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 4); g.clip();
     trace();
-    g.lineTo(nowX, geo.padT + geo.plotH); g.lineTo(path[0][0], geo.padT + geo.plotH); g.closePath();
-    var ag = g.createLinearGradient(0, geo.padT, 0, geo.padT + geo.plotH);
-    ag.addColorStop(0, "rgba(255,176,46,.24)"); ag.addColorStop(1, "rgba(255,176,46,0)");
-    g.fillStyle = ag; g.fill();
-    trace();
-    g.strokeStyle = "rgba(255,176,46,.28)"; g.lineWidth = 6; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
-    trace();
-    g.strokeStyle = "#ffc24d"; g.lineWidth = 2.2; g.stroke();
+    g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
     g.restore(); g.lineCap = "butt";
     var winning = false;
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
       var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe2 = X(open.expiresAt);
-      // entry line: faint across, bold from entry to expiry
-      g.strokeStyle = "rgba(255,212,112,.3)"; g.lineWidth = 1; g.setLineDash([6, 5]);
-      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke();
-      g.strokeStyle = "#ffd470"; g.lineWidth = 1.8;
-      g.beginPath(); g.moveTo(Math.max(geo.padL, xs), ey); g.lineTo(Math.min(geo.plotR, xe2), ey); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = "rgba(255,176,46,.85)"; g.lineWidth = 1.2; g.setLineDash([6, 5]);
+      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke(); g.setLineDash([]);
       // entry marker
       if (xs >= geo.padL - 4) {
         g.fillStyle = "#ffd470"; g.beginPath(); g.arc(xs, ey, 5, 0, 6.283); g.fill();
@@ -858,12 +840,12 @@
       }
       // expiry wall
       if (xe2 <= geo.plotR + 2) {
-        g.strokeStyle = "rgba(255,212,112,.8)"; g.lineWidth = 1.6; g.setLineDash([5, 4]);
-        g.beginPath(); g.moveTo(xe2, geo.padT + 14); g.lineTo(xe2, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.6; g.setLineDash([5, 4]);
+        g.beginPath(); g.moveTo(xe2, geo.padT); g.lineTo(xe2, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
         var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
-        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe2 + 4, geo.plotR - 4), geo.padT + 2, "#ffb02e", "#2a1700", xe2 + 70 > geo.plotR ? "right" : "left");
+        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe2 + 4, geo.plotR - 4), geo.padT + geo.plotH + 1, "#ffffff", "#000000", xe2 + 70 > geo.plotR ? "right" : "left");
       }
-      entryTag(g, geo, ys, open);
+      entryTag(g, geo, ys, open, lastY);
     }
     // my last resolved trade: exit marker for a few seconds
     var mk = CH.marks.filter(function (m) { return performance.now() - m.born < 7000; });
@@ -872,7 +854,7 @@
       var age = (performance.now() - m.born) / 7000, mx2 = X(m.t), my2 = Y(m.price);
       if (mx2 < geo.padL || mx2 > geo.plotR) return;
       g.globalAlpha = Math.max(0, 1 - age * age);
-      g.fillStyle = m.kind === "win" ? "#27e0a3" : m.kind === "lose" ? "#ff5b79" : "#ffd470";
+      g.fillStyle = m.kind === "win" ? TR_UP : m.kind === "lose" ? TR_DN : "#ffd470";
       g.beginPath(); g.arc(mx2, my2, 8, 0, 6.283); g.fill();
       g.fillStyle = "#06141a"; g.font = "900 11px system-ui, sans-serif"; g.textAlign = "center";
       g.fillText(m.kind === "win" ? "✓" : m.kind === "lose" ? "✗" : "=", mx2, my2 + 4);
@@ -881,7 +863,7 @@
     liveDot(g, nowX, lastY, open, winning, now);
     priceTag(g, geo, ys, lastY, winning, open);
   }
-  /* ---------- candlestick chart ("crystal candles") ----------
+  /* ---------- candlestick chart (plain green/red on black) ----------
      Time-based: 24 slots of history, the "now" line, then 12 slots of future where the
      finish line of your open trade stands. Candles are built from the live price ticks
      (5s / 15s) or from the server's 1-minute candles; nothing is invented. */
@@ -902,18 +884,10 @@
     return out;
   }
   function capsule(g, x, yT, yB, w, up, alpha, glow) {
-    var h = Math.max(5, yB - yT), r = Math.min(w / 2, 5, h / 2);
-    var c1 = up ? "#6dffe0" : "#ff86a8", c2 = up ? "#0fae8a" : "#bd1f4c", gl = up ? "rgba(44,245,194,.75)" : "rgba(255,77,125,.75)";
-    var grad = g.createLinearGradient(0, yT, 0, yT + h);
-    grad.addColorStop(0, c1); grad.addColorStop(1, c2);
+    var h = Math.max(2, yB - yT);
     g.save(); g.globalAlpha = alpha;
-    if (glow && !REDUCED) { g.shadowColor = gl; g.shadowBlur = 14; }
-    g.fillStyle = grad; rr(g, x - w / 2, yT, w, h, r); g.fill();
-    g.shadowBlur = 0;
-    // glass highlight on the left edge + faint rim
-    g.fillStyle = "rgba(255,255,255,.28)"; rr(g, x - w / 2 + 1.5, yT + 1.5, Math.max(1.5, w * 0.22), Math.max(1, h - 3), 1.5); g.fill();
-    g.strokeStyle = up ? "rgba(190,255,240,.55)" : "rgba(255,200,214,.5)"; g.lineWidth = 1;
-    rr(g, x - w / 2 + .5, yT + .5, w - 1, h - 1, r); g.stroke();
+    g.fillStyle = up ? TR_UP : TR_DN;
+    g.fillRect(x - w / 2, yT, w, h);
     g.restore();
   }
   function drawCandles(g, geo, now) {
@@ -937,30 +911,15 @@
     g.font = "600 9.5px system-ui, sans-serif"; g.textAlign = "center";
     for (var t = Math.ceil((sn - 25 * iv) / every) * every; t < sn + 13 * iv; t += every) {
       var gx = X(t); if (gx < geo.padL + 16 || gx > geo.plotR - 16) continue;
-      g.strokeStyle = "rgba(176,160,255,.09)"; g.beginPath(); g.moveTo(gx, geo.padT); g.lineTo(gx, geo.padT + geo.plotH); g.stroke();
-      g.fillStyle = "rgba(199,189,240,.55)"; g.fillText(iv === 5000 ? clock2(t) : clock2(t).slice(0, 5), gx, geo.padT + geo.plotH + 14);
+      g.fillStyle = "rgba(140,140,140,.8)"; g.fillText(iv === 5000 ? clock2(t) : clock2(t).slice(0, 5), gx, geo.padT + geo.plotH + 14);
     }
-    // the future runway: darker, the open trade's remaining window glows amber
-    g.fillStyle = "rgba(5,4,20,.34)"; g.fillRect(nowX, geo.padT, geo.plotR - nowX, geo.plotH);
-    if (open) {
-      drawZones(g, geo, ys, open);
-      var xe0 = Math.min(geo.plotR, X(open.expiresAt));
-      var rg = g.createLinearGradient(nowX, 0, xe0, 0);
-      rg.addColorStop(0, "rgba(255,176,46,.02)"); rg.addColorStop(1, "rgba(255,176,46,.13)");
-      g.fillStyle = rg; g.fillRect(nowX, geo.padT, Math.max(0, xe0 - nowX), geo.plotH);
-    }
+    if (open) drawZones(g, geo, ys, open);
     var op = oppP();
     if (op && op.open && S.match && S.match.phase === "playing") {
       var ox0 = Math.max(geo.padL, X(op.open.enteredAt)), ox1 = Math.min(geo.plotR, X(op.open.expiresAt));
-      if (ox1 > ox0) { g.fillStyle = "rgba(139,108,255,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill(); }
+      if (ox1 > ox0) { g.fillStyle = "rgba(255,43,74,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill(); }
     }
-    g.strokeStyle = "rgba(255,244,214,.28)"; g.setLineDash([2, 4]); g.lineWidth = 1;
-    g.beginPath(); g.moveTo(nowX, geo.padT); g.lineTo(nowX, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
-    // live column: a soft light beam through the running candle
     var lx = Math.min(geo.plotR - slot * 0.4, Math.max(geo.padL, X(liveT + iv / 2)));
-    var beam = g.createLinearGradient(lx - slot, 0, lx + slot, 0);
-    beam.addColorStop(0, "rgba(255,176,46,0)"); beam.addColorStop(.5, "rgba(255,176,46,.10)"); beam.addColorStop(1, "rgba(255,176,46,0)");
-    g.fillStyle = beam; g.fillRect(lx - slot, geo.padT, slot * 2, geo.plotH);
     // candles
     var bw = Math.max(4, Math.min(slot * 0.78, 17)), n = vis.length;
     g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 6); g.clip();
@@ -969,15 +928,14 @@
       var isLive = c === lastC, close = isLive ? CH.disp : c.c;
       var hh = Math.max(c.h, close), ll = Math.min(c.l, close), up = close >= c.o;
       var cx = X(c.t + iv / 2), age = n > 1 ? i / (n - 1) : 1;
-      var alpha = isLive ? 1 : 0.5 + 0.5 * age;
-      // wick with round caps
-      g.save(); g.globalAlpha = alpha; g.strokeStyle = up ? "#6dffe0" : "#ff86a8"; g.lineWidth = 1.6; g.lineCap = "round";
+      var alpha = 1;
+      g.save(); g.globalAlpha = alpha; g.strokeStyle = up ? TR_UP : TR_DN; g.lineWidth = 1.5; g.lineCap = "butt";
       g.beginPath(); g.moveTo(cx, Y(hh)); g.lineTo(cx, Y(ll)); g.stroke(); g.restore();
       capsule(g, cx, Y(Math.max(c.o, close)), Y(Math.min(c.o, close)), bw, up, alpha, i >= n - 3);
     }
     g.restore();
     if (n < 4) {
-      g.fillStyle = "rgba(199,189,240,.5)"; g.font = "700 11px system-ui, sans-serif"; g.textAlign = "left";
+      g.fillStyle = "rgba(160,160,160,.8)"; g.font = "700 11px system-ui, sans-serif"; g.textAlign = "left";
       g.fillText("شمع‌ها همزمان با قیمت ساخته می‌شوند…", geo.padL + 8, geo.padT + 20);
     }
     // opening + finish line
@@ -985,26 +943,20 @@
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
       var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe = X(open.expiresAt);
-      g.strokeStyle = "rgba(255,212,112,.3)"; g.lineWidth = 1; g.setLineDash([6, 5]);
-      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke();
-      g.strokeStyle = "#ffd470"; g.lineWidth = 1.8;
-      g.beginPath(); g.moveTo(Math.max(geo.padL, xs), ey); g.lineTo(Math.min(geo.plotR, xe), ey); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = "rgba(255,176,46,.85)"; g.lineWidth = 1.2; g.setLineDash([6, 5]);
+      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke(); g.setLineDash([]);
       if (xs >= geo.padL - 4 && xs <= geo.plotR) {
         g.fillStyle = "#ffd470"; g.beginPath(); g.arc(xs, ey, 5, 0, 6.283); g.fill();
         g.fillStyle = "#2a1700"; g.font = "900 8px system-ui, sans-serif"; g.textAlign = "center";
         g.fillText(open.dir === "up" ? "▲" : "▼", xs, ey + 2.8);
       }
       if (xe <= geo.plotR + 2) {
-        // chequered finish strip
-        var fy0 = geo.padT + 14, fh = geo.plotH - 14, cell = 5, rows = Math.floor(fh / cell);
-        for (var ry = 0; ry < rows; ry++) for (var cx2 = 0; cx2 < 2; cx2++) {
-          g.fillStyle = (ry + cx2) % 2 ? "rgba(255,244,214,.78)" : "rgba(20,14,50,.78)";
-          g.fillRect(xe - cell + cx2 * cell, fy0 + ry * cell, cell, cell);
-        }
+        g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.2; g.setLineDash([5, 4]);
+        g.beginPath(); g.moveTo(xe, geo.padT); g.lineTo(xe, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
         var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
-        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe + 4, geo.plotR - 4), geo.padT + 2, "#ffb02e", "#2a1700", xe + 70 > geo.plotR ? "right" : "left");
+        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe + 4, geo.plotR - 4), geo.padT + geo.plotH + 1, "#ffffff", "#000000", xe + 70 > geo.plotR ? "right" : "left");
       }
-      entryTag(g, geo, ys, open);
+      entryTag(g, geo, ys, open, lastY);
     }
     var mk = CH.marks.filter(function (m) { return performance.now() - m.born < 7000; });
     CH.marks = mk;
@@ -1012,14 +964,14 @@
       var age2 = (performance.now() - m.born) / 7000, mx2 = X(m.t), my2 = Y(m.price);
       if (mx2 < geo.padL || mx2 > geo.plotR) return;
       g.globalAlpha = Math.max(0, 1 - age2 * age2);
-      g.fillStyle = m.kind === "win" ? "#27e0a3" : m.kind === "lose" ? "#ff5b79" : "#ffd470";
+      g.fillStyle = m.kind === "win" ? TR_UP : m.kind === "lose" ? TR_DN : "#ffd470";
       g.beginPath(); g.arc(mx2, my2, 8, 0, 6.283); g.fill();
       g.fillStyle = "#06141a"; g.font = "900 11px system-ui, sans-serif"; g.textAlign = "center";
       g.fillText(m.kind === "win" ? "✓" : m.kind === "lose" ? "✗" : "=", mx2, my2 + 4);
       g.globalAlpha = 1;
     });
-    // price rail from the running candle to the price tag
-    g.strokeStyle = "rgba(255,176,46,.55)"; g.setLineDash([2, 4]); g.lineWidth = 1;
+    // thin live-price line to the tag
+    g.strokeStyle = "rgba(255,255,255,.35)"; g.setLineDash([2, 4]); g.lineWidth = 1;
     g.beginPath(); g.moveTo(lx, lastY); g.lineTo(geo.plotR, lastY); g.stroke(); g.setLineDash([]);
     CH.dotX = lx; CH.dotY = lastY;
     priceTag(g, geo, ys, lastY, winning, open);
