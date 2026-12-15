@@ -317,3 +317,28 @@
         #view-trade .tr-sheet, #view-trade .tr-sheet-card, #view-trade .tr-dir.hit, #view-trade .tr-price{ animation:none !important; }
         #view-trade .tr-pip, #view-trade .tr-btn, #view-trade .tr-dir{ transition-duration:.01ms !important; }
       }
+
+      /* ---------- normal trading mode ---------- */
+      #view-trade .tr-kinds{ margin-bottom:2px; }
+      #view-trade .tr-prog{ grid-area:pips; position:relative; height:17px; border-radius:6px; background:rgba(255,255,255,.08); overflow:hidden; min-width:74px; }
+      #view-trade .tr-prog-fill{ position:absolute; inset:0; transform-origin:left center; transform:scaleX(.77); }
+      #view-trade .tr-prog.me .tr-prog-fill{ background:rgba(0,255,127,.45); }
+      #view-trade .tr-prog.opp .tr-prog-fill{ background:rgba(255,43,74,.45); }
+      #view-trade .tr-prog span{ position:relative; display:block; text-align:center; font-size:11px; font-weight:900; line-height:17px; font-variant-numeric:tabular-nums; font-family:var(--font-n,system-ui,sans-serif); }
+      #view-trade .tr-normal{ position:sticky; bottom:8px; z-index:4; display:flex; flex-direction:column; gap:8px;
+        padding:10px 11px; border-radius:18px; background:#0a0a0a; border:1.5px solid var(--tr-line); }
+      #view-trade .tr-nrow{ display:flex; gap:8px; align-items:center; }
+      #view-trade .tr-nbal{ justify-content:space-between; font-size:12px; color:var(--tr-mut); }
+      #view-trade .tr-nbal b{ color:#fff; font-variant-numeric:tabular-nums; }
+      #view-trade .tr-nfield{ flex:1; display:flex; align-items:center; gap:7px; font-size:12px; color:var(--tr-mut); min-width:0; }
+      #view-trade .tr-nfield input[type=number]{ flex:1; min-width:0; min-height:42px; border-radius:10px; border:1.5px solid var(--tr-line);
+        background:#000; color:#fff; font:inherit; font-size:15px; font-weight:800; text-align:center; padding:0 6px; }
+      #view-trade .tr-nfield input[type=range]{ flex:1; accent-color:var(--tr-amber); min-height:42px; }
+      #view-trade .tr-npct{ flex:1; }
+      #view-trade .tr-npct button{ min-height:42px; font-size:12.5px; }
+      #view-trade .tr-npos{ justify-content:space-between; font-size:13px; font-weight:800; }
+      #view-trade .tr-npos b{ font-size:18px; font-variant-numeric:tabular-nums; }
+      #view-trade .tr-npos b.pos{ color:var(--tr-mint); }
+      #view-trade .tr-npos b.neg{ color:var(--tr-coral); }
+      #view-trade .tr-nliq{ font-size:11.5px; color:var(--tr-mut); }
+      #view-trade .tr-normal .tr-dir{ min-height:60px; }

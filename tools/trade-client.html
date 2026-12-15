@@ -5,7 +5,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
             </button>
             <h2>مسابقه ترید</h2>
-            <span class="tag">باینری آپشن · BTC</span>
+            <span class="tag" id="trKindTag">باینری آپشن · BTC</span>
             <div class="spacer"></div>
             <div class="tr-icons">
               <button class="tr-ibtn" id="trHelpBtn" type="button" aria-label="راهنمای بازی" title="راهنما">
@@ -22,8 +22,8 @@
             <div class="tr-hero">
               <div class="tr-hero-top">
                 <div class="tr-hero-txt">
-                  <h3>دوئل ۶۰ ثانیه‌ای بیت‌کوین</h3>
-                  <p>بالا می‌رود یا پایین؟ جهت را حدس بزن؛ اولین نفری که ۳ حدس درست داشته باشد، کل پات را می‌برد.</p>
+                  <h3 id="trHeroTitle">دوئل ۶۰ ثانیه‌ای بیت‌کوین</h3>
+                  <p id="trHeroText">بالا می‌رود یا پایین؟ جهت را حدس بزن؛ اولین نفری که ۳ حدس درست داشته باشد، کل پات را می‌برد.</p>
                 </div>
                 <div class="tr-hero-coin" aria-hidden="true">₿</div>
               </div>
@@ -35,11 +35,16 @@
                 </div>
                 <canvas id="trSpark" width="120" height="36" aria-hidden="true"></canvas>
               </div>
-              <ol class="tr-steps" aria-label="مراحل بازی">
+              <ol class="tr-steps" id="trSteps" aria-label="مراحل بازی">
                 <li><i>۱</i><span>نمودار را بخوان</span></li>
                 <li><i>۲</i><span>بالا یا پایین را بزن</span></li>
                 <li><i>۳</i><span>۶۰ ثانیه صبر کن</span></li>
               </ol>
+            </div>
+
+            <div class="tr-modes tr-kinds" id="trKind" role="tablist" aria-label="نوع بازی">
+              <button type="button" role="tab" data-kind="binary" class="sel"><span aria-hidden="true">⏱️</span>باینری آپشن</button>
+              <button type="button" role="tab" data-kind="normal"><span aria-hidden="true">📈</span>ترید نرمال</button>
             </div>
 
             <div class="tr-modes" id="trMode" role="tablist" aria-label="نوع مسابقه">
@@ -99,7 +104,17 @@
 
             <details class="tr-rules">
               <summary>قوانین کامل بازی</summary>
-              <ul>
+              <ul id="trRulesNormal" hidden>
+                <li>هر نفر با موجودی مجازی <b>۱۰۰ دلار</b> شروع می‌کند؛ اولین نفری که موجودی‌اش به <b>۱۱۰ دلار</b> برسد، کل پات را می‌برد.</li>
+                <li>فقط <b>BTC</b>، اهرم <b>۱ تا ۱۰۰</b>، لانگ و شورت، بدون کارمزد. هر لحظه یک پوزیشن باز؛ هر وقت خواستی ببند و دوباره باز کن.</li>
+                <li>برای هر پوزیشن می‌توانی <b>حد سود و حد ضرر</b> بگذاری.</li>
+                <li>اگر موجودی‌ات به صفر برسد <b>لیکویید</b> می‌شوی و مسابقه را می‌بازی.</li>
+                <li>سقف مسابقه <b>۲ ساعت</b> است؛ بعدش هرکس موجودی بیشتری دارد برنده است، تساوی یعنی برگشت شرط‌ها.</li>
+                <li>شرط هر نفر <b>۱، ۳ یا ۵ دلار</b> است (تمرین رایگان با ربات هم هست)؛ برنده کل پات را می‌برد.</li>
+                <li>پوزیشن حریف را نمی‌بینی؛ فقط موجودی و پیشرفت او تا تارگت دیده می‌شود.</li>
+                <li>قیمت ورود و خروج را سرور از بایننس می‌گیرد. قطع اینترنت = ۲ دقیقه فرصت برگشتن.</li>
+              </ul>
+              <ul id="trRulesBinary">
                 <li>هر معامله دقیقاً <b>۶۰ ثانیه</b> طول می‌کشد. قیمت ورود و خروج را سرور از بایننس می‌گیرد، نه گوشی تو.</li>
                 <li>جهت درست = <b>۱ امتیاز</b>، جهت غلط = صفر. اگر قیمت دقیقاً برابر ورود باشد معامله <b>باطل</b> است و دوباره وارد می‌شوی.</li>
                 <li>هر لحظه فقط <b>یک معامله باز</b> داری و برای تحلیل وقت نامحدود داری.</li>
@@ -116,7 +131,7 @@
               <div class="tr-side me">
                 <div class="tr-av me" id="trMeAv" aria-hidden="true">تو</div>
                 <div class="tr-who"><b id="trMeName">تو</b><small id="trMeStatus">در حال تحلیل…</small></div>
-                <div class="tr-pips me" id="trMePips" aria-label="امتیاز تو"></div>
+                <div class="tr-pips me" id="trMePips" aria-label="امتیاز تو"></div><div class="tr-prog me" id="trMeProg" hidden><div class="tr-prog-fill" id="trMeProgFill"></div><span id="trMeEquity" dir="ltr">$100.00</span></div>
               </div>
               <div class="tr-mid">
                 <div class="tr-pot"><small>پات</small><b id="trPot" dir="ltr">$0.50</b></div>
@@ -125,7 +140,7 @@
               <div class="tr-side opp">
                 <div class="tr-av opp" id="trOppAv" aria-hidden="true">؟</div>
                 <div class="tr-who"><b id="trOppName">حریف</b><small id="trOppStatus">در حال تحلیل…</small></div>
-                <div class="tr-pips opp" id="trOppPips" aria-label="امتیاز حریف"></div>
+                <div class="tr-pips opp" id="trOppPips" aria-label="امتیاز حریف"></div><div class="tr-prog opp" id="trOppProg" hidden><div class="tr-prog-fill" id="trOppProgFill"></div><span id="trOppEquity" dir="ltr">$100.00</span></div>
               </div>
             </div>
 
@@ -141,7 +156,12 @@
                     <button type="button" data-cm="c5" class="sel" title="هر شمع ۵ ثانیه" dir="ltr">5s</button>
                     <button type="button" data-cm="c15" title="هر شمع ۱۵ ثانیه" dir="ltr">15s</button>
                     <button type="button" data-cm="c60" title="هر شمع ۱ دقیقه" dir="ltr">1m</button>
+                    <button type="button" data-cm="c600" title="هر شمع ۱۰ دقیقه" dir="ltr" hidden>10m</button>
+                    <button type="button" data-cm="c1800" title="هر شمع ۳۰ دقیقه" dir="ltr" hidden>30m</button>
+                    <button type="button" data-cm="c3600" title="هر شمع ۱ ساعت" dir="ltr" hidden>1h</button>
                     <button type="button" data-cm="tick" title="نمودار خطی">خطی</button>
+                    <button type="button" id="trZoomOut" title="زوم اوت" aria-label="زوم اوت" hidden>−</button>
+                    <button type="button" id="trZoomIn" title="زوم این" aria-label="زوم این" hidden>+</button>
                   </div>
                 </div>
               </div>
@@ -177,6 +197,60 @@
                   <div class="tr-countbar" aria-hidden="true"><div class="tr-countfill" id="trCountFill"></div></div>
                 </div>
                 <div class="tr-verdict" id="trVerdict" aria-hidden="true">—</div>
+              </div>
+            </div>
+
+            <div class="tr-normal" id="trNormalDock" hidden>
+              <div class="tr-nrow tr-nbal">
+                <span>موجودی <b id="trNBalance" dir="ltr">$100.00</b></span>
+                <span>تارگت <b dir="ltr">$110</b></span>
+                <span>زمان <b id="trNClock" dir="ltr">30:00</b></span>
+              </div>
+              <div id="trNOpen">
+                <div class="tr-nrow">
+                  <label class="tr-nfield">اهرم <b id="trLevVal" dir="ltr">10x</b>
+                    <input id="trLev" type="range" min="1" max="100" step="1" value="10" dir="ltr" aria-label="اهرم">
+                  </label>
+                </div>
+                <div class="tr-nrow">
+                  <label class="tr-nfield">مارجین $
+                    <input id="trMargin" type="number" min="1" max="100" step="1" value="25" dir="ltr" inputmode="decimal" aria-label="مارجین دلار">
+                  </label>
+                  <div class="tr-seg tr-npct" id="trMarginPct" role="group" aria-label="درصد مارجین">
+                    <button type="button" data-pct="25">۲۵٪</button>
+                    <button type="button" data-pct="50">۵۰٪</button>
+                    <button type="button" data-pct="100">همه</button>
+                  </div>
+                </div>
+                <div class="tr-nrow">
+                  <label class="tr-nfield">حد سود $
+                    <input id="trTp" type="number" min="0" step="any" placeholder="اختیاری" dir="ltr" inputmode="decimal" aria-label="حد سود">
+                  </label>
+                  <label class="tr-nfield">حد ضرر $
+                    <input id="trSl" type="number" min="0" step="any" placeholder="اختیاری" dir="ltr" inputmode="decimal" aria-label="حد ضرر">
+                  </label>
+                </div>
+                <div class="tr-actions">
+                  <button class="tr-dir up" id="trLongBtn" type="button"><span class="tr-dir-lbl">لانگ ▲</span><small>خرید</small></button>
+                  <button class="tr-dir down" id="trShortBtn" type="button"><span class="tr-dir-lbl">شورت ▼</span><small>فروش</small></button>
+                </div>
+              </div>
+              <div id="trNPosition" hidden>
+                <div class="tr-nrow tr-npos">
+                  <span id="trNPosInfo">—</span>
+                  <b id="trNPnl" dir="ltr">+$0.00</b>
+                </div>
+                <div class="tr-nrow tr-nliq"><span id="trNLiq">—</span></div>
+                <div class="tr-nrow">
+                  <label class="tr-nfield">حد سود $
+                    <input id="trTp2" type="number" min="0" step="any" placeholder="اختیاری" dir="ltr" inputmode="decimal" aria-label="حد سود پوزیشن">
+                  </label>
+                  <label class="tr-nfield">حد ضرر $
+                    <input id="trSl2" type="number" min="0" step="any" placeholder="اختیاری" dir="ltr" inputmode="decimal" aria-label="حد ضرر پوزیشن">
+                  </label>
+                  <button class="tr-btn sm" id="trTpslBtn" type="button">ثبت TP/SL</button>
+                </div>
+                <button class="tr-btn pri block big" id="trCloseBtn" type="button">بستن پوزیشن</button>
               </div>
             </div>
 
@@ -229,7 +303,13 @@
                 <li><i>۳</i><div><b>۶۰ ثانیه صبر کن</b><span>خط عمودی پایان به لحظهٔ «الان» نزدیک می‌شود. زیر نمودار می‌بینی داری می‌بری یا می‌بازی.</span></div></li>
                 <li><i>۴</i><div><b>به ۳ امتیاز برس</b><span>هر حدس درست یک امتیاز. برابر بودن دقیق قیمت، معامله را باطل می‌کند. حریف جهت تو را نمی‌بیند.</span></div></li>
               </ol>
-              <div class="tr-help-tip">میان‌بُر: روی گوشی دکمه‌های بالا و پایین را بزن. در کامپیوتر کلید ↑ و ↓ هم کار می‌کند.</div>
+              <ol class="tr-help-list" id="trHelpNormal" hidden>
+                <li><i>۱</i><div><b>با ۱۰۰ دلار شروع کن</b><span>اولین نفری که موجودی‌اش به ۱۱۰ دلار برسد کل پات را می‌برد؛ لیکویید شدن یعنی باخت.</span></div></li>
+                <li><i>۲</i><div><b>لانگ یا شورت با اهرم</b><span>اهرم ۱ تا ۱۰۰ و مارجین را انتخاب کن. حد سود و حد ضرر اختیاری است و بعداً هم قابل تغییر است.</span></div></li>
+                <li><i>۳</i><div><b>تحلیل با تایم‌فریم و زوم</b><span>تایم‌فریم‌های ۵ ثانیه تا ۱ ساعت و زوم آزاد روی نمودار داری؛ بدون اندیکاتور، فقط تحلیل خودت.</span></div></li>
+                <li><i>۴</i><div><b>سقف ۲ ساعت</b><span>اگر کسی به تارگت نرسد، موجودی بیشتر برنده است. پوزیشن حریف مخفی است، فقط موجودی‌اش را می‌بینی.</span></div></li>
+              </ol>
+              <div class="tr-help-tip" id="trHelpTip">میان‌بُر: روی گوشی دکمه‌های بالا و پایین را بزن. در کامپیوتر کلید ↑ و ↓ هم کار می‌کند.</div>
               <button class="tr-btn pri block" id="trHelpOk" type="button">فهمیدم</button>
             </div>
           </div>

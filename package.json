@@ -12,7 +12,7 @@
   "name": "casino-plo5-online",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/holdem.test.js && node test/nardi.test.js && node test/nardi-online.test.js && node test/smoke-ws.js && node test/admin.test.js && node test/wheel.test.js && node test/bot.test.js && node test/poker-feed.test.js && node test/raise.test.js && node test/broke.test.js && node test/hint.test.js && node test/rules-audit.test.js && node test/penalty.test.js && node test/penalty-smoke.js && node test/scene-headless.js && node test/hokm-headless.js && node test/race.test.js && node test/store.test.js && node test/security.test.js && node test/server-ws.test.js && node test/version.test.js && node test/nardi-rooms.test.js && node test/trade.test.js"
+    "test": "node test/holdem.test.js && node test/nardi.test.js && node test/nardi-online.test.js && node test/smoke-ws.js && node test/admin.test.js && node test/wheel.test.js && node test/bot.test.js && node test/poker-feed.test.js && node test/raise.test.js && node test/broke.test.js && node test/hint.test.js && node test/rules-audit.test.js && node test/penalty.test.js && node test/penalty-smoke.js && node test/scene-headless.js && node test/hokm-headless.js && node test/race.test.js && node test/store.test.js && node test/security.test.js && node test/server-ws.test.js && node test/version.test.js && node test/nardi-rooms.test.js && node test/trade.test.js && node test/trade-normal.test.js"
   },
   "version": "1.0.0"
 }

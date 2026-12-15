@@ -20,6 +20,7 @@ const { NardiRooms } = require('./src/nardi-rooms');
 const { TradeMatch, TRADE_STAKES } = require('./src/trade');
 const { TradeRooms } = require('./src/trade-rooms');
 const { TradeBot, TRADE_BOT_NAME, normalizeDifficulty } = require('./src/trade-bot');
+const { TradeNormalMatch, TradeNormalBot, NORMAL_STAKES } = require('./src/trade-normal');
 const { BtcFeed } = require('./src/btc-feed');
 const { RaceMatch, RACE_STAKES, RACE_BOT_USER_ID, RACE_BOT_NAME, trackData } = require('./src/race');
 const { fetchAvatar, avatarRouter } = require('./src/avatars');
@@ -337,13 +338,18 @@ setInterval(() => {
   }
 }, 1000);
 
-// ---- Trading Race: binary options on real BTC (1v1, server-authoritative) ----
-// Both players bet the stake, each trades on their own screen against the
-// server's Binance BTC feed, first to 3 correct 60-second calls takes the
-// pot. Entry/exit prices are the server's, never the client's. A disconnect
-// gets 2 minutes to return (the match owns that timer), unlike the short
-// grace of the other 1v1 games. Future mode: normal trading (not built yet).
-const tradeQueues = new Map(TRADE_STAKES.map((s) => [s, []])); // stake -> [{ userId, name, joinedAt }]
+// ---- Trading Race: binary options + normal trading on real BTC ----
+// 1v1, server-authoritative. Binary: first to 3 correct 60-second calls.
+// Normal: $100 virtual balance, first equity to $110 wins, liquidation
+// loses, 2-hour cap. Normal stakes $1/$3/$5; binary stays 10/25/50c. Entry/exit prices are the server's, never the
+// client's. A disconnect gets 2 minutes to return (the match owns that
+// timer), unlike the short grace of the other 1v1 games.
+const TRADE_KINDS = ['binary', 'normal'];
+const tradeStakes = (kind) => (kind === 'normal' ? NORMAL_STAKES : TRADE_STAKES);
+const tradeKind = (k) => (k === 'normal' ? 'normal' : 'binary');
+const tradeQKey = (kind, stake) => kind + ':' + stake;
+const tradeQueues = new Map();
+for (const k of TRADE_KINDS) for (const s of tradeStakes(k)) tradeQueues.set(tradeQKey(k, s), []);
 const tradeMatches = new Map(); // matchId -> TradeMatch
 const tradeRooms = new TradeRooms();
 const tradeWatchers = new Set(); // userIds with the trade view open (price ticks)
@@ -351,11 +357,13 @@ const btcFeed = new BtcFeed({ onTick: () => broadcastTradePrice() });
 btcFeed.start();
 
 function tradeLobbyInfo() {
-  return TRADE_STAKES.map((s) => ({
-    stake: s,
-    waiting: (tradeQueues.get(s) || []).length,
-    playing: [...tradeMatches.values()].filter((m) => m.stake === s && !m.priv && !m.vsBot && m.phase !== 'finished').length,
-  }));
+  const out = [];
+  for (const kind of TRADE_KINDS) for (const s of tradeStakes(kind)) out.push({
+    stake: s, mode: kind,
+    waiting: (tradeQueues.get(tradeQKey(kind, s)) || []).length,
+    playing: [...tradeMatches.values()].filter((m) => (m.mode || 'binary') === kind && m.stake === s && !m.priv && !m.vsBot && m.phase !== 'finished').length,
+  });
+  return out;
 }
 function tradeClientMatch(userId) {
   for (const m of tradeMatches.values()) {
@@ -397,7 +405,8 @@ function sendTradeSnapshot(userId) {
   const snap = btcFeed.snapshot();
   send(c.ws, { type: 'trade_price', price: snap.price, ts: snap.ts, fresh: snap.fresh, candles: snap.candles, candles5: snap.candles5, now: Date.now() });
 }
-function startTradeMatch(stake, a, b, priv) {
+function startTradeMatch(stake, a, b, priv, kind) {
+  kind = tradeKind(kind);
   const paid = [];
   for (const p of [a, b]) {
     if (store.addCoins(p.userId, -stake) === null) {
@@ -405,12 +414,15 @@ function startTradeMatch(stake, a, b, priv) {
       const c = clients.get(p.userId);
       if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: 'trade_dequeued' }); }
       const other = [a, b].find((x) => x !== p);
-      if (!priv && other) tradeQueues.get(stake).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
+      if (!priv && other) tradeQueues.get(tradeQKey(kind, stake)).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
       return { fail: p.userId };
     }
     paid.push(p);
   }
-  const m = new TradeMatch(stake, { priv: !!priv, feed: btcFeed });
+  const m = kind === 'normal'
+    ? new TradeNormalMatch(stake, { priv: !!priv, feed: btcFeed })
+    : new TradeMatch(stake, { priv: !!priv, feed: btcFeed });
+  m.mode = kind;
   m.onState = () => broadcastTrade(m);
   m.onEnd = (mm) => {
     settleMatch('trade', 'مسابقه ترید', mm);
@@ -438,7 +450,8 @@ function startTradeMatch(stake, a, b, priv) {
 // match.enter() under the identical rules; disconnect/refresh behave
 // exactly like online (server state, 2-minute reconnect clock).
 let tradeBotSeq = 0;
-function startTradeBotMatch(user, stake, difficulty) {
+function startTradeBotMatch(user, stake, difficulty, kind) {
+  kind = tradeKind(kind);
   if (stake > 0 && store.addCoins(user.userId, -stake) === null) {
     const c = clients.get(user.userId);
     if (c) send(c.ws, { type: 'error', error: 'دلار کافی نداری' });
@@ -446,8 +459,13 @@ function startTradeBotMatch(user, stake, difficulty) {
   }
   const diff = normalizeDifficulty(difficulty);
   const botId = 'trade-bot:' + (++tradeBotSeq) + ':' + Date.now().toString(36);
-  const m = new TradeMatch(stake, { priv: stake === 0, vsBot: true, difficulty: diff, feed: btcFeed });
-  const bot = new TradeBot(m, botId, { difficulty: diff });
+  const m = kind === 'normal'
+    ? new TradeNormalMatch(stake, { priv: stake === 0, vsBot: true, difficulty: diff, feed: btcFeed })
+    : new TradeMatch(stake, { priv: stake === 0, vsBot: true, difficulty: diff, feed: btcFeed });
+  m.mode = kind;
+  const bot = kind === 'normal'
+    ? new TradeNormalBot(m, botId, { difficulty: diff })
+    : new TradeBot(m, botId, { difficulty: diff });
   m.onState = () => { broadcastTrade(m); bot.notify(); };
   m.onEnd = (mm) => {
     bot.stop();
@@ -474,7 +492,7 @@ function tradeInviteUrl(code) {
   return 'https://t.me/' + BOT_USERNAME + (MINI_APP_SHORT ? '/' + MINI_APP_SHORT : '') + '?startapp=tr_' + code;
 }
 function tradeRoomView(room) {
-  return room ? { code: room.code, stake: room.stake, expiresInMs: Math.max(0, room.expiresAt - Date.now()), inviteUrl: tradeInviteUrl(room.code) } : null;
+  return room ? { code: room.code, stake: room.stake, mode: room.mode || 'binary', expiresInMs: Math.max(0, room.expiresAt - Date.now()), inviteUrl: tradeInviteUrl(room.code) } : null;
 }
 function sendTradeRoom(userId, reason) {
   const c = clients.get(userId);
@@ -484,14 +502,14 @@ setInterval(() => {
   for (const room of tradeRooms.sweep()) sendTradeRoom(room.hostId, 'expired');
 }, 5000);
 setInterval(() => {
-  for (const stake of TRADE_STAKES) {
-    const q = tradeQueues.get(stake);
+  for (const kind of TRADE_KINDS) for (const stake of tradeStakes(kind)) {
+    const q = tradeQueues.get(tradeQKey(kind, stake));
     if (!q || q.length === 0) continue;
     dropBrokeFromQueue(q, stake, 'trade_dequeued');
     while (q.length >= 2) {
       const a = q.shift();
       const b = q.shift();
-      startTradeMatch(stake, a, b, false);
+      startTradeMatch(stake, a, b, false, kind);
     }
   }
 }, 1000);
@@ -918,7 +936,7 @@ wss.on('connection', (ws, req) => {
     const client = clients.get(me.userId);
     if (!client) return;
     // Banned users can watch the lobby but cannot join, sit, top up or act.
-    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action', 'penalty_join', 'penalty_choose', 'nardi_join', 'nardi_create_room', 'nardi_join_room', 'nardi_double', 'nardi_double_reply', 'nardi_roll', 'nardi_move', 'race_join', 'race_input', 'trade_join', 'trade_create_room', 'trade_join_room', 'trade_enter', 'trade_bot_join'].includes(msg.type)) {
+    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action', 'penalty_join', 'penalty_choose', 'nardi_join', 'nardi_create_room', 'nardi_join_room', 'nardi_double', 'nardi_double_reply', 'nardi_roll', 'nardi_move', 'race_join', 'race_input', 'trade_join', 'trade_create_room', 'trade_join_room', 'trade_enter', 'trade_bot_join', 'trade_open', 'trade_close', 'trade_tpsl'].includes(msg.type)) {
       return send(ws, { type: 'error', error: 'حساب شما مسدود شده است.' });
     }
 
@@ -1113,14 +1131,14 @@ wss.on('connection', (ws, req) => {
         return;
       case 'trade_join': {
         const stake = Number(msg.stake);
-        if (!TRADE_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
+        if (!tradeStakes(tradeKind(msg.mode)).includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
         if (tradeClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه مسابقه ترید هستی' });
         if (tradeInQueue(me.userId)) return send(ws, { type: 'error', error: 'الان تو صف مسابقه ترید هستی' });
         if (tradeRooms.roomOf(me.userId)) return send(ws, { type: 'error', error: 'اول اتاق دوستانه‌ات را ببند' });
         if (store.getCoins(me.userId) < stake) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
-        tradeQueues.get(stake).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
+        tradeQueues.get(tradeQKey(tradeKind(msg.mode), stake)).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
         broadcastTradeLobby();
-        return send(ws, { type: 'trade_queued', stake });
+        return send(ws, { type: 'trade_queued', stake, mode: tradeKind(msg.mode) });
       }
       case 'trade_leave_queue': {
         for (const q of tradeQueues.values()) {
@@ -1132,11 +1150,11 @@ wss.on('connection', (ws, req) => {
       }
       case 'trade_create_room': {
         const stake = Number(msg.stake);
-        if (!TRADE_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
+        if (!tradeStakes(tradeKind(msg.mode)).includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
         if (tradeClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه مسابقه ترید هستی' });
         if (tradeInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف مسابقه ترید بیا بیرون' });
         if (store.getCoins(me.userId) < stake) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
-        const r = tradeRooms.create(me.userId, me.name, stake);
+        const r = tradeRooms.create(me.userId, me.name, stake, Date.now(), tradeKind(msg.mode));
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
         return sendTradeRoom(me.userId);
       }
@@ -1155,7 +1173,7 @@ wss.on('connection', (ws, req) => {
         if (store.getCoins(me.userId) < room.stake) return send(ws, { type: 'error', error: 'دلار کافی نداری (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' دلار است)' });
         if (tradeRooms.roomOf(me.userId)) { tradeRooms.cancel(me.userId); sendTradeRoom(me.userId, 'cancelled'); }
         const host = { userId: room.hostId, name: room.hostName };
-        const res = startTradeMatch(room.stake, host, { userId: me.userId, name: me.name }, true);
+        const res = startTradeMatch(room.stake, host, { userId: me.userId, name: me.name }, true, room.mode);
         if (res && res.fail) {
           if (res.fail === room.hostId) { tradeRooms.remove(room.code); sendTradeRoom(room.hostId, 'host_broke'); }
           return;
@@ -1166,18 +1184,39 @@ wss.on('connection', (ws, req) => {
       }
       case 'trade_bot_join': {
         const stake = Number(msg.stake);
-        if (stake !== 0 && !TRADE_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
+        if (stake !== 0 && !tradeStakes(tradeKind(msg.mode)).includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
         if (tradeClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه مسابقه ترید هستی' });
         if (tradeInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف مسابقه ترید بیا بیرون' });
         if (tradeRooms.roomOf(me.userId)) return send(ws, { type: 'error', error: 'اول اتاق دوستانه‌ات را ببند' });
         if (store.getCoins(me.userId) < stake) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
-        startTradeBotMatch({ userId: me.userId, name: me.name }, stake, msg.difficulty);
+        startTradeBotMatch({ userId: me.userId, name: me.name }, stake, msg.difficulty, msg.mode);
         return;
       }
       case 'trade_enter': {
         const m = tradeClientMatch(me.userId);
-        if (!m) return send(ws, { type: 'error', error: 'تو مسابقه ترید نیستی' });
+        if (!m || typeof m.enter !== 'function') return send(ws, { type: 'error', error: 'تو مسابقه ترید نیستی' });
         const r = m.enter(me.userId, msg.dir);
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendTradeState(m, me.userId); }
+        return;
+      }
+      case 'trade_open': {
+        const m = tradeClientMatch(me.userId);
+        if (!m || typeof m.open !== 'function') return send(ws, { type: 'error', error: 'تو مسابقه ترید نرمال نیستی' });
+        const r = m.open(me.userId, { dir: msg.dir, leverage: msg.leverage, margin: msg.margin, tp: msg.tp, sl: msg.sl });
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendTradeState(m, me.userId); }
+        return;
+      }
+      case 'trade_close': {
+        const m = tradeClientMatch(me.userId);
+        if (!m || typeof m.close !== 'function') return send(ws, { type: 'error', error: 'تو مسابقه ترید نرمال نیستی' });
+        const r = m.close(me.userId);
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendTradeState(m, me.userId); }
+        return;
+      }
+      case 'trade_tpsl': {
+        const m = tradeClientMatch(me.userId);
+        if (!m || typeof m.updateTpsl !== 'function') return send(ws, { type: 'error', error: 'تو مسابقه ترید نرمال نیستی' });
+        const r = m.updateTpsl(me.userId, { tp: msg.tp, sl: msg.sl });
         if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendTradeState(m, me.userId); }
         return;
       }

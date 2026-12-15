@@ -36,11 +36,11 @@ class TradeRooms {
 
   roomOf(hostId) { const c = this.byHost.get(hostId); return c ? this.rooms.get(c) || null : null; }
 
-  create(hostId, hostName, stake, now = Date.now()) {
+  create(hostId, hostName, stake, now = Date.now(), mode = 'binary') {
     if (this.roomOf(hostId)) return { ok: false, error: 'قبلاً یک اتاق باز داری' };
     const code = this._newCode();
     if (!code) return { ok: false, error: 'الان ساخت اتاق ممکن نیست؛ کمی بعد دوباره امتحان کن' };
-    const room = { code, stake, hostId, hostName, createdAt: now, expiresAt: now + this.ttl };
+    const room = { code, stake, mode: mode === 'normal' ? 'normal' : 'binary', hostId, hostName, createdAt: now, expiresAt: now + this.ttl };
     this.rooms.set(code, room); this.byHost.set(hostId, code);
     return { ok: true, room };
   }

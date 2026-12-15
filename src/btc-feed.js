@@ -46,7 +46,7 @@ class BtcFeed {
     this.symbol = opts.symbol || 'BTCUSDT';
     this.staleMs = opts.staleMs || 3000;
     this.candleMs = opts.candleMs || 60000;
-    this.maxCandles = opts.maxCandles || 180;
+    this.maxCandles = opts.maxCandles || 1000; // ~16h of 1m: client aggregates 10m/30m/1h
     this.onTick = opts.onTick || null;
     this.fetchImpl = 'fetchImpl' in opts ? opts.fetchImpl : defaultFetchImpl();
     this.WebSocketImpl = 'WebSocketImpl' in opts ? opts.WebSocketImpl : defaultWebSocketImpl();
@@ -194,7 +194,7 @@ class BtcFeed {
       if (!this._historyLoaded) {
         const interval = this.candleMs === 60000 ? '1m' : Math.max(1, Math.round(this.candleMs / 60000)) + 'm';
         const data = await this._fetchJson(
-          '/api/v3/klines?symbol=' + this.symbol + '&interval=' + interval + '&limit=120');
+          '/api/v3/klines?symbol=' + this.symbol + '&interval=' + interval + '&limit=1000');
         if (Array.isArray(data) && data.length) {
           this._mergeHistory(data);
           this._historyLoaded = true;

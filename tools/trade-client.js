@@ -87,12 +87,16 @@
   }
 
   /* ---------- state ---------- */
-  var CFG = { mode: "online", stake: 25, difficulty: "medium" };
+  var STAKES = { binary: [10, 25, 50], normal: [100, 300, 500] }; // cents
+  function defaultStake(kind) { return kind === "normal" ? 300 : 25; }
+  var CFG = { mode: "online", kind: "binary", stake: 25, difficulty: "medium" };
   (function () {
     var sm = lsGet("tr_mode"); if (sm === "online" || sm === "friend" || sm === "bot") CFG.mode = sm;
-    var ss = +lsGet("tr_stake");
-    if (ss === 10 || ss === 25 || ss === 50) CFG.stake = ss;
+    var sk = lsGet("tr_kind"); if (sk === "binary" || sk === "normal") CFG.kind = sk;
+    var ss = +lsGet("tr_stake_" + CFG.kind);
+    if (STAKES[CFG.kind].indexOf(ss) >= 0) CFG.stake = ss;
     else if (ss === 0 && CFG.mode === "bot") CFG.stake = 0; // free practice is bot-only
+    else CFG.stake = defaultStake(CFG.kind);
     var sd = lsGet("tr_diff");
     if (sd === "easy" || sd === "medium" || sd === "hard") CFG.difficulty = sd;
   })();
@@ -100,7 +104,7 @@
     lobbies: [], price: 0, fresh: false, queued: false, queueStake: 0, room: null,
     match: null, pendingCode: null, authed: false, lobbySeen: false, inView: false,
     enterPending: false, enterTimer: 0, resultDismissedFor: null, resignArmAt: 0, backArmAt: 0,
-    introUntil: 0, introTimers: [], chartMode: (function () { var v = lsGet("tr_cm2"); return v === "c15" || v === "c60" || v === "tick" ? v : "c5"; })(),
+    introUntil: 0, introTimers: [], chartMode: (function () { var v = lsGet("tr_cm2"); return ["c15","c60","c600","c1800","c3600","tick"].indexOf(v) >= 0 ? v : "c5"; })(), zoom: 1,
     popTimer: 0, lastPriceDir: 0
   };
   var PREV = { myOpenAt: 0, matchId: null, myResolvedAt: 0, oppPoints: 0, myPoints: 0, finishedId: null, countSec: -1, oppOpenAt: 0 };
@@ -137,6 +141,8 @@
   function feedFresh() { return S.fresh; }
   function setStatus(t) { $q("trStatus").textContent = t; }
   function inArena() { return !!S.match && S.resultDismissedFor !== S.match.matchId; }
+  function isNormalMatch() { return !!S.match && S.match.mode === "normal"; }
+  function fmtClock(ms) { var sec = Math.max(0, Math.ceil(ms / 1000)); var hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60; var p2 = function (n) { return (n < 10 ? "0" : "") + n; }; return hh > 0 ? hh + ":" + p2(mm) + ":" + p2(ss) : mm + ":" + p2(ss); }
 
   /* ---------- price data ---------- */
   // TK = live ticks on the server clock. Candles (1 minute) come from the
@@ -184,7 +190,7 @@
     });
     if (!out.length) return;
     out.sort(function (a, b) { return a.t - b.t; });
-    CH.candles = out.slice(-120);
+    CH.candles = out.slice(-1000);
     if (!CH.disp) { CH.disp = CH.target = CH.candles[CH.candles.length - 1].c; }
     seedTicks();
   }
@@ -223,7 +229,7 @@
     var last = CH.candles[CH.candles.length - 1];
     if (!last || last.t < minute) {
       CH.candles.push({ t: minute, o: p, h: p, l: p, c: p });
-      if (CH.candles.length > 120) CH.candles.splice(0, CH.candles.length - 120);
+      if (CH.candles.length > 1000) CH.candles.splice(0, CH.candles.length - 1000);
     } else if (last.t === minute) {
       last.c = p; if (p > last.h) last.h = p; if (p < last.l) last.l = p;
     }
@@ -253,12 +259,45 @@
     $q("trSetupPrice").textContent = fmtPrice(S.price);
     $q("trSetupDot").className = "tr-dot" + (S.fresh ? "" : " down");
     var lock = S.queued || !!S.room;
+    var normal = CFG.kind === "normal";
+    [].forEach.call($q("trKind").children, function (b) {
+      b.classList.toggle("sel", b.getAttribute("data-kind") === CFG.kind);
+      b.setAttribute("aria-selected", b.getAttribute("data-kind") === CFG.kind ? "true" : "false");
+      b.disabled = lock;
+    });
+    $q("trKindTag").textContent = normal ? "ترید نرمال · BTC" : "باینری آپشن · BTC";
+    $q("trHeroTitle").textContent = normal ? "از ۱۰۰ دلار به ۱۱۰ دلار برس" : "دوئل ۶۰ ثانیه‌ای بیت‌کوین";
+    $q("trHeroText").textContent = normal
+      ? "با موجودی مجازی ۱۰۰ دلار و اهرم تا ۱۰۰ روی بیت‌کوین ترید کن؛ اولین نفری که به ۱۱۰ دلار برسد کل پات را می‌برد، لیکویید شدن یعنی باخت. سقف مسابقه ۲ ساعت است."
+      : "بالا می‌رود یا پایین؟ جهت را حدس بزن؛ اولین نفری که ۳ حدس درست داشته باشد، کل پات را می‌برد.";
+    $q("trSteps").innerHTML = normal
+      ? "<li><i>۱</i><span>نمودار را تحلیل کن</span></li><li><i>۲</i><span>لانگ یا شورت با اهرم</span></li><li><i>۳</i><span>زودتر به ۱۱۰ دلار برس</span></li>"
+      : "<li><i>۱</i><span>نمودار را بخوان</span></li><li><i>۲</i><span>بالا یا پایین را بزن</span></li><li><i>۳</i><span>۶۰ ثانیه صبر کن</span></li>";
+    $q("trRulesNormal").hidden = !normal;
+    $q("trRulesBinary").hidden = normal;
+    [].forEach.call($q("trKind").children, function (b) {
+      b.addEventListener("click", function () {
+        if (S.queued || S.room) return;
+        CFG.kind = b.getAttribute("data-kind");
+        lsSet("tr_kind", CFG.kind);
+        var sv = +lsGet("tr_stake_" + CFG.kind);
+        CFG.stake = STAKES[CFG.kind].indexOf(sv) >= 0 ? sv : (sv === 0 && CFG.mode === "bot" ? 0 : defaultStake(CFG.kind));
+        tSend({ type: "trade_lobby" });
+        renderSetup(); sfx("tick");
+      });
+    });
     [].forEach.call($q("trMode").children, function (b) {
       b.classList.toggle("sel", b.getAttribute("data-mode") === CFG.mode);
       b.setAttribute("aria-selected", b.getAttribute("data-mode") === CFG.mode ? "true" : "false");
       b.disabled = lock;
     });
+    var stakeList = STAKES[CFG.kind], stakeIdx = 0;
     [].forEach.call($q("trBets").children, function (b) {
+      if (b.id !== "trBetFree") {
+        var sv2 = stakeList[stakeIdx++];
+        b.setAttribute("data-bet", String(sv2));
+        b.textContent = usd(sv2);
+      }
       b.classList.toggle("sel", +b.getAttribute("data-bet") === CFG.stake);
       b.disabled = lock;
       if (+b.getAttribute("data-bet") === 0) b.hidden = CFG.mode !== "bot";
@@ -277,7 +316,7 @@
     $q("trStartBtn").parentNode.hidden = !(onl || bot);
     if (onl) {
       var l = null;
-      S.lobbies.forEach(function (x) { if (x.stake === CFG.stake) l = x; });
+      S.lobbies.forEach(function (x) { if (x.stake === CFG.stake && (x.mode || "binary") === CFG.kind) l = x; });
       $q("trOnlLine").textContent = l
         ? (fa(l.waiting || 0) + " نفر منتظر · " + fa(l.playing || 0) + " مسابقه در جریان")
         : "به یک حریف واقعی با همین شرط وصل می‌شوی";
@@ -334,7 +373,7 @@
   }
   function shareInvite() {
     var r = S.room; if (!r) return;
-    var text = "بیا مسابقه ترید بازی کنیم! 📈 شرط هر نفر " + ltr(usd(r.stake)) + (r.inviteUrl ? "" : " — کد اتاق: " + r.code);
+    var text = "بیا مسابقه ترید " + (r.mode === "normal" ? "نرمال " : "") + "بازی کنیم! 📈 شرط هر نفر " + ltr(usd(r.stake)) + (r.inviteUrl ? "" : " — کد اتاق: " + r.code);
     var tg = window.Telegram && window.Telegram.WebApp;
     if (r.inviteUrl) {
       if (tg && typeof tg.openTelegramLink === "function") {
@@ -381,6 +420,7 @@
   function playerStatus(p, isMe, sn) {
     if (!p) return "—";
     if (p.connected === false) return "قطع شده…";
+    if (isNormalMatch()) return p.inPosition ? "در پوزیشن" : "در حال تحلیل…";
     if (p.open && p.open.expiresAt) {
       var sec = Math.max(0, Math.ceil((p.open.expiresAt - sn) / 1000));
       // Short on purpose: the duel-header status box is narrow and the
@@ -398,12 +438,28 @@
     oppAv.textContent = opp && opp.isBot ? "🤖" : (((opp && opp.name) || "؟").trim().charAt(0) || "؟");
     oppAv.classList.toggle("bot", !!(opp && opp.isBot));
     meAv.textContent = (((me && me.name) || "تو").trim().charAt(0)) || "تو";
-    var mp = me ? me.points || 0 : 0, op = opp ? opp.points || 0 : 0;
-    pips($q("trOppPips"), op, target, PREV.oppPoints);
-    pips($q("trMePips"), mp, target, PREV.myPoints);
-    PREV.oppPoints = op; PREV.myPoints = mp;
+    var normal = isNormalMatch();
+    $q("trMePips").hidden = normal; $q("trOppPips").hidden = normal;
+    $q("trMeProg").hidden = !normal; $q("trOppProg").hidden = !normal;
+    $q("trNormalDock").hidden = !normal;
+    $q("trDock").hidden = normal;
+    if (normal) {
+      var tb = m.targetBalance || 110;
+      $q("trMeProgFill").style.transform = "scaleX(" + Math.max(0, Math.min(1, ((me ? me.equity : 100) - 100) / (tb - 100))).toFixed(3) + ")";
+      $q("trOppProgFill").style.transform = "scaleX(" + Math.max(0, Math.min(1, ((opp ? opp.equity : 100) - 100) / (tb - 100))).toFixed(3) + ")";
+      $q("trMeEquity").textContent = "$" + (me ? me.equity : 100).toFixed(2);
+      $q("trOppEquity").textContent = "$" + (opp ? opp.equity : 100).toFixed(2);
+    } else {
+      var mp = me ? me.points || 0 : 0, op = opp ? opp.points || 0 : 0;
+      pips($q("trOppPips"), op, target, PREV.oppPoints);
+      pips($q("trMePips"), mp, target, PREV.myPoints);
+      PREV.oppPoints = op; PREV.myPoints = mp;
+    }
     $q("trPot").textContent = usd(m.pot != null ? m.pot : m.stake * 2);
-    $q("trStakeTxt").textContent = m.stake ? ("اولین " + fa(target) + " امتیاز") : ("تمرینی · " + fa(target) + " امتیاز");
+    $q("trStakeTxt").textContent = normal
+      ? ((m.stake ? "" : "تمرینی · ") + "تارگت $" + fa(m.targetBalance || 110))
+      : (m.stake ? ("اولین " + fa(target) + " امتیاز") : ("تمرینی · " + fa(target) + " امتیاز"));
+    paintNormal();
     paintStatuses(sn);
     paintPriceHead();
     paintFeed();
@@ -413,6 +469,32 @@
     paintResult();
     paintCountdown(sn);
     paintChartMode();
+  }
+  function paintNormal() {
+    if (!isNormalMatch()) return;
+    var m = S.match, me = myP(), sn = nowS();
+    $q("trNBalance").textContent = "$" + (me ? me.equity : 100).toFixed(2);
+    $q("trNClock").textContent = fmtClock((m.endsAt || sn) - sn);
+    var pos = me && me.position;
+    $q("trNOpen").hidden = !!pos || m.phase !== "playing";
+    $q("trNPosition").hidden = !pos;
+    var canOpen = m.phase === "playing" && feedFresh() && Date.now() >= S.introUntil;
+    $q("trLongBtn").disabled = !canOpen;
+    $q("trShortBtn").disabled = !canOpen;
+    if (pos) {
+      var pnl = (S.price && pos.entryPrice)
+        ? pos.margin * pos.leverage * (pos.dir === "long" ? 1 : -1) * (S.price / pos.entryPrice - 1)
+        : (pos.pnl || 0);
+      $q("trNPosInfo").textContent = (pos.dir === "long" ? "لانگ ▲" : "شورت ▼") + " · " + fa(pos.leverage) + "x · مارجین $" + pos.margin.toFixed(0) + " · ورود " + fmtPrice(pos.entryPrice);
+      var pe = $q("trNPnl");
+      pe.textContent = (pnl >= 0 ? "+" : "−") + "$" + Math.abs(pnl).toFixed(2);
+      pe.className = pnl >= 0 ? "pos" : "neg";
+      $q("trNLiq").textContent = "قیمت لیکویید: " + fmtPrice(pos.liquidationPrice) +
+        (pos.tp ? " · حد سود: " + fmtPrice(pos.tp) : "") + (pos.sl ? " · حد ضرر: " + fmtPrice(pos.sl) : "");
+      $q("trCloseBtn").disabled = !feedFresh();
+      var arena = $q("trArena");
+      arena.classList.toggle("win", pnl > 0); arena.classList.toggle("lose", pnl < 0);
+    }
   }
   function paintStatuses(sn) {
     var me = myP(), opp = oppP();
@@ -450,6 +532,7 @@
     return !!m && m.phase === "playing" && !!me && !me.open && feedFresh() && !S.enterPending && Date.now() >= S.introUntil;
   }
   function paintButtons() {
+    if (isNormalMatch()) { paintNormal(); $q("trResignBtn").disabled = !S.match || S.match.phase !== "playing"; return; }
     var ok = canEnter();
     $q("trUpBtn").disabled = !ok;
     $q("trDownBtn").disabled = !ok;
@@ -459,6 +542,7 @@
     $q("trActions").hidden = !!(me && me.open && m && m.phase === "playing");
   }
   function paintEntry() {
+    if (isNormalMatch()) { $q("trCountWrap").hidden = true; return; }
     var me = myP(), wrap = $q("trCountWrap");
     var open = me && me.open && S.match && S.match.phase === "playing";
     if (!open) {
@@ -483,6 +567,7 @@
     paintDiff();
   }
   function paintDiff() {
+    if (isNormalMatch()) { paintNormal(); return; }
     var me = myP(), el = $q("trDiff"), arena = $q("trArena"), wrap = $q("trCountWrap"), vd = $q("trVerdict");
     if (!me || !me.open || !S.price) { el.textContent = "—"; el.className = "tr-diff"; return; }
     var entry = me.open.entryPrice, diff = S.price - entry;
@@ -498,10 +583,13 @@
     arena.classList.toggle("lose", !flat && !winning);
   }
   function chipText(h) {
+    if (h.pnl != null) return (h.dir === "long" ? "▲" : "▼") + " " + (h.pnl >= 0 ? "+" : "−") + "$" + Math.abs(h.pnl).toFixed(2);
     var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
     return (h.dir === "up" ? "▲" : "▼") + " " + (kind === "win" ? "✓" : kind === "lose" ? "✗" : "—");
   }
   function chipDetail(h) {
+    if (h.pnl != null) return (h.dir === "long" ? "لانگ" : "شورت") + " " + fa(h.leverage) + "x · ورود " + fmtPrice(h.entryPrice) +
+      " ← خروج " + fmtPrice(h.exitPrice) + " · سود/ضرر " + fmtMoney(h.pnl) + " · موجودی $" + (h.balanceAfter || 0).toFixed(2);
     var base = (h.dir === "up" ? "بالا" : "پایین") + " · ورود " + fmtPrice(h.entryPrice);
     if (h.exitPrice == null) return base + " · باطل (قیمت در دسترس نبود)";
     var d = h.exitPrice - h.entryPrice;
@@ -509,7 +597,7 @@
       (h.result === "win" ? " · درست ✓" : h.result === "lose" ? " · غلط ✗" : " · باطل (برابر)");
   }
   function chipEl(h) {
-    var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
+    var kind = h.pnl != null ? (h.pnl >= 0 ? "win" : "lose") : h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
     var c = document.createElement("button");
     c.type = "button";
     c.className = "tr-chip " + kind;
@@ -549,6 +637,14 @@
   }
   function howText(m, won) {
     var how = (m.result && m.result.how) || "points";
+    if (m.mode === "normal") {
+      if (how === "target") return won ? "زودتر از حریف به تارگت $" + fa(m.targetBalance || 110) + " رسیدی. آفرین!" : "حریف زودتر به تارگت رسید.";
+      if (how === "liquidation") return won ? "حریف لیکویید شد!" : "لیکویید شدی؛ موجودی‌ات به صفر رسید.";
+      if (how === "timecap") return won ? "وقت تمام شد و موجودی تو بیشتر بود." : "وقت تمام شد و موجودی حریف بیشتر بود.";
+      if (how === "timecap-draw") return "وقت تمام شد و موجودی‌ها برابر بود؛ شرط‌ها برگشت.";
+      if (how === "resign") return won ? "حریف تسلیم شد." : "تسلیم شدی.";
+      if (how === "left") return won ? "حریف مسابقه را ترک کرد." : "از مسابقه خارج شدی.";
+    }
     if (how === "resign") return won ? "حریف تسلیم شد." : "تسلیم شدی.";
     if (how === "left" || how === "disconnect" || how === "timeout")
       return won ? "حریف مسابقه را ترک کرد." : "از مسابقه خارج شدی.";
@@ -560,21 +656,24 @@
     if (!m || m.phase !== "finished" || S.resultDismissedFor === m.matchId) { box.hidden = true; stopConfetti(); return; }
     var wasHidden = box.hidden;
     var won = m.winner === m.myIdx, me = myP(), opp = oppP();
+    var draw = m.winner === -2;
     box.hidden = false;
     $q("trResultCard").className = "tr-result-card" + (won ? "" : " lose");
     $q("trResultBadge").textContent = won ? "🏆" : "🎯";
     var t = $q("trResultTitle");
-    t.textContent = won ? "بردی!" : "این دور را باختی";
+    t.textContent = draw ? "مساوی شد" : won ? "بردی!" : "این دور را باختی";
     t.className = "tr-result-title " + (won ? "win" : "lose");
     var amt = $q("trResultAmt");
     var profit = won ? ((m.pot != null ? m.pot : m.stake * 2) - m.stake) : m.stake;
-    amt.textContent = m.stake ? ((won ? "+" : "−") + usd(profit)) : "تمرینی رایگان";
+    amt.textContent = draw ? "شرط برگشت" : m.stake ? ((won ? "+" : "−") + usd(profit)) : "تمرینی رایگان";
     amt.className = "tr-result-amt " + (won ? "pos" : "neg");
     $q("trResultWhy").textContent = howText(m, won);
-    $q("trResultScore").textContent =
-      "امتیاز نهایی: تو " + fa(me ? me.points || 0 : 0) + " — " + fa(opp ? opp.points || 0 : 0) + " " +
+    $q("trResultScore").textContent = m.mode === "normal"
+      ? ("موجودی نهایی: تو $" + (me ? me.equity : 100).toFixed(2) + " — $" + (opp ? opp.equity : 100).toFixed(2) + " " + ((opp && opp.name) || "حریف") +
+        (!m.stake ? " · بازی تمرینی" : m.vsBot ? " · بازی با ربات" : m.priv ? " · بازی دوستانه" : ""))
+      : ("امتیاز نهایی: تو " + fa(me ? me.points || 0 : 0) + " — " + fa(opp ? opp.points || 0 : 0) + " " +
       ((opp && opp.name) || "حریف") +
-      (!m.stake ? " · بازی تمرینی" : m.vsBot ? " · بازی با ربات" : m.priv ? " · بازی دوستانه" : "");
+      (!m.stake ? " · بازی تمرینی" : m.vsBot ? " · بازی با ربات" : m.priv ? " · بازی دوستانه" : ""));
     var rr = $q("trResultRounds");
     rr.innerHTML = "";
     ((me && me.history) || []).slice(-8).forEach(function (h) { rr.appendChild(chipEl(h)); });
@@ -686,12 +785,16 @@
   }
   function showCoach() {
     var c = $q("trCoach");
-    if (lsGet("tr_coach") === "1" || !S.match || S.match.phase !== "playing") { c.hidden = true; return; }
+    var key = isNormalMatch() ? "tr_coach_normal" : "tr_coach";
+    if (lsGet(key) === "1" || !S.match || S.match.phase !== "playing") { c.hidden = true; return; }
+    c.querySelector("span").textContent = isNormalMatch()
+      ? "با ۱۰۰ دلار شروع می‌کنی؛ لانگ یا شورت با اهرم بزن و زودتر از حریف به ۱۱۰ دلار برس. لیکویید شدن یعنی باخت؛ سقف مسابقه ۲ ساعت است."
+      : "نمودار را نگاه کن و بالا یا پایین را بزن. ۶۰ ثانیه بعد، قیمت با لحظهٔ ورود مقایسه می‌شود؛ درست = ۱ امتیاز.";
     c.hidden = false;
   }
   function hideCoach(save) {
     $q("trCoach").hidden = true;
-    if (save) lsSet("tr_coach", "1");
+    if (save) lsSet(isNormalMatch() ? "tr_coach_normal" : "tr_coach", "1");
   }
 
   /* ---------- canvas chart ---------- */
@@ -729,7 +832,24 @@
   }
   function openTrade() {
     var me = myP();
-    return (me && me.open && S.match && S.match.phase === "playing") ? me.open : null;
+    if (!S.match || S.match.phase !== "playing" || !me) return null;
+    if (isNormalMatch()) {
+      if (!me.position) return null;
+      return { dir: me.position.dir === "long" ? "up" : "down", entryPrice: me.position.entryPrice,
+        enteredAt: me.position.openedAt, expiresAt: null, tp: me.position.tp, sl: me.position.sl, normal: true };
+    }
+    return me.open || null;
+  }
+  function tpSlLines(g, geo, ys, open) {
+    if (!open || !open.normal) return;
+    g.save(); g.beginPath(); g.rect(geo.padL, geo.padT, geo.plotW, geo.plotH); g.clip();
+    if (open.tp) { g.strokeStyle = "rgba(0,255,127,.5)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(geo.padL, ys.Y(open.tp)); g.lineTo(geo.plotR, ys.Y(open.tp)); g.stroke(); }
+    if (open.sl) { g.strokeStyle = "rgba(255,43,74,.5)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(geo.padL, ys.Y(open.sl)); g.lineTo(geo.plotR, ys.Y(open.sl)); g.stroke(); }
+    g.restore();
+    if (open.tp) tag(g, "TP " + Math.round(open.tp).toLocaleString("en-US"), geo.plotR - 4, Math.max(geo.padT, ys.Y(open.tp) - 19), "rgba(0,60,30,.92)", TR_UP, "right");
+    if (open.sl) tag(g, "SL " + Math.round(open.sl).toLocaleString("en-US"), geo.plotR - 4, Math.min(geo.padT + geo.plotH - 18, ys.Y(open.sl) + 2), "rgba(70,0,16,.92)", "#ff8fa3", "right");
   }
   function frame(now) {
     if (!cctx || !CH.w) return;
@@ -786,9 +906,11 @@
     // vertical entry line, faint direction-tinted shadow
     g.strokeStyle = dirRgba(dir, 0.2);
     g.beginPath(); g.moveTo(xs, geo.padT); g.lineTo(xs, geo.padT + geo.plotH); g.stroke();
-    // vertical expiry line, neutral shadow
-    g.strokeStyle = "rgba(255,255,255,.3)";
-    g.beginPath(); g.moveTo(xe, geo.padT); g.lineTo(xe, geo.padT + geo.plotH); g.stroke();
+    // vertical expiry line, neutral shadow (binary only)
+    if (isFinite(xe)) {
+      g.strokeStyle = "rgba(255,255,255,.3)";
+      g.beginPath(); g.moveTo(xe, geo.padT); g.lineTo(xe, geo.padT + geo.plotH); g.stroke();
+    }
     // horizontal entry-price line across the chart, behind the data
     g.strokeStyle = dirRgba(dir, 0.45);
     g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke();
@@ -857,8 +979,8 @@
     g.strokeStyle = "#ffb02e"; g.lineWidth = 2; g.stroke();
   }
   function drawTicks(g, geo, now) {
-    var sn = nowS(), open = openTrade(), span = 120000;
-    var wantPad = open ? Math.max(8000, open.expiresAt - sn + 6000) : 16000;
+    var sn = nowS(), open = openTrade(), span = 120000 / (S.zoom || 1);
+    var wantPad = open && open.expiresAt ? Math.max(8000, open.expiresAt - sn + 6000) : 16000;
     if (!CH.padInit) { CH.pad = wantPad; CH.padInit = true; } else CH.pad += (wantPad - CH.pad) * (REDUCED ? 1 : 0.07);
     var tR = sn + CH.pad, tL = tR - span;
     function X(t) { return geo.padL + (t - tL) / span * geo.plotW; }
@@ -869,7 +991,9 @@
     pts.forEach(function (t) { if (t.t >= tL && t.p < lo) lo = t.p; if (t.t >= tL && t.p > hi) hi = t.p; });
     if (!isFinite(lo)) { lo = hi = CH.disp; }
     lo = Math.min(lo, CH.disp); hi = Math.max(hi, CH.disp);
-    if (open) { lo = Math.min(lo, open.entryPrice); hi = Math.max(hi, open.entryPrice); }
+    if (open) { lo = Math.min(lo, open.entryPrice); hi = Math.max(hi, open.entryPrice);
+      if (open.tp) { lo = Math.min(lo, open.tp); hi = Math.max(hi, open.tp); }
+      if (open.sl) { lo = Math.min(lo, open.sl); hi = Math.max(hi, open.sl); } }
     var ys = yScale(geo, lo, hi), Y = ys.Y;
     gridY(g, geo, ys);
     // time grid: every 15s, label every 30s (moves with the data)
@@ -894,7 +1018,7 @@
       });
       g.lineTo(nowX, lastY);
     }
-    if (open) entryShadow(g, geo, X(open.enteredAt), X(open.expiresAt), nowX, Y(open.entryPrice), open.dir);
+    if (open) { entryShadow(g, geo, X(open.enteredAt), open.expiresAt ? X(open.expiresAt) : NaN, nowX, Y(open.entryPrice), open.dir); tpSlLines(g, geo, ys, open); }
     g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 4); g.clip();
     trace();
     g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
@@ -902,7 +1026,7 @@
     var winning = false;
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
-      var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe2 = X(open.expiresAt);
+      var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe2 = open.expiresAt ? X(open.expiresAt) : -9999;
       // Binary-options style: lines behind the data (entryShadow
       // above); on top only the tiny on-line entry marker, the
       // expiry countdown pill, axis tags and the bottom chip.
@@ -940,12 +1064,22 @@
      5s history (aggregated 1s klines + live buckets, extended locally from ticks);
      1m from the server's 1-minute candles. Nothing is invented: seeded 1m open/close
      points never become fake sub-minute candles (Amir 2026-12-15 sparse-dash bug). */
-  var IVS = { c5: 5000, c15: 15000, c60: 60000 };
+  var IVS = { c5: 5000, c15: 15000, c60: 60000, c600: 600000, c1800: 1800000, c3600: 3600000 };
   function buildCandles(iv, tFrom) {
     var out = [], i, c;
-    if (iv === 60000) {
-      for (i = 0; i < CH.candles.length; i++) { c = CH.candles[i]; if (c.t + iv >= tFrom) out.push({ t: c.t, o: c.o, h: c.h, l: c.l, c: c.c }); }
-      return out;
+    if (iv >= 60000) {
+      // 1m from server; 10m/30m/1h aggregated from the 1m series.
+      var aggM = {};
+      for (i = 0; i < CH.candles.length; i++) {
+        c = CH.candles[i];
+        var btM = Math.floor(c.t / iv) * iv;
+        if (btM + iv < tFrom) continue;
+        var curM = aggM[btM];
+        if (!curM) aggM[btM] = { t: btM, o: c.o, h: c.h, l: c.l, c: c.c };
+        else { curM.h = Math.max(curM.h, c.h); curM.l = Math.min(curM.l, c.l); curM.c = c.c; }
+      }
+      return Object.keys(aggM).map(function (k) { return aggM[k]; })
+        .sort(function (a, b) { return a.t - b.t; });
     }
     if (CH.candles5.length) {
       var agg = {};
@@ -978,9 +1112,11 @@
   }
   function drawCandles(g, geo, now) {
     var iv = IVS[S.chartMode] || 5000, sn = nowS(), open = openTrade();
-    var slot = geo.plotW / 36, nowX = geo.padL + 24 * slot;
+    var slots = Math.max(12, Math.min(90, Math.round(36 / (S.zoom || 1))));
+    var histSlots = Math.round(slots * 2 / 3);
+    var slot = geo.plotW / slots, nowX = geo.padL + histSlots * slot;
     function X(t) { return nowX + (t - sn) / iv * slot; }
-    var tFrom = sn - 25 * iv;
+    var tFrom = sn - (histSlots + 1) * iv;
     var all = buildCandles(iv, tFrom), vis = [], i, c;
     var liveT = Math.floor(sn / iv) * iv;
     // make sure the live candle exists and closes on the smoothed price
@@ -989,20 +1125,22 @@
     for (i = 0; i < all.length; i++) { c = all[i]; if (X(c.t + iv / 2) > geo.padL - slot && X(c.t + iv / 2) < geo.plotR) vis.push(c); }
     var lo = CH.disp, hi = CH.disp;
     vis.forEach(function (k) { var cl = (k === lastC) ? CH.disp : k.c; lo = Math.min(lo, k.l, cl); hi = Math.max(hi, k.h, cl); });
-    if (open) { lo = Math.min(lo, open.entryPrice); hi = Math.max(hi, open.entryPrice); }
+    if (open) { lo = Math.min(lo, open.entryPrice); hi = Math.max(hi, open.entryPrice);
+      if (open.tp) { lo = Math.min(lo, open.tp); hi = Math.max(hi, open.tp); }
+      if (open.sl) { lo = Math.min(lo, open.sl); hi = Math.max(hi, open.sl); } }
     var ys = yScale(geo, lo, hi), Y = ys.Y;
     gridY(g, geo, ys);
     // time grid
-    var every = iv === 5000 ? 30000 : iv === 15000 ? 60000 : 300000;
+    var every = iv === 5000 ? 30000 : iv === 15000 ? 60000 : iv === 60000 ? 300000 : iv === 600000 ? 3600000 : iv === 1800000 ? 10800000 : 21600000;
     g.font = "600 9.5px system-ui, sans-serif"; g.textAlign = "center";
-    for (var t = Math.ceil((sn - 25 * iv) / every) * every; t < sn + 13 * iv; t += every) {
+    for (var t = Math.ceil((sn - (histSlots + 1) * iv) / every) * every; t < sn + (slots - histSlots + 1) * iv; t += every) {
       var gx = X(t); if (gx < geo.padL + 16 || gx > geo.plotR - 16) continue;
-      g.fillStyle = "rgba(140,140,140,.8)"; g.fillText(iv === 5000 ? clock2(t) : clock2(t).slice(0, 5), gx, geo.padT + geo.plotH + 14);
+      g.fillStyle = "rgba(140,140,140,.8)"; g.fillText(iv <= 15000 ? clock2(t) : clock2(t).slice(0, 5), gx, geo.padT + geo.plotH + 14);
     }
     var lx = Math.min(geo.plotR - slot * 0.4, Math.max(geo.padL, X(liveT + iv / 2)));
     // candles
     var bw = Math.max(4, Math.min(slot * 0.78, 17)), n = vis.length;
-    if (open) entryShadow(g, geo, X(open.enteredAt), X(open.expiresAt), nowX, Y(open.entryPrice), open.dir);
+    if (open) { entryShadow(g, geo, X(open.enteredAt), open.expiresAt ? X(open.expiresAt) : NaN, nowX, Y(open.entryPrice), open.dir); tpSlLines(g, geo, ys, open); }
     g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 6); g.clip();
     for (i = 0; i < n; i++) {
       c = vis[i];
@@ -1023,7 +1161,7 @@
     var lastY = Y(CH.disp), winning = false;
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
-      var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe = X(open.expiresAt);
+      var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe = open.expiresAt ? X(open.expiresAt) : -9999;
       // Binary-options style: lines behind the candles (entryShadow
       // above); on top only the tiny on-line entry marker, the
       // expiry countdown pill, axis tags and the bottom chip.
@@ -1097,11 +1235,23 @@
     CH.raf = 0; CH.lastT = 0;
   }
   function paintChartMode() {
+    var normal = isNormalMatch();
+    if (!normal && ["c600", "c1800", "c3600"].indexOf(S.chartMode) >= 0) S.chartMode = "c60";
     [].forEach.call($q("trChartMode").children, function (b) {
-      var on = b.getAttribute("data-cm") === S.chartMode;
-      b.classList.toggle("sel", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
+      var cm = b.getAttribute("data-cm");
+      if (cm) {
+        b.hidden = !normal && ["c600", "c1800", "c3600"].indexOf(cm) >= 0;
+        var on = cm === S.chartMode;
+        b.classList.toggle("sel", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      }
     });
+    $q("trZoomIn").hidden = !normal;
+    $q("trZoomOut").hidden = !normal;
+  }
+  function setZoom(f) {
+    S.zoom = Math.max(0.4, Math.min(3, (S.zoom || 1) * f));
+    CH.dMin = CH.dMax = 0;
   }
 
   /* ---------- 250ms ticker (countdown text etc.) ---------- */
@@ -1113,6 +1263,7 @@
       if (S.room) paintRoomClock();
       if (!inArena()) { drawSpark(); return; }
       var sn = nowS();
+      if (isNormalMatch()) { paintNormal(); paintStatuses(sn); return; }
       paintCountdown(sn);
       paintStatuses(sn);
       paintDiff();
@@ -1129,20 +1280,20 @@
     if (S.queued) return;
     if (bal() < CFG.stake) { tToast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
     ctx();
-    tSend({ type: "trade_join", stake: CFG.stake });   // 'trade_queued' confirms
+    tSend({ type: "trade_join", stake: CFG.stake, mode: CFG.kind });   // 'trade_queued' confirms
   }
   function botJoin() {
     if (S.room) { tToast("اول اتاق دوستانه‌ات را ببند"); return; }
     if (S.match && S.match.phase === "playing") { tToast("الان در یک مسابقه هستی"); return; }
     if (bal() < CFG.stake) { tToast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
     ctx();
-    tSend({ type: "trade_bot_join", stake: CFG.stake, difficulty: CFG.difficulty });
+    tSend({ type: "trade_bot_join", stake: CFG.stake, difficulty: CFG.difficulty, mode: CFG.kind });
   }
   function createRoom() {
     if (S.match && S.match.phase === "playing") { tToast("الان در یک مسابقه هستی"); return; }
     if (bal() < CFG.stake) { tToast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
     ctx();
-    tSend({ type: "trade_create_room", stake: CFG.stake });
+    tSend({ type: "trade_create_room", stake: CFG.stake, mode: CFG.kind });
   }
   function joinByCode() {
     if (S.match && S.match.phase === "playing") { tToast("الان در یک مسابقه هستی"); return; }
@@ -1176,6 +1327,30 @@
       if (S.enterPending) { S.enterPending = false; paintButtons(); setStatus("ورود تأیید نشد؛ دوباره تلاش کن."); }
     }, 4000);
   }
+  function numOrNull(id) {
+    var v = $q(id).value;
+    if (v === "" || v == null) return null;
+    var n = Number(v);
+    return isFinite(n) && n > 0 ? n : null;
+  }
+  function openNormal(dir) {
+    if (!isNormalMatch() || S.match.phase !== "playing") return;
+    if (!feedFresh()) { tToast("قیمت قطع است؛ باز کردن پوزیشن موقتاً بسته است"); return; }
+    var lev = Number($q("trLev").value) || 10;
+    var margin = Number($q("trMargin").value);
+    if (!isFinite(margin) || margin <= 0) { tToast("مارجین را درست وارد کن"); return; }
+    ctx(); hideCoach(true);
+    if (!tSend({ type: "trade_open", dir: dir, leverage: lev, margin: margin, tp: numOrNull("trTp"), sl: numOrNull("trSl") })) {
+      tToast("اتصال برقرار نیست"); return;
+    }
+    sfx(dir === "long" ? "enterUp" : "enterDown"); haptic("light");
+    setStatus("در حال باز کردن پوزیشن " + (dir === "long" ? "لانگ" : "شورت") + "…");
+  }
+  function closeNormal() {
+    if (!isNormalMatch()) return;
+    ctx();
+    if (tSend({ type: "trade_close" })) { sfx("tick"); setStatus("در حال بستن پوزیشن…"); }
+  }
   function tryPending() {
     if (!S.pendingCode || (!S.authed && !S.lobbySeen)) return;
     var code = S.pendingCode;
@@ -1190,6 +1365,10 @@
 
   /* ---------- help sheet ---------- */
   function openHelp() {
+    var normal = isNormalMatch() || CFG.kind === "normal";
+    $q("trHelpNormal").hidden = !normal;
+    document.querySelector("#trHelp .tr-help-list").hidden = normal;
+    $q("trHelpTip").hidden = normal;
     var h = $q("trHelp"); h.hidden = false;
     setTimeout(function () { try { $q("trHelpOk").focus(); } catch (e) {} }, 30);
   }
@@ -1237,7 +1416,7 @@
     S.queued = false; S.room = null;
     if (isNew) {
       PREV.matchId = match.matchId;
-      PREV.myResolvedAt = (myP() && myP().last && myP().last.resolvedAt) || 0;
+      PREV.myResolvedAt = (myP() && myP().last && (myP().last.resolvedAt || myP().last.closedAt)) || 0;
       PREV.oppPoints = oppP() ? oppP().points || 0 : 0;
       PREV.myPoints = myP() ? myP().points || 0 : 0;
       PREV.oppOpenAt = 0; PREV.myOpenAt = 0;
@@ -1247,10 +1426,31 @@
       if (match.phase === "playing") {
         var fresh = (nowS() - (match.startedAt || 0)) < 8000;
         if (!S.inView) tToast("حریف پیدا شد! مسابقه ترید شروع شد");
-        setStatus("مسابقه شروع شد! نمودار را نگاه کن و هر وقت آماده بودی جهت را انتخاب کن — برای تحلیل وقت نامحدود داری.");
+        setStatus(match.mode === "normal"
+          ? "مسابقه شروع شد! با ۱۰۰ دلار شروع می‌کنی؛ لانگ یا شورت بزن و زودتر از حریف به ۱۱۰ دلار برس."
+          : "مسابقه شروع شد! نمودار را نگاه کن و هر وقت آماده بودی جهت را انتخاب کن — برای تحلیل وقت نامحدود داری.");
         if (S.inView && fresh) { sfx("start"); haptic("ok"); }
         if (fresh && S.inView && !REDUCED) runIntro(match); else { clearIntro(); showCoach(); }
       }
+    } else if (match.mode === "normal") {
+      var meN = myP();
+      var closedAt = (meN && meN.last && meN.last.closedAt) || 0;
+      if (closedAt && closedAt !== PREV.myResolvedAt) {
+        PREV.myResolvedAt = closedAt;
+        var rec = meN.last;
+        var why = rec.reason === "tp" ? "حد سود خورد" : rec.reason === "sl" ? "حد ضرر خورد"
+          : rec.reason === "liquidation" ? "لیکویید شدی" : rec.reason === "target" ? "به تارگت رسیدی" : "پوزیشن بسته شد";
+        if (rec.pnl >= 0) { sfx("win"); haptic("ok"); showPop("✓ " + why + " +" + "$" + rec.pnl.toFixed(2), "win"); }
+        else { sfx("lose"); haptic("bad"); showPop("✗ " + why + " −" + "$" + Math.abs(rec.pnl).toFixed(2), "lose"); }
+        setStatus(why + "؛ سود/ضرر " + fmtMoney(rec.pnl) + " و موجودی‌ات $" + rec.balanceAfter.toFixed(2) + " شد.");
+      }
+      var openedAt = (meN && meN.position && meN.position.openedAt) || 0;
+      if (openedAt && openedAt !== PREV.myOpenAt) {
+        PREV.myOpenAt = openedAt;
+        setStatus("پوزیشن " + (meN.position.dir === "long" ? "لانگ" : "شورت") + " " + fa(meN.position.leverage) +
+          "x در قیمت " + fmtPrice(meN.position.entryPrice) + " باز شد.");
+      }
+      if (!openedAt) PREV.myOpenAt = 0;
     } else {
       var me = myP(), opp = oppP();
       var resAt = (me && me.last && me.last.resolvedAt) || 0;
@@ -1278,7 +1478,7 @@
       var won = match.winner === match.myIdx;
       sfx(won ? "matchWin" : "matchLose");
       haptic(won ? "ok" : "bad");
-      setStatus(won ? "🏆 مسابقه تمام شد؛ برنده تویی!" : "مسابقه تمام شد.");
+      setStatus(match.winner === -2 ? "مسابقه مساوی شد؛ شرط‌ها برگشت." : won ? "🏆 مسابقه تمام شد؛ برنده تویی!" : "مسابقه تمام شد.");
       if (!S.inView) tToast(won ? "مسابقه ترید را بردی! 🏆" : "مسابقه ترید تمام شد");
       clearIntro();
     }
@@ -1312,7 +1512,7 @@
         break;
       case "trade_room":
         S.room = m.room ? {
-          code: m.room.code, stake: m.room.stake, inviteUrl: m.room.inviteUrl || "",
+          code: m.room.code, stake: m.room.stake, mode: m.room.mode || "binary", inviteUrl: m.room.inviteUrl || "",
           deadline: Date.now() + (m.room.expiresInMs || 600000)
         } : null;
         if (m.reason === "expired") tToast("اتاق دوستانه منقضی شد؛ دوباره بساز");
@@ -1391,7 +1591,7 @@
       b.addEventListener("click", function () {
         if (S.queued || S.room) return;
         CFG.mode = b.getAttribute("data-mode");
-        if (CFG.mode !== "bot" && CFG.stake === 0) CFG.stake = 25; // free stake is bot-only
+        if (CFG.mode !== "bot" && CFG.stake === 0) CFG.stake = defaultStake(CFG.kind); // free stake is bot-only
         lsSet("tr_mode", CFG.mode);
         if (CFG.mode === "online") tSend({ type: "trade_lobby" });
         renderSetup(); sfx("tick");
@@ -1401,7 +1601,7 @@
       b.addEventListener("click", function () {
         if (S.queued || S.room) return;
         CFG.stake = +b.getAttribute("data-bet");
-        lsSet("tr_stake", String(CFG.stake));
+        lsSet("tr_stake_" + CFG.kind, String(CFG.stake));
         renderSetup(); sfx("tick");
       });
     });
@@ -1416,7 +1616,7 @@
     [].forEach.call($q("trChartMode").children, function (b) {
       b.addEventListener("click", function () {
         var cm = b.getAttribute("data-cm");
-        S.chartMode = (cm === "c15" || cm === "c60" || cm === "tick") ? cm : "c5";
+        S.chartMode = (["c5","c15","c60","c600","c1800","c3600","tick"].indexOf(cm) >= 0) ? cm : "c5";
         lsSet("tr_cm2", S.chartMode);
         CH.dMin = CH.dMax = 0;
         paintChartMode(); sfx("tick");
@@ -1447,6 +1647,47 @@
     });
     $q("trUpBtn").addEventListener("click", function () { enter("up"); });
     $q("trDownBtn").addEventListener("click", function () { enter("down"); });
+    $q("trLongBtn").addEventListener("click", function () { openNormal("long"); });
+    $q("trShortBtn").addEventListener("click", function () { openNormal("short"); });
+    $q("trCloseBtn").addEventListener("click", closeNormal);
+    $q("trTpslBtn").addEventListener("click", function () {
+      if (tSend({ type: "trade_tpsl", tp: numOrNull("trTp2"), sl: numOrNull("trSl2") })) tToast("حد سود/ضرر ثبت شد");
+    });
+    $q("trLev").addEventListener("input", function () { $q("trLevVal").textContent = this.value + "x"; });
+    [].forEach.call($q("trMarginPct").children, function (b) {
+      b.addEventListener("click", function () {
+        var me = myP(), balN = me ? me.balance : 100;
+        $q("trMargin").value = Math.max(1, Math.floor(balN * (+b.getAttribute("data-pct")) / 100));
+        sfx("tick");
+      });
+    });
+    $q("trZoomIn").addEventListener("click", function () { setZoom(1.35); sfx("tick"); });
+    $q("trZoomOut").addEventListener("click", function () { setZoom(1 / 1.35); sfx("tick"); });
+    // Free zoom on the chart: pinch (touch), wheel (desktop), double-tap reset.
+    (function () {
+      var wrap = $q("trChartWrap"), pinchD = 0, pinchZ = 1, lastTap = 0;
+      function dist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
+      wrap.addEventListener("touchstart", function (e) {
+        if (!isNormalMatch()) return;
+        if (e.touches.length === 2) { pinchD = dist(e.touches); pinchZ = S.zoom || 1; }
+        else if (e.touches.length === 1) {
+          var now = Date.now();
+          if (now - lastTap < 320) { S.zoom = 1; CH.dMin = CH.dMax = 0; }
+          lastTap = now;
+        }
+      }, { passive: true });
+      wrap.addEventListener("touchmove", function (e) {
+        if (!isNormalMatch() || e.touches.length !== 2 || !pinchD) return;
+        e.preventDefault();
+        S.zoom = Math.max(0.4, Math.min(3, pinchZ * dist(e.touches) / pinchD));
+        CH.dMin = CH.dMax = 0;
+      }, { passive: false });
+      wrap.addEventListener("wheel", function (e) {
+        if (!isNormalMatch()) return;
+        e.preventDefault();
+        setZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15);
+      }, { passive: false });
+    })();
     $q("trCoachOk").addEventListener("click", function () { hideCoach(true); });
     $q("trHelpBtn").addEventListener("click", openHelp);
     $q("trHelpOk").addEventListener("click", closeHelp);
@@ -1456,6 +1697,7 @@
       if (e.key === "Escape" && !$q("trHelp").hidden) { closeHelp(); return; }
       var tn = (e.target && e.target.tagName) || "";
       if (tn === "INPUT" || tn === "TEXTAREA" || !inArena()) return;
+      if (isNormalMatch()) return;
       if (e.key === "ArrowUp") { e.preventDefault(); enter("up"); }
       else if (e.key === "ArrowDown") { e.preventDefault(); enter("down"); }
     });
@@ -1485,6 +1727,7 @@
       var vsBot = !!(S.match && S.match.vsBot);
       if (S.match && S.match.difficulty) CFG.difficulty = S.match.difficulty;
       CFG.mode = vsBot ? "bot" : "online"; CFG.stake = stake;
+      if (S.match && S.match.mode) CFG.kind = S.match.mode;
       dismissResult();
       if (vsBot) botJoin(); else onlineJoin();
     });
