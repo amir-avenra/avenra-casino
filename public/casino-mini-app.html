@@ -13841,46 +13841,51 @@ shellRenderFeed([]);
   function dirCol(dir) { return dir === "up" ? TR_UP : TR_DN; }
   function dirRgba(dir, a) { return dir === "up" ? "rgba(0,255,127," + a + ")" : "rgba(255,43,74," + a + ")"; }
   function entryShadow(g, geo, xs, xe, nowX, ey, dir) {
-    // Shadow entry lines only (Amir 2026-12-15): NO filled band/area.
-    // Solid but transparent horizontal entry-price line and vertical
-    // entry/expiry lines, drawn BEFORE the candles/line so the data
-    // always renders crisply on top and nothing covers a candle.
+    // Binary-options style (Quotex/Pocket Option, Amir 2026-12-15):
+    // NO frame/ring around the entry candle, NO band, NO arrow over
+    // the candles. Just a solid transparent horizontal entry-price
+    // line across the chart (direction-tinted) and a vertical expiry
+    // line, both drawn BEFORE the candles/line so the data always
+    // renders crisply on top. Entry price + direction live on the
+    // right-axis tag; the countdown sits on the expiry line.
     g.save();
     g.beginPath(); g.rect(geo.padL, geo.padT, geo.plotW, geo.plotH); g.clip();
     g.lineWidth = 1;
-    // vertical entry line, direction-tinted shadow
-    g.strokeStyle = dirRgba(dir, 0.28);
+    // vertical entry line, faint direction-tinted shadow
+    g.strokeStyle = dirRgba(dir, 0.2);
     g.beginPath(); g.moveTo(xs, geo.padT); g.lineTo(xs, geo.padT + geo.plotH); g.stroke();
     // vertical expiry line, neutral shadow
-    g.strokeStyle = "rgba(255,255,255,.22)";
+    g.strokeStyle = "rgba(255,255,255,.3)";
     g.beginPath(); g.moveTo(xe, geo.padT); g.lineTo(xe, geo.padT + geo.plotH); g.stroke();
-    // horizontal entry-price line behind the data
-    g.strokeStyle = dirRgba(dir, 0.22);
+    // horizontal entry-price line across the chart, behind the data
+    g.strokeStyle = dirRgba(dir, 0.45);
     g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke();
     g.restore();
   }
-  function entryRingPoint(g, x, y, dir) {
-    // Entry marker (Amir 2026-12-15): ring outline only, no arrow, no
-    // fill — interior stays empty so the data shows through fully.
-    // Callers draw this AFTER the line (top layer), so later data
-    // never covers it. Line view: small circle around the entry point.
+  function entryMarker(g, x, y, dir) {
+    // Tiny marker ON the entry line at the entry point only (binary-
+    // options style): a small direction triangle sitting on the line,
+    // drawn on the top layer so later candles never cover it, small
+    // enough not to cover the entry candle body.
     g.save();
-    g.strokeStyle = dirRgba(dir, 0.85); g.lineWidth = 1.5;
-    g.beginPath(); g.arc(x, y, 9, 0, 6.283); g.stroke();
+    g.fillStyle = dirCol(dir); g.strokeStyle = "rgba(0,0,0,.85)"; g.lineWidth = 1; g.lineJoin = "round";
+    g.beginPath();
+    if (dir === "up") { g.moveTo(x, y - 5); g.lineTo(x - 4, y + 2); g.lineTo(x + 4, y + 2); }
+    else { g.moveTo(x, y + 5); g.lineTo(x - 4, y - 2); g.lineTo(x + 4, y - 2); }
+    g.closePath(); g.fill(); g.stroke();
     g.restore();
   }
-  function entryRingCandle(g, cx, yT, yB, bw, dir) {
-    // Candle view: thin rounded-rectangle frame enclosing the entry
-    // candle's body+wick with small padding, stroke only, no fill —
-    // the candle inside stays fully visible. Drawn on the top layer
-    // so later candles never cover the frame.
-    var padX = 3, padY = 4;
-    var x = cx - bw / 2 - padX, w = bw + padX * 2;
-    var y = Math.min(yT, yB) - padY, h = Math.abs(yB - yT) + padY * 2;
-    g.save();
-    g.strokeStyle = dirRgba(dir, 0.85); g.lineWidth = 1.5; g.lineJoin = "round";
-    rr(g, x, y, w, h, 4); g.stroke();
-    g.restore();
+  function expiryTimerTag(g, geo, xe, secL) {
+    // Countdown pill at the top of the expiry line (binary-options
+    // style), clamped inside the plot so it never spills over the
+    // price axis.
+    var txt = "⏱ " + fa(secL) + "ث";
+    g.font = "800 10.5px system-ui, sans-serif";
+    var w = g.measureText(txt).width + 12;
+    var x0 = Math.max(geo.padL + 2, Math.min(geo.plotR - w - 2, xe - w / 2));
+    g.fillStyle = "rgba(20,20,20,.92)"; rr(g, x0, geo.padT + 3, w, 18, 6); g.fill();
+    g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; rr(g, x0 + 0.5, geo.padT + 3.5, w - 1, 17, 6); g.stroke();
+    g.fillStyle = "#ffffff"; g.textAlign = "center"; g.fillText(txt, x0 + w / 2, geo.padT + 15.8);
   }
   function entryTag(g, geo, ys, open, lastY) {
     // Entry price sits on the right price axis, never over the candles
@@ -13966,16 +13971,18 @@ shellRenderFeed([]);
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
       var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe2 = X(open.expiresAt);
-      // Faint shadow lines sit behind the data (entryShadow above); on
-      // top only the entry ring, axis tags, countdown chip.
+      // Binary-options style: lines behind the data (entryShadow
+      // above); on top only the tiny on-line entry marker, the
+      // expiry countdown pill, axis tags and the bottom chip.
       g.strokeStyle = dirCol(open.dir); g.lineWidth = 2.5;
       g.beginPath(); g.moveTo(geo.plotR - 5, ey); g.lineTo(geo.plotR, ey); g.stroke();
-      if (xs >= geo.padL - 4 && xs <= geo.plotR) entryRingPoint(g, xs, ey, open.dir);
+      if (xs >= geo.padL - 4 && xs <= geo.plotR) entryMarker(g, xs, ey, open.dir);
       if (xe2 <= geo.plotR + 2 && xe2 >= geo.padL) {
         g.strokeStyle = "#ffffff"; g.lineWidth = 2.5;
         g.beginPath(); g.moveTo(xe2, geo.padT + geo.plotH); g.lineTo(xe2, geo.padT + geo.plotH + 5); g.stroke();
         var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
         tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe2 + 4, geo.plotR - 4), geo.padT + geo.plotH + 6, "#ffffff", "#000000", xe2 + 70 > geo.plotR ? "right" : "left");
+        expiryTimerTag(g, geo, xe2, secL);
       }
       entryTag(g, geo, ys, open, lastY);
     }
@@ -14085,28 +14092,18 @@ shellRenderFeed([]);
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
       var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe = X(open.expiresAt);
-      // Faint shadow lines sit behind the candles (entryShadow above);
-      // on top only the entry-candle ring, axis tags, chip.
+      // Binary-options style: lines behind the candles (entryShadow
+      // above); on top only the tiny on-line entry marker, the
+      // expiry countdown pill, axis tags and the bottom chip.
       g.strokeStyle = dirCol(open.dir); g.lineWidth = 2.5;
       g.beginPath(); g.moveTo(geo.plotR - 5, ey); g.lineTo(geo.plotR, ey); g.stroke();
-      if (xs >= geo.padL - 4 && xs <= geo.plotR) {
-        // ring/frame around the candle the user entered on (stroke
-        // only, empty interior); fall back to a point ring if that
-        // candle bucket is not in the visible set
-        var ebt = Math.floor(open.enteredAt / iv) * iv, ec = null;
-        for (var ei = 0; ei < vis.length; ei++) if (vis[ei].t === ebt) { ec = vis[ei]; break; }
-        if (ec) {
-          var eClose = ec === lastC ? CH.disp : ec.c;
-          var eHi = Math.max(ec.h, eClose, open.entryPrice);
-          var eLo = Math.min(ec.l, eClose, open.entryPrice);
-          entryRingCandle(g, X(ec.t + iv / 2), Y(eHi), Y(eLo), bw, open.dir);
-        } else entryRingPoint(g, xs, ey, open.dir);
-      }
+      if (xs >= geo.padL - 4 && xs <= geo.plotR) entryMarker(g, xs, ey, open.dir);
       if (xe <= geo.plotR + 2 && xe >= geo.padL) {
         g.strokeStyle = "#ffffff"; g.lineWidth = 2.5;
         g.beginPath(); g.moveTo(xe, geo.padT + geo.plotH); g.lineTo(xe, geo.padT + geo.plotH + 5); g.stroke();
         var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
         tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe + 4, geo.plotR - 4), geo.padT + geo.plotH + 6, "#ffffff", "#000000", xe + 70 > geo.plotR ? "right" : "left");
+        expiryTimerTag(g, geo, xe, secL);
       }
       entryTag(g, geo, ys, open, lastY);
     }
