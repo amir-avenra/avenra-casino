@@ -395,7 +395,7 @@ function sendTradeSnapshot(userId) {
   const c = clients.get(userId);
   if (!c) return;
   const snap = btcFeed.snapshot();
-  send(c.ws, { type: 'trade_price', price: snap.price, ts: snap.ts, fresh: snap.fresh, candles: snap.candles, now: Date.now() });
+  send(c.ws, { type: 'trade_price', price: snap.price, ts: snap.ts, fresh: snap.fresh, candles: snap.candles, candles5: snap.candles5, now: Date.now() });
 }
 function startTradeMatch(stake, a, b, priv) {
   const paid = [];

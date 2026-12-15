@@ -5,8 +5,10 @@
 //
 // Sources (Binance public market data, no API key):
 //   * Primary: WebSocket aggTrade stream — every trade, sub-second.
-//   * History: REST 1m klines at start (chart background), retried until it
-//     lands, then live ticks extend the candles.
+//   * History: REST 1m klines at start (chart background) plus 1s klines
+//     aggregated into 5s candles (so the client's 5s/15s chart views have
+//     real history instead of sparse seeded dashes), retried until they
+//     land, then live ticks extend both candle series.
 //   * Fallback: while the WS price is stale, REST ticker/price is polled
 //     once a second so a WS outage doesn't kill the game.
 // Hosts mirror the exchange project: stream.binance.com / api.binance.com
@@ -54,7 +56,9 @@ class BtcFeed {
 
     this.price = null;        // last real tick price
     this._priceTs = 0;        // when that tick ARRIVED (freshness clock)
-    this._candles = [];       // [{ t, o, h, l, c }] ascending, t = bucket start
+    this._candles = [];       // 1m [{ t, o, h, l, c }] ascending, t = bucket start
+    this._candles5 = [];      // 5s candles, same shape (client 5s/15s views)
+    this.maxCandles5 = opts.maxCandles5 || 240; // 20 minutes of 5s buckets
     this.started = false;
     this._ws = null;
     this._wsHostIdx = 0;
@@ -64,6 +68,7 @@ class BtcFeed {
     this._pollTimer = null;
     this._polling = false;
     this._historyLoaded = false;
+    this._history5Loaded = false;
     this._historyLoading = false;
     this._lastHistoryTryAt = 0;
     this._restBaseIdx = 0; // last REST host that answered (geo-blocked hosts are slow to fail)
@@ -74,8 +79,9 @@ class BtcFeed {
   getPrice() { return this.isFresh() ? this.price : null; }
   priceTs() { return this._priceTs; }
   candles() { return this._candles.map((c) => Object.assign({}, c)); }
+  candles5() { return this._candles5.map((c) => Object.assign({}, c)); }
   snapshot() {
-    return { price: this.getPrice(), ts: this._priceTs, fresh: this.isFresh(), candles: this.candles() };
+    return { price: this.getPrice(), ts: this._priceTs, fresh: this.isFresh(), candles: this.candles(), candles5: this.candles5() };
   }
 
   start() {
@@ -113,7 +119,7 @@ class BtcFeed {
       try { if (typeof ws.terminate === 'function') ws.terminate(); else if (typeof ws.close === 'function') ws.close(); } catch (e) {}
       if (this._ws === ws) this._onWsDown(ws); // terminate may not emit close on fakes
     }
-    if (!this._historyLoaded && !this._historyLoading && now - this._lastHistoryTryAt >= this.historyRetryMs) {
+    if ((!this._historyLoaded || !this._history5Loaded) && !this._historyLoading && now - this._lastHistoryTryAt >= this.historyRetryMs) {
       this._loadHistory();
     }
     // REST ticker fallback while the price is ageing (WS healthy = ticks
@@ -134,23 +140,26 @@ class BtcFeed {
     const tradeTs = typeof ts === 'number' && isFinite(ts) && ts > 0 ? ts : now;
     this.price = p;
     this._priceTs = now;
-    const bucket = Math.floor(tradeTs / this.candleMs) * this.candleMs;
-    const last = this._candles[this._candles.length - 1];
+    this._bucket(this._candles, this.candleMs, this.maxCandles, p, tradeTs);
+    this._bucket(this._candles5, 5000, this.maxCandles5, p, tradeTs);
+    if (this.onTick) { try { this.onTick(p, now); } catch (e) {} }
+  }
+
+  _bucket(list, ms, max, p, tradeTs) {
+    const bucket = Math.floor(tradeTs / ms) * ms;
+    const last = list[list.length - 1];
     if (last && last.t === bucket) {
       if (p > last.h) last.h = p;
       if (p < last.l) last.l = p;
       last.c = p;
     } else if (!last || bucket > last.t) {
-      this._candles.push({ t: bucket, o: p, h: p, l: p, c: p });
-      if (this._candles.length > this.maxCandles) {
-        this._candles.splice(0, this._candles.length - this.maxCandles);
-      }
+      list.push({ t: bucket, o: p, h: p, l: p, c: p });
+      if (list.length > max) list.splice(0, list.length - max);
     } else {
       // Late tick for an older bucket: widen its range, don't rewrite close.
-      const old = this._candles.find((c) => c.t === bucket);
+      const old = list.find((c) => c.t === bucket);
       if (old) { if (p > old.h) old.h = p; if (p < old.l) old.l = p; }
     }
-    if (this.onTick) { try { this.onTick(p, now); } catch (e) {} }
   }
 
   // ---- REST ----
@@ -178,16 +187,27 @@ class BtcFeed {
   }
 
   async _loadHistory() {
-    if (this._historyLoading || this._historyLoaded) return;
+    if (this._historyLoading || (this._historyLoaded && this._history5Loaded)) return;
     this._historyLoading = true;
     this._lastHistoryTryAt = Date.now();
     try {
-      const interval = this.candleMs === 60000 ? '1m' : Math.max(1, Math.round(this.candleMs / 60000)) + 'm';
-      const data = await this._fetchJson(
-        '/api/v3/klines?symbol=' + this.symbol + '&interval=' + interval + '&limit=120');
-      if (Array.isArray(data) && data.length) {
-        this._mergeHistory(data);
-        this._historyLoaded = true;
+      if (!this._historyLoaded) {
+        const interval = this.candleMs === 60000 ? '1m' : Math.max(1, Math.round(this.candleMs / 60000)) + 'm';
+        const data = await this._fetchJson(
+          '/api/v3/klines?symbol=' + this.symbol + '&interval=' + interval + '&limit=120');
+        if (Array.isArray(data) && data.length) {
+          this._mergeHistory(data);
+          this._historyLoaded = true;
+        }
+      }
+      if (!this._history5Loaded) {
+        // 1s klines (1000 ≈ 16.6 min) aggregated into real 5s candles.
+        const data5 = await this._fetchJson(
+          '/api/v3/klines?symbol=' + this.symbol + '&interval=1s&limit=1000');
+        if (Array.isArray(data5) && data5.length) {
+          this._mergeHistory5(data5);
+          this._history5Loaded = true;
+        }
       }
     } catch (e) { /* retried by housekeeping */ }
     this._historyLoading = false;
@@ -196,26 +216,46 @@ class BtcFeed {
   // REST klines: [openTime, open, high, low, close, ...]. Live candles win
   // for the current bucket's close; REST supplies the true open/range.
   _mergeHistory(rows) {
-    const byT = new Map(this._candles.map((c) => [c.t, c]));
+    this._candles = this._mergeCandles(this._candles, this._parseKlines(rows), this.maxCandles);
+  }
+  // 1s klines aggregated into 5s buckets (open = first, close = last).
+  _mergeHistory5(rows) {
+    const agg = new Map();
+    for (const k of this._parseKlines(rows).sort((a, b) => a.t - b.t)) {
+      const t = Math.floor(k.t / 5000) * 5000;
+      const cur = agg.get(t);
+      if (!cur) agg.set(t, { t, o: k.o, h: k.h, l: k.l, c: k.c });
+      else { cur.h = Math.max(cur.h, k.h); cur.l = Math.min(cur.l, k.l); cur.c = k.c; }
+    }
+    this._candles5 = this._mergeCandles(this._candles5, Array.from(agg.values()), this.maxCandles5);
+  }
+  _parseKlines(rows) {
+    const out = [];
     for (const r of rows) {
       if (!Array.isArray(r)) continue;
       const t = Number(r[0]), o = parseFloat(r[1]), h = parseFloat(r[2]),
         l = parseFloat(r[3]), c = parseFloat(r[4]);
       if (!isFinite(t) || !(o > 0) || !(h > 0) || !(l > 0) || !(c > 0)) continue;
-      const live = byT.get(t);
+      out.push({ t, o, h, l, c });
+    }
+    return out;
+  }
+  _mergeCandles(list, incoming, max) {
+    const byT = new Map(list.map((c) => [c.t, c]));
+    for (const k of incoming) {
+      const live = byT.get(k.t);
       if (live) {
-        live.o = o;
-        live.h = Math.max(h, live.h);
-        live.l = Math.min(l, live.l);
+        live.o = k.o;
+        live.h = Math.max(k.h, live.h);
+        live.l = Math.min(k.l, live.l);
         // live.c is newer than the REST close — keep it.
       } else {
-        byT.set(t, { t, o, h, l, c });
+        byT.set(k.t, { t: k.t, o: k.o, h: k.h, l: k.l, c: k.c });
       }
     }
-    this._candles = Array.from(byT.values()).sort((a, b) => a.t - b.t);
-    if (this._candles.length > this.maxCandles) {
-      this._candles.splice(0, this._candles.length - this.maxCandles);
-    }
+    const out = Array.from(byT.values()).sort((a, b) => a.t - b.t);
+    if (out.length > max) out.splice(0, out.length - max);
+    return out;
   }
 
   async _pollTicker() {

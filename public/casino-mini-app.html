@@ -1851,9 +1851,9 @@
       #view-trade .tr-arena.lose{ border-color:rgba(255,43,74,.75); }
 
       /* duel header */
-      #view-trade .tr-duel{ display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; }
-      #view-trade .tr-side{ display:grid; grid-template-columns:auto 1fr; grid-template-areas:"av who" "av pips"; column-gap:9px; row-gap:3px; align-items:center; min-width:0; }
-      #view-trade .tr-av{ grid-area:av; width:44px; height:44px; border-radius:15px; flex:none; display:grid; place-items:center;
+      #view-trade .tr-duel{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:6px; }
+      #view-trade .tr-side{ display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-areas:"av who" "av pips"; column-gap:7px; row-gap:3px; align-items:center; min-width:0; }
+      #view-trade .tr-av{ grid-area:av; width:40px; height:40px; border-radius:14px; flex:none; display:grid; place-items:center;
         font-size:14px; font-weight:900; }
       #view-trade .tr-av.big{ width:76px; height:76px; border-radius:24px; font-size:26px; }
       #view-trade .tr-av.me{ background:radial-gradient(circle at 35% 30%,#8dffc4,#00ff7f 65%,#00a854); color:#04150a; box-shadow:0 4px 14px rgba(0,255,127,.3); }
@@ -1862,6 +1862,7 @@
       #view-trade .tr-who{ grid-area:who; line-height:1.4; min-width:0; }
       #view-trade .tr-who b{ font-size:13.5px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       #view-trade .tr-who small{ display:block; font-size:11px; color:var(--tr-mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      #view-trade .tr-who small.hot{ overflow:visible; text-overflow:clip; }
       #view-trade .tr-who small.hot{ color:var(--tr-amberHi); font-weight:800; }
       #view-trade .tr-pips{ grid-area:pips; display:flex; gap:7px; align-items:center; }
       #view-trade .tr-pip{ width:17px; height:17px; border-radius:5px; transform:rotate(45deg) scale(.82);
@@ -1872,7 +1873,7 @@
       @keyframes trPipPop{ 0%{ transform:rotate(45deg) scale(.4); } 60%{ transform:rotate(45deg) scale(1.55); } 100%{ transform:rotate(45deg) scale(1.08); } }
       #view-trade .tr-side.opp{ direction:rtl; }
       #view-trade .tr-mid{ text-align:center; }
-      #view-trade .tr-pot{ display:inline-flex; flex-direction:column; align-items:center; padding:5px 13px 6px; border-radius:14px;
+      #view-trade .tr-pot{ display:inline-flex; flex-direction:column; align-items:center; padding:5px 10px 6px; border-radius:14px;
         background:linear-gradient(180deg,var(--tr-amberHi),#f29a10); color:#2a1700; box-shadow:0 5px 16px rgba(255,176,46,.32); line-height:1.15; }
       #view-trade .tr-pot small{ font-size:10px; font-weight:800; opacity:.75; }
       #view-trade .tr-pot b{ font-size:16px; font-weight:900; font-variant-numeric:tabular-nums; font-family:var(--font-n,system-ui,sans-serif); }
@@ -3993,7 +3994,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
               <ol class="tr-help-list">
                 <li><i>۱</i><div><b>نمودار را بخوان</b><span>قیمت زندهٔ بیت‌کوین روی نمودار حرکت می‌کند. برای تحلیل وقت نامحدود داری.</span></div></li>
                 <li><i>۲</i><div><b>بالا یا پایین را بزن</b><span>قیمت لحظهٔ ورود از سرور ثبت می‌شود. خط زرد، قیمت ورود توست.</span></div></li>
-                <li><i>۳</i><div><b>۶۰ ثانیه صبر کن</b><span>خط عمودی پایان به لحظهٔ «الان» نزدیک می‌شود. ناحیهٔ سبز یعنی داری می‌بری، قرمز یعنی می‌بازی.</span></div></li>
+                <li><i>۳</i><div><b>۶۰ ثانیه صبر کن</b><span>خط عمودی پایان به لحظهٔ «الان» نزدیک می‌شود. زیر نمودار می‌بینی داری می‌بری یا می‌بازی.</span></div></li>
                 <li><i>۴</i><div><b>به ۳ امتیاز برس</b><span>هر حدس درست یک امتیاز. برابر بودن دقیق قیمت، معامله را باطل می‌کند. حریف جهت تو را نمی‌بیند.</span></div></li>
               </ol>
               <div class="tr-help-tip">میان‌بُر: روی گوشی دکمه‌های بالا و پایین را بزن. در کامپیوتر کلید ↑ و ↓ هم کار می‌کند.</div>
@@ -13069,9 +13070,10 @@ shellRenderFeed([]);
 (function () {
   "use strict";
   var $q = function (id) { return document.getElementById(id); };
-  /* Candle / win-lose palette (A: classic neon). To switch palette, change
-     these two constants, the two zone rgba()s in drawZones, and the
-     --tr-mint/--tr-coral vars + rgba()s in trade-client.css. */
+  /* Candle palette (A: classic neon). To switch palette, change these
+     two constants and the --tr-mint/--tr-coral vars + rgba()s in
+     trade-client.css. No win/lose zone fills or opponent bar inside the
+     plot (Amir 2026-12-15: stray red lines inside the chart). */
   var TR_UP = "#00ff7f", TR_DN = "#ff2b4a";
   function fa(n) { return (typeof faNum === "function") ? faNum(n) : String(n); }
   function usd(c) { return (typeof fmtUsd === "function") ? fmtUsd(c) : ("$" + (c / 100).toFixed(2)); }
@@ -13201,7 +13203,7 @@ shellRenderFeed([]);
   // numbers, nothing invented) and drive the candle view.
   var TK = [];
   var CH = {
-    candles: [], disp: 0, target: 0, dMin: 0, dMax: 0, raf: 0, lastT: 0, pad: 0, padInit: false,
+    candles: [], candles5: [], disp: 0, target: 0, dMin: 0, dMax: 0, raf: 0, lastT: 0, pad: 0, padInit: false,
     w: 0, h: 0, dpr: 1, bgGrad: null, areaGrad: null, parts: [], marks: [], sparkW: 0
   };
   function addTick(t, p) {
@@ -13215,13 +13217,20 @@ shellRenderFeed([]);
     if (TK.length > 4000) TK.splice(0, TK.length - 4000);
   }
   function seedTicks() {
-    if (TK.length > 2 || !CH.candles.length) return;
+    if (TK.length > 2 || (!CH.candles.length && !CH.candles5.length)) return;
     var seed = [];
     var limit = nowS() - 1500;
-    CH.candles.slice(-7).forEach(function (c) {
-      if (c.t < limit) seed.push({ t: c.t, p: c.o });
-      if (c.t + 59000 < limit) seed.push({ t: c.t + 59000, p: c.c });
-    });
+    if (CH.candles5.length) {
+      CH.candles5.slice(-36).forEach(function (c) {
+        if (c.t < limit) seed.push({ t: c.t, p: c.o, seed: true });
+        if (c.t + 4900 < limit) seed.push({ t: c.t + 4900, p: c.c, seed: true });
+      });
+    } else {
+      CH.candles.slice(-7).forEach(function (c) {
+        if (c.t < limit) seed.push({ t: c.t, p: c.o, seed: true });
+        if (c.t + 59000 < limit) seed.push({ t: c.t + 59000, p: c.c, seed: true });
+      });
+    }
     var firstLive = TK.length ? TK[0].t : Infinity;
     TK = seed.filter(function (s) { return s.t < firstLive - 1000; }).concat(TK);
   }
@@ -13236,6 +13245,28 @@ shellRenderFeed([]);
     out.sort(function (a, b) { return a.t - b.t; });
     CH.candles = out.slice(-120);
     if (!CH.disp) { CH.disp = CH.target = CH.candles[CH.candles.length - 1].c; }
+    seedTicks();
+  }
+  // Real 5s history from the server (1s klines aggregated server-side,
+  // then live buckets). Merged with any locally-built live bucket: server
+  // open/range win, the newest local close wins for the current bucket.
+  function setCandles5(arr) {
+    if (!Array.isArray(arr) || !arr.length) return;
+    var byT = {};
+    CH.candles5.forEach(function (c) { byT[c.t] = c; });
+    var lastLocalT = CH.candles5.length ? CH.candles5[CH.candles5.length - 1].t : -1;
+    arr.forEach(function (c) {
+      if (!c || !isFinite(c.t) || !isFinite(c.o) || !isFinite(c.h) || !isFinite(c.l) || !isFinite(c.c) || c.c <= 0) return;
+      var t = Math.floor(+c.t / 5000) * 5000, live = byT[t];
+      if (live) {
+        live.o = +c.o; live.h = Math.max(+c.h, live.h); live.l = Math.min(+c.l, live.l);
+        if (t < lastLocalT) live.c = +c.c;
+      } else {
+        byT[t] = { t: t, o: +c.o, h: +c.h, l: +c.l, c: +c.c };
+      }
+    });
+    CH.candles5 = Object.keys(byT).map(function (k) { return byT[k]; })
+      .sort(function (a, b) { return a.t - b.t; }).slice(-240);
     seedTicks();
   }
   function setPrice(p, ts, fresh) {
@@ -13254,6 +13285,14 @@ shellRenderFeed([]);
       if (CH.candles.length > 120) CH.candles.splice(0, CH.candles.length - 120);
     } else if (last.t === minute) {
       last.c = p; if (p > last.h) last.h = p; if (p < last.l) last.l = p;
+    }
+    var b5 = Math.floor(t / 5000) * 5000;
+    var last5 = CH.candles5[CH.candles5.length - 1];
+    if (!last5 || last5.t < b5) {
+      CH.candles5.push({ t: b5, o: p, h: p, l: p, c: p });
+      if (CH.candles5.length > 240) CH.candles5.splice(0, CH.candles5.length - 240);
+    } else if (last5.t === b5) {
+      last5.c = p; if (p > last5.h) last5.h = p; if (p < last5.l) last5.l = p;
     }
   }
   function change1m() {
@@ -13403,7 +13442,9 @@ shellRenderFeed([]);
     if (p.connected === false) return "قطع شده…";
     if (p.open && p.open.expiresAt) {
       var sec = Math.max(0, Math.ceil((p.open.expiresAt - sn) / 1000));
-      return "در معامله · " + fa(sec) + "ث";
+      // Short on purpose: the duel-header status box is narrow and the
+      // seconds must never be clipped by the ellipsis (Amir 2026-12-15).
+      return "معامله " + fa(sec) + "ث";
     }
     return "در حال تحلیل…";
   }
@@ -13788,14 +13829,6 @@ shellRenderFeed([]);
       g.fillText(f(p), geo.plotR + 6, y + 3.5);
     }
   }
-  function drawZones(g, geo, ys, open) {
-    var ey = ys.Y(open.entryPrice), up = open.dir === "up";
-    var top = Math.max(geo.padT, Math.min(geo.padT + geo.plotH, ey));
-    g.fillStyle = "rgba(0,255,127,.06)";
-    if (up) g.fillRect(geo.padL, geo.padT, geo.plotW, top - geo.padT); else g.fillRect(geo.padL, top, geo.plotW, geo.padT + geo.plotH - top);
-    g.fillStyle = "rgba(255,43,74,.06)";
-    if (up) g.fillRect(geo.padL, top, geo.plotW, geo.padT + geo.plotH - top); else g.fillRect(geo.padL, geo.padT, geo.plotW, top - geo.padT);
-  }
   function entryTag(g, geo, ys, open, lastY) {
     // Entry price sits on the right price axis, never over the candles
     // (the old in-plot flag pill covered them). The full entry info is
@@ -13857,15 +13890,6 @@ shellRenderFeed([]);
       if (lab) { g.fillStyle = "rgba(140,140,140,.8)"; g.fillText(clock2(t), x, geo.padT + geo.plotH + 14); }
     }
     var nowX = X(sn);
-    if (open) drawZones(g, geo, ys, open);
-    // opponent's trade window (direction stays hidden)
-    var op = oppP();
-    if (op && op.open && S.match && S.match.phase === "playing") {
-      var ox0 = Math.max(geo.padL, X(op.open.enteredAt)), ox1 = Math.min(geo.plotR, X(op.open.expiresAt));
-      if (ox1 > ox0) {
-        g.fillStyle = "rgba(255,43,74,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill();
-      }
-    }
     // price path (decimated to ~1.5px, smoothed through midpoints)
     var path = [], lastx = -9;
     pts.forEach(function (p) { var px = X(p.t); if (px - lastx >= 1.5 || p === pts[pts.length - 1]) { path.push([px, Y(p.p)]); lastx = px; } });
@@ -13923,8 +13947,10 @@ shellRenderFeed([]);
   }
   /* ---------- candlestick chart (plain green/red on black) ----------
      Time-based: 24 slots of history, the "now" line, then 12 slots of future where the
-     finish line of your open trade stands. Candles are built from the live price ticks
-     (5s / 15s) or from the server's 1-minute candles; nothing is invented. */
+     finish line of your open trade stands. 5s/15s candles come from the server's real
+     5s history (aggregated 1s klines + live buckets, extended locally from ticks);
+     1m from the server's 1-minute candles. Nothing is invented: seeded 1m open/close
+     points never become fake sub-minute candles (Amir 2026-12-15 sparse-dash bug). */
   var IVS = { c5: 5000, c15: 15000, c60: 60000 };
   function buildCandles(iv, tFrom) {
     var out = [], i, c;
@@ -13932,9 +13958,22 @@ shellRenderFeed([]);
       for (i = 0; i < CH.candles.length; i++) { c = CH.candles[i]; if (c.t + iv >= tFrom) out.push({ t: c.t, o: c.o, h: c.h, l: c.l, c: c.c }); }
       return out;
     }
+    if (CH.candles5.length) {
+      var agg = {};
+      for (i = 0; i < CH.candles5.length; i++) {
+        c = CH.candles5[i];
+        var bt5 = Math.floor(c.t / iv) * iv;
+        if (bt5 + iv < tFrom) continue;
+        var cur5 = agg[bt5];
+        if (!cur5) agg[bt5] = { t: bt5, o: c.o, h: c.h, l: c.l, c: c.c };
+        else { cur5.h = Math.max(cur5.h, c.h); cur5.l = Math.min(cur5.l, c.l); cur5.c = c.c; }
+      }
+      return Object.keys(agg).map(function (k) { return agg[k]; })
+        .sort(function (a, b) { return a.t - b.t; });
+    }
     var cur = null;
     for (i = 0; i < TK.length; i++) {
-      var q = TK[i]; if (q.t < tFrom - iv) continue;
+      var q = TK[i]; if (q.seed || q.t < tFrom - iv) continue;
       var bt = Math.floor(q.t / iv) * iv;
       if (!cur || cur.t !== bt) { cur = { t: bt, o: q.p, h: q.p, l: q.p, c: q.p }; out.push(cur); }
       else { cur.c = q.p; if (q.p > cur.h) cur.h = q.p; if (q.p < cur.l) cur.l = q.p; }
@@ -13970,12 +14009,6 @@ shellRenderFeed([]);
     for (var t = Math.ceil((sn - 25 * iv) / every) * every; t < sn + 13 * iv; t += every) {
       var gx = X(t); if (gx < geo.padL + 16 || gx > geo.plotR - 16) continue;
       g.fillStyle = "rgba(140,140,140,.8)"; g.fillText(iv === 5000 ? clock2(t) : clock2(t).slice(0, 5), gx, geo.padT + geo.plotH + 14);
-    }
-    if (open) drawZones(g, geo, ys, open);
-    var op = oppP();
-    if (op && op.open && S.match && S.match.phase === "playing") {
-      var ox0 = Math.max(geo.padL, X(op.open.enteredAt)), ox1 = Math.min(geo.plotR, X(op.open.expiresAt));
-      if (ox1 > ox0) { g.fillStyle = "rgba(255,43,74,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill(); }
     }
     var lx = Math.min(geo.plotR - slot * 0.4, Math.max(geo.padL, X(liveT + iv / 2)));
     // candles
@@ -14200,6 +14233,7 @@ shellRenderFeed([]);
     syncClock(m.match && m.match.now);
     if (typeof m.coins === "number" && typeof pkCoins === "function") pkCoins(m.coins);
     if (Array.isArray(m.candles)) setCandles(m.candles);
+    if (Array.isArray(m.candles5)) setCandles5(m.candles5);
     var match = m.match || null;
     S.enterPending = false;
     clearTimeout(S.enterTimer);
@@ -14239,7 +14273,7 @@ shellRenderFeed([]);
       var mo = me && me.open ? me.open.enteredAt : 0;
       if (mo && mo !== PREV.myOpenAt) {
         PREV.myOpenAt = mo;
-        setStatus("پیش‌بینی «" + (me.open.dir === "up" ? "بالا" : "پایین") + "» در قیمت " + fmtPrice(me.open.entryPrice) + " ثبت شد. ۶۰ ثانیه صبر کن؛ ناحیهٔ سبز یعنی داری می‌بری.");
+        setStatus("پیش‌بینی «" + (me.open.dir === "up" ? "بالا" : "پایین") + "» در قیمت " + fmtPrice(me.open.entryPrice) + " ثبت شد. ۶۰ ثانیه صبر کن؛ زیر نمودار می‌بینی داری می‌بری یا می‌بازی.");
       }
       if (!mo) PREV.myOpenAt = 0;
       var op = opp ? opp.points || 0 : 0;
@@ -14274,6 +14308,7 @@ shellRenderFeed([]);
         S.lobbies = Array.isArray(m.lobbies) ? m.lobbies : [];
         S.lobbySeen = true;
         if (Array.isArray(m.candles)) setCandles(m.candles);
+    if (Array.isArray(m.candles5)) setCandles5(m.candles5);
         if (typeof m.price === "number") setPrice(m.price, m.ts, m.fresh);
         else if (typeof m.fresh === "boolean") S.fresh = m.fresh;
         if (!S.match) renderSetup();
@@ -14304,6 +14339,7 @@ shellRenderFeed([]);
       case "trade_price":
         syncClock(m.now);
         if (Array.isArray(m.candles)) setCandles(m.candles);
+    if (Array.isArray(m.candles5)) setCandles5(m.candles5);
         var wasFresh = S.fresh;
         setPrice(m.price, m.ts, m.fresh);
         if (inArena()) {
