@@ -2,7 +2,12 @@
    Server-authoritative: the server owns the BTC price, entries, the 60s
    expiry and scoring. This client only renders state, draws the chart and
    sends intents. Shell globals used (same as nardi): pkSend, pkCoins,
-   balance, fmtUsd, faNum, toast, showView. */
+   balance, fmtUsd, faNum, toast, showView.
+
+   Clock: every timestamp that comes from the server (entry, expiry, price
+   ticks) is on the SERVER clock. The client learns its offset from the
+   `now` field of server messages (nowS()) so countdowns, the chart and the
+   expiry line stay right even when the phone's own clock is wrong. */
 (function () {
   "use strict";
   var $q = function (id) { return document.getElementById(id); };
@@ -13,10 +18,21 @@
   function tSend(o) { return (typeof pkSend === "function") ? pkSend(o) : false; }
   var REDUCED = false;
   try { REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
-  /* ---------- prefs / sound / haptics ---------- */
-  var soundOn = true;
-  try { soundOn = localStorage.getItem("tr_sound") !== "0"; } catch (e) {}
+  /* ---------- server clock ---------- */
+  var CK = { off: 0, n: 0 };
+  function syncClock(sn) {
+    if (typeof sn !== "number" || !isFinite(sn) || sn <= 0) return;
+    var off = sn - Date.now();
+    if (!CK.n) CK.off = off; else CK.off += (off - CK.off) * 0.25;
+    CK.n++;
+  }
+  function nowS() { return Date.now() + CK.off; }
+
+  /* ---------- sound / haptics ---------- */
+  var soundOn = lsGet("tr_sound") !== "0";
   var actx = null;
   function ctx() {
     if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
@@ -30,7 +46,8 @@
       o.type = type || "triangle";
       o.frequency.setValueAtTime(f0, t);
       o.frequency.exponentialRampToValueAtTime(Math.max(35, f1 || f0), t + dur);
-      g.gain.setValueAtTime(vol || 0.14, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.14, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.03);
     } catch (e) {}
@@ -38,13 +55,16 @@
   var SFX = {
     tick: function () { tone(880, 880, 0.045, "sine", 0.07); },
     count: function () { tone(1180, 1180, 0.05, "sine", 0.09); },
+    beep: function () { tone(660, 660, 0.09, "sine", 0.1); },
+    go: function () { tone(784, 1175, 0.22, "triangle", 0.16); tone(1175, 1568, 0.25, "triangle", 0.12, 0.1); },
     start: function () { tone(523, 784, 0.16, "triangle", 0.15); tone(784, 1047, 0.2, "triangle", 0.13, 0.1); },
     enterUp: function () { tone(494, 988, 0.18, "triangle", 0.17); tone(988, 1319, 0.14, "sine", 0.1, 0.09); },
     enterDown: function () { tone(740, 370, 0.18, "triangle", 0.17); tone(370, 262, 0.14, "sine", 0.1, 0.09); },
-    win: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, f, 0.2, "triangle", 0.15, i * 0.08); }); },
+    win: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, f, 0.22, "triangle", 0.15, i * 0.08); }); },
     lose: function () { tone(220, 82, 0.34, "sine", 0.22); tone(165, 65, 0.3, "triangle", 0.12, 0.05); },
     voidS: function () { tone(587, 587, 0.12, "sine", 0.11); tone(587, 587, 0.12, "sine", 0.09, 0.16); },
     opp: function () { tone(392, 330, 0.16, "triangle", 0.09); },
+    oppEnter: function () { tone(330, 392, 0.08, "sine", 0.05); },
     matchWin: function () { [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, f, 0.3, "triangle", 0.16, i * 0.11); }); },
     matchLose: function () { [494, 415, 349, 262].forEach(function (f, i) { tone(f, f * 0.94, 0.3, "triangle", 0.13, i * 0.15); }); }
   };
@@ -52,26 +72,33 @@
   function haptic(kind) {
     try {
       var h = window.Telegram && Telegram.WebApp && Telegram.WebApp.HapticFeedback;
-      if (h) { if (kind === "ok") h.notificationOccurred("success"); else if (kind === "bad") h.notificationOccurred("error"); else h.impactOccurred("light"); }
+      if (h) {
+        if (kind === "ok") h.notificationOccurred("success");
+        else if (kind === "bad") h.notificationOccurred("error");
+        else if (kind === "heavy") h.impactOccurred("heavy");
+        else h.impactOccurred("light");
+      } else if (navigator.vibrate) navigator.vibrate(kind === "heavy" ? 30 : kind === "ok" ? [20, 30, 40] : kind === "bad" ? [40, 30, 40] : 12);
     } catch (e) {}
   }
 
   /* ---------- state ---------- */
   var CFG = { mode: "online", stake: 25, difficulty: "medium" };
-  try {
-    var sm = localStorage.getItem("tr_mode"); if (sm === "online" || sm === "friend" || sm === "bot") CFG.mode = sm;
-    var ss = +localStorage.getItem("tr_stake");
+  (function () {
+    var sm = lsGet("tr_mode"); if (sm === "online" || sm === "friend" || sm === "bot") CFG.mode = sm;
+    var ss = +lsGet("tr_stake");
     if (ss === 10 || ss === 25 || ss === 50) CFG.stake = ss;
     else if (ss === 0 && CFG.mode === "bot") CFG.stake = 0; // free practice is bot-only
-    var sd = localStorage.getItem("tr_diff");
+    var sd = lsGet("tr_diff");
     if (sd === "easy" || sd === "medium" || sd === "hard") CFG.difficulty = sd;
-  } catch (e) {}
+  })();
   var S = {
     lobbies: [], price: 0, fresh: false, queued: false, queueStake: 0, room: null,
     match: null, pendingCode: null, authed: false, lobbySeen: false, inView: false,
-    enterPending: false, enterTimer: 0, resultDismissedFor: null, resignArmAt: 0, backArmAt: 0
+    enterPending: false, enterTimer: 0, resultDismissedFor: null, resignArmAt: 0, backArmAt: 0,
+    introUntil: 0, introTimers: [], chartMode: (function () { var v = lsGet("tr_cm2"); return v === "c15" || v === "c60" || v === "tick" ? v : "c5"; })(),
+    popTimer: 0, lastPriceDir: 0
   };
-  var PREV = { matchId: null, myResolvedAt: 0, oppPoints: 0, finishedId: null, countSec: -1 };
+  var PREV = { myOpenAt: 0, matchId: null, myResolvedAt: 0, oppPoints: 0, myPoints: 0, finishedId: null, countSec: -1, oppOpenAt: 0 };
   // Invite link: https://t.me/<bot>?startapp=tr_ABC123 reaches us as start_param.
   (function () {
     try {
@@ -86,28 +113,56 @@
   })();
 
   /* ---------- formatting ---------- */
+  function ltr(t) { return "\u2066" + t + "\u2069"; }   // keeps "$0.50" from flipping inside RTL text
   function fmtPrice(p) {
     if (!p || !isFinite(p)) return "—";
     return "$" + p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
-  function fmtAxis(p) { return p.toLocaleString("en-US", { maximumFractionDigits: 0 }); }
+  function fmtMoney(d) { return (d >= 0 ? "+" : "−") + "$" + Math.abs(d).toFixed(2); }
+  function axisFmt(span) {
+    var dec = span < 30 ? 2 : span < 300 ? 1 : 0;
+    return function (p) { return p.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }); };
+  }
+  function clock2(ts) {
+    var d = new Date(ts), z = function (n) { return (n < 10 ? "0" : "") + n; };
+    return z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds());
+  }
   function myP() { return S.match ? S.match.players[S.match.myIdx] : null; }
   function oppP() { return S.match ? S.match.players[1 - S.match.myIdx] : null; }
-  // S.fresh is the live value: trade_price updates it tick by tick and
-  // trade_state re-seeds it from match.feedFresh on every sync.
   function feedFresh() { return S.fresh; }
   function setStatus(t) { $q("trStatus").textContent = t; }
+  function inArena() { return !!S.match && S.resultDismissedFor !== S.match.matchId; }
 
-  /* ---------- chart data ---------- */
+  /* ---------- price data ---------- */
+  // TK = live ticks on the server clock. Candles (1 minute) come from the
+  // server for context: they seed the tick line (open + close only — real
+  // numbers, nothing invented) and drive the candle view.
+  var TK = [];
   var CH = {
-    candles: [], disp: 0, target: 0, dMin: 0, dMax: 0, raf: 0, lastT: 0,
-    w: 0, h: 0, dpr: 1, bgGrad: null, areaGrad: null, stars: []
+    candles: [], disp: 0, target: 0, dMin: 0, dMax: 0, raf: 0, lastT: 0, pad: 0, padInit: false,
+    w: 0, h: 0, dpr: 1, bgGrad: null, areaGrad: null, parts: [], marks: [], sparkW: 0
   };
-  (function () { // deterministic starfield for the deep-space backdrop
-    var seed = 1234567;
-    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
-    for (var i = 0; i < 70; i++) CH.stars.push({ x: rnd(), y: rnd(), r: 0.6 + rnd() * 1.3, ph: rnd() * 6.28 });
-  })();
+  function addTick(t, p) {
+    var last = TK[TK.length - 1];
+    while (last && last.t > t + 2000) { TK.pop(); last = TK[TK.length - 1]; }   // a point from the future (clock jump / seed)
+    if (last && t <= last.t) { if (last.p === p) return; t = last.t + 1; }
+    TK.push({ t: t, p: p });
+    var cut = t - 6 * 60000, k = 0;
+    while (k < TK.length - 2 && TK[k].t < cut) k++;
+    if (k > 0) TK.splice(0, k);
+    if (TK.length > 4000) TK.splice(0, TK.length - 4000);
+  }
+  function seedTicks() {
+    if (TK.length > 2 || !CH.candles.length) return;
+    var seed = [];
+    var limit = nowS() - 1500;
+    CH.candles.slice(-7).forEach(function (c) {
+      if (c.t < limit) seed.push({ t: c.t, p: c.o });
+      if (c.t + 59000 < limit) seed.push({ t: c.t + 59000, p: c.c });
+    });
+    var firstLive = TK.length ? TK[0].t : Infinity;
+    TK = seed.filter(function (s) { return s.t < firstLive - 1000; }).concat(TK);
+  }
   function setCandles(arr) {
     if (!Array.isArray(arr) || !arr.length) return;
     var out = [];
@@ -119,13 +174,17 @@
     out.sort(function (a, b) { return a.t - b.t; });
     CH.candles = out.slice(-120);
     if (!CH.disp) { CH.disp = CH.target = CH.candles[CH.candles.length - 1].c; }
+    seedTicks();
   }
   function setPrice(p, ts, fresh) {
     if (typeof fresh === "boolean") S.fresh = fresh;
     if (!p || !isFinite(p) || p <= 0) return;
+    var dir = S.price ? (p > S.price ? 1 : p < S.price ? -1 : 0) : 0;
+    S.lastPriceDir = dir || S.lastPriceDir;
     S.price = p; CH.target = p;
     if (!CH.disp) CH.disp = p;
-    var t = (ts && isFinite(ts)) ? ts : Date.now();
+    var t = (ts && isFinite(ts)) ? ts : nowS();
+    addTick(t, p);
     var minute = Math.floor(t / 60000) * 60000;
     var last = CH.candles[CH.candles.length - 1];
     if (!last || last.t < minute) {
@@ -143,27 +202,32 @@
     return (S.price - ref) / ref * 100;
   }
 
-  /* ---------- setup rendering ---------- */
+  /* ---------- lobby rendering ---------- */
   function renderSetup() {
-    var inMatch = !!S.match && S.resultDismissedFor !== S.match.matchId;
+    var inMatch = inArena();
     $q("trSetup").hidden = inMatch;
     $q("trArena").hidden = !inMatch;
     $q("trBal").textContent = usd(bal());
     $q("trSetupPrice").textContent = fmtPrice(S.price);
     $q("trSetupDot").className = "tr-dot" + (S.fresh ? "" : " down");
+    var lock = S.queued || !!S.room;
     [].forEach.call($q("trMode").children, function (b) {
       b.classList.toggle("sel", b.getAttribute("data-mode") === CFG.mode);
-      b.disabled = S.queued || !!S.room;
+      b.setAttribute("aria-selected", b.getAttribute("data-mode") === CFG.mode ? "true" : "false");
+      b.disabled = lock;
     });
     [].forEach.call($q("trBets").children, function (b) {
       b.classList.toggle("sel", +b.getAttribute("data-bet") === CFG.stake);
-      b.disabled = S.queued || !!S.room;
+      b.disabled = lock;
       if (+b.getAttribute("data-bet") === 0) b.hidden = CFG.mode !== "bot";
     });
-    [].forEach.call($q("trDiff").children, function (b) {
+    [].forEach.call($q("trDiffSeg").children, function (b) {
       b.classList.toggle("sel", b.getAttribute("data-diff") === CFG.difficulty);
-      b.disabled = S.queued || !!S.room;
+      b.disabled = lock;
     });
+    var pl = $q("trPayLine");
+    pl.innerHTML = CFG.stake === 0 ? "بازی تمرینی؛ چیزی از موجودی‌ات کم یا زیاد نمی‌شود"
+      : "برنده <b>" + ltr(usd(CFG.stake * 2)) + "</b> را می‌برد · سود خالص <b>" + ltr("+" + usd(CFG.stake)) + "</b>";
     var onl = CFG.mode === "online", bot = CFG.mode === "bot";
     $q("trOnlInfo").hidden = !onl;
     $q("trBotInfo").hidden = !bot;
@@ -173,10 +237,10 @@
       var l = null;
       S.lobbies.forEach(function (x) { if (x.stake === CFG.stake) l = x; });
       $q("trOnlLine").textContent = l
-        ? (fa(l.waiting || 0) + " نفر منتظر · " + fa(l.playing || 0) + " مسابقه در جریان — پات " + usd(CFG.stake * 2))
-        : ("پات " + usd(CFG.stake * 2) + " — برنده همه‌اش را می‌برد");
+        ? (fa(l.waiting || 0) + " نفر منتظر · " + fa(l.playing || 0) + " مسابقه در جریان")
+        : "به یک حریف واقعی با همین شرط وصل می‌شوی";
       $q("trQueue").hidden = !S.queued;
-      $q("trQueueTxt").textContent = "در انتظار حریف برای شرط " + usd(S.queueStake || CFG.stake) + "…";
+      $q("trQueueTxt").textContent = "در انتظار حریف برای شرط " + ltr(usd(S.queueStake || CFG.stake)) + "…";
       var btn = $q("trStartBtn");
       btn.disabled = bal() < CFG.stake || S.queued;
       btn.textContent = bal() < CFG.stake ? "موجودی کافی نیست" : (S.queued ? "در حال جستجو…" : "پیدا کردن حریف");
@@ -184,12 +248,13 @@
       var bbtn = $q("trStartBtn");
       bbtn.disabled = bal() < CFG.stake;
       bbtn.textContent = bal() < CFG.stake ? "موجودی کافی نیست"
-        : (CFG.stake === 0 ? "شروع بازی تمرینی با ربات" : "شروع بازی با ربات · پات " + usd(CFG.stake * 2));
+        : (CFG.stake === 0 ? "شروع بازی تمرینی با ربات" : "شروع بازی با ربات · پات " + ltr(usd(CFG.stake * 2)));
     } else {
       renderRoom();
       $q("trRoomCreate").disabled = bal() < CFG.stake;
       $q("trRoomCreate").textContent = bal() < CFG.stake ? "موجودی کافی نیست" : "ساخت اتاق و دعوت دوست";
     }
+    drawSpark();
   }
   function renderRoom() {
     var r = S.room;
@@ -227,7 +292,7 @@
   }
   function shareInvite() {
     var r = S.room; if (!r) return;
-    var text = "بیا مسابقه ترید بازی کنیم! 📈 شرط هر نفر " + usd(r.stake) + (r.inviteUrl ? "" : " — کد اتاق: " + r.code);
+    var text = "بیا مسابقه ترید بازی کنیم! 📈 شرط هر نفر " + ltr(usd(r.stake)) + (r.inviteUrl ? "" : " — کد اتاق: " + r.code);
     var tg = window.Telegram && window.Telegram.WebApp;
     if (r.inviteUrl) {
       if (tg && typeof tg.openTelegramLink === "function") {
@@ -240,56 +305,92 @@
       tToast(ok ? (r.inviteUrl ? "لینک دعوت کپی شد" : "متن دعوت با کد کپی شد") : "کپی نشد؛ کد را دستی بفرست: " + r.code);
     });
   }
+  // little live sparkline on the lobby hero
+  function drawSpark() {
+    var c = $q("trSpark"); if (!c || !S.inView || inArena()) return;
+    var g = c.getContext("2d"), dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    var w = 120, h = 36;
+    if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    var sn = nowS(), pts = TK.filter(function (t) { return t.t > sn - 180000; });
+    if (pts.length < 2) return;
+    var mn = Infinity, mx = -Infinity;
+    pts.forEach(function (t) { if (t.p < mn) mn = t.p; if (t.p > mx) mx = t.p; });
+    var sp = Math.max(mx - mn, 1), t0 = pts[0].t, t1 = pts[pts.length - 1].t || 1;
+    var up = pts[pts.length - 1].p >= pts[0].p, col = up ? "#27e0a3" : "#ff5b79";
+    function X(t) { return 2 + (t - t0) / Math.max(1, t1 - t0) * (w - 8); }
+    function Y(p) { return 4 + (mx - p) / sp * (h - 8); }
+    var grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, up ? "rgba(39,224,163,.28)" : "rgba(255,91,121,.28)"); grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.beginPath();
+    pts.forEach(function (t, i) { if (i) g.lineTo(X(t.t), Y(t.p)); else g.moveTo(X(t.t), Y(t.p)); });
+    g.strokeStyle = col; g.lineWidth = 1.8; g.lineJoin = "round"; g.stroke();
+    g.lineTo(X(t1), h); g.lineTo(X(t0), h); g.closePath(); g.fillStyle = grad; g.fill();
+    g.beginPath(); g.arc(X(t1), Y(pts[pts.length - 1].p), 2.6, 0, 6.283); g.fillStyle = col; g.fill();
+  }
 
   /* ---------- arena rendering ---------- */
-  function pips(el, points, target) {
+  function pips(el, points, target, prev) {
     el.innerHTML = "";
     for (var i = 0; i < target; i++) {
       var s = document.createElement("span");
-      s.className = "tr-pip" + (i < points ? " on" : "");
+      s.className = "tr-pip" + (i < points ? " on" : "") + (i < points && i >= prev && !REDUCED ? " pop" : "");
       el.appendChild(s);
     }
   }
-  function playerStatus(p, isMe, now) {
+  function playerStatus(p, isMe, sn) {
     if (!p) return "—";
     if (p.connected === false) return "قطع شده…";
     if (p.open && p.open.expiresAt) {
-      var sec = Math.max(0, Math.ceil((p.open.expiresAt - now) / 1000));
-      return isMe ? "در معامله…" : ("در معامله · " + fa(sec) + " ثانیه مانده");
+      var sec = Math.max(0, Math.ceil((p.open.expiresAt - sn) / 1000));
+      return "در معامله · " + fa(sec) + "ث";
     }
     return "در حال تحلیل…";
   }
   function renderArena() {
     var m = S.match; if (!m) return;
-    var me = myP(), opp = oppP(), now = Date.now(), target = m.target || 3;
+    var me = myP(), opp = oppP(), sn = nowS(), target = m.target || 3;
     $q("trOppName").textContent = (opp && opp.name) || "حریف";
     $q("trMeName").textContent = (me && me.name) || "تو";
-    var oppAv = $q("trOppAv");
+    var oppAv = $q("trOppAv"), meAv = $q("trMeAv");
     oppAv.textContent = opp && opp.isBot ? "🤖" : (((opp && opp.name) || "؟").trim().charAt(0) || "؟");
     oppAv.classList.toggle("bot", !!(opp && opp.isBot));
-    pips($q("trOppPips"), opp ? opp.points || 0 : 0, target);
-    pips($q("trMePips"), me ? me.points || 0 : 0, target);
+    meAv.textContent = (((me && me.name) || "تو").trim().charAt(0)) || "تو";
+    var mp = me ? me.points || 0 : 0, op = opp ? opp.points || 0 : 0;
+    pips($q("trOppPips"), op, target, PREV.oppPoints);
+    pips($q("trMePips"), mp, target, PREV.myPoints);
+    PREV.oppPoints = op; PREV.myPoints = mp;
     $q("trPot").textContent = usd(m.pot != null ? m.pot : m.stake * 2);
-    $q("trStakeTxt").textContent = m.stake ? ("شرط هر نفر " + usd(m.stake)) : "بازی تمرینی رایگان";
-    paintStatuses(now);
+    $q("trStakeTxt").textContent = m.stake ? ("اولین " + fa(target) + " امتیاز") : ("تمرینی · " + fa(target) + " امتیاز");
+    paintStatuses(sn);
     paintPriceHead();
     paintFeed();
     paintEntry();
     paintHistory();
     paintButtons();
     paintResult();
-    paintCountdown(now);
+    paintCountdown(sn);
+    paintChartMode();
   }
-  function paintStatuses(now) {
+  function paintStatuses(sn) {
     var me = myP(), opp = oppP();
     var os = $q("trOppStatus"), ms = $q("trMeStatus");
-    os.textContent = playerStatus(opp, false, now);
+    os.textContent = playerStatus(opp, false, sn);
     os.className = opp && opp.open ? "hot" : "";
-    ms.textContent = playerStatus(me, true, now);
+    ms.textContent = playerStatus(me, true, sn);
     ms.className = me && me.open ? "hot" : "";
   }
   function paintPriceHead() {
-    $q("trPrice").textContent = fmtPrice(S.price);
+    var pe = $q("trPrice");
+    var txt = fmtPrice(S.price);
+    if (pe.textContent !== txt) {
+      pe.textContent = txt;
+      if (!REDUCED && S.lastPriceDir) {
+        pe.classList.remove("tick-up", "tick-down"); void pe.offsetWidth;
+        pe.classList.add(S.lastPriceDir > 0 ? "tick-up" : "tick-down");
+      }
+    }
     var ch = change1m(), el = $q("trChange");
     if (ch == null) { el.textContent = "—"; el.className = "tr-change"; }
     else {
@@ -301,12 +402,11 @@
     var fresh = feedFresh();
     $q("trFeedBanner").hidden = fresh;
     $q("trFeedDot").className = "tr-dot" + (fresh ? "" : " down");
-    var chip = $q("trFeedDot").parentNode;
-    if (chip) chip.classList.toggle("down", !fresh);
+    $q("trLiveChip").classList.toggle("down", !fresh);
   }
   function canEnter() {
     var m = S.match, me = myP();
-    return !!m && m.phase === "playing" && !!me && !me.open && feedFresh() && !S.enterPending;
+    return !!m && m.phase === "playing" && !!me && !me.open && feedFresh() && !S.enterPending && Date.now() >= S.introUntil;
   }
   function paintButtons() {
     var ok = canEnter();
@@ -314,12 +414,16 @@
     $q("trDownBtn").disabled = !ok;
     var m = S.match;
     $q("trResignBtn").disabled = !m || m.phase !== "playing";
+    var me = myP();
+    $q("trActions").hidden = !!(me && me.open && m && m.phase === "playing");
   }
   function paintEntry() {
     var me = myP(), wrap = $q("trCountWrap");
-    if (!me || !me.open) {
+    var open = me && me.open && S.match && S.match.phase === "playing";
+    if (!open) {
       wrap.hidden = true;
       $q("trArena").classList.remove("win", "lose");
+      wrap.classList.remove("winning", "losing", "urgent");
       return;
     }
     wrap.hidden = false;
@@ -330,7 +434,7 @@
     a.className = up ? "up" : "down";
     a.textContent = up ? "▲ بالا" : "▼ پایین";
     info.appendChild(a);
-    info.appendChild(document.createTextNode(" · ورود در "));
+    info.appendChild(document.createTextNode(" · ورود "));
     var b = document.createElement("b");
     b.setAttribute("dir", "ltr");
     b.textContent = fmtPrice(me.open.entryPrice);
@@ -338,18 +442,40 @@
     paintDiff();
   }
   function paintDiff() {
-    var me = myP(), el = $q("trDiff"), arena = $q("trArena");
+    var me = myP(), el = $q("trDiff"), arena = $q("trArena"), wrap = $q("trCountWrap"), vd = $q("trVerdict");
     if (!me || !me.open || !S.price) { el.textContent = "—"; el.className = "tr-diff"; return; }
     var entry = me.open.entryPrice, diff = S.price - entry;
     var pct = entry ? diff / entry * 100 : 0;
     var winning = me.open.dir === "up" ? diff > 0 : diff < 0;
     var flat = diff === 0;
-    el.textContent = (diff >= 0 ? "+" : "−") + "$" + Math.abs(diff).toFixed(2) +
-      "  (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(3) + "%)" +
-      (flat ? "" : winning ? "  ✓" : "  ✗");
+    el.textContent = (diff >= 0 ? "+" : "−") + "$" + Math.abs(diff).toFixed(2) + "  (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(3) + "%)";
     el.className = "tr-diff" + (flat ? "" : winning ? " win" : " lose");
+    wrap.classList.toggle("winning", !flat && winning);
+    wrap.classList.toggle("losing", !flat && !winning);
+    vd.textContent = flat ? "برابر" : winning ? "داری می‌بری" : "داری می‌بازی";
     arena.classList.toggle("win", !flat && winning);
     arena.classList.toggle("lose", !flat && !winning);
+  }
+  function chipText(h) {
+    var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
+    return (h.dir === "up" ? "▲" : "▼") + " " + (kind === "win" ? "✓" : kind === "lose" ? "✗" : "—");
+  }
+  function chipDetail(h) {
+    var base = (h.dir === "up" ? "بالا" : "پایین") + " · ورود " + fmtPrice(h.entryPrice);
+    if (h.exitPrice == null) return base + " · باطل (قیمت در دسترس نبود)";
+    var d = h.exitPrice - h.entryPrice;
+    return base + " ← خروج " + fmtPrice(h.exitPrice) + " (" + fmtMoney(d) + ")" +
+      (h.result === "win" ? " · درست ✓" : h.result === "lose" ? " · غلط ✗" : " · باطل (برابر)");
+  }
+  function chipEl(h) {
+    var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
+    var c = document.createElement("button");
+    c.type = "button";
+    c.className = "tr-chip " + kind;
+    c.textContent = chipText(h);
+    c.setAttribute("aria-label", chipDetail(h));
+    c.addEventListener("click", function () { tToast(chipDetail(h)); });
+    return c;
   }
   function paintHistory() {
     var me = myP(), box = $q("trHist");
@@ -361,21 +487,13 @@
       box.appendChild(e);
       return;
     }
-    hist.slice(-10).forEach(function (h) {
-      var c = document.createElement("span");
-      var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
-      c.className = "tr-chip " + kind;
-      c.textContent = (h.dir === "up" ? "▲" : "▼") + " " +
-        (kind === "win" ? "✓" : kind === "lose" ? "✗" : "—");
-      c.title = "ورود " + fmtPrice(h.entryPrice) + " ← خروج " + fmtPrice(h.exitPrice);
-      box.appendChild(c);
-    });
+    hist.slice(-8).forEach(function (h) { box.appendChild(chipEl(h)); });
   }
-  function paintCountdown(now) {
+  function paintCountdown(sn) {
     var me = myP(), wrap = $q("trCountWrap");
     if (!me || !me.open || !me.open.expiresAt) { PREV.countSec = -1; return; }
     var total = (S.match && S.match.expiryMs) || 60000;
-    var left = Math.max(0, me.open.expiresAt - now);
+    var left = Math.max(0, me.open.expiresAt - sn);
     var frac = Math.max(0, Math.min(1, left / total));
     $q("trRingFg").style.strokeDashoffset = String((150.8 * (1 - frac)).toFixed(1));
     $q("trCountFill").style.transform = "scaleX(" + frac.toFixed(3) + ")";
@@ -385,6 +503,7 @@
       PREV.countSec = sec;
       $q("trCountSec").textContent = fa(sec);
       if (S.inView && sec <= 5 && sec >= 1 && S.match && S.match.phase === "playing") sfx("count");
+      else if (S.inView && sec === 10) sfx("beep");
     }
   }
   function howText(m, won) {
@@ -392,16 +511,19 @@
     if (how === "resign") return won ? "حریف تسلیم شد." : "تسلیم شدی.";
     if (how === "left" || how === "disconnect" || how === "timeout")
       return won ? "حریف مسابقه را ترک کرد." : "از مسابقه خارج شدی.";
-    return won ? "زودتر به " + fa(m.target || 3) + " امتیاز رسیدی. آفرین!" :
-                 "حریف زودتر به " + fa(m.target || 3) + " امتیاز رسید.";
+    return won ? "زودتر از حریف به " + fa(m.target || 3) + " امتیاز رسیدی. آفرین!" :
+                 "حریف زودتر به " + fa(m.target || 3) + " امتیاز رسید. دفعهٔ بعد جبران می‌کنی.";
   }
   function paintResult() {
     var m = S.match, box = $q("trResult");
-    if (!m || m.phase !== "finished" || S.resultDismissedFor === m.matchId) { box.hidden = true; return; }
+    if (!m || m.phase !== "finished" || S.resultDismissedFor === m.matchId) { box.hidden = true; stopConfetti(); return; }
+    var wasHidden = box.hidden;
     var won = m.winner === m.myIdx, me = myP(), opp = oppP();
     box.hidden = false;
+    $q("trResultCard").className = "tr-result-card" + (won ? "" : " lose");
+    $q("trResultBadge").textContent = won ? "🏆" : "🎯";
     var t = $q("trResultTitle");
-    t.textContent = won ? "🏆 بردی!" : "باختی";
+    t.textContent = won ? "بردی!" : "این دور را باختی";
     t.className = "tr-result-title " + (won ? "win" : "lose");
     var amt = $q("trResultAmt");
     var profit = won ? ((m.pot != null ? m.pot : m.stake * 2) - m.stake) : m.stake;
@@ -412,17 +534,123 @@
       "امتیاز نهایی: تو " + fa(me ? me.points || 0 : 0) + " — " + fa(opp ? opp.points || 0 : 0) + " " +
       ((opp && opp.name) || "حریف") +
       (!m.stake ? " · بازی تمرینی" : m.vsBot ? " · بازی با ربات" : m.priv ? " · بازی دوستانه" : "");
+    var rr = $q("trResultRounds");
+    rr.innerHTML = "";
+    ((me && me.history) || []).slice(-8).forEach(function (h) { rr.appendChild(chipEl(h)); });
     var again = $q("trAgainBtn");
     again.hidden = !!m.priv && !m.vsBot;
     again.disabled = bal() < m.stake;
     again.textContent = bal() < m.stake ? "موجودی کافی نیست" : "مسابقهٔ دوباره";
+    if (wasHidden && won) startConfetti();
   }
   function dismissResult() {
     if (S.match) S.resultDismissedFor = S.match.matchId;
     S.match = null;
-    PREV.matchId = null; PREV.finishedId = null; PREV.myResolvedAt = 0; PREV.oppPoints = 0;
+    PREV.matchId = null; PREV.finishedId = null; PREV.myResolvedAt = 0; PREV.oppPoints = 0; PREV.myPoints = 0; PREV.oppOpenAt = 0;
+    stopConfetti();
+    clearIntro();
     renderSetup();
     tSend({ type: "trade_lobby" });
+  }
+
+  /* ---------- result pop + particles ---------- */
+  function showPop(text, kind) {
+    var el = $q("trPop");
+    clearTimeout(S.popTimer);
+    el.hidden = true; void el.offsetWidth;
+    el.textContent = text; el.className = "tr-pop " + kind; el.hidden = false;
+    S.popTimer = setTimeout(function () { el.hidden = true; }, 2300);
+  }
+  function burst(x, y, kind) {
+    if (REDUCED) return;
+    var n = kind === "win" ? 34 : 14;
+    var cols = kind === "win" ? ["#ffd470", "#27e0a3", "#fff3d1", "#ffb02e"] : ["#ff5b79", "#c43a56"];
+    for (var i = 0; i < n; i++) {
+      var a = kind === "win" ? Math.random() * 6.283 : (Math.PI / 2 + (Math.random() - 0.5) * 1.6);
+      var sp = (kind === "win" ? 1.2 + Math.random() * 3.6 : 0.8 + Math.random() * 2);
+      CH.parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === "win" ? 1.2 : 0), life: 1, d: 0.012 + Math.random() * 0.014,
+        s: 2 + Math.random() * 2.6, c: cols[i % cols.length], g: kind === "win" ? 0.05 : 0.09 });
+    }
+  }
+  var conf = { raf: 0, parts: [], c: null, g: null, w: 0, h: 0 };
+  function startConfetti() {
+    if (REDUCED) return;
+    var c = $q("trConfetti"); if (!c) return;
+    var box = $q("trResult"), dpr = Math.min(2, window.devicePixelRatio || 1);
+    conf.w = box.clientWidth || 340; conf.h = box.clientHeight || 500;
+    c.width = conf.w * dpr; c.height = conf.h * dpr;
+    conf.c = c; conf.g = c.getContext("2d"); conf.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    conf.parts = [];
+    var cols = ["#ffd470", "#27e0a3", "#ffb02e", "#b9a4ff", "#ff7d92", "#ffffff"];
+    for (var i = 0; i < 90; i++) {
+      conf.parts.push({ x: Math.random() * conf.w, y: -20 - Math.random() * conf.h * 0.6, vx: (Math.random() - 0.5) * 1.6, vy: 1.6 + Math.random() * 2.6,
+        r: Math.random() * 6.283, vr: (Math.random() - 0.5) * 0.3, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, c: cols[i % cols.length] });
+    }
+    cancelAnimationFrame(conf.raf);
+    var t0 = performance.now();
+    (function loop(t) {
+      conf.g.clearRect(0, 0, conf.w, conf.h);
+      var alive = 0;
+      conf.parts.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vy += 0.015;
+        if (p.y < conf.h + 20) alive++;
+        conf.g.save(); conf.g.translate(p.x, p.y); conf.g.rotate(p.r);
+        conf.g.fillStyle = p.c; conf.g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); conf.g.restore();
+      });
+      if (alive && t - t0 < 6000) conf.raf = requestAnimationFrame(loop);
+      else { conf.g.clearRect(0, 0, conf.w, conf.h); conf.raf = 0; }
+    })(t0);
+  }
+  function stopConfetti() {
+    if (conf.raf) cancelAnimationFrame(conf.raf);
+    conf.raf = 0;
+    if (conf.g) conf.g.clearRect(0, 0, conf.w, conf.h);
+  }
+
+  /* ---------- intro splash ---------- */
+  function clearIntro() {
+    S.introTimers.forEach(clearTimeout); S.introTimers = [];
+    S.introUntil = 0;
+    var el = $q("trIntro"); if (el) el.hidden = true;
+  }
+  function runIntro(m) {
+    clearIntro();
+    var me = myP(), opp = oppP();
+    $q("trIntroMe").textContent = (me && me.name) || "تو";
+    $q("trIntroOpp").textContent = (opp && opp.name) || "حریف";
+    $q("trIntroMeAv").textContent = ((me && me.name) || "تو").trim().charAt(0) || "تو";
+    var oa = $q("trIntroOppAv");
+    oa.textContent = opp && opp.isBot ? "🤖" : (((opp && opp.name) || "؟").trim().charAt(0) || "؟");
+    oa.classList.toggle("bot", !!(opp && opp.isBot));
+    $q("trIntroPot").textContent = m.stake ? ("پات " + ltr(usd(m.pot != null ? m.pot : m.stake * 2))) : "بازی تمرینی";
+    var cnt = $q("trIntroCount"), steps = ["۳", "۲", "۱", "شروع!"], el = $q("trIntro");
+    el.hidden = false;
+    S.introUntil = Date.now() + 2800;
+    cnt.textContent = "";
+    steps.forEach(function (s, i) {
+      S.introTimers.push(setTimeout(function () {
+        cnt.textContent = s; cnt.classList.remove("beat"); void cnt.offsetWidth; cnt.classList.add("beat");
+        sfx(i === 3 ? "go" : "count"); if (i === 3) haptic("heavy");
+      }, 500 + i * 640));
+    });
+    S.introTimers.push(setTimeout(finishIntro, 2800));
+    el.onclick = finishIntro;
+  }
+  function finishIntro() {
+    S.introTimers.forEach(clearTimeout); S.introTimers = [];
+    S.introUntil = 0;
+    $q("trIntro").hidden = true;
+    if (S.match) paintButtons();
+    showCoach();
+  }
+  function showCoach() {
+    var c = $q("trCoach");
+    if (lsGet("tr_coach") === "1" || !S.match || S.match.phase !== "playing") { c.hidden = true; return; }
+    c.hidden = false;
+  }
+  function hideCoach(save) {
+    $q("trCoach").hidden = true;
+    if (save) lsSet("tr_coach", "1");
   }
 
   /* ---------- canvas chart ---------- */
@@ -439,209 +667,396 @@
     canvas.height = Math.round(h * CH.dpr);
     cctx.setTransform(CH.dpr, 0, 0, CH.dpr, 0, 0);
     var g = cctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#1b1250"); g.addColorStop(0.55, "#120c38"); g.addColorStop(1, "#0a0722");
+    g.addColorStop(0, "#141046"); g.addColorStop(0.6, "#0d0a2c"); g.addColorStop(1, "#090720");
     CH.bgGrad = g;
-    var ag = cctx.createLinearGradient(0, 0, 0, h);
-    ag.addColorStop(0, "rgba(255,181,46,.28)"); ag.addColorStop(1, "rgba(255,181,46,0)");
-    CH.areaGrad = ag;
   }
-  function rr(x, y, w, h, r) {
+  function rr(g, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
-    cctx.beginPath();
-    cctx.moveTo(x + r, y);
-    cctx.arcTo(x + w, y, x + w, y + h, r);
-    cctx.arcTo(x + w, y + h, x, y + h, r);
-    cctx.arcTo(x, y + h, x, y, r);
-    cctx.arcTo(x, y, x + w, y, r);
-    cctx.closePath();
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
   }
-  function drawChart(now) {
+  function tag(g, text, x, y, fill, ink, align) {
+    g.font = "800 10.5px system-ui, sans-serif";
+    var w = g.measureText(text).width + 12;
+    var x0 = align === "right" ? x - w : x;
+    g.fillStyle = fill; rr(g, x0, y, w, 18, 6); g.fill();
+    g.fillStyle = ink; g.textAlign = "left"; g.fillText(text, x0 + 6, y + 12.8);
+    return w;
+  }
+  function openTrade() {
+    var me = myP();
+    return (me && me.open && S.match && S.match.phase === "playing") ? me.open : null;
+  }
+  function frame(now) {
     if (!cctx || !CH.w) return;
-    var w = CH.w, h = CH.h, g = cctx;
-    g.fillStyle = CH.bgGrad || "#120c38";
+    var g = cctx, w = CH.w, h = CH.h;
+    try { g.direction = "ltr"; } catch (e) {}
+    g.fillStyle = CH.bgGrad || "#0d0a2c";
     g.fillRect(0, 0, w, h);
-    // starfield + amber nebula glow (static radial, cheap)
-    var neb = g.createRadialGradient(w * 0.78, -h * 0.25, 10, w * 0.78, -h * 0.25, h * 1.05);
-    neb.addColorStop(0, "rgba(255,181,46,.20)"); neb.addColorStop(1, "rgba(255,181,46,0)");
-    g.fillStyle = neb; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#cfc4ff";
-    CH.stars.forEach(function (s) {
-      var a = REDUCED ? 0.5 : 0.32 + 0.3 * (0.5 + 0.5 * Math.sin(now / 900 + s.ph));
-      g.globalAlpha = a;
-      g.beginPath(); g.arc(s.x * w, s.y * h, s.r, 0, 6.283); g.fill();
-    });
-    g.globalAlpha = 1;
-
-    var padL = 6, axisW = 58, padT = 12, padB = 20;
-    var plotW = w - padL - axisW, plotH = h - padT - padB, plotR = padL + plotW;
-    var vis = CH.candles.slice(-40), n = vis.length;
-    if (!n || !CH.disp) {
-      g.fillStyle = "rgba(214,205,255,.65)";
-      g.font = "700 13px system-ui, sans-serif";
-      g.textAlign = "center";
+    var geo = { padL: 6, padR: 72, padT: 14, padB: 20 };
+    geo.plotW = w - geo.padL - geo.padR; geo.plotH = h - geo.padT - geo.padB; geo.plotR = geo.padL + geo.plotW;
+    if (!CH.disp) {
+      g.fillStyle = "rgba(214,205,255,.65)"; g.font = "700 13px system-ui, sans-serif"; g.textAlign = "center";
       g.fillText(S.fresh ? "در حال دریافت قیمت…" : "اتصال قیمت قطع است", w / 2, h / 2);
       return;
     }
-    var me = myP(), open = me && me.open && S.match && S.match.phase === "playing" ? me.open : null;
-    // y scale (smoothed)
-    var mn = Infinity, mx = -Infinity, i, c;
-    for (i = 0; i < n; i++) { c = vis[i]; if (c.l < mn) mn = c.l; if (c.h > mx) mx = c.h; }
-    if (open) { mn = Math.min(mn, open.entryPrice); mx = Math.max(mx, open.entryPrice); }
-    mn = Math.min(mn, CH.disp); mx = Math.max(mx, CH.disp);
-    var span = Math.max(mx - mn, CH.disp * 0.0006);
-    var mid = (mx + mn) / 2;
-    mn = mid - span * 0.62; mx = mid + span * 0.62;
-    if (!CH.dMin || !CH.dMax) { CH.dMin = mn; CH.dMax = mx; }
-    else { CH.dMin += (mn - CH.dMin) * 0.08; CH.dMax += (mx - CH.dMax) * 0.08; }
-    function Y(p) { return padT + (CH.dMax - p) / (CH.dMax - CH.dMin) * plotH; }
-
-    // dotted grid + axis labels
-    g.font = "600 10px system-ui, sans-serif";
-    g.textAlign = "left";
-    for (i = 0; i <= 4; i++) {
-      var p = CH.dMin + (CH.dMax - CH.dMin) * i / 4, y = Y(p);
-      g.strokeStyle = "rgba(177,140,255,.16)";
-      g.lineWidth = 1; g.setLineDash([2, 5]);
-      g.beginPath(); g.moveTo(padL, y); g.lineTo(plotR, y); g.stroke();
-      g.setLineDash([]);
-      g.fillStyle = "rgba(199,189,240,.75)";
-      g.fillText(fmtAxis(p), plotR + 6, y + 3);
+    if (S.chartMode === "tick") drawTicks(g, geo, now); else drawCandles(g, geo, now);
+    drawParts(g);
+    if (!S.fresh) { g.fillStyle = "rgba(9,7,32,.4)"; g.fillRect(0, 0, w, h); }
+  }
+  function yScale(geo, lo, hi, target) {
+    // smooth the visible range so the chart never jumps
+    var span = Math.max(hi - lo, CH.disp * 0.00035);
+    var mid = (hi + lo) / 2;
+    lo = mid - span * 0.64; hi = mid + span * 0.64;
+    if (!CH.dMin || !CH.dMax) { CH.dMin = lo; CH.dMax = hi; }
+    else { var k = REDUCED ? 1 : 0.1; CH.dMin += (lo - CH.dMin) * k; CH.dMax += (hi - CH.dMax) * k; }
+    var dm = CH.dMin, dx = CH.dMax;
+    return {
+      Y: function (p) { return geo.padT + (dx - p) / (dx - dm) * geo.plotH; },
+      span: dx - dm, min: dm, max: dx
+    };
+  }
+  function gridY(g, geo, ys) {
+    var f = axisFmt(ys.span);
+    g.font = "600 10px system-ui, sans-serif"; g.textAlign = "left";
+    for (var i = 0; i <= 4; i++) {
+      var p = ys.min + ys.span * i / 4, y = ys.Y(p);
+      g.strokeStyle = "rgba(176,160,255,.13)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(geo.padL, y); g.lineTo(geo.plotR, y); g.stroke();
+      g.fillStyle = "rgba(199,189,240,.7)";
+      g.fillText(f(p), geo.plotR + 6, y + 3.5);
     }
-    var slot = plotW / 40;
-    function X(idx) { return plotR - (n - idx) * slot + slot / 2; }
-    // vertical guides + time labels every 10 candles
-    g.textAlign = "center";
-    for (i = 0; i < n; i++) {
-      if ((n - 1 - i) % 10 !== 0) continue;
-      var x = X(i);
-      g.strokeStyle = "rgba(177,140,255,.10)"; g.setLineDash([2, 6]);
-      g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + plotH); g.stroke(); g.setLineDash([]);
-      var d = new Date(vis[i].t);
-      var lbl = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
-      g.fillStyle = "rgba(199,189,240,.6)";
-      g.fillText(lbl, x, h - 6);
-    }
-    // win / lose zones relative to entry + direction
-    if (open) {
-      var ey = Y(open.entryPrice), up = open.dir === "up";
-      g.fillStyle = "rgba(46,230,168,.09)";
-      if (up) g.fillRect(padL, padT, plotW, Math.max(0, ey - padT));
-      else g.fillRect(padL, ey, plotW, Math.max(0, padT + plotH - ey));
-      g.fillStyle = "rgba(255,93,115,.09)";
-      if (up) g.fillRect(padL, ey, plotW, Math.max(0, padT + plotH - ey));
-      else g.fillRect(padL, padT, plotW, Math.max(0, ey - padT));
-      // entry moment marker
-      var entryMinute = Math.floor((open.enteredAt || 0) / 60000) * 60000;
-      for (i = 0; i < n; i++) {
-        if (vis[i].t === entryMinute) {
-          g.strokeStyle = "rgba(255,215,106,.45)"; g.setLineDash([3, 5]); g.lineWidth = 1;
-          g.beginPath(); g.moveTo(X(i), padT); g.lineTo(X(i), padT + plotH); g.stroke(); g.setLineDash([]);
-          g.fillStyle = "#ffd76a";
-          g.beginPath(); g.arc(X(i), ey, 3.5, 0, 6.283); g.fill();
-          break;
-        }
-      }
-    }
-    // area glow under the close-price line
-    g.beginPath();
-    for (i = 0; i < n; i++) {
-      var cx = X(i), cy = Y(i === n - 1 ? CH.disp : vis[i].c);
-      if (i === 0) g.moveTo(cx, cy); else g.lineTo(cx, cy);
-    }
-    var lastX = X(n - 1), lastY = Y(CH.disp);
-    g.lineTo(lastX, padT + plotH); g.lineTo(X(0), padT + plotH); g.closePath();
-    g.fillStyle = CH.areaGrad; g.fill();
-    // candles: rounded, glowing (wide soft pass + bright body), mint/coral
-    var bw = Math.max(3, slot * 0.62);
-    for (i = 0; i < n; i++) {
-      c = vis[i];
-      var close = i === n - 1 ? CH.disp : c.c;
-      var hi = Math.max(c.h, close), lo = Math.min(c.l, close);
-      var isUp = close >= c.o;
-      var col = isUp ? "#2ee6a8" : "#ff5d73";
-      var x0 = X(i) - bw / 2;
-      g.strokeStyle = col; g.globalAlpha = 0.75; g.lineWidth = 1.4;
-      g.beginPath(); g.moveTo(X(i), Y(hi)); g.lineTo(X(i), Y(lo)); g.stroke();
-      var yTop = Y(Math.max(c.o, close)), yBot = Y(Math.min(c.o, close));
-      var bh = Math.max(2.5, yBot - yTop);
-      g.globalAlpha = i === n - 1 ? 0.34 : 0.16;
-      g.fillStyle = col;
-      rr(x0 - 2, yTop - 2, bw + 4, bh + 4, 4); g.fill();
-      g.globalAlpha = i === n - 1 ? 1 : 0.88;
-      rr(x0, yTop, bw, bh, 3); g.fill();
-      g.globalAlpha = 1;
-    }
-    // price line (soft pass + bright core)
-    g.beginPath();
-    for (i = 0; i < n; i++) {
-      var px = X(i), py = Y(i === n - 1 ? CH.disp : vis[i].c);
-      if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
-    }
-    g.strokeStyle = "rgba(255,181,46,.30)"; g.lineWidth = 5; g.lineJoin = "round"; g.stroke();
-    g.strokeStyle = "#ffb52e"; g.lineWidth = 2; g.stroke();
-    // entry line + tag
-    if (open) {
-      var ey2 = Y(open.entryPrice);
-      g.strokeStyle = "#ffd76a"; g.lineWidth = 1.6; g.setLineDash([7, 5]);
-      g.beginPath(); g.moveTo(padL, ey2); g.lineTo(plotR, ey2); g.stroke(); g.setLineDash([]);
-      var tag = (open.dir === "up" ? "▲ " : "▼ ") + fmtPrice(open.entryPrice);
-      g.font = "800 10.5px system-ui, sans-serif";
-      var tw = g.measureText(tag).width + 14;
-      var ty = Math.max(padT + 2, Math.min(padT + plotH - 20, ey2 - 22));
-      g.fillStyle = "rgba(42,24,0,.88)";
-      rr(padL + 4, ty, tw, 18, 9); g.fill();
-      g.strokeStyle = "rgba(255,215,106,.8)"; g.lineWidth = 1; g.stroke();
-      g.fillStyle = "#ffd76a"; g.textAlign = "left";
-      g.fillText(tag, padL + 11, ty + 13);
-    }
-    // live dot + pulse ring (+ remaining-time arc while my trade is open)
+  }
+  function drawZones(g, geo, ys, open) {
+    var ey = ys.Y(open.entryPrice), up = open.dir === "up";
+    var top = Math.max(geo.padT, Math.min(geo.padT + geo.plotH, ey));
+    g.fillStyle = "rgba(39,224,163,.085)";
+    if (up) g.fillRect(geo.padL, geo.padT, geo.plotW, top - geo.padT); else g.fillRect(geo.padL, top, geo.plotW, geo.padT + geo.plotH - top);
+    g.fillStyle = "rgba(255,91,121,.085)";
+    if (up) g.fillRect(geo.padL, top, geo.plotW, geo.padT + geo.plotH - top); else g.fillRect(geo.padL, geo.padT, geo.plotW, top - geo.padT);
+  }
+  function entryTag(g, geo, ys, open) {
+    var ey = ys.Y(open.entryPrice);
+    var txt = (open.dir === "up" ? "▲ " : "▼ ") + fmtPrice(open.entryPrice);
+    var ty = Math.max(geo.padT + 2, Math.min(geo.padT + geo.plotH - 20, ey - 22));
+    tag(g, txt, geo.padL + 4, ty, "rgba(42,23,0,.9)", "#ffd470");
+  }
+  function priceTag(g, geo, ys, lastY, winning, open) {
+    var ptag = CH.disp.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    g.font = "800 10.5px system-ui, sans-serif";
+    var pw = Math.min(geo.padR - 2, g.measureText(ptag).width + 10);
+    var py = Math.max(geo.padT, Math.min(geo.padT + geo.plotH - 19, lastY - 9.5));
+    g.fillStyle = !S.fresh ? "#6d6396" : open ? (winning ? "#27e0a3" : "#ff5b79") : "#ffb02e";
+    rr(g, geo.plotR + 3, py, pw, 19, 6); g.fill();
+    g.fillStyle = open ? (winning ? "#032a1b" : "#fff") : "#2a1700"; g.textAlign = "center";
+    g.fillText(ptag, geo.plotR + 3 + pw / 2, py + 13.5);
+  }
+  function liveDot(g, x, y, open, winning, now) {
     if (!REDUCED && S.fresh) {
       var ph = (now % 1400) / 1400;
-      g.strokeStyle = "rgba(255,181,46," + (0.55 * (1 - ph)).toFixed(3) + ")";
-      g.lineWidth = 2;
-      g.beginPath(); g.arc(lastX, lastY, 6 + ph * 13, 0, 6.283); g.stroke();
+      g.strokeStyle = "rgba(255,176,46," + (0.5 * (1 - ph)).toFixed(3) + ")"; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, 6 + ph * 14, 0, 6.283); g.stroke();
     }
     if (open && open.expiresAt) {
       var total = (S.match && S.match.expiryMs) || 60000;
-      var frac = Math.max(0, Math.min(1, (open.expiresAt - Date.now()) / total));
-      var winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
-      g.strokeStyle = winning ? "#2ee6a8" : "#ff5d73";
-      g.lineWidth = 3; g.lineCap = "round";
-      g.beginPath(); g.arc(lastX, lastY, 10, -Math.PI / 2, -Math.PI / 2 + frac * 6.283); g.stroke();
-      g.lineCap = "butt";
+      var frac = Math.max(0, Math.min(1, (open.expiresAt - nowS()) / total));
+      g.strokeStyle = winning ? "#27e0a3" : "#ff5b79"; g.lineWidth = 3; g.lineCap = "round";
+      g.beginPath(); g.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + frac * 6.283); g.stroke(); g.lineCap = "butt";
     }
-    g.fillStyle = "#fff3d6";
-    g.beginPath(); g.arc(lastX, lastY, 4.2, 0, 6.283); g.fill();
-    g.strokeStyle = "#ffb52e"; g.lineWidth = 2; g.stroke();
-    // last-price tag on the axis
-    var ptag = fmtPrice(CH.disp);
-    g.font = "800 10.5px system-ui, sans-serif";
-    var pw2 = Math.min(axisW + 6, g.measureText(ptag).width + 12);
-    var py2 = Math.max(padT, Math.min(padT + plotH - 19, lastY - 9.5));
-    g.fillStyle = S.fresh ? "#ffb52e" : "#6d6396";
-    rr(plotR + 3, py2, pw2, 19, 6); g.fill();
-    g.fillStyle = "#2a1800"; g.textAlign = "center";
-    g.fillText(ptag, plotR + 3 + pw2 / 2, py2 + 13.5);
-    if (!S.fresh) {
-      g.fillStyle = "rgba(10,7,34,.38)";
-      g.fillRect(0, 0, w, h);
+    g.fillStyle = "#fff3d6"; g.beginPath(); g.arc(x, y, 4.3, 0, 6.283); g.fill();
+    g.strokeStyle = "#ffb02e"; g.lineWidth = 2; g.stroke();
+  }
+  function drawTicks(g, geo, now) {
+    var sn = nowS(), open = openTrade(), span = 120000;
+    var wantPad = open ? Math.max(8000, open.expiresAt - sn + 6000) : 16000;
+    if (!CH.padInit) { CH.pad = wantPad; CH.padInit = true; } else CH.pad += (wantPad - CH.pad) * (REDUCED ? 1 : 0.07);
+    var tR = sn + CH.pad, tL = tR - span;
+    function X(t) { return geo.padL + (t - tL) / span * geo.plotW; }
+    var pts = [], i;
+    for (i = TK.length - 1; i >= 0; i--) { pts.push(TK[i]); if (TK[i].t < tL - 4000) break; }
+    pts.reverse();
+    var lo = Infinity, hi = -Infinity;
+    pts.forEach(function (t) { if (t.t >= tL && t.p < lo) lo = t.p; if (t.t >= tL && t.p > hi) hi = t.p; });
+    if (!isFinite(lo)) { lo = hi = CH.disp; }
+    lo = Math.min(lo, CH.disp); hi = Math.max(hi, CH.disp);
+    if (open) { lo = Math.min(lo, open.entryPrice); hi = Math.max(hi, open.entryPrice); }
+    var ys = yScale(geo, lo, hi), Y = ys.Y;
+    gridY(g, geo, ys);
+    // time grid: every 15s, label every 30s (moves with the data)
+    g.font = "600 9.5px system-ui, sans-serif"; g.textAlign = "center";
+    for (var t = Math.ceil(tL / 15000) * 15000; t < tR; t += 15000) {
+      var x = X(t); if (x < geo.padL + 14 || x > geo.plotR - 14) continue;
+      var lab = (Math.round(t / 15000) % 2 === 0);
+      g.strokeStyle = lab ? "rgba(176,160,255,.12)" : "rgba(176,160,255,.06)";
+      g.beginPath(); g.moveTo(x, geo.padT); g.lineTo(x, geo.padT + geo.plotH); g.stroke();
+      if (lab) { g.fillStyle = "rgba(199,189,240,.55)"; g.fillText(clock2(t), x, geo.padT + geo.plotH + 14); }
     }
+    var nowX = X(sn);
+    // the future: slightly darker, with the trade's remaining window highlighted
+    g.fillStyle = "rgba(5,4,20,.38)"; g.fillRect(nowX, geo.padT, geo.plotR - nowX, geo.plotH);
+    if (open) {
+      drawZones(g, geo, ys, open);
+      var xe = X(open.expiresAt);
+      g.fillStyle = "rgba(255,176,46,.07)"; g.fillRect(nowX, geo.padT, Math.max(0, xe - nowX), geo.plotH);
+    }
+    // opponent's trade window (direction stays hidden)
+    var op = oppP();
+    if (op && op.open && S.match && S.match.phase === "playing") {
+      var ox0 = Math.max(geo.padL, X(op.open.enteredAt)), ox1 = Math.min(geo.plotR, X(op.open.expiresAt));
+      if (ox1 > ox0) {
+        g.fillStyle = "rgba(139,108,255,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill();
+      }
+    }
+    // now line
+    g.strokeStyle = "rgba(255,244,214,.35)"; g.setLineDash([2, 4]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(nowX, geo.padT); g.lineTo(nowX, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
+    // price path (decimated to ~1.5px, smoothed through midpoints)
+    var path = [], lastx = -9;
+    pts.forEach(function (p) { var px = X(p.t); if (px - lastx >= 1.5 || p === pts[pts.length - 1]) { path.push([px, Y(p.p)]); lastx = px; } });
+    path.push([nowX, Y(CH.disp)]);
+    var lastY = Y(CH.disp);
+    function trace(close) {
+      g.beginPath();
+      path.forEach(function (q, k) {
+        if (!k) { g.moveTo(q[0], q[1]); return; }
+        var pr = path[k - 1], mx = (pr[0] + q[0]) / 2, my = (pr[1] + q[1]) / 2;
+        g.quadraticCurveTo(pr[0], pr[1], mx, my);
+      });
+      g.lineTo(nowX, lastY);
+    }
+    g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 4); g.clip();
+    trace();
+    g.lineTo(nowX, geo.padT + geo.plotH); g.lineTo(path[0][0], geo.padT + geo.plotH); g.closePath();
+    var ag = g.createLinearGradient(0, geo.padT, 0, geo.padT + geo.plotH);
+    ag.addColorStop(0, "rgba(255,176,46,.24)"); ag.addColorStop(1, "rgba(255,176,46,0)");
+    g.fillStyle = ag; g.fill();
+    trace();
+    g.strokeStyle = "rgba(255,176,46,.28)"; g.lineWidth = 6; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
+    trace();
+    g.strokeStyle = "#ffc24d"; g.lineWidth = 2.2; g.stroke();
+    g.restore(); g.lineCap = "butt";
+    var winning = false;
+    if (open) {
+      winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
+      var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe2 = X(open.expiresAt);
+      // entry line: faint across, bold from entry to expiry
+      g.strokeStyle = "rgba(255,212,112,.3)"; g.lineWidth = 1; g.setLineDash([6, 5]);
+      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke();
+      g.strokeStyle = "#ffd470"; g.lineWidth = 1.8;
+      g.beginPath(); g.moveTo(Math.max(geo.padL, xs), ey); g.lineTo(Math.min(geo.plotR, xe2), ey); g.stroke(); g.setLineDash([]);
+      // entry marker
+      if (xs >= geo.padL - 4) {
+        g.fillStyle = "#ffd470"; g.beginPath(); g.arc(xs, ey, 5, 0, 6.283); g.fill();
+        g.fillStyle = "#2a1700"; g.font = "900 8px system-ui, sans-serif"; g.textAlign = "center";
+        g.fillText(open.dir === "up" ? "▲" : "▼", xs, ey + 2.8);
+      }
+      // expiry wall
+      if (xe2 <= geo.plotR + 2) {
+        g.strokeStyle = "rgba(255,212,112,.8)"; g.lineWidth = 1.6; g.setLineDash([5, 4]);
+        g.beginPath(); g.moveTo(xe2, geo.padT + 14); g.lineTo(xe2, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
+        var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
+        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe2 + 4, geo.plotR - 4), geo.padT + 2, "#ffb02e", "#2a1700", xe2 + 70 > geo.plotR ? "right" : "left");
+      }
+      entryTag(g, geo, ys, open);
+    }
+    // my last resolved trade: exit marker for a few seconds
+    var mk = CH.marks.filter(function (m) { return performance.now() - m.born < 7000; });
+    CH.marks = mk;
+    mk.forEach(function (m) {
+      var age = (performance.now() - m.born) / 7000, mx2 = X(m.t), my2 = Y(m.price);
+      if (mx2 < geo.padL || mx2 > geo.plotR) return;
+      g.globalAlpha = Math.max(0, 1 - age * age);
+      g.fillStyle = m.kind === "win" ? "#27e0a3" : m.kind === "lose" ? "#ff5b79" : "#ffd470";
+      g.beginPath(); g.arc(mx2, my2, 8, 0, 6.283); g.fill();
+      g.fillStyle = "#06141a"; g.font = "900 11px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText(m.kind === "win" ? "✓" : m.kind === "lose" ? "✗" : "=", mx2, my2 + 4);
+      g.globalAlpha = 1;
+    });
+    liveDot(g, nowX, lastY, open, winning, now);
+    priceTag(g, geo, ys, lastY, winning, open);
+  }
+  /* ---------- candlestick chart ("crystal candles") ----------
+     Time-based: 24 slots of history, the "now" line, then 12 slots of future where the
+     finish line of your open trade stands. Candles are built from the live price ticks
+     (5s / 15s) or from the server's 1-minute candles; nothing is invented. */
+  var IVS = { c5: 5000, c15: 15000, c60: 60000 };
+  function buildCandles(iv, tFrom) {
+    var out = [], i, c;
+    if (iv === 60000) {
+      for (i = 0; i < CH.candles.length; i++) { c = CH.candles[i]; if (c.t + iv >= tFrom) out.push({ t: c.t, o: c.o, h: c.h, l: c.l, c: c.c }); }
+      return out;
+    }
+    var cur = null;
+    for (i = 0; i < TK.length; i++) {
+      var q = TK[i]; if (q.t < tFrom - iv) continue;
+      var bt = Math.floor(q.t / iv) * iv;
+      if (!cur || cur.t !== bt) { cur = { t: bt, o: q.p, h: q.p, l: q.p, c: q.p }; out.push(cur); }
+      else { cur.c = q.p; if (q.p > cur.h) cur.h = q.p; if (q.p < cur.l) cur.l = q.p; }
+    }
+    return out;
+  }
+  function capsule(g, x, yT, yB, w, up, alpha, glow) {
+    var h = Math.max(5, yB - yT), r = Math.min(w / 2, 5, h / 2);
+    var c1 = up ? "#6dffe0" : "#ff86a8", c2 = up ? "#0fae8a" : "#bd1f4c", gl = up ? "rgba(44,245,194,.75)" : "rgba(255,77,125,.75)";
+    var grad = g.createLinearGradient(0, yT, 0, yT + h);
+    grad.addColorStop(0, c1); grad.addColorStop(1, c2);
+    g.save(); g.globalAlpha = alpha;
+    if (glow && !REDUCED) { g.shadowColor = gl; g.shadowBlur = 14; }
+    g.fillStyle = grad; rr(g, x - w / 2, yT, w, h, r); g.fill();
+    g.shadowBlur = 0;
+    // glass highlight on the left edge + faint rim
+    g.fillStyle = "rgba(255,255,255,.28)"; rr(g, x - w / 2 + 1.5, yT + 1.5, Math.max(1.5, w * 0.22), Math.max(1, h - 3), 1.5); g.fill();
+    g.strokeStyle = up ? "rgba(190,255,240,.55)" : "rgba(255,200,214,.5)"; g.lineWidth = 1;
+    rr(g, x - w / 2 + .5, yT + .5, w - 1, h - 1, r); g.stroke();
+    g.restore();
+  }
+  function drawCandles(g, geo, now) {
+    var iv = IVS[S.chartMode] || 5000, sn = nowS(), open = openTrade();
+    var slot = geo.plotW / 36, nowX = geo.padL + 24 * slot;
+    function X(t) { return nowX + (t - sn) / iv * slot; }
+    var tFrom = sn - 25 * iv;
+    var all = buildCandles(iv, tFrom), vis = [], i, c;
+    var liveT = Math.floor(sn / iv) * iv;
+    // make sure the live candle exists and closes on the smoothed price
+    var lastC = all[all.length - 1];
+    if (!lastC || lastC.t < liveT) { lastC = { t: liveT, o: CH.disp, h: CH.disp, l: CH.disp, c: CH.disp }; all.push(lastC); }
+    for (i = 0; i < all.length; i++) { c = all[i]; if (X(c.t + iv / 2) > geo.padL - slot && X(c.t + iv / 2) < geo.plotR) vis.push(c); }
+    var lo = CH.disp, hi = CH.disp;
+    vis.forEach(function (k) { var cl = (k === lastC) ? CH.disp : k.c; lo = Math.min(lo, k.l, cl); hi = Math.max(hi, k.h, cl); });
+    if (open) { lo = Math.min(lo, open.entryPrice); hi = Math.max(hi, open.entryPrice); }
+    var ys = yScale(geo, lo, hi), Y = ys.Y;
+    gridY(g, geo, ys);
+    // time grid
+    var every = iv === 5000 ? 30000 : iv === 15000 ? 60000 : 300000;
+    g.font = "600 9.5px system-ui, sans-serif"; g.textAlign = "center";
+    for (var t = Math.ceil((sn - 25 * iv) / every) * every; t < sn + 13 * iv; t += every) {
+      var gx = X(t); if (gx < geo.padL + 16 || gx > geo.plotR - 16) continue;
+      g.strokeStyle = "rgba(176,160,255,.09)"; g.beginPath(); g.moveTo(gx, geo.padT); g.lineTo(gx, geo.padT + geo.plotH); g.stroke();
+      g.fillStyle = "rgba(199,189,240,.55)"; g.fillText(iv === 5000 ? clock2(t) : clock2(t).slice(0, 5), gx, geo.padT + geo.plotH + 14);
+    }
+    // the future runway: darker, the open trade's remaining window glows amber
+    g.fillStyle = "rgba(5,4,20,.34)"; g.fillRect(nowX, geo.padT, geo.plotR - nowX, geo.plotH);
+    if (open) {
+      drawZones(g, geo, ys, open);
+      var xe0 = Math.min(geo.plotR, X(open.expiresAt));
+      var rg = g.createLinearGradient(nowX, 0, xe0, 0);
+      rg.addColorStop(0, "rgba(255,176,46,.02)"); rg.addColorStop(1, "rgba(255,176,46,.13)");
+      g.fillStyle = rg; g.fillRect(nowX, geo.padT, Math.max(0, xe0 - nowX), geo.plotH);
+    }
+    var op = oppP();
+    if (op && op.open && S.match && S.match.phase === "playing") {
+      var ox0 = Math.max(geo.padL, X(op.open.enteredAt)), ox1 = Math.min(geo.plotR, X(op.open.expiresAt));
+      if (ox1 > ox0) { g.fillStyle = "rgba(139,108,255,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill(); }
+    }
+    g.strokeStyle = "rgba(255,244,214,.28)"; g.setLineDash([2, 4]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(nowX, geo.padT); g.lineTo(nowX, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
+    // live column: a soft light beam through the running candle
+    var lx = Math.min(geo.plotR - slot * 0.4, Math.max(geo.padL, X(liveT + iv / 2)));
+    var beam = g.createLinearGradient(lx - slot, 0, lx + slot, 0);
+    beam.addColorStop(0, "rgba(255,176,46,0)"); beam.addColorStop(.5, "rgba(255,176,46,.10)"); beam.addColorStop(1, "rgba(255,176,46,0)");
+    g.fillStyle = beam; g.fillRect(lx - slot, geo.padT, slot * 2, geo.plotH);
+    // candles
+    var bw = Math.max(4, Math.min(slot * 0.78, 17)), n = vis.length;
+    g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 6); g.clip();
+    for (i = 0; i < n; i++) {
+      c = vis[i];
+      var isLive = c === lastC, close = isLive ? CH.disp : c.c;
+      var hh = Math.max(c.h, close), ll = Math.min(c.l, close), up = close >= c.o;
+      var cx = X(c.t + iv / 2), age = n > 1 ? i / (n - 1) : 1;
+      var alpha = isLive ? 1 : 0.5 + 0.5 * age;
+      // wick with round caps
+      g.save(); g.globalAlpha = alpha; g.strokeStyle = up ? "#6dffe0" : "#ff86a8"; g.lineWidth = 1.6; g.lineCap = "round";
+      g.beginPath(); g.moveTo(cx, Y(hh)); g.lineTo(cx, Y(ll)); g.stroke(); g.restore();
+      capsule(g, cx, Y(Math.max(c.o, close)), Y(Math.min(c.o, close)), bw, up, alpha, i >= n - 3);
+    }
+    g.restore();
+    if (n < 4) {
+      g.fillStyle = "rgba(199,189,240,.5)"; g.font = "700 11px system-ui, sans-serif"; g.textAlign = "left";
+      g.fillText("شمع‌ها همزمان با قیمت ساخته می‌شوند…", geo.padL + 8, geo.padT + 20);
+    }
+    // opening + finish line
+    var lastY = Y(CH.disp), winning = false;
+    if (open) {
+      winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
+      var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe = X(open.expiresAt);
+      g.strokeStyle = "rgba(255,212,112,.3)"; g.lineWidth = 1; g.setLineDash([6, 5]);
+      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke();
+      g.strokeStyle = "#ffd470"; g.lineWidth = 1.8;
+      g.beginPath(); g.moveTo(Math.max(geo.padL, xs), ey); g.lineTo(Math.min(geo.plotR, xe), ey); g.stroke(); g.setLineDash([]);
+      if (xs >= geo.padL - 4 && xs <= geo.plotR) {
+        g.fillStyle = "#ffd470"; g.beginPath(); g.arc(xs, ey, 5, 0, 6.283); g.fill();
+        g.fillStyle = "#2a1700"; g.font = "900 8px system-ui, sans-serif"; g.textAlign = "center";
+        g.fillText(open.dir === "up" ? "▲" : "▼", xs, ey + 2.8);
+      }
+      if (xe <= geo.plotR + 2) {
+        // chequered finish strip
+        var fy0 = geo.padT + 14, fh = geo.plotH - 14, cell = 5, rows = Math.floor(fh / cell);
+        for (var ry = 0; ry < rows; ry++) for (var cx2 = 0; cx2 < 2; cx2++) {
+          g.fillStyle = (ry + cx2) % 2 ? "rgba(255,244,214,.78)" : "rgba(20,14,50,.78)";
+          g.fillRect(xe - cell + cx2 * cell, fy0 + ry * cell, cell, cell);
+        }
+        var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
+        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe + 4, geo.plotR - 4), geo.padT + 2, "#ffb02e", "#2a1700", xe + 70 > geo.plotR ? "right" : "left");
+      }
+      entryTag(g, geo, ys, open);
+    }
+    var mk = CH.marks.filter(function (m) { return performance.now() - m.born < 7000; });
+    CH.marks = mk;
+    mk.forEach(function (m) {
+      var age2 = (performance.now() - m.born) / 7000, mx2 = X(m.t), my2 = Y(m.price);
+      if (mx2 < geo.padL || mx2 > geo.plotR) return;
+      g.globalAlpha = Math.max(0, 1 - age2 * age2);
+      g.fillStyle = m.kind === "win" ? "#27e0a3" : m.kind === "lose" ? "#ff5b79" : "#ffd470";
+      g.beginPath(); g.arc(mx2, my2, 8, 0, 6.283); g.fill();
+      g.fillStyle = "#06141a"; g.font = "900 11px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText(m.kind === "win" ? "✓" : m.kind === "lose" ? "✗" : "=", mx2, my2 + 4);
+      g.globalAlpha = 1;
+    });
+    // price rail from the running candle to the price tag
+    g.strokeStyle = "rgba(255,176,46,.55)"; g.setLineDash([2, 4]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(lx, lastY); g.lineTo(geo.plotR, lastY); g.stroke(); g.setLineDash([]);
+    CH.dotX = lx; CH.dotY = lastY;
+    priceTag(g, geo, ys, lastY, winning, open);
+  }
+  function drawParts(g) {
+    if (!CH.parts.length) return;
+    var keep = [];
+    CH.parts.forEach(function (p) {
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life -= p.d;
+      if (p.life <= 0) return;
+      g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.c;
+      g.beginPath(); g.arc(p.x, p.y, p.s * (0.5 + p.life * 0.5), 0, 6.283); g.fill();
+      keep.push(p);
+    });
+    g.globalAlpha = 1;
+    CH.parts = keep;
+  }
+  function liveDotPos() {
+    // where the live dot sits (for particle bursts)
+    if (S.chartMode !== "tick" && CH.dotX) return { x: CH.dotX, y: CH.dotY };
+    return { x: CH.w - 72 - CH.pad / 120000 * (CH.w - 78), y: CH.h * 0.5 };
   }
   function rafLoop(t) {
     CH.raf = 0;
-    if (!S.inView || !S.match || S.resultDismissedFor === S.match.matchId) return;
+    if (!S.inView || !inArena()) return;
     var dt = CH.lastT ? Math.min(100, t - CH.lastT) : 16;
     CH.lastT = t;
     if (CH.target && CH.disp) {
-      var k = REDUCED ? 1 : 1 - Math.exp(-dt / 110);
+      var k = REDUCED ? 1 : 1 - Math.exp(-dt / 100);
       CH.disp += (CH.target - CH.disp) * k;
-      if (Math.abs(CH.target - CH.disp) < 0.005) CH.disp = CH.target;
+      if (Math.abs(CH.target - CH.disp) < 0.004) CH.disp = CH.target;
     }
-    drawChart(t);
+    frame(t);
     CH.raf = requestAnimationFrame(rafLoop);
   }
   function startRaf() {
-    if (CH.raf || !S.inView || !S.match) return;
+    if (CH.raf || !S.inView || !inArena()) return;
     resizeChart();
     CH.lastT = 0;
     CH.raf = requestAnimationFrame(rafLoop);
@@ -650,18 +1065,25 @@
     if (CH.raf) cancelAnimationFrame(CH.raf);
     CH.raf = 0; CH.lastT = 0;
   }
+  function paintChartMode() {
+    [].forEach.call($q("trChartMode").children, function (b) {
+      var on = b.getAttribute("data-cm") === S.chartMode;
+      b.classList.toggle("sel", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
 
-  /* ---------- 250ms ticker (countdown text etc., arena only) ---------- */
+  /* ---------- 250ms ticker (countdown text etc.) ---------- */
   var tickTimer = 0;
   function startTicker() {
     if (tickTimer) return;
     tickTimer = setInterval(function () {
       if (!S.inView) return;
       if (S.room) paintRoomClock();
-      if (!S.match || S.resultDismissedFor === S.match.matchId) return;
-      var now = Date.now();
-      paintCountdown(now);
-      paintStatuses(now);
+      if (!inArena()) { drawSpark(); return; }
+      var sn = nowS();
+      paintCountdown(sn);
+      paintStatuses(sn);
       paintDiff();
     }, 250);
   }
@@ -699,22 +1121,28 @@
     tSend({ type: "trade_join_room", code: code });
   }
   function enter(dir) {
-    if (!canEnter()) return;
+    if (!canEnter()) {
+      if (S.match && S.match.phase === "playing" && !feedFresh()) tToast("قیمت قطع است؛ ورود موقتاً بسته است");
+      return;
+    }
     ctx();
     S.enterPending = true;
     paintButtons();
-    setStatus(dir === "up" ? "در حال ورود با پیش‌بینی بالا…" : "در حال ورود با پیش‌بینی پایین…");
+    hideCoach(true);
+    setStatus(dir === "up" ? "در حال ثبت پیش‌بینی «بالا»…" : "در حال ثبت پیش‌بینی «پایین»…");
     if (!tSend({ type: "trade_enter", dir: dir })) {
       S.enterPending = false;
       paintButtons();
       setStatus("اتصال برقرار نیست؛ چند لحظه دیگر دوباره تلاش کن.");
       return;
     }
+    var btn = $q(dir === "up" ? "trUpBtn" : "trDownBtn");
+    if (!REDUCED) { btn.classList.remove("hit"); void btn.offsetWidth; btn.classList.add("hit"); }
     sfx(dir === "up" ? "enterUp" : "enterDown");
     haptic("light");
     clearTimeout(S.enterTimer);
     S.enterTimer = setTimeout(function () {
-      if (S.enterPending) { S.enterPending = false; paintButtons(); }
+      if (S.enterPending) { S.enterPending = false; paintButtons(); setStatus("ورود تأیید نشد؛ دوباره تلاش کن."); }
     }, 4000);
   }
   function tryPending() {
@@ -729,15 +1157,37 @@
     }
   }
 
+  /* ---------- help sheet ---------- */
+  function openHelp() {
+    var h = $q("trHelp"); h.hidden = false;
+    setTimeout(function () { try { $q("trHelpOk").focus(); } catch (e) {} }, 30);
+  }
+  function closeHelp() { $q("trHelp").hidden = true; lsSet("tr_coach", "1"); }
+
   /* ---------- server messages ---------- */
-  function flashArena() {
-    if (REDUCED) return;
+  function flashArena(kind) {
     var a = $q("trArena");
-    a.classList.remove("tr-flash");
-    void a.offsetWidth;              // one reflow, on resolution only
-    a.classList.add("tr-flash");
+    a.classList.remove("win", "lose");
+    a.classList.add(kind === "win" ? "win" : "lose");
+    setTimeout(function () { paintDiff(); if (!openTrade()) a.classList.remove("win", "lose"); }, 1300);
+  }
+  function onResolved(me, match) {
+    var r = me.last.result, ex = me.last.exitPrice;
+    var dot = liveDotPos();
+    if (ex != null) CH.marks.push({ t: me.last.resolvedAt || nowS(), price: ex, kind: r, born: performance.now() });
+    if (r === "win") {
+      sfx("win"); haptic("ok"); setStatus("✓ درست حدس زدی؛ یک امتیاز گرفتی!");
+      showPop("✓ درست بود! +۱ امتیاز", "win"); burst(dot.x, dot.y, "win"); flashArena("win");
+    } else if (r === "lose") {
+      sfx("lose"); haptic("bad"); setStatus("✗ این یکی نشد؛ معاملهٔ بعدی را بهتر بگیر.");
+      showPop("✗ این بار نشد", "lose"); burst(dot.x, dot.y, "lose"); flashArena("lose");
+    } else {
+      sfx("voidS"); setStatus("— معامله باطل شد؛ امتیازی رد و بدل نشد. دوباره وارد شو.");
+      showPop(me.last.result === "void-feed" ? "معامله باطل شد (قطع قیمت)" : "قیمت برابر ماند؛ باطل", "void");
+    }
   }
   function onState(m) {
+    syncClock(m.match && m.match.now);
     if (typeof m.coins === "number" && typeof pkCoins === "function") pkCoins(m.coins);
     if (Array.isArray(m.candles)) setCandles(m.candles);
     var match = m.match || null;
@@ -745,42 +1195,51 @@
     clearTimeout(S.enterTimer);
     if (!match) {
       S.match = null; PREV.matchId = null;
-      stopRaf(); renderSetup();
+      stopRaf(); clearIntro(); renderSetup();
       return;
     }
     var isNew = PREV.matchId !== match.matchId;
     S.match = match;
-    if (typeof match.price === "number") setPrice(match.price, Date.now(), match.feedFresh);
+    if (typeof match.price === "number") setPrice(match.price, nowS(), match.feedFresh);
     else if (typeof match.feedFresh === "boolean") S.fresh = match.feedFresh;
     S.queued = false; S.room = null;
     if (isNew) {
       PREV.matchId = match.matchId;
       PREV.myResolvedAt = (myP() && myP().last && myP().last.resolvedAt) || 0;
       PREV.oppPoints = oppP() ? oppP().points || 0 : 0;
+      PREV.myPoints = myP() ? myP().points || 0 : 0;
+      PREV.oppOpenAt = 0; PREV.myOpenAt = 0;
       PREV.finishedId = null; PREV.countSec = -1;
-      CH.dMin = CH.dMax = 0;
+      CH.dMin = CH.dMax = 0; CH.padInit = false; CH.marks = []; CH.parts = [];
+      $q("trPop").hidden = true;
       if (match.phase === "playing") {
+        var fresh = (nowS() - (match.startedAt || 0)) < 8000;
         if (!S.inView) tToast("حریف پیدا شد! مسابقه ترید شروع شد");
-        sfx("start"); haptic("ok");
         setStatus("مسابقه شروع شد! نمودار را نگاه کن و هر وقت آماده بودی جهت را انتخاب کن — برای تحلیل وقت نامحدود داری.");
+        if (S.inView && fresh) { sfx("start"); haptic("ok"); }
+        if (fresh && S.inView && !REDUCED) runIntro(match); else { clearIntro(); showCoach(); }
       }
     } else {
       var me = myP(), opp = oppP();
       var resAt = (me && me.last && me.last.resolvedAt) || 0;
       if (resAt && resAt !== PREV.myResolvedAt) {
         PREV.myResolvedAt = resAt;
-        var r = me.last.result;
-        if (r === "win") { sfx("win"); haptic("ok"); setStatus("✓ درست حدس زدی؛ یک امتیاز گرفتی!"); }
-        else if (r === "lose") { sfx("lose"); haptic("bad"); setStatus("✗ این یکی نشد؛ معاملهٔ بعدی را بهتر بگیر."); }
-        else { sfx("voidS"); setStatus("— معامله باطل شد؛ امتیازی رد و بدل نشد."); }
-        flashArena();
+        onResolved(me, match);
       }
+      var mo = me && me.open ? me.open.enteredAt : 0;
+      if (mo && mo !== PREV.myOpenAt) {
+        PREV.myOpenAt = mo;
+        setStatus("پیش‌بینی «" + (me.open.dir === "up" ? "بالا" : "پایین") + "» در قیمت " + fmtPrice(me.open.entryPrice) + " ثبت شد. ۶۰ ثانیه صبر کن؛ ناحیهٔ سبز یعنی داری می‌بری.");
+      }
+      if (!mo) PREV.myOpenAt = 0;
       var op = opp ? opp.points || 0 : 0;
       if (op > PREV.oppPoints) {
         sfx("opp");
-        if (match.phase === "playing") setStatus("حریف یک امتیاز گرفت؛ جبرانش کن!");
+        if (match.phase === "playing") { setStatus("حریف یک امتیاز گرفت؛ جبرانش کن!"); showPop("حریف امتیاز گرفت", "opp"); }
       }
-      PREV.oppPoints = op;
+      var oo = opp && opp.open ? opp.open.enteredAt : 0;
+      if (oo && oo !== PREV.oppOpenAt) { PREV.oppOpenAt = oo; sfx("oppEnter"); }
+      if (!oo) PREV.oppOpenAt = 0;
     }
     if (match.phase === "finished" && PREV.finishedId !== match.matchId) {
       PREV.finishedId = match.matchId;
@@ -789,9 +1248,10 @@
       haptic(won ? "ok" : "bad");
       setStatus(won ? "🏆 مسابقه تمام شد؛ برنده تویی!" : "مسابقه تمام شد.");
       if (!S.inView) tToast(won ? "مسابقه ترید را بردی! 🏆" : "مسابقه ترید تمام شد");
+      clearIntro();
     }
     renderSetup();
-    if (S.resultDismissedFor !== match.matchId) {
+    if (inArena()) {
       renderArena();
       if (S.inView) { resizeChart(); startRaf(); startTicker(); }
     }
@@ -800,6 +1260,7 @@
     if (!m || !m.type) return;
     switch (m.type) {
       case "trade_lobby":
+        syncClock(m.now);
         S.lobbies = Array.isArray(m.lobbies) ? m.lobbies : [];
         S.lobbySeen = true;
         if (Array.isArray(m.candles)) setCandles(m.candles);
@@ -831,10 +1292,11 @@
         onState(m);
         break;
       case "trade_price":
+        syncClock(m.now);
         if (Array.isArray(m.candles)) setCandles(m.candles);
         var wasFresh = S.fresh;
         setPrice(m.price, m.ts, m.fresh);
-        if (S.match && S.resultDismissedFor !== S.match.matchId) {
+        if (inArena()) {
           paintPriceHead();
           if (wasFresh !== S.fresh) { paintFeed(); paintButtons(); }
           paintDiff();
@@ -855,7 +1317,7 @@
           S.enterPending = false;
           clearTimeout(S.enterTimer);
           paintButtons();
-          setStatus("ورود انجام نشد؛ دوباره تلاش کن.");
+          setStatus("ورود انجام نشد: " + (m.error || "دوباره تلاش کن."));
         }
         break;
     }
@@ -865,13 +1327,13 @@
   function onViewChange() {
     var view = $q("view-trade");
     var nowIn = view.classList.contains("on");
-    if (nowIn === S.inView) { if (nowIn) { renderSetup(); if (S.match) renderArena(); } return; }
+    if (nowIn === S.inView) { if (nowIn) { renderSetup(); if (inArena()) renderArena(); } return; }
     S.inView = nowIn;
     if (nowIn) {
       tSend({ type: "trade_watch" });
       tSend({ type: "trade_lobby" });
       renderSetup();
-      if (S.match && S.resultDismissedFor !== S.match.matchId) renderArena();
+      if (inArena()) renderArena();
       resizeChart();
       startRaf();
       startTicker();
@@ -879,8 +1341,10 @@
       tSend({ type: "trade_unwatch" });
       stopRaf();
       stopTicker();
+      closeHelpQuiet();
     }
   }
+  function closeHelpQuiet() { var h = $q("trHelp"); if (h) h.hidden = true; }
 
   /* ---------- wiring ---------- */
   function init() {
@@ -894,7 +1358,7 @@
         if (S.queued || S.room) return;
         CFG.mode = b.getAttribute("data-mode");
         if (CFG.mode !== "bot" && CFG.stake === 0) CFG.stake = 25; // free stake is bot-only
-        try { localStorage.setItem("tr_mode", CFG.mode); } catch (e) {}
+        lsSet("tr_mode", CFG.mode);
         if (CFG.mode === "online") tSend({ type: "trade_lobby" });
         renderSetup(); sfx("tick");
       });
@@ -903,16 +1367,25 @@
       b.addEventListener("click", function () {
         if (S.queued || S.room) return;
         CFG.stake = +b.getAttribute("data-bet");
-        try { localStorage.setItem("tr_stake", String(CFG.stake)); } catch (e) {}
+        lsSet("tr_stake", String(CFG.stake));
         renderSetup(); sfx("tick");
       });
     });
-    [].forEach.call($q("trDiff").children, function (b) {
+    [].forEach.call($q("trDiffSeg").children, function (b) {
       b.addEventListener("click", function () {
         if (S.queued || S.room) return;
         CFG.difficulty = b.getAttribute("data-diff");
-        try { localStorage.setItem("tr_diff", CFG.difficulty); } catch (e) {}
+        lsSet("tr_diff", CFG.difficulty);
         renderSetup(); sfx("tick");
+      });
+    });
+    [].forEach.call($q("trChartMode").children, function (b) {
+      b.addEventListener("click", function () {
+        var cm = b.getAttribute("data-cm");
+        S.chartMode = (cm === "c15" || cm === "c60" || cm === "tick") ? cm : "c5";
+        lsSet("tr_cm2", S.chartMode);
+        CH.dMin = CH.dMax = 0;
+        paintChartMode(); sfx("tick");
       });
     });
     $q("trStartBtn").addEventListener("click", function () {
@@ -940,6 +1413,18 @@
     });
     $q("trUpBtn").addEventListener("click", function () { enter("up"); });
     $q("trDownBtn").addEventListener("click", function () { enter("down"); });
+    $q("trCoachOk").addEventListener("click", function () { hideCoach(true); });
+    $q("trHelpBtn").addEventListener("click", openHelp);
+    $q("trHelpOk").addEventListener("click", closeHelp);
+    $q("trHelp").addEventListener("click", function (e) { if (e.target === this) closeHelp(); });
+    document.addEventListener("keydown", function (e) {
+      if (!S.inView) return;
+      if (e.key === "Escape" && !$q("trHelp").hidden) { closeHelp(); return; }
+      var tn = (e.target && e.target.tagName) || "";
+      if (tn === "INPUT" || tn === "TEXTAREA" || !inArena()) return;
+      if (e.key === "ArrowUp") { e.preventDefault(); enter("up"); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); enter("down"); }
+    });
     $q("trResignBtn").addEventListener("click", function () {
       if (!S.match || S.match.phase !== "playing") return;
       var now = Date.now(), btn = $q("trResignBtn");
@@ -971,8 +1456,9 @@
     });
     $q("trSndBtn").addEventListener("click", function () {
       soundOn = !soundOn;
-      try { localStorage.setItem("tr_sound", soundOn ? "1" : "0"); } catch (e) {}
+      lsSet("tr_sound", soundOn ? "1" : "0");
       $q("trSndBtn").classList.toggle("off", !soundOn);
+      tToast(soundOn ? "صدا روشن شد" : "صدا خاموش شد");
       if (soundOn) { ctx(); sfx("tick"); }
     });
     // Leaving mid-match: first back tap warns, second (within 3s) lets go.
@@ -986,10 +1472,13 @@
       tToast("مسابقه در جریانه! برای رفتن، یک بار دیگر بزن — مسابقه ادامه پیدا می‌کند");
     }, true);
     window.addEventListener("resize", function () { if (S.inView) resizeChart(); });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && S.inView) { CH.lastT = 0; if (inArena()) { resizeChart(); startRaf(); } }
+    });
     new MutationObserver(onViewChange)
       .observe($q("view-trade"), { attributes: true, attributeFilter: ["class"] });
     if ($q("view-trade").classList.contains("on")) onViewChange();
   }
   init();
-  window.__trade = { S: S, CFG: CFG, CH: CH };
+  window.__trade = { S: S, CFG: CFG, CH: CH, TK: TK, CK: CK };
 })();

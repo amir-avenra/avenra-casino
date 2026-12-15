@@ -375,7 +375,7 @@ function broadcastTrade(match) {
   for (const p of match.players) if (!p.isBot) sendTradeState(match, p.userId);
 }
 function broadcastTradeLobby() {
-  const msg = { type: 'trade_lobby', lobbies: tradeLobbyInfo(), price: btcFeed.getPrice(), fresh: btcFeed.isFresh() };
+  const msg = { type: 'trade_lobby', lobbies: tradeLobbyInfo(), price: btcFeed.getPrice(), fresh: btcFeed.isFresh(), now: Date.now() };
   for (const c of clients.values()) send(c.ws, msg);
 }
 // Live price ticks, throttled: aggTrade can fire many times a second, the
@@ -388,14 +388,14 @@ function broadcastTradePrice() {
   const targets = new Set(tradeWatchers);
   for (const m of tradeMatches.values()) if (m.phase !== 'finished') for (const p of m.players) if (!p.isBot) targets.add(p.userId);
   if (targets.size === 0) return;
-  const msg = { type: 'trade_price', price: btcFeed.getPrice(), ts: btcFeed.priceTs(), fresh: btcFeed.isFresh() };
+  const msg = { type: 'trade_price', price: btcFeed.getPrice(), ts: btcFeed.priceTs(), fresh: btcFeed.isFresh(), now: Date.now() };
   for (const uid of targets) { const c = clients.get(uid); if (c) send(c.ws, msg); }
 }
 function sendTradeSnapshot(userId) {
   const c = clients.get(userId);
   if (!c) return;
   const snap = btcFeed.snapshot();
-  send(c.ws, { type: 'trade_price', price: snap.price, ts: snap.ts, fresh: snap.fresh, candles: snap.candles });
+  send(c.ws, { type: 'trade_price', price: snap.price, ts: snap.ts, fresh: snap.fresh, candles: snap.candles, now: Date.now() });
 }
 function startTradeMatch(stake, a, b, priv) {
   const paid = [];

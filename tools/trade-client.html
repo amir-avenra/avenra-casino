@@ -8,54 +8,78 @@
             <span class="tag">باینری آپشن · BTC</span>
             <div class="spacer"></div>
             <div class="tr-icons">
+              <button class="tr-ibtn" id="trHelpBtn" type="button" aria-label="راهنمای بازی" title="راهنما">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 114 2c-.9.6-1.6 1.1-1.6 2.1"/><path d="M12 16.9v.1"/></svg>
+              </button>
               <button class="tr-ibtn" id="trSndBtn" type="button" aria-label="صدا" title="صدا">
                 <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg>
               </button>
             </div>
           </div>
 
+          <!-- ============ LOBBY ============ -->
           <div class="tr-setup" id="trSetup">
             <div class="tr-hero">
-              <div class="tr-hero-coin" aria-hidden="true">₿</div>
-              <div class="tr-hero-txt">
-                <h3>مسابقهٔ ترید — دوئل ۶۰ ثانیه‌ای</h3>
-                <p>جهت قیمت بیت‌کوین را حدس بزن؛ هر حدس درست یک امتیاز. اولین نفر به ۳ امتیاز، کل پات را می‌برد.</p>
+              <div class="tr-hero-top">
+                <div class="tr-hero-txt">
+                  <h3>دوئل ۶۰ ثانیه‌ای بیت‌کوین</h3>
+                  <p>بالا می‌رود یا پایین؟ جهت را حدس بزن؛ اولین نفری که ۳ حدس درست داشته باشد، کل پات را می‌برد.</p>
+                </div>
+                <div class="tr-hero-coin" aria-hidden="true">₿</div>
               </div>
+              <div class="tr-ticker">
+                <div class="tr-ticker-l">
+                  <span class="tr-dot" id="trSetupDot" aria-hidden="true"></span>
+                  <span class="tr-ticker-lbl">BTC/USDT · زنده</span>
+                  <b id="trSetupPrice" dir="ltr">—</b>
+                </div>
+                <canvas id="trSpark" width="120" height="36" aria-hidden="true"></canvas>
+              </div>
+              <ol class="tr-steps" aria-label="مراحل بازی">
+                <li><i>۱</i><span>نمودار را بخوان</span></li>
+                <li><i>۲</i><span>بالا یا پایین را بزن</span></li>
+                <li><i>۳</i><span>۶۰ ثانیه صبر کن</span></li>
+              </ol>
             </div>
-            <div class="tr-modes" id="trMode" role="tablist">
-              <button type="button" role="tab" data-mode="online" class="sel">👥 آنلاین</button>
-              <button type="button" role="tab" data-mode="bot">🤖 با ربات</button>
-              <button type="button" role="tab" data-mode="friend">🤝 با دوست</button>
+
+            <div class="tr-modes" id="trMode" role="tablist" aria-label="نوع مسابقه">
+              <button type="button" role="tab" data-mode="online" class="sel"><span aria-hidden="true">👥</span>آنلاین</button>
+              <button type="button" role="tab" data-mode="bot"><span aria-hidden="true">🤖</span>با ربات</button>
+              <button type="button" role="tab" data-mode="friend"><span aria-hidden="true">🤝</span>با دوست</button>
             </div>
-            <div class="tr-row"><span class="lbl">شرط هر نفر:</span>
-              <div class="tr-seg" id="trBets">
+
+            <div class="tr-block">
+              <div class="tr-lbl">شرط هر نفر</div>
+              <div class="tr-seg tr-stakes" id="trBets" role="group" aria-label="مبلغ شرط">
                 <button type="button" data-bet="0" id="trBetFree" hidden>رایگان</button>
                 <button type="button" data-bet="10">$0.10</button>
                 <button type="button" data-bet="25" class="sel">$0.25</button>
                 <button type="button" data-bet="50">$0.50</button>
               </div>
+              <div class="tr-payline" id="trPayLine">برنده <b>$0.50</b> را می‌برد</div>
             </div>
-            <div class="tr-live"><span class="tr-dot" id="trSetupDot" aria-hidden="true"></span><span>قیمت زندهٔ بیت‌کوین:</span><b id="trSetupPrice" dir="ltr">—</b></div>
+
             <div class="tr-onl" id="trOnlInfo">
               <div class="tr-onl-line" id="trOnlLine">—</div>
               <div class="tr-queue" id="trQueue" hidden><span class="tr-spin"></span><span id="trQueueTxt">در انتظار حریف…</span><button class="tr-btn sm" id="trQueueCancel" type="button">لغو</button></div>
             </div>
+
             <div class="tr-bot" id="trBotInfo" hidden>
-              <div class="tr-row"><span class="lbl">سطح ربات:</span>
-                <div class="tr-seg" id="trDiff">
-                  <button type="button" data-diff="easy">آسان</button>
-                  <button type="button" data-diff="medium" class="sel">متوسط</button>
-                  <button type="button" data-diff="hard">حرفه‌ای</button>
-                </div>
+              <div class="tr-lbl">سطح ربات</div>
+              <div class="tr-seg" id="trDiffSeg" role="group" aria-label="سطح ربات">
+                <button type="button" data-diff="easy">آسان</button>
+                <button type="button" data-diff="medium" class="sel">متوسط</button>
+                <button type="button" data-diff="hard">حرفه‌ای</button>
               </div>
-              <div class="tr-note">تنهایی با ربات خانه بازی می‌کنی؛ همان قوانین آنلاین: هر معامله ۶۰ ثانیه، اولین نفر به ۳ امتیاز کل پات را می‌برد و جهت معاملهٔ ربات تا پایانش مخفی است. شرط «رایگان» تمرینی است و از موجودی‌ات کم نمی‌شود.</div>
+              <div class="tr-note">ربات خانه با همان قوانین بازی می‌کند و فقط از نمودار گذشته استفاده می‌کند. شرط «رایگان» تمرینی است و از موجودی کم نمی‌شود.</div>
             </div>
+
             <div class="tr-fr" id="trFriend" hidden>
               <div id="trFrNew">
                 <button class="tr-btn pri block" id="trRoomCreate" type="button">ساخت اتاق و دعوت دوست</button>
-                <div class="tr-note">یک لینک دعوت می‌گیری و برای دوستت می‌فرستی. با باز کردن لینک، مسابقه شروع می‌شود. شرط هر دو نفر هنگام شروع کم می‌شود و برنده کل پات را می‌برد.</div>
-                <div class="tr-or">یا کد دوستت را داری؟</div>
-                <div class="tr-join"><input id="trJoinCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="کد اتاق" dir="ltr" spellcheck="false"><button class="tr-btn pri" id="trJoinBtn" type="button">ورود</button></div>
+                <div class="tr-note">یک لینک دعوت می‌گیری و برای دوستت می‌فرستی. با باز کردن لینک، مسابقه شروع می‌شود. شرط هر دو نفر هنگام شروع از موجودی کم می‌شود.</div>
+                <div class="tr-or"><span>یا کد دوستت را داری؟</span></div>
+                <div class="tr-join"><input id="trJoinCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="کد اتاق" dir="ltr" spellcheck="false" aria-label="کد اتاق"><button class="tr-btn pri" id="trJoinBtn" type="button">ورود</button></div>
               </div>
               <div class="tr-room" id="trRoom" hidden>
                 <div class="tr-room-h">اتاق آمادهٔ توست — شرط هر نفر <b id="trRoomStake">$0.25</b></div>
@@ -69,84 +93,144 @@
                 <div class="tr-note">لینک فقط برای یک نفر و مدت محدودی معتبر است. این صفحه را باز نگه دار؛ همین که دوستت وارد شود مسابقه شروع می‌شود.</div>
               </div>
             </div>
-            <div class="tr-balance">موجودی تو: <b id="trBal">$0.00</b></div>
-            <div class="tr-row tr-pub"><button class="tr-btn pri block big" id="trStartBtn" type="button">پیدا کردن حریف</button></div>
-            <div class="tr-rules">
-              <b>قوانین:</b> هر معامله دقیقاً <b>۶۰ ثانیه</b> طول می‌کشد؛ جهت درست = <b>۱ امتیاز</b>، جهت غلط = صفر، قیمت دقیقاً برابرِ ورود = <b>باطل</b>. هر بار فقط یک معاملهٔ باز داری و برای تحلیل هر چقدر بخواهی وقت داری. اولین نفر به <b>۳ امتیاز</b> کل پات را می‌برد. جهت معاملهٔ حریف تا پایان معامله‌اش مخفی است. در حالت «با ربات» حریفت ربات خانه است و با شرط رایگان می‌توانی تمرینی بازی کنی.
-            </div>
+
+            <div class="tr-balance">موجودی تو <b id="trBal">$0.00</b></div>
+            <div class="tr-pub"><button class="tr-btn pri block big" id="trStartBtn" type="button">پیدا کردن حریف</button></div>
+
+            <details class="tr-rules">
+              <summary>قوانین کامل بازی</summary>
+              <ul>
+                <li>هر معامله دقیقاً <b>۶۰ ثانیه</b> طول می‌کشد. قیمت ورود و خروج را سرور از بایننس می‌گیرد، نه گوشی تو.</li>
+                <li>جهت درست = <b>۱ امتیاز</b>، جهت غلط = صفر. اگر قیمت دقیقاً برابر ورود باشد معامله <b>باطل</b> است و دوباره وارد می‌شوی.</li>
+                <li>هر لحظه فقط <b>یک معامله باز</b> داری و برای تحلیل وقت نامحدود داری.</li>
+                <li>اولین نفر که به <b>۳ امتیاز</b> برسد، کل پات (دو برابر شرط) را می‌برد.</li>
+                <li>جهت معامله حریف به تو نشان داده نمی‌شود و جهت تو به او.</li>
+                <li>اگر اینترنت قطع شود ۲ دقیقه فرصت برگشتن داری؛ بعدش مسابقه را می‌بازی.</li>
+              </ul>
+            </details>
           </div>
 
+          <!-- ============ ARENA ============ -->
           <div class="tr-arena" id="trArena" hidden>
-            <div class="tr-strip opp">
-              <div class="tr-av opp" id="trOppAv" aria-hidden="true">؟</div>
-              <div class="tr-who"><b id="trOppName">حریف</b><small id="trOppStatus">در حال تحلیل…</small></div>
-              <div class="tr-pips opp" id="trOppPips" aria-label="امتیاز حریف"></div>
-            </div>
-
-            <div class="tr-scorebar">
-              <span class="tr-score-lbl">اولین نفر به ۳ امتیاز</span>
-              <span class="tr-pot">پات <b id="trPot" dir="ltr">$0.50</b></span>
-              <span class="tr-score-lbl" id="trStakeTxt">شرط هر نفر $0.25</span>
+            <div class="tr-duel">
+              <div class="tr-side me">
+                <div class="tr-av me" id="trMeAv" aria-hidden="true">تو</div>
+                <div class="tr-who"><b id="trMeName">تو</b><small id="trMeStatus">در حال تحلیل…</small></div>
+                <div class="tr-pips me" id="trMePips" aria-label="امتیاز تو"></div>
+              </div>
+              <div class="tr-mid">
+                <div class="tr-pot"><small>پات</small><b id="trPot" dir="ltr">$0.50</b></div>
+                <div class="tr-target" id="trStakeTxt">اولین ۳ امتیاز</div>
+              </div>
+              <div class="tr-side opp">
+                <div class="tr-av opp" id="trOppAv" aria-hidden="true">؟</div>
+                <div class="tr-who"><b id="trOppName">حریف</b><small id="trOppStatus">در حال تحلیل…</small></div>
+                <div class="tr-pips opp" id="trOppPips" aria-label="امتیاز حریف"></div>
+              </div>
             </div>
 
             <div class="tr-stage" id="trStage">
               <div class="tr-pricehead">
-                <div class="tr-pair"><span class="tr-btc" aria-hidden="true">₿</span><span dir="ltr">BTC/USDT</span><span class="tr-livechip"><span class="tr-dot" id="trFeedDot" aria-hidden="true"></span>زنده</span></div>
                 <div class="tr-pricebox">
                   <div class="tr-price" id="trPrice" dir="ltr">—</div>
                   <div class="tr-change" id="trChange" dir="ltr">—</div>
                 </div>
+                <div class="tr-stage-r">
+                  <div class="tr-pair"><span class="tr-btc" aria-hidden="true">₿</span><span dir="ltr">BTC/USDT</span><span class="tr-livechip" id="trLiveChip"><span class="tr-dot" id="trFeedDot" aria-hidden="true"></span>زنده</span></div>
+                  <div class="tr-cmode" id="trChartMode" role="group" aria-label="بازهٔ هر شمع">
+                    <button type="button" data-cm="c5" class="sel" title="هر شمع ۵ ثانیه" dir="ltr">5s</button>
+                    <button type="button" data-cm="c15" title="هر شمع ۱۵ ثانیه" dir="ltr">15s</button>
+                    <button type="button" data-cm="c60" title="هر شمع ۱ دقیقه" dir="ltr">1m</button>
+                    <button type="button" data-cm="tick" title="نمودار خطی">خطی</button>
+                  </div>
+                </div>
               </div>
-              <div class="tr-feed" id="trFeedBanner" hidden>اتصال قیمت قطع شده — ورود موقتاً بسته است</div>
+              <div class="tr-feed" id="trFeedBanner" hidden role="alert">اتصال قیمت قطع شده — ورود به معامله موقتاً بسته است</div>
               <div class="tr-chartwrap" id="trChartWrap">
-                <canvas id="trChart" aria-label="نمودار زندهٔ قیمت بیت‌کوین"></canvas>
+                <canvas id="trChart" role="img" aria-label="نمودار زندهٔ قیمت بیت‌کوین"></canvas>
+                <div class="tr-pop" id="trPop" hidden></div>
               </div>
             </div>
 
-            <div class="tr-strip me">
-              <div class="tr-av me" id="trMeAv" aria-hidden="true">تو</div>
-              <div class="tr-who"><b id="trMeName">تو</b><small id="trMeStatus">در حال تحلیل…</small></div>
-              <div class="tr-pips me" id="trMePips" aria-label="امتیاز تو"></div>
+            <div class="tr-dock" id="trDock">
+              <div class="tr-actions" id="trActions">
+                <button class="tr-dir up" id="trUpBtn" type="button" aria-label="پیش‌بینی بالا رفتن قیمت، ۶۰ ثانیه">
+                  <span class="tr-dir-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5l7 8h-4.5v6h-5v-6H5z"/></svg></span>
+                  <span class="tr-dir-lbl">بالا</span><small>۶۰ ثانیه</small>
+                </button>
+                <button class="tr-dir down" id="trDownBtn" type="button" aria-label="پیش‌بینی پایین رفتن قیمت، ۶۰ ثانیه">
+                  <span class="tr-dir-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19l-7-8h4.5V5h5v6H19z"/></svg></span>
+                  <span class="tr-dir-lbl">پایین</span><small>۶۰ ثانیه</small>
+                </button>
+              </div>
+              <div class="tr-count" id="trCountWrap" hidden>
+                <div class="tr-ringbox" aria-hidden="true">
+                  <svg class="tr-ring" viewBox="0 0 56 56">
+                    <circle class="tr-ring-bg" cx="28" cy="28" r="24"></circle>
+                    <circle class="tr-ring-fg" id="trRingFg" cx="28" cy="28" r="24"></circle>
+                  </svg>
+                  <span class="tr-count-sec" id="trCountSec">۶۰</span>
+                </div>
+                <div class="tr-count-txt">
+                  <div class="tr-entry" id="trEntryInfo">—</div>
+                  <div class="tr-diff" id="trDiff" dir="ltr">—</div>
+                  <div class="tr-countbar" aria-hidden="true"><div class="tr-countfill" id="trCountFill"></div></div>
+                </div>
+                <div class="tr-verdict" id="trVerdict" aria-hidden="true">—</div>
+              </div>
             </div>
 
-            <div class="tr-count" id="trCountWrap" hidden>
-              <div class="tr-ringbox" aria-hidden="true">
-                <svg class="tr-ring" viewBox="0 0 56 56">
-                  <circle class="tr-ring-bg" cx="28" cy="28" r="24"></circle>
-                  <circle class="tr-ring-fg" id="trRingFg" cx="28" cy="28" r="24"></circle>
-                </svg>
-                <span class="tr-count-sec" id="trCountSec">۶۰</span>
-              </div>
-              <div class="tr-count-txt">
-                <div class="tr-entry" id="trEntryInfo">—</div>
-                <div class="tr-diff" id="trDiff" dir="ltr">—</div>
-                <div class="tr-countbar" aria-hidden="true"><div class="tr-countfill" id="trCountFill"></div></div>
-              </div>
-            </div>
-
-            <div class="tr-actions">
-              <button class="tr-dir up" id="trUpBtn" type="button"><span class="tr-dir-arrow" aria-hidden="true">▲</span><span class="tr-dir-lbl">بالا</span><small>۶۰ ثانیه</small></button>
-              <button class="tr-dir down" id="trDownBtn" type="button"><span class="tr-dir-arrow" aria-hidden="true">▼</span><span class="tr-dir-lbl">پایین</span><small>۶۰ ثانیه</small></button>
+            <div class="tr-coach" id="trCoach" hidden>
+              <b>اولین مسابقه‌ات؟</b>
+              <span>نمودار را نگاه کن و بالا یا پایین را بزن. ۶۰ ثانیه بعد، قیمت با لحظهٔ ورود مقایسه می‌شود؛ درست = ۱ امتیاز.</span>
+              <button class="tr-btn sm pri" id="trCoachOk" type="button">فهمیدم</button>
             </div>
 
             <div class="tr-histrow">
-              <span class="tr-hist-lbl">معامله‌های تو:</span>
-              <div class="tr-hist" id="trHist"><span class="tr-hist-empty">هنوز معامله‌ای نکردی</span></div>
+              <div class="tr-hist" id="trHist" aria-label="معامله‌های تو"><span class="tr-hist-empty">هنوز معامله‌ای نکردی</span></div>
               <button class="tr-btn sm danger" id="trResignBtn" type="button">تسلیم</button>
             </div>
             <div class="tr-status" id="trStatus" aria-live="polite">نمودار را نگاه کن و هر وقت آماده بودی جهت را انتخاب کن.</div>
 
+            <div class="tr-intro" id="trIntro" hidden>
+              <div class="tr-intro-row">
+                <div class="tr-intro-p me"><div class="tr-av me big" id="trIntroMeAv">تو</div><b id="trIntroMe">تو</b></div>
+                <div class="tr-intro-vs">VS</div>
+                <div class="tr-intro-p opp"><div class="tr-av opp big" id="trIntroOppAv">؟</div><b id="trIntroOpp">حریف</b></div>
+              </div>
+              <div class="tr-intro-pot" id="trIntroPot">پات $0.50</div>
+              <div class="tr-intro-count" id="trIntroCount" aria-live="polite"></div>
+            </div>
+
             <div class="tr-result" id="trResult" hidden>
-              <div class="tr-result-card">
+              <canvas id="trConfetti" aria-hidden="true"></canvas>
+              <div class="tr-result-card" id="trResultCard">
+                <div class="tr-result-badge" id="trResultBadge" aria-hidden="true">🏆</div>
                 <div class="tr-result-title" id="trResultTitle">بردی!</div>
                 <div class="tr-result-amt" id="trResultAmt" dir="ltr">+$0.25</div>
                 <div class="tr-result-why" id="trResultWhy"></div>
                 <div class="tr-result-score" id="trResultScore"></div>
+                <div class="tr-result-rounds" id="trResultRounds"></div>
                 <div class="tr-result-acts">
                   <button class="tr-btn pri" id="trAgainBtn" type="button">مسابقهٔ دوباره</button>
                   <button class="tr-btn" id="trResultBtn" type="button">بازگشت به لابی</button>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- ============ HELP SHEET ============ -->
+          <div class="tr-sheet" id="trHelp" hidden>
+            <div class="tr-sheet-card" role="dialog" aria-modal="true" aria-labelledby="trHelpTitle">
+              <h3 id="trHelpTitle">مسابقه ترید چطور کار می‌کند؟</h3>
+              <ol class="tr-help-list">
+                <li><i>۱</i><div><b>نمودار را بخوان</b><span>قیمت زندهٔ بیت‌کوین روی نمودار حرکت می‌کند. برای تحلیل وقت نامحدود داری.</span></div></li>
+                <li><i>۲</i><div><b>بالا یا پایین را بزن</b><span>قیمت لحظهٔ ورود از سرور ثبت می‌شود. خط زرد، قیمت ورود توست.</span></div></li>
+                <li><i>۳</i><div><b>۶۰ ثانیه صبر کن</b><span>خط عمودی پایان به لحظهٔ «الان» نزدیک می‌شود. ناحیهٔ سبز یعنی داری می‌بری، قرمز یعنی می‌بازی.</span></div></li>
+                <li><i>۴</i><div><b>به ۳ امتیاز برس</b><span>هر حدس درست یک امتیاز. برابر بودن دقیق قیمت، معامله را باطل می‌کند. حریف جهت تو را نمی‌بیند.</span></div></li>
+              </ol>
+              <div class="tr-help-tip">میان‌بُر: روی گوشی دکمه‌های بالا و پایین را بزن. در کامپیوتر کلید ↑ و ↓ هم کار می‌کند.</div>
+              <button class="tr-btn pri block" id="trHelpOk" type="button">فهمیدم</button>
             </div>
           </div>
         </section>

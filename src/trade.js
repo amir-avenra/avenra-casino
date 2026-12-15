@@ -247,6 +247,9 @@ class TradeMatch {
       expiryMs: this.expiryMs,
       candleMs: this.candleMs,
       startedAt: this.startedAt,
+      // Server clock at send time: the client derives its clock offset from
+      // this, so countdowns stay right on a phone whose clock is off.
+      now: Date.now(),
       feedFresh: this._fresh(),
       price: this._price(),
       winner: this.winner,

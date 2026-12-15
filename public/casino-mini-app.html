@@ -1734,252 +1734,326 @@
       #view-nardi .bg-room-actions{ display:flex; gap:6px; flex-wrap:wrap; }
       #view-nardi .bg-room-actions .bg-btn{ flex:1; min-width:96px; }
       #view-nardi .bg-room-actions .bg-btn.pri{ flex:2 1 150px; }
-      /* ---------- trading race (binary options) ---------- */
-      /* Deep-space indigo/violet arena + amber BTC accent — deliberately
-         unlike the casino green and any exchange blue. Everything scoped
-         under #view-trade / .tr-*. Animations touch transform/opacity only
-         (Hokm FX lesson: no animated shadow/filter/text-shadow). */
-      #view-trade{ --tr-ink:#0b0820; --tr-panel:#171233; --tr-panel2:#1f1850; --tr-violet:#7c5cff;
-        --tr-violet2:#b18cff; --tr-amber:#ffb52e; --tr-amberHi:#ffd76a; --tr-mint:#2ee6a8;
-        --tr-coral:#ff5d73; --tr-line:rgba(177,140,255,.22); --tr-mut:#a79fd0; }
+      /* ---------- trading race (binary options) ----------
+         Night-desk look: deep navy panels with hairline borders, BTC amber
+         for the money and the primary action, violet for the opponent, and
+         mint / coral ONLY for outcome (up, down, win, lose) so colour always
+         means something. The live chart is the one showpiece; everything
+         around it stays quiet. Everything is scoped under #view-trade.
+         Animations touch transform/opacity only (Hokm FX lesson: no
+         animated shadow/filter/text-shadow). */
+      #view-trade{ --tr-ink:#070615; --tr-panel:#0f0e28; --tr-panel2:#16143a; --tr-violet:#8b6cff;
+        --tr-violet2:#b9a4ff; --tr-amber:#ffb02e; --tr-amberHi:#ffd470; --tr-mint:#27e0a3;
+        --tr-coral:#ff5b79; --tr-line:rgba(176,160,255,.2); --tr-mut:#a8a2cf; --tr-txt:#f1eeff; }
       #view-trade [hidden]{ display:none !important; }
       #view-trade .tr-icons{ display:flex; gap:6px; }
-      #view-trade .tr-ibtn{ width:38px; height:38px; border-radius:11px; display:grid; place-items:center; cursor:pointer;
-        background:rgba(124,92,255,.1); border:1px solid var(--tr-line); color:var(--text,#fff); padding:0; }
-      #view-trade .tr-ibtn svg{ width:19px; height:19px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+      #view-trade .tr-ibtn{ width:40px; height:40px; border-radius:12px; display:grid; place-items:center; cursor:pointer;
+        background:rgba(139,108,255,.1); border:1px solid var(--tr-line); color:var(--text,#fff); padding:0; }
+      #view-trade .tr-ibtn svg{ width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
       #view-trade .tr-ibtn.off{ opacity:.45; }
-      #view-trade button:focus-visible, #view-trade input:focus-visible{ outline:2px solid var(--tr-amber); outline-offset:2px; }
+      #view-trade button:focus-visible, #view-trade input:focus-visible, #view-trade summary:focus-visible{ outline:2px solid var(--tr-amber); outline-offset:2px; }
 
       /* buttons */
       #view-trade .tr-btn{ min-height:44px; border-radius:12px; border:1.5px solid var(--tr-line);
-        background:rgba(124,92,255,.1); color:var(--text,#fff); font:inherit; font-size:14px; font-weight:800;
+        background:rgba(139,108,255,.1); color:var(--text,#fff); font:inherit; font-size:14px; font-weight:800;
         cursor:pointer; padding:6px 14px; display:inline-flex; align-items:center; justify-content:center; gap:6px;
-        transition:transform .12s ease, opacity .15s ease; }
+        transition:transform .12s ease, opacity .15s ease; -webkit-tap-highlight-color:transparent; }
       #view-trade .tr-btn:active{ transform:scale(.97); }
-      #view-trade .tr-btn:disabled{ opacity:.4; cursor:not-allowed; }
-      #view-trade .tr-btn.pri{ background:linear-gradient(180deg,var(--tr-amberHi),#f59b12); color:#2a1800;
-        border-color:transparent; box-shadow:0 6px 22px rgba(255,181,46,.3); }
-      #view-trade .tr-btn.danger{ background:rgba(255,93,115,.12); border-color:rgba(255,93,115,.45); color:#ffb3bc; }
-      #view-trade .tr-btn.danger.armed{ background:linear-gradient(180deg,#ff7d8f,#e83a52); color:#fff; border-color:transparent; }
-      #view-trade .tr-btn.sm{ min-height:38px; font-size:12.5px; padding:4px 11px; }
+      #view-trade .tr-btn:disabled{ opacity:.42; cursor:not-allowed; }
+      #view-trade .tr-btn.pri{ background:linear-gradient(180deg,var(--tr-amberHi),#f29a10); color:#2a1700;
+        border-color:transparent; box-shadow:0 6px 20px rgba(255,176,46,.28); }
+      #view-trade .tr-btn.danger{ background:rgba(255,91,121,.1); border-color:rgba(255,91,121,.4); color:#ffb6c2; }
+      #view-trade .tr-btn.danger.armed{ background:linear-gradient(180deg,#ff7d92,#e53553); color:#fff; border-color:transparent; }
+      #view-trade .tr-btn.sm{ min-height:40px; font-size:12.5px; padding:4px 12px; }
       #view-trade .tr-btn.block{ width:100%; }
-      #view-trade .tr-btn.big{ min-height:52px; font-size:16px; border-radius:14px; }
+      #view-trade .tr-btn.big{ min-height:54px; font-size:16.5px; border-radius:15px; }
 
-      /* setup */
-      #view-trade .tr-setup{ background:linear-gradient(165deg,#1d1550 0%,#120c33 55%,#0b0820 100%);
-        border:1px solid var(--tr-line); border-radius:18px; padding:14px 13px; margin-bottom:10px;
-        box-shadow:0 14px 40px rgba(4,2,20,.55); }
-      #view-trade .tr-hero{ display:flex; gap:11px; align-items:center; }
-      #view-trade .tr-hero-coin{ flex:none; width:52px; height:52px; border-radius:50%; display:grid; place-items:center;
-        font-size:27px; font-weight:900; color:#2a1800; font-family:var(--font-n,system-ui,sans-serif);
-        background:radial-gradient(circle at 35% 30%,#ffe9a8,#ffb52e 60%,#e08a00);
-        box-shadow:0 0 0 3px rgba(255,181,46,.25), 0 8px 24px rgba(255,181,46,.35); }
-      #view-trade .tr-hero-txt h3{ margin:0 0 2px; font-size:15.5px; }
-      #view-trade .tr-hero-txt p{ margin:0; font-size:12px; line-height:1.9; color:var(--tr-mut); }
-      #view-trade .tr-modes{ display:flex; gap:6px; margin:13px 0 4px; }
-      #view-trade .tr-modes button{ flex:1; min-height:42px; border-radius:12px; border:1.5px solid var(--tr-line);
-        background:rgba(124,92,255,.06); color:var(--tr-mut); font:inherit; font-size:13px; font-weight:800; cursor:pointer;
+      /* ---------- lobby ---------- */
+      #view-trade .tr-setup{ display:flex; flex-direction:column; gap:12px; margin-bottom:10px; }
+      #view-trade .tr-hero{ position:relative; overflow:hidden; border-radius:20px; padding:15px 14px 13px;
+        background:radial-gradient(120% 90% at 100% 0%,rgba(255,176,46,.18),transparent 55%),
+          linear-gradient(165deg,#1a1450 0%,#100d33 60%,#0a0822 100%);
+        border:1px solid var(--tr-line); box-shadow:0 14px 36px rgba(3,2,16,.55); }
+      #view-trade .tr-hero-top{ display:flex; gap:12px; align-items:flex-start; justify-content:space-between; }
+      #view-trade .tr-hero-txt h3{ margin:0 0 4px; font-size:17px; line-height:1.5; }
+      #view-trade .tr-hero-txt p{ margin:0; font-size:12.2px; line-height:1.95; color:var(--tr-mut); }
+      #view-trade .tr-hero-coin{ flex:none; width:50px; height:50px; border-radius:50%; display:grid; place-items:center;
+        font-size:27px; font-weight:900; color:#2a1700; font-family:var(--font-n,system-ui,sans-serif);
+        background:radial-gradient(circle at 35% 30%,#ffeab0,#ffb02e 60%,#df8700);
+        box-shadow:0 0 0 3px rgba(255,176,46,.22), 0 8px 22px rgba(255,176,46,.3); }
+      #view-trade .tr-ticker{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px;
+        padding:9px 11px; border-radius:13px; background:rgba(7,6,21,.6); border:1px solid var(--tr-line); }
+      #view-trade .tr-ticker-l{ display:flex; align-items:center; gap:7px; flex-wrap:wrap; min-width:0; }
+      #view-trade .tr-ticker-lbl{ font-size:11.5px; color:var(--tr-mut); }
+      #view-trade .tr-ticker b{ flex-basis:100%; color:var(--tr-amberHi); font-size:19px; line-height:1.3; font-variant-numeric:tabular-nums;
+        font-family:var(--font-n,system-ui,sans-serif); }
+      #view-trade #trSpark{ width:120px; height:36px; flex:none; direction:ltr; }
+      #view-trade .tr-steps{ list-style:none; display:flex; gap:6px; margin:11px 0 0; padding:0; }
+      #view-trade .tr-steps li{ flex:1; display:flex; align-items:center; gap:6px; font-size:11.2px; line-height:1.5; color:#d9d3ff;
+        padding:6px 7px; border-radius:10px; background:rgba(139,108,255,.09); min-width:0; }
+      #view-trade .tr-steps i{ flex:none; width:19px; height:19px; border-radius:50%; display:grid; place-items:center; font-style:normal;
+        font-size:10.5px; font-weight:900; color:#2a1700; background:var(--tr-amber); }
+      #view-trade .tr-modes{ display:flex; gap:6px; padding:4px; border-radius:15px; background:rgba(7,6,21,.6); border:1px solid var(--tr-line); }
+      #view-trade .tr-modes button{ flex:1; min-height:44px; border-radius:11px; border:none; background:transparent; color:var(--tr-mut);
+        font:inherit; font-size:13.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px;
         transition:transform .12s ease, opacity .15s ease; }
-      #view-trade .tr-modes button.sel{ border-color:var(--tr-violet); color:#fff; background:rgba(124,92,255,.22); }
+      #view-trade .tr-modes button.sel{ background:linear-gradient(180deg,rgba(139,108,255,.38),rgba(139,108,255,.2)); color:#fff;
+        box-shadow:inset 0 0 0 1.5px rgba(185,164,255,.55); }
       #view-trade .tr-modes button:disabled{ opacity:.45; cursor:not-allowed; }
-      #view-trade .tr-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:11px; }
-      #view-trade .tr-row .lbl{ font-size:12px; color:var(--tr-mut); min-width:76px; }
-      #view-trade .tr-seg{ display:flex; gap:6px; flex:1; min-width:0; }
-      #view-trade .tr-seg button{ flex:1; min-height:42px; border-radius:11px; border:1.5px solid var(--tr-line);
-        background:rgba(124,92,255,.06); color:var(--text,#fff); font:inherit; font-size:13.5px; font-weight:800;
-        cursor:pointer; padding:4px 6px; font-variant-numeric:tabular-nums;
+      #view-trade .tr-block, #view-trade .tr-bot{ border-radius:16px; padding:11px 12px 12px; background:var(--tr-panel); border:1px solid var(--tr-line); }
+      #view-trade .tr-lbl{ font-size:12px; color:var(--tr-mut); margin-bottom:7px; }
+      #view-trade .tr-seg{ display:flex; gap:7px; }
+      #view-trade .tr-seg button{ flex:1; min-height:46px; border-radius:12px; border:1.5px solid var(--tr-line);
+        background:rgba(139,108,255,.06); color:var(--tr-txt); font:inherit; font-size:14.5px; font-weight:900;
+        cursor:pointer; padding:4px 6px; font-variant-numeric:tabular-nums; font-family:var(--font-n,system-ui,sans-serif);
         transition:transform .12s ease, opacity .15s ease; }
-      #view-trade .tr-seg button.sel{ border-color:var(--tr-amber); color:var(--tr-amberHi);
-        background:rgba(255,181,46,.1); box-shadow:0 0 14px rgba(255,181,46,.22); }
+      #view-trade #trDiffSeg button{ font-family:inherit; font-size:13.5px; }
+      #view-trade .tr-seg button:active{ transform:scale(.96); }
+      #view-trade .tr-seg button.sel{ border-color:var(--tr-amber); color:var(--tr-amberHi); background:rgba(255,176,46,.12); }
       #view-trade .tr-seg button:disabled{ opacity:.45; cursor:not-allowed; }
-      #view-trade .tr-live{ display:flex; align-items:center; gap:7px; margin-top:12px; font-size:12.5px; color:var(--tr-mut);
-        background:rgba(11,8,32,.55); border:1px solid var(--tr-line); border-radius:11px; padding:8px 11px; }
-      #view-trade .tr-live b{ color:var(--tr-amberHi); font-size:15px; font-variant-numeric:tabular-nums;
-        font-family:var(--font-n,system-ui,sans-serif); letter-spacing:.02em; }
-      #view-trade .tr-dot{ flex:none; width:8px; height:8px; border-radius:50%; background:var(--tr-mint);
-        box-shadow:0 0 8px rgba(46,230,168,.8); animation:trBlink 1.6s ease-in-out infinite; }
-      #view-trade .tr-dot.down{ background:var(--tr-coral); box-shadow:0 0 8px rgba(255,93,115,.8); animation:none; }
-      @keyframes trBlink{ 50%{ opacity:.35; } }
-      #view-trade .tr-onl{ margin-top:10px; border:1px dashed var(--tr-line); border-radius:12px; padding:9px 11px; }
-      #view-trade .tr-onl-line{ font-size:13px; font-weight:800; }
-      #view-trade .tr-note{ font-size:11.5px; color:var(--tr-mut); margin-top:6px; line-height:1.85; }
+      #view-trade .tr-payline{ margin-top:8px; font-size:12.5px; color:var(--tr-mut); }
+      #view-trade .tr-payline b{ color:var(--tr-amberHi); font-variant-numeric:tabular-nums; }
+      #view-trade .tr-dot{ flex:none; width:8px; height:8px; border-radius:50%; background:var(--tr-mint); animation:trBlink 1.6s ease-in-out infinite; }
+      #view-trade .tr-dot.down{ background:var(--tr-coral); animation:none; }
+      @keyframes trBlink{ 50%{ opacity:.3; } }
+      #view-trade .tr-onl{ border:1px dashed var(--tr-line); border-radius:14px; padding:10px 12px; }
+      #view-trade .tr-onl-line{ font-size:13px; font-weight:800; line-height:1.8; }
+      #view-trade .tr-note{ font-size:11.8px; color:var(--tr-mut); margin-top:8px; line-height:1.9; }
       #view-trade .tr-queue{ display:flex; align-items:center; gap:9px; margin-top:9px; font-size:13px; font-weight:800; }
       #view-trade .tr-queue .tr-btn{ margin-inline-start:auto; }
-      #view-trade .tr-spin{ flex:none; width:16px; height:16px; border-radius:50%;
-        border:2.5px solid rgba(177,140,255,.25); border-top-color:var(--tr-amber); animation:trSpin .9s linear infinite; }
+      #view-trade .tr-spin{ flex:none; width:17px; height:17px; border-radius:50%;
+        border:2.5px solid rgba(185,164,255,.25); border-top-color:var(--tr-amber); animation:trSpin .9s linear infinite; }
       @keyframes trSpin{ to{ transform:rotate(360deg); } }
-      #view-trade .tr-fr{ margin-top:11px; }
-      #view-trade .tr-bot{ margin-top:10px; border:1px dashed var(--tr-line); border-radius:12px; padding:9px 11px; }
-      #view-trade .tr-bot .tr-row{ margin:0; }
-      #view-trade .tr-av.bot{ font-size:19px; }
-      #view-trade .tr-or{ text-align:center; font-size:12px; color:var(--tr-mut); margin:12px 0 6px; }
+      #view-trade .tr-or{ display:flex; align-items:center; gap:10px; margin:14px 0 9px; font-size:12px; color:var(--tr-mut); }
+      #view-trade .tr-or::before, #view-trade .tr-or::after{ content:""; flex:1; height:1px; background:var(--tr-line); }
       #view-trade .tr-join{ display:flex; gap:8px; }
-      #view-trade .tr-join input{ flex:1; min-width:0; min-height:46px; border-radius:12px;
-        border:1.5px solid var(--tr-line); background:rgba(11,8,32,.6); color:var(--text,#fff); font:inherit;
-        font-size:18px; font-weight:900; letter-spacing:.28em; text-align:center; text-transform:uppercase; padding:0 10px; }
-      #view-trade .tr-room{ border:1px solid rgba(255,181,46,.4); border-radius:14px; padding:12px; background:rgba(255,181,46,.05); }
+      #view-trade .tr-join input{ flex:1; min-width:0; min-height:48px; border-radius:12px;
+        border:1.5px solid var(--tr-line); background:rgba(7,6,21,.7); color:var(--text,#fff); font:inherit;
+        font-size:19px; font-weight:900; letter-spacing:.28em; text-align:center; text-transform:uppercase; padding:0 10px; }
+      #view-trade .tr-room{ border:1px solid rgba(255,176,46,.4); border-radius:16px; padding:13px; background:rgba(255,176,46,.05); }
       #view-trade .tr-room-h{ font-size:13px; font-weight:800; }
-      #view-trade .tr-room-code{ font-size:34px; font-weight:900; letter-spacing:.3em; text-align:center;
-        padding:8px 0 6px; color:var(--tr-amberHi); user-select:all; font-family:var(--font-n,system-ui,sans-serif); }
+      #view-trade .tr-room-code{ font-size:36px; font-weight:900; letter-spacing:.3em; text-align:center;
+        padding:8px 0 8px; color:var(--tr-amberHi); user-select:all; font-family:var(--font-n,system-ui,sans-serif); }
       #view-trade .tr-room-actions{ display:flex; gap:6px; flex-wrap:wrap; }
       #view-trade .tr-room-actions .tr-btn{ flex:1; min-width:96px; }
       #view-trade .tr-room-actions .tr-btn.pri{ flex:2 1 150px; }
-      #view-trade .tr-balance{ font-size:12.5px; color:var(--tr-mut); margin-top:11px; }
-      #view-trade .tr-balance b{ color:var(--tr-amberHi); font-variant-numeric:tabular-nums; }
-      #view-trade .tr-rules{ margin-top:12px; font-size:12px; line-height:2; color:var(--tr-mut);
-        border-top:1px solid var(--tr-line); padding-top:9px; }
-      #view-trade .tr-rules b{ color:#e6e0ff; }
+      #view-trade .tr-balance{ font-size:12.5px; color:var(--tr-mut); text-align:center; }
+      #view-trade .tr-balance b{ color:var(--tr-amberHi); font-variant-numeric:tabular-nums; margin-inline-start:4px; }
+      #view-trade .tr-rules{ border-radius:14px; border:1px solid var(--tr-line); padding:2px 12px; color:var(--tr-mut); font-size:12.2px; }
+      #view-trade .tr-rules summary{ cursor:pointer; padding:11px 0; font-weight:800; color:var(--tr-txt); font-size:13px; list-style:none; display:flex; align-items:center; justify-content:space-between; }
+      #view-trade .tr-rules summary::-webkit-details-marker{ display:none; }
+      #view-trade .tr-rules summary::after{ content:"＋"; color:var(--tr-amber); font-weight:900; }
+      #view-trade .tr-rules[open] summary::after{ content:"−"; }
+      #view-trade .tr-rules ul{ margin:0 0 10px; padding:0 18px 0 0; line-height:2; }
+      #view-trade .tr-rules li b{ color:#e8e3ff; }
 
-      /* arena */
-      #view-trade .tr-arena{ position:relative; background:linear-gradient(170deg,#1a1247 0%,#100b30 45%,#0a0722 100%);
-        border:1.5px solid var(--tr-line); border-radius:18px; padding:10px 10px 12px; margin-bottom:10px;
-        box-shadow:0 14px 40px rgba(4,2,20,.55);
-        transition:border-color .3s ease, background-color .3s ease; }
-      #view-trade .tr-arena.win{ border-color:rgba(46,230,168,.75); }
-      #view-trade .tr-arena.lose{ border-color:rgba(255,93,115,.75); }
-      #view-trade .tr-strip{ display:flex; align-items:center; gap:9px; padding:4px 2px; }
-      #view-trade .tr-av{ width:38px; height:38px; border-radius:13px; flex:none; display:grid; place-items:center;
-        font-size:14px; font-weight:900; transform:rotate(0deg); }
-      #view-trade .tr-av.me{ background:radial-gradient(circle at 35% 30%,#ffe9a8,#ffb52e 65%,#e08a00); color:#2a1800;
-        box-shadow:0 4px 14px rgba(255,181,46,.35); }
-      #view-trade .tr-av.opp{ background:radial-gradient(circle at 35% 30%,#c4a8ff,#7c5cff 65%,#4b2fc4); color:#fff;
-        box-shadow:0 4px 14px rgba(124,92,255,.4); }
-      #view-trade .tr-who{ line-height:1.5; min-width:0; }
-      #view-trade .tr-who b{ font-size:14px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      #view-trade .tr-who small{ font-size:11.5px; color:var(--tr-mut); }
+      /* ---------- arena ---------- */
+      #view-trade .tr-arena{ position:relative; display:flex; flex-direction:column; gap:9px; padding:10px 9px 10px; margin-bottom:10px;
+        border-radius:20px; background:linear-gradient(180deg,#12103a 0%,#0b0924 55%,#070615 100%);
+        border:1.5px solid var(--tr-line); box-shadow:0 14px 36px rgba(3,2,16,.55); transition:border-color .3s ease; }
+      #view-trade .tr-arena.win{ border-color:rgba(39,224,163,.7); }
+      #view-trade .tr-arena.lose{ border-color:rgba(255,91,121,.7); }
+
+      /* duel header */
+      #view-trade .tr-duel{ display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; }
+      #view-trade .tr-side{ display:grid; grid-template-columns:auto 1fr; grid-template-areas:"av who" "av pips"; column-gap:9px; row-gap:3px; align-items:center; min-width:0; }
+      #view-trade .tr-av{ grid-area:av; width:44px; height:44px; border-radius:15px; flex:none; display:grid; place-items:center;
+        font-size:14px; font-weight:900; }
+      #view-trade .tr-av.big{ width:76px; height:76px; border-radius:24px; font-size:26px; }
+      #view-trade .tr-av.me{ background:radial-gradient(circle at 35% 30%,#ffeab0,#ffb02e 65%,#df8700); color:#2a1700; box-shadow:0 4px 14px rgba(255,176,46,.32); }
+      #view-trade .tr-av.opp{ background:radial-gradient(circle at 35% 30%,#cdb9ff,#8b6cff 65%,#4a2fc7); color:#fff; box-shadow:0 4px 14px rgba(139,108,255,.38); }
+      #view-trade .tr-av.bot{ font-size:22px; }
+      #view-trade .tr-who{ grid-area:who; line-height:1.4; min-width:0; }
+      #view-trade .tr-who b{ font-size:13.5px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      #view-trade .tr-who small{ display:block; font-size:11px; color:var(--tr-mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       #view-trade .tr-who small.hot{ color:var(--tr-amberHi); font-weight:800; }
-      #view-trade .tr-pips{ margin-inline-start:auto; display:flex; gap:7px; align-items:center; padding-inline-end:2px; }
-      #view-trade .tr-pip{ width:15px; height:15px; border-radius:4px; transform:rotate(45deg);
-        border:2px solid rgba(177,140,255,.4); background:rgba(11,8,32,.6);
-        transition:transform .3s cubic-bezier(.3,1.6,.4,1), opacity .2s ease; }
-      #view-trade .tr-pips.me .tr-pip.on{ background:linear-gradient(135deg,var(--tr-amberHi),#f59b12);
-        border-color:var(--tr-amberHi); box-shadow:0 0 12px rgba(255,181,46,.65); transform:rotate(45deg) scale(1.18); }
-      #view-trade .tr-pips.opp .tr-pip.on{ background:linear-gradient(135deg,#c4a8ff,#7c5cff);
-        border-color:var(--tr-violet2); box-shadow:0 0 12px rgba(124,92,255,.65); transform:rotate(45deg) scale(1.18); }
-      #view-trade .tr-scorebar{ display:flex; align-items:center; justify-content:space-between; gap:8px;
-        margin:7px 0 9px; padding:6px 10px; border-radius:11px; background:rgba(11,8,32,.55);
-        border:1px solid var(--tr-line); font-size:11.5px; color:var(--tr-mut); }
-      #view-trade .tr-pot{ font-size:13px; font-weight:900; color:#2a1800; border-radius:999px; padding:3px 13px;
-        background:linear-gradient(180deg,var(--tr-amberHi),#f59b12); box-shadow:0 4px 16px rgba(255,181,46,.4);
-        font-variant-numeric:tabular-nums; white-space:nowrap; }
-      #view-trade .tr-score-lbl{ white-space:nowrap; }
+      #view-trade .tr-pips{ grid-area:pips; display:flex; gap:7px; align-items:center; }
+      #view-trade .tr-pip{ width:17px; height:17px; border-radius:5px; transform:rotate(45deg) scale(.82);
+        border:2px solid rgba(185,164,255,.38); background:rgba(7,6,21,.6); transition:transform .35s cubic-bezier(.3,1.7,.4,1), background-color .2s ease; }
+      #view-trade .tr-pips.me .tr-pip.on{ background:linear-gradient(135deg,var(--tr-amberHi),#f29a10); border-color:var(--tr-amberHi); transform:rotate(45deg) scale(1.08); }
+      #view-trade .tr-pips.opp .tr-pip.on{ background:linear-gradient(135deg,#cdb9ff,#8b6cff); border-color:var(--tr-violet2); transform:rotate(45deg) scale(1.08); }
+      #view-trade .tr-pip.pop{ animation:trPipPop .6s cubic-bezier(.3,1.8,.4,1); }
+      @keyframes trPipPop{ 0%{ transform:rotate(45deg) scale(.4); } 60%{ transform:rotate(45deg) scale(1.55); } 100%{ transform:rotate(45deg) scale(1.08); } }
+      #view-trade .tr-side.opp{ direction:rtl; }
+      #view-trade .tr-mid{ text-align:center; }
+      #view-trade .tr-pot{ display:inline-flex; flex-direction:column; align-items:center; padding:5px 13px 6px; border-radius:14px;
+        background:linear-gradient(180deg,var(--tr-amberHi),#f29a10); color:#2a1700; box-shadow:0 5px 16px rgba(255,176,46,.32); line-height:1.15; }
+      #view-trade .tr-pot small{ font-size:10px; font-weight:800; opacity:.75; }
+      #view-trade .tr-pot b{ font-size:16px; font-weight:900; font-variant-numeric:tabular-nums; font-family:var(--font-n,system-ui,sans-serif); }
+      #view-trade .tr-target{ margin-top:4px; font-size:10.5px; color:var(--tr-mut); white-space:nowrap; }
 
       /* chart stage */
-      #view-trade .tr-stage{ border-radius:15px; overflow:hidden; border:1px solid var(--tr-line);
-        background:linear-gradient(180deg,#150f3d,#0b0820); transition:border-color .3s ease; }
-      #view-trade .tr-arena.win .tr-stage{ border-color:rgba(46,230,168,.6); }
-      #view-trade .tr-arena.lose .tr-stage{ border-color:rgba(255,93,115,.6); }
-      #view-trade .tr-pricehead{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px 4px; }
-      #view-trade .tr-pair{ display:flex; align-items:center; gap:7px; font-weight:900; font-size:13px; letter-spacing:.04em;
-        font-family:var(--font-n,system-ui,sans-serif); }
-      #view-trade .tr-btc{ width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:14px;
-        color:#2a1800; background:radial-gradient(circle at 35% 30%,#ffe9a8,#ffb52e 65%,#e08a00); }
-      #view-trade .tr-livechip{ display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:800;
-        color:var(--tr-mint); border:1px solid rgba(46,230,168,.4); border-radius:999px; padding:2px 8px;
-        font-family:var(--font,system-ui,sans-serif); letter-spacing:0; }
-      #view-trade .tr-livechip.down{ color:var(--tr-coral); border-color:rgba(255,93,115,.45); }
-      #view-trade .tr-pricebox{ text-align:end; }
-      #view-trade .tr-price{ font-size:23px; font-weight:900; line-height:1.15; color:#fff;
+      #view-trade .tr-stage{ border-radius:16px; overflow:hidden; border:1px solid var(--tr-line); background:#0a0822; transition:border-color .3s ease; }
+      #view-trade .tr-arena.win .tr-stage{ border-color:rgba(39,224,163,.55); }
+      #view-trade .tr-arena.lose .tr-stage{ border-color:rgba(255,91,121,.55); }
+      #view-trade .tr-pricehead{ display:flex; align-items:flex-start; justify-content:space-between; gap:8px; padding:9px 11px 3px; }
+      #view-trade .tr-pricebox{ min-width:0; }
+      #view-trade .tr-price{ font-size:25px; font-weight:900; line-height:1.15; color:#fff;
         font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; letter-spacing:.01em; }
-      #view-trade .tr-change{ font-size:11.5px; font-weight:800; color:var(--tr-mut);
-        font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; }
+      #view-trade .tr-price.tick-up{ animation:trTickUp .5s ease-out; }
+      #view-trade .tr-price.tick-down{ animation:trTickDown .5s ease-out; }
+      @keyframes trTickUp{ 0%{ transform:translateY(2px); opacity:.65; } 100%{ transform:none; opacity:1; } }
+      @keyframes trTickDown{ 0%{ transform:translateY(-2px); opacity:.65; } 100%{ transform:none; opacity:1; } }
+      #view-trade .tr-change{ font-size:11.5px; font-weight:800; color:var(--tr-mut); font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; }
       #view-trade .tr-change.up{ color:var(--tr-mint); }
       #view-trade .tr-change.down{ color:var(--tr-coral); }
-      #view-trade .tr-feed{ margin:6px 10px 0; text-align:center; font-size:12.5px; font-weight:900; color:#ffd9de;
-        background:rgba(255,93,115,.16); border:1px solid rgba(255,93,115,.5); border-radius:10px; padding:7px 10px; }
-      #view-trade .tr-chartwrap{ position:relative; width:100%; height:292px; direction:ltr; }
+      #view-trade .tr-stage-r{ display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+      #view-trade .tr-pair{ display:flex; align-items:center; gap:6px; font-weight:900; font-size:12px; letter-spacing:.04em; font-family:var(--font-n,system-ui,sans-serif); }
+      #view-trade .tr-btc{ width:21px; height:21px; border-radius:50%; display:grid; place-items:center; font-size:12px; color:#2a1700;
+        background:radial-gradient(circle at 35% 30%,#ffeab0,#ffb02e 65%,#df8700); }
+      #view-trade .tr-livechip{ display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:800; color:var(--tr-mint);
+        border:1px solid rgba(39,224,163,.4); border-radius:999px; padding:2px 8px; font-family:var(--font,system-ui,sans-serif); letter-spacing:0; }
+      #view-trade .tr-livechip.down{ color:var(--tr-coral); border-color:rgba(255,91,121,.45); }
+      #view-trade .tr-cmode{ display:flex; padding:2px; border-radius:9px; background:rgba(176,160,255,.1); }
+      #view-trade .tr-cmode button{ border:none; background:transparent; color:var(--tr-mut); font:inherit; font-size:10.5px; font-weight:800; padding:4px 9px; min-height:26px; border-radius:7px; cursor:pointer; }
+      #view-trade .tr-cmode button.sel{ background:rgba(255,176,46,.18); color:var(--tr-amberHi); }
+      #view-trade .tr-feed{ margin:5px 10px 0; text-align:center; font-size:12.2px; font-weight:900; color:#ffd9de;
+        background:rgba(255,91,121,.16); border:1px solid rgba(255,91,121,.5); border-radius:10px; padding:6px 10px; }
+      #view-trade .tr-chartwrap{ position:relative; width:100%; height:clamp(210px,33vh,320px); direction:ltr; touch-action:pan-y; }
       #view-trade .tr-chartwrap canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
 
-      /* countdown + entry */
-      #view-trade .tr-count{ display:flex; align-items:center; gap:12px; margin-top:10px; padding:9px 12px;
-        border-radius:14px; background:rgba(11,8,32,.55); border:1px solid var(--tr-line); }
-      #view-trade .tr-ringbox{ position:relative; flex:none; width:56px; height:56px; }
-      #view-trade .tr-ring{ width:56px; height:56px; transform:rotate(-90deg); }
+      /* round-result pop over the chart */
+      #view-trade .tr-pop{ position:absolute; left:50%; top:17%; z-index:3; transform:translateX(-50%); pointer-events:none;
+        padding:7px 18px; border-radius:999px; font-weight:900; font-size:16px; white-space:nowrap; direction:rtl;
+        background:rgba(7,6,21,.86); border:1.5px solid var(--tr-line); animation:trPopIn 2.2s cubic-bezier(.2,1.5,.4,1) both; }
+      #view-trade .tr-pop.win{ color:var(--tr-mint); border-color:rgba(39,224,163,.7); }
+      #view-trade .tr-pop.lose{ color:#ffb6c2; border-color:rgba(255,91,121,.65); }
+      #view-trade .tr-pop.void{ color:var(--tr-amberHi); border-color:rgba(255,176,46,.55); }
+      #view-trade .tr-pop.opp{ color:var(--tr-violet2); border-color:rgba(139,108,255,.6); }
+      @keyframes trPopIn{ 0%{ opacity:0; transform:translateX(-50%) translateY(14px) scale(.7); } 12%{ opacity:1; transform:translateX(-50%) scale(1.08); }
+        22%{ transform:translateX(-50%) scale(1); } 82%{ opacity:1; } 100%{ opacity:0; transform:translateX(-50%) translateY(-12px); } }
+
+      /* dock: always on screen while a match is on */
+      #view-trade .tr-dock{ position:sticky; bottom:8px; z-index:4; }
+      #view-trade .tr-actions{ display:flex; gap:10px; }
+      #view-trade .tr-dir{ flex:1; min-height:74px; border-radius:18px; border:none; cursor:pointer; color:#fff; font:inherit;
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+        transition:transform .12s ease, opacity .18s ease; -webkit-tap-highlight-color:transparent; position:relative; overflow:hidden; }
+      #view-trade .tr-dir:active{ transform:scale(.96); }
+      #view-trade .tr-dir:disabled{ opacity:.36; cursor:not-allowed; }
+      #view-trade .tr-dir.up{ background:linear-gradient(180deg,#3ff0b6,#0fb77c); color:#032a1b; box-shadow:0 10px 26px rgba(39,224,163,.3), inset 0 1px 0 rgba(255,255,255,.5); }
+      #view-trade .tr-dir.down{ background:linear-gradient(180deg,#ff8196,#e63a56); color:#fff; box-shadow:0 10px 26px rgba(255,91,121,.3), inset 0 1px 0 rgba(255,255,255,.4); }
+      #view-trade .tr-dir-arrow svg{ width:24px; height:24px; fill:currentColor; display:block; }
+      #view-trade .tr-dir-lbl{ font-size:19px; font-weight:900; line-height:1.3; }
+      #view-trade .tr-dir small{ font-size:10.5px; font-weight:800; opacity:.72; }
+      #view-trade .tr-dir.hit{ animation:trHit .5s ease-out; }
+      @keyframes trHit{ 0%{ transform:scale(.93); } 55%{ transform:scale(1.04); } 100%{ transform:scale(1); } }
+
+      /* live trade panel (replaces the buttons while my trade is open) */
+      #view-trade .tr-count{ display:flex; align-items:center; gap:11px; padding:9px 12px; border-radius:18px;
+        background:rgba(11,9,36,.94); border:1.5px solid var(--tr-line); box-shadow:0 10px 26px rgba(3,2,16,.6); transition:border-color .3s ease; }
+      #view-trade .tr-count.winning{ border-color:rgba(39,224,163,.7); }
+      #view-trade .tr-count.losing{ border-color:rgba(255,91,121,.7); }
+      #view-trade .tr-ringbox{ position:relative; flex:none; width:58px; height:58px; }
+      #view-trade .tr-ring{ width:58px; height:58px; transform:rotate(-90deg); }
       #view-trade .tr-ring circle{ fill:none; stroke-width:5; stroke-linecap:round; }
-      #view-trade .tr-ring-bg{ stroke:rgba(177,140,255,.18); }
+      #view-trade .tr-ring-bg{ stroke:rgba(185,164,255,.16); }
       #view-trade .tr-ring-fg{ stroke:var(--tr-amber); stroke-dasharray:150.8; stroke-dashoffset:0; }
-      #view-trade .tr-count.urgent .tr-ring-fg{ stroke:var(--tr-coral); }
-      #view-trade .tr-count-sec{ position:absolute; inset:0; display:grid; place-items:center;
-        font-size:19px; font-weight:900; font-variant-numeric:tabular-nums; }
-      #view-trade .tr-count.urgent .tr-count-sec{ color:#ffb3bc; animation:trUrgent .5s ease-in-out infinite alternate; }
-      @keyframes trUrgent{ from{ transform:scale(1); } to{ transform:scale(1.16); } }
+      #view-trade .tr-count.winning .tr-ring-fg{ stroke:var(--tr-mint); }
+      #view-trade .tr-count.losing .tr-ring-fg{ stroke:var(--tr-coral); }
+      #view-trade .tr-count-sec{ position:absolute; inset:0; display:grid; place-items:center; font-size:20px; font-weight:900; font-variant-numeric:tabular-nums; }
+      #view-trade .tr-count.urgent .tr-count-sec{ animation:trUrgent .5s ease-in-out infinite alternate; }
+      @keyframes trUrgent{ from{ transform:scale(1); } to{ transform:scale(1.18); } }
       #view-trade .tr-count-txt{ flex:1; min-width:0; }
-      #view-trade .tr-entry{ font-size:13px; font-weight:800; line-height:1.7; }
+      #view-trade .tr-entry{ font-size:12.3px; font-weight:800; line-height:1.6; color:#d9d3ff; }
       #view-trade .tr-entry .up{ color:var(--tr-mint); }
       #view-trade .tr-entry .down{ color:var(--tr-coral); }
-      #view-trade .tr-diff{ font-size:16px; font-weight:900; font-variant-numeric:tabular-nums;
-        font-family:var(--font-n,system-ui,sans-serif); line-height:1.5; color:var(--tr-mut); }
+      #view-trade .tr-diff{ font-size:17px; font-weight:900; font-variant-numeric:tabular-nums; font-family:var(--font-n,system-ui,sans-serif); line-height:1.4; color:var(--tr-mut); white-space:nowrap; }
       #view-trade .tr-diff.win{ color:var(--tr-mint); }
       #view-trade .tr-diff.lose{ color:var(--tr-coral); }
-      #view-trade .tr-countbar{ height:6px; border-radius:4px; background:rgba(177,140,255,.16);
-        overflow:hidden; margin-top:5px; direction:ltr; }
-      #view-trade .tr-countfill{ height:100%; width:100%; border-radius:4px; transform-origin:left center;
-        background:linear-gradient(90deg,var(--tr-violet),var(--tr-amber)); }
-      #view-trade .tr-count.urgent .tr-countfill{ background:linear-gradient(90deg,#e83a52,var(--tr-coral)); }
+      #view-trade .tr-countbar{ height:5px; border-radius:4px; background:rgba(185,164,255,.15); overflow:hidden; margin-top:4px; direction:ltr; }
+      #view-trade .tr-countfill{ height:100%; width:100%; border-radius:4px; transform-origin:left center; background:linear-gradient(90deg,var(--tr-violet),var(--tr-amber)); }
+      #view-trade .tr-count.urgent .tr-countfill{ background:linear-gradient(90deg,#e53553,var(--tr-coral)); }
+      #view-trade .tr-verdict{ flex:none; align-self:stretch; display:grid; place-items:center; min-width:62px; padding:0 8px; border-radius:12px; font-size:12px; font-weight:900; text-align:center; line-height:1.5;
+        background:rgba(185,164,255,.1); color:var(--tr-mut); }
+      #view-trade .tr-count.winning .tr-verdict{ background:rgba(39,224,163,.14); color:var(--tr-mint); }
+      #view-trade .tr-count.losing .tr-verdict{ background:rgba(255,91,121,.14); color:#ffb6c2; }
 
-      /* UP / DOWN */
-      #view-trade .tr-actions{ display:flex; gap:10px; margin-top:11px; }
-      #view-trade .tr-dir{ flex:1; min-height:76px; border-radius:17px; border:none; cursor:pointer; color:#fff;
-        font:inherit; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
-        transition:transform .12s ease, opacity .18s ease; -webkit-tap-highlight-color:transparent; }
-      #view-trade .tr-dir:active{ transform:scale(.96); }
-      #view-trade .tr-dir:disabled{ opacity:.38; cursor:not-allowed; }
-      #view-trade .tr-dir.up{ background:linear-gradient(180deg,#3df0b4,#0db97e); color:#02281a;
-        box-shadow:0 10px 28px rgba(46,230,168,.35), inset 0 1px 0 rgba(255,255,255,.5); }
-      #view-trade .tr-dir.down{ background:linear-gradient(180deg,#ff8296,#e83a52); color:#fff;
-        box-shadow:0 10px 28px rgba(255,93,115,.35), inset 0 1px 0 rgba(255,255,255,.45); }
-      #view-trade .tr-dir-arrow{ font-size:21px; line-height:1; }
-      #view-trade .tr-dir-lbl{ font-size:19px; font-weight:900; line-height:1.35; }
-      #view-trade .tr-dir small{ font-size:10.5px; font-weight:800; opacity:.75; }
-      #view-trade .tr-arena.win .tr-dir.up, #view-trade .tr-arena.lose .tr-dir.down{ opacity:1; }
-      #view-trade .tr-flash{ animation:trFlash .65s ease-out; }
-      @keyframes trFlash{ 0%{ transform:scale(1.012); } 100%{ transform:scale(1); } }
+      /* coach card (first match only) */
+      #view-trade .tr-coach{ display:flex; flex-direction:column; gap:6px; padding:10px 12px; border-radius:14px; font-size:12.3px; line-height:1.9;
+        background:rgba(255,176,46,.09); border:1px solid rgba(255,176,46,.4); color:#f4ecd6; }
+      #view-trade .tr-coach b{ color:var(--tr-amberHi); font-size:13px; }
+      #view-trade .tr-coach .tr-btn{ align-self:flex-start; }
 
       /* history + status */
-      #view-trade .tr-histrow{ display:flex; align-items:center; gap:8px; margin-top:11px; }
-      #view-trade .tr-hist-lbl{ font-size:11.5px; color:var(--tr-mut); white-space:nowrap; }
+      #view-trade .tr-histrow{ display:flex; align-items:center; gap:8px; }
       #view-trade .tr-hist{ display:flex; gap:5px; flex-wrap:wrap; flex:1; min-width:0; }
       #view-trade .tr-hist-empty{ font-size:11.5px; color:var(--tr-mut); }
-      #view-trade .tr-chip{ display:inline-flex; align-items:center; gap:3px; font-size:11.5px; font-weight:900;
-        border-radius:999px; padding:3px 9px; border:1px solid var(--tr-line); background:rgba(11,8,32,.55);
-        font-variant-numeric:tabular-nums; }
-      #view-trade .tr-chip.win{ color:var(--tr-mint); border-color:rgba(46,230,168,.5); }
-      #view-trade .tr-chip.lose{ color:#ffb3bc; border-color:rgba(255,93,115,.45); }
+      #view-trade .tr-chip{ display:inline-flex; align-items:center; gap:3px; font:inherit; font-size:12px; font-weight:900; min-height:30px;
+        border-radius:999px; padding:3px 10px; border:1px solid var(--tr-line); background:rgba(7,6,21,.6); color:var(--tr-txt); cursor:pointer; font-variant-numeric:tabular-nums; }
+      #view-trade .tr-chip.win{ color:var(--tr-mint); border-color:rgba(39,224,163,.5); }
+      #view-trade .tr-chip.lose{ color:#ffb6c2; border-color:rgba(255,91,121,.45); }
       #view-trade .tr-chip.void{ color:var(--tr-mut); }
-      #view-trade .tr-status{ margin-top:10px; background:rgba(11,8,32,.55); border:1px solid var(--tr-line);
-        border-radius:12px; padding:8px 11px; min-height:42px; font-size:13px; line-height:1.85;
-        display:flex; align-items:center; }
+      #view-trade .tr-status{ background:rgba(7,6,21,.6); border:1px solid var(--tr-line); border-radius:12px; padding:7px 11px; min-height:40px; font-size:12.5px; line-height:1.85; display:flex; align-items:center; }
 
-      /* result overlay */
-      #view-trade .tr-result{ position:absolute; inset:0; z-index:5; display:grid; place-items:center;
-        padding:18px; background:rgba(7,4,26,.72); border-radius:18px; animation:trFade .25s ease; }
+      /* intro splash */
+      #view-trade .tr-intro{ position:absolute; inset:0; z-index:7; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+        border-radius:20px; background:radial-gradient(90% 70% at 50% 40%,rgb(31,24,92),rgb(7,6,21)); animation:trFade .25s ease; }
+      #view-trade .tr-intro-row{ display:flex; align-items:center; gap:14px; }
+      #view-trade .tr-intro-p{ display:flex; flex-direction:column; align-items:center; gap:8px; font-size:14px; max-width:112px; }
+      #view-trade .tr-intro-p b{ max-width:112px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      #view-trade .tr-intro-p.me .tr-av{ animation:trSlideR .5s cubic-bezier(.2,1.2,.3,1) both; }
+      #view-trade .tr-intro-p.opp .tr-av{ animation:trSlideL .5s cubic-bezier(.2,1.2,.3,1) both; }
+      @keyframes trSlideR{ from{ transform:translateX(60px); opacity:0; } to{ transform:none; opacity:1; } }
+      @keyframes trSlideL{ from{ transform:translateX(-60px); opacity:0; } to{ transform:none; opacity:1; } }
+      #view-trade .tr-intro-vs{ font-size:30px; font-weight:900; color:var(--tr-amber); font-family:var(--font-n,system-ui,sans-serif); animation:trVs .6s .15s cubic-bezier(.3,1.9,.4,1) both; }
+      @keyframes trVs{ from{ transform:scale(2.4); opacity:0; } to{ transform:scale(1); opacity:1; } }
+      #view-trade .tr-intro-pot{ font-size:14px; font-weight:800; color:var(--tr-amberHi); }
+      #view-trade .tr-intro-count{ font-size:52px; font-weight:900; line-height:1; min-height:56px; color:#fff; }
+      #view-trade .tr-intro-count.beat{ animation:trBeat .8s ease-out both; }
+      @keyframes trBeat{ 0%{ transform:scale(1.9); opacity:0; } 25%{ transform:scale(1); opacity:1; } 100%{ transform:scale(.9); opacity:.2; } }
+
+      /* match result */
+      #view-trade .tr-result{ position:absolute; inset:0; z-index:8; display:grid; place-items:center; padding:16px;
+        background:rgba(5,3,20,.78); border-radius:20px; animation:trFade .25s ease; overflow:hidden; }
       @keyframes trFade{ from{ opacity:0; } to{ opacity:1; } }
-      #view-trade .tr-result-card{ width:100%; max-width:340px; text-align:center; border-radius:18px;
-        padding:22px 18px 18px; background:linear-gradient(170deg,#241a63,#130d38);
-        border:1.5px solid rgba(255,181,46,.5); box-shadow:0 22px 60px rgba(0,0,0,.65);
-        animation:trPop .38s cubic-bezier(.3,1.5,.4,1); }
-      @keyframes trPop{ from{ transform:scale(.82); opacity:0; } to{ transform:scale(1); opacity:1; } }
-      #view-trade .tr-result-title{ font-size:31px; font-weight:900; line-height:1.5; }
+      #view-trade .tr-result canvas{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+      #view-trade .tr-result-card{ position:relative; width:100%; max-width:340px; text-align:center; border-radius:22px; padding:22px 16px 16px;
+        background:linear-gradient(170deg,#241b66,#120d38); border:1.5px solid rgba(255,176,46,.5); box-shadow:0 22px 60px rgba(0,0,0,.65);
+        animation:trPop2 .42s cubic-bezier(.3,1.5,.4,1); }
+      #view-trade .tr-result-card.lose{ border-color:rgba(255,91,121,.45); }
+      @keyframes trPop2{ from{ transform:scale(.8); opacity:0; } to{ transform:scale(1); opacity:1; } }
+      #view-trade .tr-result-badge{ width:68px; height:68px; margin:-52px auto 4px; border-radius:50%; display:grid; place-items:center; font-size:34px;
+        background:radial-gradient(circle at 35% 30%,#ffeab0,#ffb02e 65%,#df8700); box-shadow:0 8px 24px rgba(255,176,46,.4); }
+      #view-trade .tr-result-card.lose .tr-result-badge{ background:radial-gradient(circle at 35% 30%,#8f87c8,#4a4382 70%); box-shadow:0 8px 24px rgba(0,0,0,.45); }
+      #view-trade .tr-result-title{ font-size:29px; font-weight:900; line-height:1.5; }
       #view-trade .tr-result-title.win{ color:var(--tr-amberHi); }
-      #view-trade .tr-result-title.lose{ color:#ffb3bc; }
-      #view-trade .tr-result-amt{ font-size:21px; font-weight:900; margin:2px 0 6px;
-        font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; }
+      #view-trade .tr-result-title.lose{ color:#d9d3ff; }
+      #view-trade .tr-result-amt{ font-size:24px; font-weight:900; margin:0 0 6px; font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; }
       #view-trade .tr-result-amt.pos{ color:var(--tr-mint); }
-      #view-trade .tr-result-amt.neg{ color:#ffb3bc; }
+      #view-trade .tr-result-amt.neg{ color:#ffb6c2; }
       #view-trade .tr-result-why{ font-size:13px; line-height:1.95; color:#e6e0ff; }
-      #view-trade .tr-result-score{ font-size:12.5px; color:var(--tr-mut); margin-top:5px; }
-      #view-trade .tr-result-acts{ display:flex; gap:8px; margin-top:16px; }
+      #view-trade .tr-result-score{ font-size:12.3px; color:var(--tr-mut); margin-top:4px; }
+      #view-trade .tr-result-rounds{ display:flex; justify-content:center; gap:5px; flex-wrap:wrap; margin-top:10px; }
+      #view-trade .tr-result-acts{ display:flex; gap:8px; margin-top:15px; }
       #view-trade .tr-result-acts .tr-btn{ flex:1; }
 
+      /* help sheet */
+      #view-trade .tr-sheet{ position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center; background:rgba(4,3,16,.72); animation:trFade .2s ease; }
+      #view-trade .tr-sheet-card{ width:100%; max-width:480px; max-height:88vh; overflow:auto; padding:18px 16px 16px; border-radius:22px 22px 0 0;
+        background:linear-gradient(180deg,#1d1758,#0e0b2e); border:1px solid var(--tr-line); border-bottom:none; animation:trSheet .3s cubic-bezier(.2,1,.3,1); }
+      @keyframes trSheet{ from{ transform:translateY(40px); opacity:0; } to{ transform:none; opacity:1; } }
+      #view-trade .tr-sheet-card h3{ margin:0 0 12px; font-size:16.5px; }
+      #view-trade .tr-help-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+      #view-trade .tr-help-list li{ display:flex; gap:11px; align-items:flex-start; }
+      #view-trade .tr-help-list i{ flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:13px; color:#2a1700; background:var(--tr-amber); }
+      #view-trade .tr-help-list b{ display:block; font-size:13.5px; margin-bottom:1px; }
+      #view-trade .tr-help-list span{ font-size:12.3px; line-height:1.9; color:var(--tr-mut); }
+      #view-trade .tr-help-tip{ margin:13px 0 12px; padding:9px 11px; border-radius:12px; font-size:12px; line-height:1.9; background:rgba(139,108,255,.12); color:#d9d3ff; }
+
       @media (max-width:380px){
-        #view-trade .tr-chartwrap{ height:252px; }
-        #view-trade .tr-price{ font-size:20px; }
-        #view-trade .tr-score-lbl{ font-size:10.5px; }
-        #view-trade .tr-dir{ min-height:68px; }
+        #view-trade .tr-price{ font-size:22px; }
+        #view-trade .tr-steps li{ font-size:10.4px; }
+        #view-trade .tr-dir{ min-height:66px; }
+        #view-trade .tr-verdict{ min-width:54px; }
+      }
+      @media (max-height:700px){
+        #view-trade .tr-chartwrap{ height:clamp(190px,32vh,260px); }
       }
       @media (prefers-reduced-motion:reduce){
-        #view-trade .tr-dot, #view-trade .tr-count.urgent .tr-count-sec,
-        #view-trade .tr-result, #view-trade .tr-result-card, #view-trade .tr-flash{ animation:none !important; }
+        #view-trade .tr-dot, #view-trade .tr-count.urgent .tr-count-sec, #view-trade .tr-pop, #view-trade .tr-pip.pop,
+        #view-trade .tr-result, #view-trade .tr-result-card, #view-trade .tr-intro, #view-trade .tr-intro *,
+        #view-trade .tr-sheet, #view-trade .tr-sheet-card, #view-trade .tr-dir.hit, #view-trade .tr-price{ animation:none !important; }
         #view-trade .tr-pip, #view-trade .tr-btn, #view-trade .tr-dir{ transition-duration:.01ms !important; }
       }
 
@@ -3705,54 +3779,78 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
             <span class="tag">باینری آپشن · BTC</span>
             <div class="spacer"></div>
             <div class="tr-icons">
+              <button class="tr-ibtn" id="trHelpBtn" type="button" aria-label="راهنمای بازی" title="راهنما">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 114 2c-.9.6-1.6 1.1-1.6 2.1"/><path d="M12 16.9v.1"/></svg>
+              </button>
               <button class="tr-ibtn" id="trSndBtn" type="button" aria-label="صدا" title="صدا">
                 <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg>
               </button>
             </div>
           </div>
 
+          <!-- ============ LOBBY ============ -->
           <div class="tr-setup" id="trSetup">
             <div class="tr-hero">
-              <div class="tr-hero-coin" aria-hidden="true">₿</div>
-              <div class="tr-hero-txt">
-                <h3>مسابقهٔ ترید — دوئل ۶۰ ثانیه‌ای</h3>
-                <p>جهت قیمت بیت‌کوین را حدس بزن؛ هر حدس درست یک امتیاز. اولین نفر به ۳ امتیاز، کل پات را می‌برد.</p>
+              <div class="tr-hero-top">
+                <div class="tr-hero-txt">
+                  <h3>دوئل ۶۰ ثانیه‌ای بیت‌کوین</h3>
+                  <p>بالا می‌رود یا پایین؟ جهت را حدس بزن؛ اولین نفری که ۳ حدس درست داشته باشد، کل پات را می‌برد.</p>
+                </div>
+                <div class="tr-hero-coin" aria-hidden="true">₿</div>
               </div>
+              <div class="tr-ticker">
+                <div class="tr-ticker-l">
+                  <span class="tr-dot" id="trSetupDot" aria-hidden="true"></span>
+                  <span class="tr-ticker-lbl">BTC/USDT · زنده</span>
+                  <b id="trSetupPrice" dir="ltr">—</b>
+                </div>
+                <canvas id="trSpark" width="120" height="36" aria-hidden="true"></canvas>
+              </div>
+              <ol class="tr-steps" aria-label="مراحل بازی">
+                <li><i>۱</i><span>نمودار را بخوان</span></li>
+                <li><i>۲</i><span>بالا یا پایین را بزن</span></li>
+                <li><i>۳</i><span>۶۰ ثانیه صبر کن</span></li>
+              </ol>
             </div>
-            <div class="tr-modes" id="trMode" role="tablist">
-              <button type="button" role="tab" data-mode="online" class="sel">👥 آنلاین</button>
-              <button type="button" role="tab" data-mode="bot">🤖 با ربات</button>
-              <button type="button" role="tab" data-mode="friend">🤝 با دوست</button>
+
+            <div class="tr-modes" id="trMode" role="tablist" aria-label="نوع مسابقه">
+              <button type="button" role="tab" data-mode="online" class="sel"><span aria-hidden="true">👥</span>آنلاین</button>
+              <button type="button" role="tab" data-mode="bot"><span aria-hidden="true">🤖</span>با ربات</button>
+              <button type="button" role="tab" data-mode="friend"><span aria-hidden="true">🤝</span>با دوست</button>
             </div>
-            <div class="tr-row"><span class="lbl">شرط هر نفر:</span>
-              <div class="tr-seg" id="trBets">
+
+            <div class="tr-block">
+              <div class="tr-lbl">شرط هر نفر</div>
+              <div class="tr-seg tr-stakes" id="trBets" role="group" aria-label="مبلغ شرط">
                 <button type="button" data-bet="0" id="trBetFree" hidden>رایگان</button>
                 <button type="button" data-bet="10">$0.10</button>
                 <button type="button" data-bet="25" class="sel">$0.25</button>
                 <button type="button" data-bet="50">$0.50</button>
               </div>
+              <div class="tr-payline" id="trPayLine">برنده <b>$0.50</b> را می‌برد</div>
             </div>
-            <div class="tr-live"><span class="tr-dot" id="trSetupDot" aria-hidden="true"></span><span>قیمت زندهٔ بیت‌کوین:</span><b id="trSetupPrice" dir="ltr">—</b></div>
+
             <div class="tr-onl" id="trOnlInfo">
               <div class="tr-onl-line" id="trOnlLine">—</div>
               <div class="tr-queue" id="trQueue" hidden><span class="tr-spin"></span><span id="trQueueTxt">در انتظار حریف…</span><button class="tr-btn sm" id="trQueueCancel" type="button">لغو</button></div>
             </div>
+
             <div class="tr-bot" id="trBotInfo" hidden>
-              <div class="tr-row"><span class="lbl">سطح ربات:</span>
-                <div class="tr-seg" id="trDiff">
-                  <button type="button" data-diff="easy">آسان</button>
-                  <button type="button" data-diff="medium" class="sel">متوسط</button>
-                  <button type="button" data-diff="hard">حرفه‌ای</button>
-                </div>
+              <div class="tr-lbl">سطح ربات</div>
+              <div class="tr-seg" id="trDiffSeg" role="group" aria-label="سطح ربات">
+                <button type="button" data-diff="easy">آسان</button>
+                <button type="button" data-diff="medium" class="sel">متوسط</button>
+                <button type="button" data-diff="hard">حرفه‌ای</button>
               </div>
-              <div class="tr-note">تنهایی با ربات خانه بازی می‌کنی؛ همان قوانین آنلاین: هر معامله ۶۰ ثانیه، اولین نفر به ۳ امتیاز کل پات را می‌برد و جهت معاملهٔ ربات تا پایانش مخفی است. شرط «رایگان» تمرینی است و از موجودی‌ات کم نمی‌شود.</div>
+              <div class="tr-note">ربات خانه با همان قوانین بازی می‌کند و فقط از نمودار گذشته استفاده می‌کند. شرط «رایگان» تمرینی است و از موجودی کم نمی‌شود.</div>
             </div>
+
             <div class="tr-fr" id="trFriend" hidden>
               <div id="trFrNew">
                 <button class="tr-btn pri block" id="trRoomCreate" type="button">ساخت اتاق و دعوت دوست</button>
-                <div class="tr-note">یک لینک دعوت می‌گیری و برای دوستت می‌فرستی. با باز کردن لینک، مسابقه شروع می‌شود. شرط هر دو نفر هنگام شروع کم می‌شود و برنده کل پات را می‌برد.</div>
-                <div class="tr-or">یا کد دوستت را داری؟</div>
-                <div class="tr-join"><input id="trJoinCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="کد اتاق" dir="ltr" spellcheck="false"><button class="tr-btn pri" id="trJoinBtn" type="button">ورود</button></div>
+                <div class="tr-note">یک لینک دعوت می‌گیری و برای دوستت می‌فرستی. با باز کردن لینک، مسابقه شروع می‌شود. شرط هر دو نفر هنگام شروع از موجودی کم می‌شود.</div>
+                <div class="tr-or"><span>یا کد دوستت را داری؟</span></div>
+                <div class="tr-join"><input id="trJoinCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="کد اتاق" dir="ltr" spellcheck="false" aria-label="کد اتاق"><button class="tr-btn pri" id="trJoinBtn" type="button">ورود</button></div>
               </div>
               <div class="tr-room" id="trRoom" hidden>
                 <div class="tr-room-h">اتاق آمادهٔ توست — شرط هر نفر <b id="trRoomStake">$0.25</b></div>
@@ -3766,84 +3864,144 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
                 <div class="tr-note">لینک فقط برای یک نفر و مدت محدودی معتبر است. این صفحه را باز نگه دار؛ همین که دوستت وارد شود مسابقه شروع می‌شود.</div>
               </div>
             </div>
-            <div class="tr-balance">موجودی تو: <b id="trBal">$0.00</b></div>
-            <div class="tr-row tr-pub"><button class="tr-btn pri block big" id="trStartBtn" type="button">پیدا کردن حریف</button></div>
-            <div class="tr-rules">
-              <b>قوانین:</b> هر معامله دقیقاً <b>۶۰ ثانیه</b> طول می‌کشد؛ جهت درست = <b>۱ امتیاز</b>، جهت غلط = صفر، قیمت دقیقاً برابرِ ورود = <b>باطل</b>. هر بار فقط یک معاملهٔ باز داری و برای تحلیل هر چقدر بخواهی وقت داری. اولین نفر به <b>۳ امتیاز</b> کل پات را می‌برد. جهت معاملهٔ حریف تا پایان معامله‌اش مخفی است. در حالت «با ربات» حریفت ربات خانه است و با شرط رایگان می‌توانی تمرینی بازی کنی.
-            </div>
+
+            <div class="tr-balance">موجودی تو <b id="trBal">$0.00</b></div>
+            <div class="tr-pub"><button class="tr-btn pri block big" id="trStartBtn" type="button">پیدا کردن حریف</button></div>
+
+            <details class="tr-rules">
+              <summary>قوانین کامل بازی</summary>
+              <ul>
+                <li>هر معامله دقیقاً <b>۶۰ ثانیه</b> طول می‌کشد. قیمت ورود و خروج را سرور از بایننس می‌گیرد، نه گوشی تو.</li>
+                <li>جهت درست = <b>۱ امتیاز</b>، جهت غلط = صفر. اگر قیمت دقیقاً برابر ورود باشد معامله <b>باطل</b> است و دوباره وارد می‌شوی.</li>
+                <li>هر لحظه فقط <b>یک معامله باز</b> داری و برای تحلیل وقت نامحدود داری.</li>
+                <li>اولین نفر که به <b>۳ امتیاز</b> برسد، کل پات (دو برابر شرط) را می‌برد.</li>
+                <li>جهت معامله حریف به تو نشان داده نمی‌شود و جهت تو به او.</li>
+                <li>اگر اینترنت قطع شود ۲ دقیقه فرصت برگشتن داری؛ بعدش مسابقه را می‌بازی.</li>
+              </ul>
+            </details>
           </div>
 
+          <!-- ============ ARENA ============ -->
           <div class="tr-arena" id="trArena" hidden>
-            <div class="tr-strip opp">
-              <div class="tr-av opp" id="trOppAv" aria-hidden="true">؟</div>
-              <div class="tr-who"><b id="trOppName">حریف</b><small id="trOppStatus">در حال تحلیل…</small></div>
-              <div class="tr-pips opp" id="trOppPips" aria-label="امتیاز حریف"></div>
-            </div>
-
-            <div class="tr-scorebar">
-              <span class="tr-score-lbl">اولین نفر به ۳ امتیاز</span>
-              <span class="tr-pot">پات <b id="trPot" dir="ltr">$0.50</b></span>
-              <span class="tr-score-lbl" id="trStakeTxt">شرط هر نفر $0.25</span>
+            <div class="tr-duel">
+              <div class="tr-side me">
+                <div class="tr-av me" id="trMeAv" aria-hidden="true">تو</div>
+                <div class="tr-who"><b id="trMeName">تو</b><small id="trMeStatus">در حال تحلیل…</small></div>
+                <div class="tr-pips me" id="trMePips" aria-label="امتیاز تو"></div>
+              </div>
+              <div class="tr-mid">
+                <div class="tr-pot"><small>پات</small><b id="trPot" dir="ltr">$0.50</b></div>
+                <div class="tr-target" id="trStakeTxt">اولین ۳ امتیاز</div>
+              </div>
+              <div class="tr-side opp">
+                <div class="tr-av opp" id="trOppAv" aria-hidden="true">؟</div>
+                <div class="tr-who"><b id="trOppName">حریف</b><small id="trOppStatus">در حال تحلیل…</small></div>
+                <div class="tr-pips opp" id="trOppPips" aria-label="امتیاز حریف"></div>
+              </div>
             </div>
 
             <div class="tr-stage" id="trStage">
               <div class="tr-pricehead">
-                <div class="tr-pair"><span class="tr-btc" aria-hidden="true">₿</span><span dir="ltr">BTC/USDT</span><span class="tr-livechip"><span class="tr-dot" id="trFeedDot" aria-hidden="true"></span>زنده</span></div>
                 <div class="tr-pricebox">
                   <div class="tr-price" id="trPrice" dir="ltr">—</div>
                   <div class="tr-change" id="trChange" dir="ltr">—</div>
                 </div>
+                <div class="tr-stage-r">
+                  <div class="tr-pair"><span class="tr-btc" aria-hidden="true">₿</span><span dir="ltr">BTC/USDT</span><span class="tr-livechip" id="trLiveChip"><span class="tr-dot" id="trFeedDot" aria-hidden="true"></span>زنده</span></div>
+                  <div class="tr-cmode" id="trChartMode" role="group" aria-label="بازهٔ هر شمع">
+                    <button type="button" data-cm="c5" class="sel" title="هر شمع ۵ ثانیه" dir="ltr">5s</button>
+                    <button type="button" data-cm="c15" title="هر شمع ۱۵ ثانیه" dir="ltr">15s</button>
+                    <button type="button" data-cm="c60" title="هر شمع ۱ دقیقه" dir="ltr">1m</button>
+                    <button type="button" data-cm="tick" title="نمودار خطی">خطی</button>
+                  </div>
+                </div>
               </div>
-              <div class="tr-feed" id="trFeedBanner" hidden>اتصال قیمت قطع شده — ورود موقتاً بسته است</div>
+              <div class="tr-feed" id="trFeedBanner" hidden role="alert">اتصال قیمت قطع شده — ورود به معامله موقتاً بسته است</div>
               <div class="tr-chartwrap" id="trChartWrap">
-                <canvas id="trChart" aria-label="نمودار زندهٔ قیمت بیت‌کوین"></canvas>
+                <canvas id="trChart" role="img" aria-label="نمودار زندهٔ قیمت بیت‌کوین"></canvas>
+                <div class="tr-pop" id="trPop" hidden></div>
               </div>
             </div>
 
-            <div class="tr-strip me">
-              <div class="tr-av me" id="trMeAv" aria-hidden="true">تو</div>
-              <div class="tr-who"><b id="trMeName">تو</b><small id="trMeStatus">در حال تحلیل…</small></div>
-              <div class="tr-pips me" id="trMePips" aria-label="امتیاز تو"></div>
+            <div class="tr-dock" id="trDock">
+              <div class="tr-actions" id="trActions">
+                <button class="tr-dir up" id="trUpBtn" type="button" aria-label="پیش‌بینی بالا رفتن قیمت، ۶۰ ثانیه">
+                  <span class="tr-dir-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5l7 8h-4.5v6h-5v-6H5z"/></svg></span>
+                  <span class="tr-dir-lbl">بالا</span><small>۶۰ ثانیه</small>
+                </button>
+                <button class="tr-dir down" id="trDownBtn" type="button" aria-label="پیش‌بینی پایین رفتن قیمت، ۶۰ ثانیه">
+                  <span class="tr-dir-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19l-7-8h4.5V5h5v6H19z"/></svg></span>
+                  <span class="tr-dir-lbl">پایین</span><small>۶۰ ثانیه</small>
+                </button>
+              </div>
+              <div class="tr-count" id="trCountWrap" hidden>
+                <div class="tr-ringbox" aria-hidden="true">
+                  <svg class="tr-ring" viewBox="0 0 56 56">
+                    <circle class="tr-ring-bg" cx="28" cy="28" r="24"></circle>
+                    <circle class="tr-ring-fg" id="trRingFg" cx="28" cy="28" r="24"></circle>
+                  </svg>
+                  <span class="tr-count-sec" id="trCountSec">۶۰</span>
+                </div>
+                <div class="tr-count-txt">
+                  <div class="tr-entry" id="trEntryInfo">—</div>
+                  <div class="tr-diff" id="trDiff" dir="ltr">—</div>
+                  <div class="tr-countbar" aria-hidden="true"><div class="tr-countfill" id="trCountFill"></div></div>
+                </div>
+                <div class="tr-verdict" id="trVerdict" aria-hidden="true">—</div>
+              </div>
             </div>
 
-            <div class="tr-count" id="trCountWrap" hidden>
-              <div class="tr-ringbox" aria-hidden="true">
-                <svg class="tr-ring" viewBox="0 0 56 56">
-                  <circle class="tr-ring-bg" cx="28" cy="28" r="24"></circle>
-                  <circle class="tr-ring-fg" id="trRingFg" cx="28" cy="28" r="24"></circle>
-                </svg>
-                <span class="tr-count-sec" id="trCountSec">۶۰</span>
-              </div>
-              <div class="tr-count-txt">
-                <div class="tr-entry" id="trEntryInfo">—</div>
-                <div class="tr-diff" id="trDiff" dir="ltr">—</div>
-                <div class="tr-countbar" aria-hidden="true"><div class="tr-countfill" id="trCountFill"></div></div>
-              </div>
-            </div>
-
-            <div class="tr-actions">
-              <button class="tr-dir up" id="trUpBtn" type="button"><span class="tr-dir-arrow" aria-hidden="true">▲</span><span class="tr-dir-lbl">بالا</span><small>۶۰ ثانیه</small></button>
-              <button class="tr-dir down" id="trDownBtn" type="button"><span class="tr-dir-arrow" aria-hidden="true">▼</span><span class="tr-dir-lbl">پایین</span><small>۶۰ ثانیه</small></button>
+            <div class="tr-coach" id="trCoach" hidden>
+              <b>اولین مسابقه‌ات؟</b>
+              <span>نمودار را نگاه کن و بالا یا پایین را بزن. ۶۰ ثانیه بعد، قیمت با لحظهٔ ورود مقایسه می‌شود؛ درست = ۱ امتیاز.</span>
+              <button class="tr-btn sm pri" id="trCoachOk" type="button">فهمیدم</button>
             </div>
 
             <div class="tr-histrow">
-              <span class="tr-hist-lbl">معامله‌های تو:</span>
-              <div class="tr-hist" id="trHist"><span class="tr-hist-empty">هنوز معامله‌ای نکردی</span></div>
+              <div class="tr-hist" id="trHist" aria-label="معامله‌های تو"><span class="tr-hist-empty">هنوز معامله‌ای نکردی</span></div>
               <button class="tr-btn sm danger" id="trResignBtn" type="button">تسلیم</button>
             </div>
             <div class="tr-status" id="trStatus" aria-live="polite">نمودار را نگاه کن و هر وقت آماده بودی جهت را انتخاب کن.</div>
 
+            <div class="tr-intro" id="trIntro" hidden>
+              <div class="tr-intro-row">
+                <div class="tr-intro-p me"><div class="tr-av me big" id="trIntroMeAv">تو</div><b id="trIntroMe">تو</b></div>
+                <div class="tr-intro-vs">VS</div>
+                <div class="tr-intro-p opp"><div class="tr-av opp big" id="trIntroOppAv">؟</div><b id="trIntroOpp">حریف</b></div>
+              </div>
+              <div class="tr-intro-pot" id="trIntroPot">پات $0.50</div>
+              <div class="tr-intro-count" id="trIntroCount" aria-live="polite"></div>
+            </div>
+
             <div class="tr-result" id="trResult" hidden>
-              <div class="tr-result-card">
+              <canvas id="trConfetti" aria-hidden="true"></canvas>
+              <div class="tr-result-card" id="trResultCard">
+                <div class="tr-result-badge" id="trResultBadge" aria-hidden="true">🏆</div>
                 <div class="tr-result-title" id="trResultTitle">بردی!</div>
                 <div class="tr-result-amt" id="trResultAmt" dir="ltr">+$0.25</div>
                 <div class="tr-result-why" id="trResultWhy"></div>
                 <div class="tr-result-score" id="trResultScore"></div>
+                <div class="tr-result-rounds" id="trResultRounds"></div>
                 <div class="tr-result-acts">
                   <button class="tr-btn pri" id="trAgainBtn" type="button">مسابقهٔ دوباره</button>
                   <button class="tr-btn" id="trResultBtn" type="button">بازگشت به لابی</button>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- ============ HELP SHEET ============ -->
+          <div class="tr-sheet" id="trHelp" hidden>
+            <div class="tr-sheet-card" role="dialog" aria-modal="true" aria-labelledby="trHelpTitle">
+              <h3 id="trHelpTitle">مسابقه ترید چطور کار می‌کند؟</h3>
+              <ol class="tr-help-list">
+                <li><i>۱</i><div><b>نمودار را بخوان</b><span>قیمت زندهٔ بیت‌کوین روی نمودار حرکت می‌کند. برای تحلیل وقت نامحدود داری.</span></div></li>
+                <li><i>۲</i><div><b>بالا یا پایین را بزن</b><span>قیمت لحظهٔ ورود از سرور ثبت می‌شود. خط زرد، قیمت ورود توست.</span></div></li>
+                <li><i>۳</i><div><b>۶۰ ثانیه صبر کن</b><span>خط عمودی پایان به لحظهٔ «الان» نزدیک می‌شود. ناحیهٔ سبز یعنی داری می‌بری، قرمز یعنی می‌بازی.</span></div></li>
+                <li><i>۴</i><div><b>به ۳ امتیاز برس</b><span>هر حدس درست یک امتیاز. برابر بودن دقیق قیمت، معامله را باطل می‌کند. حریف جهت تو را نمی‌بیند.</span></div></li>
+              </ol>
+              <div class="tr-help-tip">میان‌بُر: روی گوشی دکمه‌های بالا و پایین را بزن. در کامپیوتر کلید ↑ و ↓ هم کار می‌کند.</div>
+              <button class="tr-btn pri block" id="trHelpOk" type="button">فهمیدم</button>
             </div>
           </div>
         </section>
@@ -12906,7 +13064,12 @@ shellRenderFeed([]);
    Server-authoritative: the server owns the BTC price, entries, the 60s
    expiry and scoring. This client only renders state, draws the chart and
    sends intents. Shell globals used (same as nardi): pkSend, pkCoins,
-   balance, fmtUsd, faNum, toast, showView. */
+   balance, fmtUsd, faNum, toast, showView.
+
+   Clock: every timestamp that comes from the server (entry, expiry, price
+   ticks) is on the SERVER clock. The client learns its offset from the
+   `now` field of server messages (nowS()) so countdowns, the chart and the
+   expiry line stay right even when the phone's own clock is wrong. */
 (function () {
   "use strict";
   var $q = function (id) { return document.getElementById(id); };
@@ -12917,10 +13080,21 @@ shellRenderFeed([]);
   function tSend(o) { return (typeof pkSend === "function") ? pkSend(o) : false; }
   var REDUCED = false;
   try { REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
-  /* ---------- prefs / sound / haptics ---------- */
-  var soundOn = true;
-  try { soundOn = localStorage.getItem("tr_sound") !== "0"; } catch (e) {}
+  /* ---------- server clock ---------- */
+  var CK = { off: 0, n: 0 };
+  function syncClock(sn) {
+    if (typeof sn !== "number" || !isFinite(sn) || sn <= 0) return;
+    var off = sn - Date.now();
+    if (!CK.n) CK.off = off; else CK.off += (off - CK.off) * 0.25;
+    CK.n++;
+  }
+  function nowS() { return Date.now() + CK.off; }
+
+  /* ---------- sound / haptics ---------- */
+  var soundOn = lsGet("tr_sound") !== "0";
   var actx = null;
   function ctx() {
     if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
@@ -12934,7 +13108,8 @@ shellRenderFeed([]);
       o.type = type || "triangle";
       o.frequency.setValueAtTime(f0, t);
       o.frequency.exponentialRampToValueAtTime(Math.max(35, f1 || f0), t + dur);
-      g.gain.setValueAtTime(vol || 0.14, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.14, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.03);
     } catch (e) {}
@@ -12942,13 +13117,16 @@ shellRenderFeed([]);
   var SFX = {
     tick: function () { tone(880, 880, 0.045, "sine", 0.07); },
     count: function () { tone(1180, 1180, 0.05, "sine", 0.09); },
+    beep: function () { tone(660, 660, 0.09, "sine", 0.1); },
+    go: function () { tone(784, 1175, 0.22, "triangle", 0.16); tone(1175, 1568, 0.25, "triangle", 0.12, 0.1); },
     start: function () { tone(523, 784, 0.16, "triangle", 0.15); tone(784, 1047, 0.2, "triangle", 0.13, 0.1); },
     enterUp: function () { tone(494, 988, 0.18, "triangle", 0.17); tone(988, 1319, 0.14, "sine", 0.1, 0.09); },
     enterDown: function () { tone(740, 370, 0.18, "triangle", 0.17); tone(370, 262, 0.14, "sine", 0.1, 0.09); },
-    win: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, f, 0.2, "triangle", 0.15, i * 0.08); }); },
+    win: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, f, 0.22, "triangle", 0.15, i * 0.08); }); },
     lose: function () { tone(220, 82, 0.34, "sine", 0.22); tone(165, 65, 0.3, "triangle", 0.12, 0.05); },
     voidS: function () { tone(587, 587, 0.12, "sine", 0.11); tone(587, 587, 0.12, "sine", 0.09, 0.16); },
     opp: function () { tone(392, 330, 0.16, "triangle", 0.09); },
+    oppEnter: function () { tone(330, 392, 0.08, "sine", 0.05); },
     matchWin: function () { [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, f, 0.3, "triangle", 0.16, i * 0.11); }); },
     matchLose: function () { [494, 415, 349, 262].forEach(function (f, i) { tone(f, f * 0.94, 0.3, "triangle", 0.13, i * 0.15); }); }
   };
@@ -12956,26 +13134,33 @@ shellRenderFeed([]);
   function haptic(kind) {
     try {
       var h = window.Telegram && Telegram.WebApp && Telegram.WebApp.HapticFeedback;
-      if (h) { if (kind === "ok") h.notificationOccurred("success"); else if (kind === "bad") h.notificationOccurred("error"); else h.impactOccurred("light"); }
+      if (h) {
+        if (kind === "ok") h.notificationOccurred("success");
+        else if (kind === "bad") h.notificationOccurred("error");
+        else if (kind === "heavy") h.impactOccurred("heavy");
+        else h.impactOccurred("light");
+      } else if (navigator.vibrate) navigator.vibrate(kind === "heavy" ? 30 : kind === "ok" ? [20, 30, 40] : kind === "bad" ? [40, 30, 40] : 12);
     } catch (e) {}
   }
 
   /* ---------- state ---------- */
   var CFG = { mode: "online", stake: 25, difficulty: "medium" };
-  try {
-    var sm = localStorage.getItem("tr_mode"); if (sm === "online" || sm === "friend" || sm === "bot") CFG.mode = sm;
-    var ss = +localStorage.getItem("tr_stake");
+  (function () {
+    var sm = lsGet("tr_mode"); if (sm === "online" || sm === "friend" || sm === "bot") CFG.mode = sm;
+    var ss = +lsGet("tr_stake");
     if (ss === 10 || ss === 25 || ss === 50) CFG.stake = ss;
     else if (ss === 0 && CFG.mode === "bot") CFG.stake = 0; // free practice is bot-only
-    var sd = localStorage.getItem("tr_diff");
+    var sd = lsGet("tr_diff");
     if (sd === "easy" || sd === "medium" || sd === "hard") CFG.difficulty = sd;
-  } catch (e) {}
+  })();
   var S = {
     lobbies: [], price: 0, fresh: false, queued: false, queueStake: 0, room: null,
     match: null, pendingCode: null, authed: false, lobbySeen: false, inView: false,
-    enterPending: false, enterTimer: 0, resultDismissedFor: null, resignArmAt: 0, backArmAt: 0
+    enterPending: false, enterTimer: 0, resultDismissedFor: null, resignArmAt: 0, backArmAt: 0,
+    introUntil: 0, introTimers: [], chartMode: (function () { var v = lsGet("tr_cm2"); return v === "c15" || v === "c60" || v === "tick" ? v : "c5"; })(),
+    popTimer: 0, lastPriceDir: 0
   };
-  var PREV = { matchId: null, myResolvedAt: 0, oppPoints: 0, finishedId: null, countSec: -1 };
+  var PREV = { myOpenAt: 0, matchId: null, myResolvedAt: 0, oppPoints: 0, myPoints: 0, finishedId: null, countSec: -1, oppOpenAt: 0 };
   // Invite link: https://t.me/<bot>?startapp=tr_ABC123 reaches us as start_param.
   (function () {
     try {
@@ -12990,28 +13175,56 @@ shellRenderFeed([]);
   })();
 
   /* ---------- formatting ---------- */
+  function ltr(t) { return "\u2066" + t + "\u2069"; }   // keeps "$0.50" from flipping inside RTL text
   function fmtPrice(p) {
     if (!p || !isFinite(p)) return "—";
     return "$" + p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
-  function fmtAxis(p) { return p.toLocaleString("en-US", { maximumFractionDigits: 0 }); }
+  function fmtMoney(d) { return (d >= 0 ? "+" : "−") + "$" + Math.abs(d).toFixed(2); }
+  function axisFmt(span) {
+    var dec = span < 30 ? 2 : span < 300 ? 1 : 0;
+    return function (p) { return p.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }); };
+  }
+  function clock2(ts) {
+    var d = new Date(ts), z = function (n) { return (n < 10 ? "0" : "") + n; };
+    return z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds());
+  }
   function myP() { return S.match ? S.match.players[S.match.myIdx] : null; }
   function oppP() { return S.match ? S.match.players[1 - S.match.myIdx] : null; }
-  // S.fresh is the live value: trade_price updates it tick by tick and
-  // trade_state re-seeds it from match.feedFresh on every sync.
   function feedFresh() { return S.fresh; }
   function setStatus(t) { $q("trStatus").textContent = t; }
+  function inArena() { return !!S.match && S.resultDismissedFor !== S.match.matchId; }
 
-  /* ---------- chart data ---------- */
+  /* ---------- price data ---------- */
+  // TK = live ticks on the server clock. Candles (1 minute) come from the
+  // server for context: they seed the tick line (open + close only — real
+  // numbers, nothing invented) and drive the candle view.
+  var TK = [];
   var CH = {
-    candles: [], disp: 0, target: 0, dMin: 0, dMax: 0, raf: 0, lastT: 0,
-    w: 0, h: 0, dpr: 1, bgGrad: null, areaGrad: null, stars: []
+    candles: [], disp: 0, target: 0, dMin: 0, dMax: 0, raf: 0, lastT: 0, pad: 0, padInit: false,
+    w: 0, h: 0, dpr: 1, bgGrad: null, areaGrad: null, parts: [], marks: [], sparkW: 0
   };
-  (function () { // deterministic starfield for the deep-space backdrop
-    var seed = 1234567;
-    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
-    for (var i = 0; i < 70; i++) CH.stars.push({ x: rnd(), y: rnd(), r: 0.6 + rnd() * 1.3, ph: rnd() * 6.28 });
-  })();
+  function addTick(t, p) {
+    var last = TK[TK.length - 1];
+    while (last && last.t > t + 2000) { TK.pop(); last = TK[TK.length - 1]; }   // a point from the future (clock jump / seed)
+    if (last && t <= last.t) { if (last.p === p) return; t = last.t + 1; }
+    TK.push({ t: t, p: p });
+    var cut = t - 6 * 60000, k = 0;
+    while (k < TK.length - 2 && TK[k].t < cut) k++;
+    if (k > 0) TK.splice(0, k);
+    if (TK.length > 4000) TK.splice(0, TK.length - 4000);
+  }
+  function seedTicks() {
+    if (TK.length > 2 || !CH.candles.length) return;
+    var seed = [];
+    var limit = nowS() - 1500;
+    CH.candles.slice(-7).forEach(function (c) {
+      if (c.t < limit) seed.push({ t: c.t, p: c.o });
+      if (c.t + 59000 < limit) seed.push({ t: c.t + 59000, p: c.c });
+    });
+    var firstLive = TK.length ? TK[0].t : Infinity;
+    TK = seed.filter(function (s) { return s.t < firstLive - 1000; }).concat(TK);
+  }
   function setCandles(arr) {
     if (!Array.isArray(arr) || !arr.length) return;
     var out = [];
@@ -13023,13 +13236,17 @@ shellRenderFeed([]);
     out.sort(function (a, b) { return a.t - b.t; });
     CH.candles = out.slice(-120);
     if (!CH.disp) { CH.disp = CH.target = CH.candles[CH.candles.length - 1].c; }
+    seedTicks();
   }
   function setPrice(p, ts, fresh) {
     if (typeof fresh === "boolean") S.fresh = fresh;
     if (!p || !isFinite(p) || p <= 0) return;
+    var dir = S.price ? (p > S.price ? 1 : p < S.price ? -1 : 0) : 0;
+    S.lastPriceDir = dir || S.lastPriceDir;
     S.price = p; CH.target = p;
     if (!CH.disp) CH.disp = p;
-    var t = (ts && isFinite(ts)) ? ts : Date.now();
+    var t = (ts && isFinite(ts)) ? ts : nowS();
+    addTick(t, p);
     var minute = Math.floor(t / 60000) * 60000;
     var last = CH.candles[CH.candles.length - 1];
     if (!last || last.t < minute) {
@@ -13047,27 +13264,32 @@ shellRenderFeed([]);
     return (S.price - ref) / ref * 100;
   }
 
-  /* ---------- setup rendering ---------- */
+  /* ---------- lobby rendering ---------- */
   function renderSetup() {
-    var inMatch = !!S.match && S.resultDismissedFor !== S.match.matchId;
+    var inMatch = inArena();
     $q("trSetup").hidden = inMatch;
     $q("trArena").hidden = !inMatch;
     $q("trBal").textContent = usd(bal());
     $q("trSetupPrice").textContent = fmtPrice(S.price);
     $q("trSetupDot").className = "tr-dot" + (S.fresh ? "" : " down");
+    var lock = S.queued || !!S.room;
     [].forEach.call($q("trMode").children, function (b) {
       b.classList.toggle("sel", b.getAttribute("data-mode") === CFG.mode);
-      b.disabled = S.queued || !!S.room;
+      b.setAttribute("aria-selected", b.getAttribute("data-mode") === CFG.mode ? "true" : "false");
+      b.disabled = lock;
     });
     [].forEach.call($q("trBets").children, function (b) {
       b.classList.toggle("sel", +b.getAttribute("data-bet") === CFG.stake);
-      b.disabled = S.queued || !!S.room;
+      b.disabled = lock;
       if (+b.getAttribute("data-bet") === 0) b.hidden = CFG.mode !== "bot";
     });
-    [].forEach.call($q("trDiff").children, function (b) {
+    [].forEach.call($q("trDiffSeg").children, function (b) {
       b.classList.toggle("sel", b.getAttribute("data-diff") === CFG.difficulty);
-      b.disabled = S.queued || !!S.room;
+      b.disabled = lock;
     });
+    var pl = $q("trPayLine");
+    pl.innerHTML = CFG.stake === 0 ? "بازی تمرینی؛ چیزی از موجودی‌ات کم یا زیاد نمی‌شود"
+      : "برنده <b>" + ltr(usd(CFG.stake * 2)) + "</b> را می‌برد · سود خالص <b>" + ltr("+" + usd(CFG.stake)) + "</b>";
     var onl = CFG.mode === "online", bot = CFG.mode === "bot";
     $q("trOnlInfo").hidden = !onl;
     $q("trBotInfo").hidden = !bot;
@@ -13077,10 +13299,10 @@ shellRenderFeed([]);
       var l = null;
       S.lobbies.forEach(function (x) { if (x.stake === CFG.stake) l = x; });
       $q("trOnlLine").textContent = l
-        ? (fa(l.waiting || 0) + " نفر منتظر · " + fa(l.playing || 0) + " مسابقه در جریان — پات " + usd(CFG.stake * 2))
-        : ("پات " + usd(CFG.stake * 2) + " — برنده همه‌اش را می‌برد");
+        ? (fa(l.waiting || 0) + " نفر منتظر · " + fa(l.playing || 0) + " مسابقه در جریان")
+        : "به یک حریف واقعی با همین شرط وصل می‌شوی";
       $q("trQueue").hidden = !S.queued;
-      $q("trQueueTxt").textContent = "در انتظار حریف برای شرط " + usd(S.queueStake || CFG.stake) + "…";
+      $q("trQueueTxt").textContent = "در انتظار حریف برای شرط " + ltr(usd(S.queueStake || CFG.stake)) + "…";
       var btn = $q("trStartBtn");
       btn.disabled = bal() < CFG.stake || S.queued;
       btn.textContent = bal() < CFG.stake ? "موجودی کافی نیست" : (S.queued ? "در حال جستجو…" : "پیدا کردن حریف");
@@ -13088,12 +13310,13 @@ shellRenderFeed([]);
       var bbtn = $q("trStartBtn");
       bbtn.disabled = bal() < CFG.stake;
       bbtn.textContent = bal() < CFG.stake ? "موجودی کافی نیست"
-        : (CFG.stake === 0 ? "شروع بازی تمرینی با ربات" : "شروع بازی با ربات · پات " + usd(CFG.stake * 2));
+        : (CFG.stake === 0 ? "شروع بازی تمرینی با ربات" : "شروع بازی با ربات · پات " + ltr(usd(CFG.stake * 2)));
     } else {
       renderRoom();
       $q("trRoomCreate").disabled = bal() < CFG.stake;
       $q("trRoomCreate").textContent = bal() < CFG.stake ? "موجودی کافی نیست" : "ساخت اتاق و دعوت دوست";
     }
+    drawSpark();
   }
   function renderRoom() {
     var r = S.room;
@@ -13131,7 +13354,7 @@ shellRenderFeed([]);
   }
   function shareInvite() {
     var r = S.room; if (!r) return;
-    var text = "بیا مسابقه ترید بازی کنیم! 📈 شرط هر نفر " + usd(r.stake) + (r.inviteUrl ? "" : " — کد اتاق: " + r.code);
+    var text = "بیا مسابقه ترید بازی کنیم! 📈 شرط هر نفر " + ltr(usd(r.stake)) + (r.inviteUrl ? "" : " — کد اتاق: " + r.code);
     var tg = window.Telegram && window.Telegram.WebApp;
     if (r.inviteUrl) {
       if (tg && typeof tg.openTelegramLink === "function") {
@@ -13144,56 +13367,92 @@ shellRenderFeed([]);
       tToast(ok ? (r.inviteUrl ? "لینک دعوت کپی شد" : "متن دعوت با کد کپی شد") : "کپی نشد؛ کد را دستی بفرست: " + r.code);
     });
   }
+  // little live sparkline on the lobby hero
+  function drawSpark() {
+    var c = $q("trSpark"); if (!c || !S.inView || inArena()) return;
+    var g = c.getContext("2d"), dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    var w = 120, h = 36;
+    if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    var sn = nowS(), pts = TK.filter(function (t) { return t.t > sn - 180000; });
+    if (pts.length < 2) return;
+    var mn = Infinity, mx = -Infinity;
+    pts.forEach(function (t) { if (t.p < mn) mn = t.p; if (t.p > mx) mx = t.p; });
+    var sp = Math.max(mx - mn, 1), t0 = pts[0].t, t1 = pts[pts.length - 1].t || 1;
+    var up = pts[pts.length - 1].p >= pts[0].p, col = up ? "#27e0a3" : "#ff5b79";
+    function X(t) { return 2 + (t - t0) / Math.max(1, t1 - t0) * (w - 8); }
+    function Y(p) { return 4 + (mx - p) / sp * (h - 8); }
+    var grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, up ? "rgba(39,224,163,.28)" : "rgba(255,91,121,.28)"); grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.beginPath();
+    pts.forEach(function (t, i) { if (i) g.lineTo(X(t.t), Y(t.p)); else g.moveTo(X(t.t), Y(t.p)); });
+    g.strokeStyle = col; g.lineWidth = 1.8; g.lineJoin = "round"; g.stroke();
+    g.lineTo(X(t1), h); g.lineTo(X(t0), h); g.closePath(); g.fillStyle = grad; g.fill();
+    g.beginPath(); g.arc(X(t1), Y(pts[pts.length - 1].p), 2.6, 0, 6.283); g.fillStyle = col; g.fill();
+  }
 
   /* ---------- arena rendering ---------- */
-  function pips(el, points, target) {
+  function pips(el, points, target, prev) {
     el.innerHTML = "";
     for (var i = 0; i < target; i++) {
       var s = document.createElement("span");
-      s.className = "tr-pip" + (i < points ? " on" : "");
+      s.className = "tr-pip" + (i < points ? " on" : "") + (i < points && i >= prev && !REDUCED ? " pop" : "");
       el.appendChild(s);
     }
   }
-  function playerStatus(p, isMe, now) {
+  function playerStatus(p, isMe, sn) {
     if (!p) return "—";
     if (p.connected === false) return "قطع شده…";
     if (p.open && p.open.expiresAt) {
-      var sec = Math.max(0, Math.ceil((p.open.expiresAt - now) / 1000));
-      return isMe ? "در معامله…" : ("در معامله · " + fa(sec) + " ثانیه مانده");
+      var sec = Math.max(0, Math.ceil((p.open.expiresAt - sn) / 1000));
+      return "در معامله · " + fa(sec) + "ث";
     }
     return "در حال تحلیل…";
   }
   function renderArena() {
     var m = S.match; if (!m) return;
-    var me = myP(), opp = oppP(), now = Date.now(), target = m.target || 3;
+    var me = myP(), opp = oppP(), sn = nowS(), target = m.target || 3;
     $q("trOppName").textContent = (opp && opp.name) || "حریف";
     $q("trMeName").textContent = (me && me.name) || "تو";
-    var oppAv = $q("trOppAv");
+    var oppAv = $q("trOppAv"), meAv = $q("trMeAv");
     oppAv.textContent = opp && opp.isBot ? "🤖" : (((opp && opp.name) || "؟").trim().charAt(0) || "؟");
     oppAv.classList.toggle("bot", !!(opp && opp.isBot));
-    pips($q("trOppPips"), opp ? opp.points || 0 : 0, target);
-    pips($q("trMePips"), me ? me.points || 0 : 0, target);
+    meAv.textContent = (((me && me.name) || "تو").trim().charAt(0)) || "تو";
+    var mp = me ? me.points || 0 : 0, op = opp ? opp.points || 0 : 0;
+    pips($q("trOppPips"), op, target, PREV.oppPoints);
+    pips($q("trMePips"), mp, target, PREV.myPoints);
+    PREV.oppPoints = op; PREV.myPoints = mp;
     $q("trPot").textContent = usd(m.pot != null ? m.pot : m.stake * 2);
-    $q("trStakeTxt").textContent = m.stake ? ("شرط هر نفر " + usd(m.stake)) : "بازی تمرینی رایگان";
-    paintStatuses(now);
+    $q("trStakeTxt").textContent = m.stake ? ("اولین " + fa(target) + " امتیاز") : ("تمرینی · " + fa(target) + " امتیاز");
+    paintStatuses(sn);
     paintPriceHead();
     paintFeed();
     paintEntry();
     paintHistory();
     paintButtons();
     paintResult();
-    paintCountdown(now);
+    paintCountdown(sn);
+    paintChartMode();
   }
-  function paintStatuses(now) {
+  function paintStatuses(sn) {
     var me = myP(), opp = oppP();
     var os = $q("trOppStatus"), ms = $q("trMeStatus");
-    os.textContent = playerStatus(opp, false, now);
+    os.textContent = playerStatus(opp, false, sn);
     os.className = opp && opp.open ? "hot" : "";
-    ms.textContent = playerStatus(me, true, now);
+    ms.textContent = playerStatus(me, true, sn);
     ms.className = me && me.open ? "hot" : "";
   }
   function paintPriceHead() {
-    $q("trPrice").textContent = fmtPrice(S.price);
+    var pe = $q("trPrice");
+    var txt = fmtPrice(S.price);
+    if (pe.textContent !== txt) {
+      pe.textContent = txt;
+      if (!REDUCED && S.lastPriceDir) {
+        pe.classList.remove("tick-up", "tick-down"); void pe.offsetWidth;
+        pe.classList.add(S.lastPriceDir > 0 ? "tick-up" : "tick-down");
+      }
+    }
     var ch = change1m(), el = $q("trChange");
     if (ch == null) { el.textContent = "—"; el.className = "tr-change"; }
     else {
@@ -13205,12 +13464,11 @@ shellRenderFeed([]);
     var fresh = feedFresh();
     $q("trFeedBanner").hidden = fresh;
     $q("trFeedDot").className = "tr-dot" + (fresh ? "" : " down");
-    var chip = $q("trFeedDot").parentNode;
-    if (chip) chip.classList.toggle("down", !fresh);
+    $q("trLiveChip").classList.toggle("down", !fresh);
   }
   function canEnter() {
     var m = S.match, me = myP();
-    return !!m && m.phase === "playing" && !!me && !me.open && feedFresh() && !S.enterPending;
+    return !!m && m.phase === "playing" && !!me && !me.open && feedFresh() && !S.enterPending && Date.now() >= S.introUntil;
   }
   function paintButtons() {
     var ok = canEnter();
@@ -13218,12 +13476,16 @@ shellRenderFeed([]);
     $q("trDownBtn").disabled = !ok;
     var m = S.match;
     $q("trResignBtn").disabled = !m || m.phase !== "playing";
+    var me = myP();
+    $q("trActions").hidden = !!(me && me.open && m && m.phase === "playing");
   }
   function paintEntry() {
     var me = myP(), wrap = $q("trCountWrap");
-    if (!me || !me.open) {
+    var open = me && me.open && S.match && S.match.phase === "playing";
+    if (!open) {
       wrap.hidden = true;
       $q("trArena").classList.remove("win", "lose");
+      wrap.classList.remove("winning", "losing", "urgent");
       return;
     }
     wrap.hidden = false;
@@ -13234,7 +13496,7 @@ shellRenderFeed([]);
     a.className = up ? "up" : "down";
     a.textContent = up ? "▲ بالا" : "▼ پایین";
     info.appendChild(a);
-    info.appendChild(document.createTextNode(" · ورود در "));
+    info.appendChild(document.createTextNode(" · ورود "));
     var b = document.createElement("b");
     b.setAttribute("dir", "ltr");
     b.textContent = fmtPrice(me.open.entryPrice);
@@ -13242,18 +13504,40 @@ shellRenderFeed([]);
     paintDiff();
   }
   function paintDiff() {
-    var me = myP(), el = $q("trDiff"), arena = $q("trArena");
+    var me = myP(), el = $q("trDiff"), arena = $q("trArena"), wrap = $q("trCountWrap"), vd = $q("trVerdict");
     if (!me || !me.open || !S.price) { el.textContent = "—"; el.className = "tr-diff"; return; }
     var entry = me.open.entryPrice, diff = S.price - entry;
     var pct = entry ? diff / entry * 100 : 0;
     var winning = me.open.dir === "up" ? diff > 0 : diff < 0;
     var flat = diff === 0;
-    el.textContent = (diff >= 0 ? "+" : "−") + "$" + Math.abs(diff).toFixed(2) +
-      "  (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(3) + "%)" +
-      (flat ? "" : winning ? "  ✓" : "  ✗");
+    el.textContent = (diff >= 0 ? "+" : "−") + "$" + Math.abs(diff).toFixed(2) + "  (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(3) + "%)";
     el.className = "tr-diff" + (flat ? "" : winning ? " win" : " lose");
+    wrap.classList.toggle("winning", !flat && winning);
+    wrap.classList.toggle("losing", !flat && !winning);
+    vd.textContent = flat ? "برابر" : winning ? "داری می‌بری" : "داری می‌بازی";
     arena.classList.toggle("win", !flat && winning);
     arena.classList.toggle("lose", !flat && !winning);
+  }
+  function chipText(h) {
+    var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
+    return (h.dir === "up" ? "▲" : "▼") + " " + (kind === "win" ? "✓" : kind === "lose" ? "✗" : "—");
+  }
+  function chipDetail(h) {
+    var base = (h.dir === "up" ? "بالا" : "پایین") + " · ورود " + fmtPrice(h.entryPrice);
+    if (h.exitPrice == null) return base + " · باطل (قیمت در دسترس نبود)";
+    var d = h.exitPrice - h.entryPrice;
+    return base + " ← خروج " + fmtPrice(h.exitPrice) + " (" + fmtMoney(d) + ")" +
+      (h.result === "win" ? " · درست ✓" : h.result === "lose" ? " · غلط ✗" : " · باطل (برابر)");
+  }
+  function chipEl(h) {
+    var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
+    var c = document.createElement("button");
+    c.type = "button";
+    c.className = "tr-chip " + kind;
+    c.textContent = chipText(h);
+    c.setAttribute("aria-label", chipDetail(h));
+    c.addEventListener("click", function () { tToast(chipDetail(h)); });
+    return c;
   }
   function paintHistory() {
     var me = myP(), box = $q("trHist");
@@ -13265,21 +13549,13 @@ shellRenderFeed([]);
       box.appendChild(e);
       return;
     }
-    hist.slice(-10).forEach(function (h) {
-      var c = document.createElement("span");
-      var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
-      c.className = "tr-chip " + kind;
-      c.textContent = (h.dir === "up" ? "▲" : "▼") + " " +
-        (kind === "win" ? "✓" : kind === "lose" ? "✗" : "—");
-      c.title = "ورود " + fmtPrice(h.entryPrice) + " ← خروج " + fmtPrice(h.exitPrice);
-      box.appendChild(c);
-    });
+    hist.slice(-8).forEach(function (h) { box.appendChild(chipEl(h)); });
   }
-  function paintCountdown(now) {
+  function paintCountdown(sn) {
     var me = myP(), wrap = $q("trCountWrap");
     if (!me || !me.open || !me.open.expiresAt) { PREV.countSec = -1; return; }
     var total = (S.match && S.match.expiryMs) || 60000;
-    var left = Math.max(0, me.open.expiresAt - now);
+    var left = Math.max(0, me.open.expiresAt - sn);
     var frac = Math.max(0, Math.min(1, left / total));
     $q("trRingFg").style.strokeDashoffset = String((150.8 * (1 - frac)).toFixed(1));
     $q("trCountFill").style.transform = "scaleX(" + frac.toFixed(3) + ")";
@@ -13289,6 +13565,7 @@ shellRenderFeed([]);
       PREV.countSec = sec;
       $q("trCountSec").textContent = fa(sec);
       if (S.inView && sec <= 5 && sec >= 1 && S.match && S.match.phase === "playing") sfx("count");
+      else if (S.inView && sec === 10) sfx("beep");
     }
   }
   function howText(m, won) {
@@ -13296,16 +13573,19 @@ shellRenderFeed([]);
     if (how === "resign") return won ? "حریف تسلیم شد." : "تسلیم شدی.";
     if (how === "left" || how === "disconnect" || how === "timeout")
       return won ? "حریف مسابقه را ترک کرد." : "از مسابقه خارج شدی.";
-    return won ? "زودتر به " + fa(m.target || 3) + " امتیاز رسیدی. آفرین!" :
-                 "حریف زودتر به " + fa(m.target || 3) + " امتیاز رسید.";
+    return won ? "زودتر از حریف به " + fa(m.target || 3) + " امتیاز رسیدی. آفرین!" :
+                 "حریف زودتر به " + fa(m.target || 3) + " امتیاز رسید. دفعهٔ بعد جبران می‌کنی.";
   }
   function paintResult() {
     var m = S.match, box = $q("trResult");
-    if (!m || m.phase !== "finished" || S.resultDismissedFor === m.matchId) { box.hidden = true; return; }
+    if (!m || m.phase !== "finished" || S.resultDismissedFor === m.matchId) { box.hidden = true; stopConfetti(); return; }
+    var wasHidden = box.hidden;
     var won = m.winner === m.myIdx, me = myP(), opp = oppP();
     box.hidden = false;
+    $q("trResultCard").className = "tr-result-card" + (won ? "" : " lose");
+    $q("trResultBadge").textContent = won ? "🏆" : "🎯";
     var t = $q("trResultTitle");
-    t.textContent = won ? "🏆 بردی!" : "باختی";
+    t.textContent = won ? "بردی!" : "این دور را باختی";
     t.className = "tr-result-title " + (won ? "win" : "lose");
     var amt = $q("trResultAmt");
     var profit = won ? ((m.pot != null ? m.pot : m.stake * 2) - m.stake) : m.stake;
@@ -13316,17 +13596,123 @@ shellRenderFeed([]);
       "امتیاز نهایی: تو " + fa(me ? me.points || 0 : 0) + " — " + fa(opp ? opp.points || 0 : 0) + " " +
       ((opp && opp.name) || "حریف") +
       (!m.stake ? " · بازی تمرینی" : m.vsBot ? " · بازی با ربات" : m.priv ? " · بازی دوستانه" : "");
+    var rr = $q("trResultRounds");
+    rr.innerHTML = "";
+    ((me && me.history) || []).slice(-8).forEach(function (h) { rr.appendChild(chipEl(h)); });
     var again = $q("trAgainBtn");
     again.hidden = !!m.priv && !m.vsBot;
     again.disabled = bal() < m.stake;
     again.textContent = bal() < m.stake ? "موجودی کافی نیست" : "مسابقهٔ دوباره";
+    if (wasHidden && won) startConfetti();
   }
   function dismissResult() {
     if (S.match) S.resultDismissedFor = S.match.matchId;
     S.match = null;
-    PREV.matchId = null; PREV.finishedId = null; PREV.myResolvedAt = 0; PREV.oppPoints = 0;
+    PREV.matchId = null; PREV.finishedId = null; PREV.myResolvedAt = 0; PREV.oppPoints = 0; PREV.myPoints = 0; PREV.oppOpenAt = 0;
+    stopConfetti();
+    clearIntro();
     renderSetup();
     tSend({ type: "trade_lobby" });
+  }
+
+  /* ---------- result pop + particles ---------- */
+  function showPop(text, kind) {
+    var el = $q("trPop");
+    clearTimeout(S.popTimer);
+    el.hidden = true; void el.offsetWidth;
+    el.textContent = text; el.className = "tr-pop " + kind; el.hidden = false;
+    S.popTimer = setTimeout(function () { el.hidden = true; }, 2300);
+  }
+  function burst(x, y, kind) {
+    if (REDUCED) return;
+    var n = kind === "win" ? 34 : 14;
+    var cols = kind === "win" ? ["#ffd470", "#27e0a3", "#fff3d1", "#ffb02e"] : ["#ff5b79", "#c43a56"];
+    for (var i = 0; i < n; i++) {
+      var a = kind === "win" ? Math.random() * 6.283 : (Math.PI / 2 + (Math.random() - 0.5) * 1.6);
+      var sp = (kind === "win" ? 1.2 + Math.random() * 3.6 : 0.8 + Math.random() * 2);
+      CH.parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === "win" ? 1.2 : 0), life: 1, d: 0.012 + Math.random() * 0.014,
+        s: 2 + Math.random() * 2.6, c: cols[i % cols.length], g: kind === "win" ? 0.05 : 0.09 });
+    }
+  }
+  var conf = { raf: 0, parts: [], c: null, g: null, w: 0, h: 0 };
+  function startConfetti() {
+    if (REDUCED) return;
+    var c = $q("trConfetti"); if (!c) return;
+    var box = $q("trResult"), dpr = Math.min(2, window.devicePixelRatio || 1);
+    conf.w = box.clientWidth || 340; conf.h = box.clientHeight || 500;
+    c.width = conf.w * dpr; c.height = conf.h * dpr;
+    conf.c = c; conf.g = c.getContext("2d"); conf.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    conf.parts = [];
+    var cols = ["#ffd470", "#27e0a3", "#ffb02e", "#b9a4ff", "#ff7d92", "#ffffff"];
+    for (var i = 0; i < 90; i++) {
+      conf.parts.push({ x: Math.random() * conf.w, y: -20 - Math.random() * conf.h * 0.6, vx: (Math.random() - 0.5) * 1.6, vy: 1.6 + Math.random() * 2.6,
+        r: Math.random() * 6.283, vr: (Math.random() - 0.5) * 0.3, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, c: cols[i % cols.length] });
+    }
+    cancelAnimationFrame(conf.raf);
+    var t0 = performance.now();
+    (function loop(t) {
+      conf.g.clearRect(0, 0, conf.w, conf.h);
+      var alive = 0;
+      conf.parts.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vy += 0.015;
+        if (p.y < conf.h + 20) alive++;
+        conf.g.save(); conf.g.translate(p.x, p.y); conf.g.rotate(p.r);
+        conf.g.fillStyle = p.c; conf.g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); conf.g.restore();
+      });
+      if (alive && t - t0 < 6000) conf.raf = requestAnimationFrame(loop);
+      else { conf.g.clearRect(0, 0, conf.w, conf.h); conf.raf = 0; }
+    })(t0);
+  }
+  function stopConfetti() {
+    if (conf.raf) cancelAnimationFrame(conf.raf);
+    conf.raf = 0;
+    if (conf.g) conf.g.clearRect(0, 0, conf.w, conf.h);
+  }
+
+  /* ---------- intro splash ---------- */
+  function clearIntro() {
+    S.introTimers.forEach(clearTimeout); S.introTimers = [];
+    S.introUntil = 0;
+    var el = $q("trIntro"); if (el) el.hidden = true;
+  }
+  function runIntro(m) {
+    clearIntro();
+    var me = myP(), opp = oppP();
+    $q("trIntroMe").textContent = (me && me.name) || "تو";
+    $q("trIntroOpp").textContent = (opp && opp.name) || "حریف";
+    $q("trIntroMeAv").textContent = ((me && me.name) || "تو").trim().charAt(0) || "تو";
+    var oa = $q("trIntroOppAv");
+    oa.textContent = opp && opp.isBot ? "🤖" : (((opp && opp.name) || "؟").trim().charAt(0) || "؟");
+    oa.classList.toggle("bot", !!(opp && opp.isBot));
+    $q("trIntroPot").textContent = m.stake ? ("پات " + ltr(usd(m.pot != null ? m.pot : m.stake * 2))) : "بازی تمرینی";
+    var cnt = $q("trIntroCount"), steps = ["۳", "۲", "۱", "شروع!"], el = $q("trIntro");
+    el.hidden = false;
+    S.introUntil = Date.now() + 2800;
+    cnt.textContent = "";
+    steps.forEach(function (s, i) {
+      S.introTimers.push(setTimeout(function () {
+        cnt.textContent = s; cnt.classList.remove("beat"); void cnt.offsetWidth; cnt.classList.add("beat");
+        sfx(i === 3 ? "go" : "count"); if (i === 3) haptic("heavy");
+      }, 500 + i * 640));
+    });
+    S.introTimers.push(setTimeout(finishIntro, 2800));
+    el.onclick = finishIntro;
+  }
+  function finishIntro() {
+    S.introTimers.forEach(clearTimeout); S.introTimers = [];
+    S.introUntil = 0;
+    $q("trIntro").hidden = true;
+    if (S.match) paintButtons();
+    showCoach();
+  }
+  function showCoach() {
+    var c = $q("trCoach");
+    if (lsGet("tr_coach") === "1" || !S.match || S.match.phase !== "playing") { c.hidden = true; return; }
+    c.hidden = false;
+  }
+  function hideCoach(save) {
+    $q("trCoach").hidden = true;
+    if (save) lsSet("tr_coach", "1");
   }
 
   /* ---------- canvas chart ---------- */
@@ -13343,209 +13729,396 @@ shellRenderFeed([]);
     canvas.height = Math.round(h * CH.dpr);
     cctx.setTransform(CH.dpr, 0, 0, CH.dpr, 0, 0);
     var g = cctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#1b1250"); g.addColorStop(0.55, "#120c38"); g.addColorStop(1, "#0a0722");
+    g.addColorStop(0, "#141046"); g.addColorStop(0.6, "#0d0a2c"); g.addColorStop(1, "#090720");
     CH.bgGrad = g;
-    var ag = cctx.createLinearGradient(0, 0, 0, h);
-    ag.addColorStop(0, "rgba(255,181,46,.28)"); ag.addColorStop(1, "rgba(255,181,46,0)");
-    CH.areaGrad = ag;
   }
-  function rr(x, y, w, h, r) {
+  function rr(g, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
-    cctx.beginPath();
-    cctx.moveTo(x + r, y);
-    cctx.arcTo(x + w, y, x + w, y + h, r);
-    cctx.arcTo(x + w, y + h, x, y + h, r);
-    cctx.arcTo(x, y + h, x, y, r);
-    cctx.arcTo(x, y, x + w, y, r);
-    cctx.closePath();
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
   }
-  function drawChart(now) {
+  function tag(g, text, x, y, fill, ink, align) {
+    g.font = "800 10.5px system-ui, sans-serif";
+    var w = g.measureText(text).width + 12;
+    var x0 = align === "right" ? x - w : x;
+    g.fillStyle = fill; rr(g, x0, y, w, 18, 6); g.fill();
+    g.fillStyle = ink; g.textAlign = "left"; g.fillText(text, x0 + 6, y + 12.8);
+    return w;
+  }
+  function openTrade() {
+    var me = myP();
+    return (me && me.open && S.match && S.match.phase === "playing") ? me.open : null;
+  }
+  function frame(now) {
     if (!cctx || !CH.w) return;
-    var w = CH.w, h = CH.h, g = cctx;
-    g.fillStyle = CH.bgGrad || "#120c38";
+    var g = cctx, w = CH.w, h = CH.h;
+    try { g.direction = "ltr"; } catch (e) {}
+    g.fillStyle = CH.bgGrad || "#0d0a2c";
     g.fillRect(0, 0, w, h);
-    // starfield + amber nebula glow (static radial, cheap)
-    var neb = g.createRadialGradient(w * 0.78, -h * 0.25, 10, w * 0.78, -h * 0.25, h * 1.05);
-    neb.addColorStop(0, "rgba(255,181,46,.20)"); neb.addColorStop(1, "rgba(255,181,46,0)");
-    g.fillStyle = neb; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#cfc4ff";
-    CH.stars.forEach(function (s) {
-      var a = REDUCED ? 0.5 : 0.32 + 0.3 * (0.5 + 0.5 * Math.sin(now / 900 + s.ph));
-      g.globalAlpha = a;
-      g.beginPath(); g.arc(s.x * w, s.y * h, s.r, 0, 6.283); g.fill();
-    });
-    g.globalAlpha = 1;
-
-    var padL = 6, axisW = 58, padT = 12, padB = 20;
-    var plotW = w - padL - axisW, plotH = h - padT - padB, plotR = padL + plotW;
-    var vis = CH.candles.slice(-40), n = vis.length;
-    if (!n || !CH.disp) {
-      g.fillStyle = "rgba(214,205,255,.65)";
-      g.font = "700 13px system-ui, sans-serif";
-      g.textAlign = "center";
+    var geo = { padL: 6, padR: 72, padT: 14, padB: 20 };
+    geo.plotW = w - geo.padL - geo.padR; geo.plotH = h - geo.padT - geo.padB; geo.plotR = geo.padL + geo.plotW;
+    if (!CH.disp) {
+      g.fillStyle = "rgba(214,205,255,.65)"; g.font = "700 13px system-ui, sans-serif"; g.textAlign = "center";
       g.fillText(S.fresh ? "در حال دریافت قیمت…" : "اتصال قیمت قطع است", w / 2, h / 2);
       return;
     }
-    var me = myP(), open = me && me.open && S.match && S.match.phase === "playing" ? me.open : null;
-    // y scale (smoothed)
-    var mn = Infinity, mx = -Infinity, i, c;
-    for (i = 0; i < n; i++) { c = vis[i]; if (c.l < mn) mn = c.l; if (c.h > mx) mx = c.h; }
-    if (open) { mn = Math.min(mn, open.entryPrice); mx = Math.max(mx, open.entryPrice); }
-    mn = Math.min(mn, CH.disp); mx = Math.max(mx, CH.disp);
-    var span = Math.max(mx - mn, CH.disp * 0.0006);
-    var mid = (mx + mn) / 2;
-    mn = mid - span * 0.62; mx = mid + span * 0.62;
-    if (!CH.dMin || !CH.dMax) { CH.dMin = mn; CH.dMax = mx; }
-    else { CH.dMin += (mn - CH.dMin) * 0.08; CH.dMax += (mx - CH.dMax) * 0.08; }
-    function Y(p) { return padT + (CH.dMax - p) / (CH.dMax - CH.dMin) * plotH; }
-
-    // dotted grid + axis labels
-    g.font = "600 10px system-ui, sans-serif";
-    g.textAlign = "left";
-    for (i = 0; i <= 4; i++) {
-      var p = CH.dMin + (CH.dMax - CH.dMin) * i / 4, y = Y(p);
-      g.strokeStyle = "rgba(177,140,255,.16)";
-      g.lineWidth = 1; g.setLineDash([2, 5]);
-      g.beginPath(); g.moveTo(padL, y); g.lineTo(plotR, y); g.stroke();
-      g.setLineDash([]);
-      g.fillStyle = "rgba(199,189,240,.75)";
-      g.fillText(fmtAxis(p), plotR + 6, y + 3);
+    if (S.chartMode === "tick") drawTicks(g, geo, now); else drawCandles(g, geo, now);
+    drawParts(g);
+    if (!S.fresh) { g.fillStyle = "rgba(9,7,32,.4)"; g.fillRect(0, 0, w, h); }
+  }
+  function yScale(geo, lo, hi, target) {
+    // smooth the visible range so the chart never jumps
+    var span = Math.max(hi - lo, CH.disp * 0.00035);
+    var mid = (hi + lo) / 2;
+    lo = mid - span * 0.64; hi = mid + span * 0.64;
+    if (!CH.dMin || !CH.dMax) { CH.dMin = lo; CH.dMax = hi; }
+    else { var k = REDUCED ? 1 : 0.1; CH.dMin += (lo - CH.dMin) * k; CH.dMax += (hi - CH.dMax) * k; }
+    var dm = CH.dMin, dx = CH.dMax;
+    return {
+      Y: function (p) { return geo.padT + (dx - p) / (dx - dm) * geo.plotH; },
+      span: dx - dm, min: dm, max: dx
+    };
+  }
+  function gridY(g, geo, ys) {
+    var f = axisFmt(ys.span);
+    g.font = "600 10px system-ui, sans-serif"; g.textAlign = "left";
+    for (var i = 0; i <= 4; i++) {
+      var p = ys.min + ys.span * i / 4, y = ys.Y(p);
+      g.strokeStyle = "rgba(176,160,255,.13)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(geo.padL, y); g.lineTo(geo.plotR, y); g.stroke();
+      g.fillStyle = "rgba(199,189,240,.7)";
+      g.fillText(f(p), geo.plotR + 6, y + 3.5);
     }
-    var slot = plotW / 40;
-    function X(idx) { return plotR - (n - idx) * slot + slot / 2; }
-    // vertical guides + time labels every 10 candles
-    g.textAlign = "center";
-    for (i = 0; i < n; i++) {
-      if ((n - 1 - i) % 10 !== 0) continue;
-      var x = X(i);
-      g.strokeStyle = "rgba(177,140,255,.10)"; g.setLineDash([2, 6]);
-      g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + plotH); g.stroke(); g.setLineDash([]);
-      var d = new Date(vis[i].t);
-      var lbl = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
-      g.fillStyle = "rgba(199,189,240,.6)";
-      g.fillText(lbl, x, h - 6);
-    }
-    // win / lose zones relative to entry + direction
-    if (open) {
-      var ey = Y(open.entryPrice), up = open.dir === "up";
-      g.fillStyle = "rgba(46,230,168,.09)";
-      if (up) g.fillRect(padL, padT, plotW, Math.max(0, ey - padT));
-      else g.fillRect(padL, ey, plotW, Math.max(0, padT + plotH - ey));
-      g.fillStyle = "rgba(255,93,115,.09)";
-      if (up) g.fillRect(padL, ey, plotW, Math.max(0, padT + plotH - ey));
-      else g.fillRect(padL, padT, plotW, Math.max(0, ey - padT));
-      // entry moment marker
-      var entryMinute = Math.floor((open.enteredAt || 0) / 60000) * 60000;
-      for (i = 0; i < n; i++) {
-        if (vis[i].t === entryMinute) {
-          g.strokeStyle = "rgba(255,215,106,.45)"; g.setLineDash([3, 5]); g.lineWidth = 1;
-          g.beginPath(); g.moveTo(X(i), padT); g.lineTo(X(i), padT + plotH); g.stroke(); g.setLineDash([]);
-          g.fillStyle = "#ffd76a";
-          g.beginPath(); g.arc(X(i), ey, 3.5, 0, 6.283); g.fill();
-          break;
-        }
-      }
-    }
-    // area glow under the close-price line
-    g.beginPath();
-    for (i = 0; i < n; i++) {
-      var cx = X(i), cy = Y(i === n - 1 ? CH.disp : vis[i].c);
-      if (i === 0) g.moveTo(cx, cy); else g.lineTo(cx, cy);
-    }
-    var lastX = X(n - 1), lastY = Y(CH.disp);
-    g.lineTo(lastX, padT + plotH); g.lineTo(X(0), padT + plotH); g.closePath();
-    g.fillStyle = CH.areaGrad; g.fill();
-    // candles: rounded, glowing (wide soft pass + bright body), mint/coral
-    var bw = Math.max(3, slot * 0.62);
-    for (i = 0; i < n; i++) {
-      c = vis[i];
-      var close = i === n - 1 ? CH.disp : c.c;
-      var hi = Math.max(c.h, close), lo = Math.min(c.l, close);
-      var isUp = close >= c.o;
-      var col = isUp ? "#2ee6a8" : "#ff5d73";
-      var x0 = X(i) - bw / 2;
-      g.strokeStyle = col; g.globalAlpha = 0.75; g.lineWidth = 1.4;
-      g.beginPath(); g.moveTo(X(i), Y(hi)); g.lineTo(X(i), Y(lo)); g.stroke();
-      var yTop = Y(Math.max(c.o, close)), yBot = Y(Math.min(c.o, close));
-      var bh = Math.max(2.5, yBot - yTop);
-      g.globalAlpha = i === n - 1 ? 0.34 : 0.16;
-      g.fillStyle = col;
-      rr(x0 - 2, yTop - 2, bw + 4, bh + 4, 4); g.fill();
-      g.globalAlpha = i === n - 1 ? 1 : 0.88;
-      rr(x0, yTop, bw, bh, 3); g.fill();
-      g.globalAlpha = 1;
-    }
-    // price line (soft pass + bright core)
-    g.beginPath();
-    for (i = 0; i < n; i++) {
-      var px = X(i), py = Y(i === n - 1 ? CH.disp : vis[i].c);
-      if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
-    }
-    g.strokeStyle = "rgba(255,181,46,.30)"; g.lineWidth = 5; g.lineJoin = "round"; g.stroke();
-    g.strokeStyle = "#ffb52e"; g.lineWidth = 2; g.stroke();
-    // entry line + tag
-    if (open) {
-      var ey2 = Y(open.entryPrice);
-      g.strokeStyle = "#ffd76a"; g.lineWidth = 1.6; g.setLineDash([7, 5]);
-      g.beginPath(); g.moveTo(padL, ey2); g.lineTo(plotR, ey2); g.stroke(); g.setLineDash([]);
-      var tag = (open.dir === "up" ? "▲ " : "▼ ") + fmtPrice(open.entryPrice);
-      g.font = "800 10.5px system-ui, sans-serif";
-      var tw = g.measureText(tag).width + 14;
-      var ty = Math.max(padT + 2, Math.min(padT + plotH - 20, ey2 - 22));
-      g.fillStyle = "rgba(42,24,0,.88)";
-      rr(padL + 4, ty, tw, 18, 9); g.fill();
-      g.strokeStyle = "rgba(255,215,106,.8)"; g.lineWidth = 1; g.stroke();
-      g.fillStyle = "#ffd76a"; g.textAlign = "left";
-      g.fillText(tag, padL + 11, ty + 13);
-    }
-    // live dot + pulse ring (+ remaining-time arc while my trade is open)
+  }
+  function drawZones(g, geo, ys, open) {
+    var ey = ys.Y(open.entryPrice), up = open.dir === "up";
+    var top = Math.max(geo.padT, Math.min(geo.padT + geo.plotH, ey));
+    g.fillStyle = "rgba(39,224,163,.085)";
+    if (up) g.fillRect(geo.padL, geo.padT, geo.plotW, top - geo.padT); else g.fillRect(geo.padL, top, geo.plotW, geo.padT + geo.plotH - top);
+    g.fillStyle = "rgba(255,91,121,.085)";
+    if (up) g.fillRect(geo.padL, top, geo.plotW, geo.padT + geo.plotH - top); else g.fillRect(geo.padL, geo.padT, geo.plotW, top - geo.padT);
+  }
+  function entryTag(g, geo, ys, open) {
+    var ey = ys.Y(open.entryPrice);
+    var txt = (open.dir === "up" ? "▲ " : "▼ ") + fmtPrice(open.entryPrice);
+    var ty = Math.max(geo.padT + 2, Math.min(geo.padT + geo.plotH - 20, ey - 22));
+    tag(g, txt, geo.padL + 4, ty, "rgba(42,23,0,.9)", "#ffd470");
+  }
+  function priceTag(g, geo, ys, lastY, winning, open) {
+    var ptag = CH.disp.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    g.font = "800 10.5px system-ui, sans-serif";
+    var pw = Math.min(geo.padR - 2, g.measureText(ptag).width + 10);
+    var py = Math.max(geo.padT, Math.min(geo.padT + geo.plotH - 19, lastY - 9.5));
+    g.fillStyle = !S.fresh ? "#6d6396" : open ? (winning ? "#27e0a3" : "#ff5b79") : "#ffb02e";
+    rr(g, geo.plotR + 3, py, pw, 19, 6); g.fill();
+    g.fillStyle = open ? (winning ? "#032a1b" : "#fff") : "#2a1700"; g.textAlign = "center";
+    g.fillText(ptag, geo.plotR + 3 + pw / 2, py + 13.5);
+  }
+  function liveDot(g, x, y, open, winning, now) {
     if (!REDUCED && S.fresh) {
       var ph = (now % 1400) / 1400;
-      g.strokeStyle = "rgba(255,181,46," + (0.55 * (1 - ph)).toFixed(3) + ")";
-      g.lineWidth = 2;
-      g.beginPath(); g.arc(lastX, lastY, 6 + ph * 13, 0, 6.283); g.stroke();
+      g.strokeStyle = "rgba(255,176,46," + (0.5 * (1 - ph)).toFixed(3) + ")"; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, 6 + ph * 14, 0, 6.283); g.stroke();
     }
     if (open && open.expiresAt) {
       var total = (S.match && S.match.expiryMs) || 60000;
-      var frac = Math.max(0, Math.min(1, (open.expiresAt - Date.now()) / total));
-      var winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
-      g.strokeStyle = winning ? "#2ee6a8" : "#ff5d73";
-      g.lineWidth = 3; g.lineCap = "round";
-      g.beginPath(); g.arc(lastX, lastY, 10, -Math.PI / 2, -Math.PI / 2 + frac * 6.283); g.stroke();
-      g.lineCap = "butt";
+      var frac = Math.max(0, Math.min(1, (open.expiresAt - nowS()) / total));
+      g.strokeStyle = winning ? "#27e0a3" : "#ff5b79"; g.lineWidth = 3; g.lineCap = "round";
+      g.beginPath(); g.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + frac * 6.283); g.stroke(); g.lineCap = "butt";
     }
-    g.fillStyle = "#fff3d6";
-    g.beginPath(); g.arc(lastX, lastY, 4.2, 0, 6.283); g.fill();
-    g.strokeStyle = "#ffb52e"; g.lineWidth = 2; g.stroke();
-    // last-price tag on the axis
-    var ptag = fmtPrice(CH.disp);
-    g.font = "800 10.5px system-ui, sans-serif";
-    var pw2 = Math.min(axisW + 6, g.measureText(ptag).width + 12);
-    var py2 = Math.max(padT, Math.min(padT + plotH - 19, lastY - 9.5));
-    g.fillStyle = S.fresh ? "#ffb52e" : "#6d6396";
-    rr(plotR + 3, py2, pw2, 19, 6); g.fill();
-    g.fillStyle = "#2a1800"; g.textAlign = "center";
-    g.fillText(ptag, plotR + 3 + pw2 / 2, py2 + 13.5);
-    if (!S.fresh) {
-      g.fillStyle = "rgba(10,7,34,.38)";
-      g.fillRect(0, 0, w, h);
+    g.fillStyle = "#fff3d6"; g.beginPath(); g.arc(x, y, 4.3, 0, 6.283); g.fill();
+    g.strokeStyle = "#ffb02e"; g.lineWidth = 2; g.stroke();
+  }
+  function drawTicks(g, geo, now) {
+    var sn = nowS(), open = openTrade(), span = 120000;
+    var wantPad = open ? Math.max(8000, open.expiresAt - sn + 6000) : 16000;
+    if (!CH.padInit) { CH.pad = wantPad; CH.padInit = true; } else CH.pad += (wantPad - CH.pad) * (REDUCED ? 1 : 0.07);
+    var tR = sn + CH.pad, tL = tR - span;
+    function X(t) { return geo.padL + (t - tL) / span * geo.plotW; }
+    var pts = [], i;
+    for (i = TK.length - 1; i >= 0; i--) { pts.push(TK[i]); if (TK[i].t < tL - 4000) break; }
+    pts.reverse();
+    var lo = Infinity, hi = -Infinity;
+    pts.forEach(function (t) { if (t.t >= tL && t.p < lo) lo = t.p; if (t.t >= tL && t.p > hi) hi = t.p; });
+    if (!isFinite(lo)) { lo = hi = CH.disp; }
+    lo = Math.min(lo, CH.disp); hi = Math.max(hi, CH.disp);
+    if (open) { lo = Math.min(lo, open.entryPrice); hi = Math.max(hi, open.entryPrice); }
+    var ys = yScale(geo, lo, hi), Y = ys.Y;
+    gridY(g, geo, ys);
+    // time grid: every 15s, label every 30s (moves with the data)
+    g.font = "600 9.5px system-ui, sans-serif"; g.textAlign = "center";
+    for (var t = Math.ceil(tL / 15000) * 15000; t < tR; t += 15000) {
+      var x = X(t); if (x < geo.padL + 14 || x > geo.plotR - 14) continue;
+      var lab = (Math.round(t / 15000) % 2 === 0);
+      g.strokeStyle = lab ? "rgba(176,160,255,.12)" : "rgba(176,160,255,.06)";
+      g.beginPath(); g.moveTo(x, geo.padT); g.lineTo(x, geo.padT + geo.plotH); g.stroke();
+      if (lab) { g.fillStyle = "rgba(199,189,240,.55)"; g.fillText(clock2(t), x, geo.padT + geo.plotH + 14); }
     }
+    var nowX = X(sn);
+    // the future: slightly darker, with the trade's remaining window highlighted
+    g.fillStyle = "rgba(5,4,20,.38)"; g.fillRect(nowX, geo.padT, geo.plotR - nowX, geo.plotH);
+    if (open) {
+      drawZones(g, geo, ys, open);
+      var xe = X(open.expiresAt);
+      g.fillStyle = "rgba(255,176,46,.07)"; g.fillRect(nowX, geo.padT, Math.max(0, xe - nowX), geo.plotH);
+    }
+    // opponent's trade window (direction stays hidden)
+    var op = oppP();
+    if (op && op.open && S.match && S.match.phase === "playing") {
+      var ox0 = Math.max(geo.padL, X(op.open.enteredAt)), ox1 = Math.min(geo.plotR, X(op.open.expiresAt));
+      if (ox1 > ox0) {
+        g.fillStyle = "rgba(139,108,255,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill();
+      }
+    }
+    // now line
+    g.strokeStyle = "rgba(255,244,214,.35)"; g.setLineDash([2, 4]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(nowX, geo.padT); g.lineTo(nowX, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
+    // price path (decimated to ~1.5px, smoothed through midpoints)
+    var path = [], lastx = -9;
+    pts.forEach(function (p) { var px = X(p.t); if (px - lastx >= 1.5 || p === pts[pts.length - 1]) { path.push([px, Y(p.p)]); lastx = px; } });
+    path.push([nowX, Y(CH.disp)]);
+    var lastY = Y(CH.disp);
+    function trace(close) {
+      g.beginPath();
+      path.forEach(function (q, k) {
+        if (!k) { g.moveTo(q[0], q[1]); return; }
+        var pr = path[k - 1], mx = (pr[0] + q[0]) / 2, my = (pr[1] + q[1]) / 2;
+        g.quadraticCurveTo(pr[0], pr[1], mx, my);
+      });
+      g.lineTo(nowX, lastY);
+    }
+    g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 4); g.clip();
+    trace();
+    g.lineTo(nowX, geo.padT + geo.plotH); g.lineTo(path[0][0], geo.padT + geo.plotH); g.closePath();
+    var ag = g.createLinearGradient(0, geo.padT, 0, geo.padT + geo.plotH);
+    ag.addColorStop(0, "rgba(255,176,46,.24)"); ag.addColorStop(1, "rgba(255,176,46,0)");
+    g.fillStyle = ag; g.fill();
+    trace();
+    g.strokeStyle = "rgba(255,176,46,.28)"; g.lineWidth = 6; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
+    trace();
+    g.strokeStyle = "#ffc24d"; g.lineWidth = 2.2; g.stroke();
+    g.restore(); g.lineCap = "butt";
+    var winning = false;
+    if (open) {
+      winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
+      var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe2 = X(open.expiresAt);
+      // entry line: faint across, bold from entry to expiry
+      g.strokeStyle = "rgba(255,212,112,.3)"; g.lineWidth = 1; g.setLineDash([6, 5]);
+      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke();
+      g.strokeStyle = "#ffd470"; g.lineWidth = 1.8;
+      g.beginPath(); g.moveTo(Math.max(geo.padL, xs), ey); g.lineTo(Math.min(geo.plotR, xe2), ey); g.stroke(); g.setLineDash([]);
+      // entry marker
+      if (xs >= geo.padL - 4) {
+        g.fillStyle = "#ffd470"; g.beginPath(); g.arc(xs, ey, 5, 0, 6.283); g.fill();
+        g.fillStyle = "#2a1700"; g.font = "900 8px system-ui, sans-serif"; g.textAlign = "center";
+        g.fillText(open.dir === "up" ? "▲" : "▼", xs, ey + 2.8);
+      }
+      // expiry wall
+      if (xe2 <= geo.plotR + 2) {
+        g.strokeStyle = "rgba(255,212,112,.8)"; g.lineWidth = 1.6; g.setLineDash([5, 4]);
+        g.beginPath(); g.moveTo(xe2, geo.padT + 14); g.lineTo(xe2, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
+        var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
+        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe2 + 4, geo.plotR - 4), geo.padT + 2, "#ffb02e", "#2a1700", xe2 + 70 > geo.plotR ? "right" : "left");
+      }
+      entryTag(g, geo, ys, open);
+    }
+    // my last resolved trade: exit marker for a few seconds
+    var mk = CH.marks.filter(function (m) { return performance.now() - m.born < 7000; });
+    CH.marks = mk;
+    mk.forEach(function (m) {
+      var age = (performance.now() - m.born) / 7000, mx2 = X(m.t), my2 = Y(m.price);
+      if (mx2 < geo.padL || mx2 > geo.plotR) return;
+      g.globalAlpha = Math.max(0, 1 - age * age);
+      g.fillStyle = m.kind === "win" ? "#27e0a3" : m.kind === "lose" ? "#ff5b79" : "#ffd470";
+      g.beginPath(); g.arc(mx2, my2, 8, 0, 6.283); g.fill();
+      g.fillStyle = "#06141a"; g.font = "900 11px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText(m.kind === "win" ? "✓" : m.kind === "lose" ? "✗" : "=", mx2, my2 + 4);
+      g.globalAlpha = 1;
+    });
+    liveDot(g, nowX, lastY, open, winning, now);
+    priceTag(g, geo, ys, lastY, winning, open);
+  }
+  /* ---------- candlestick chart ("crystal candles") ----------
+     Time-based: 24 slots of history, the "now" line, then 12 slots of future where the
+     finish line of your open trade stands. Candles are built from the live price ticks
+     (5s / 15s) or from the server's 1-minute candles; nothing is invented. */
+  var IVS = { c5: 5000, c15: 15000, c60: 60000 };
+  function buildCandles(iv, tFrom) {
+    var out = [], i, c;
+    if (iv === 60000) {
+      for (i = 0; i < CH.candles.length; i++) { c = CH.candles[i]; if (c.t + iv >= tFrom) out.push({ t: c.t, o: c.o, h: c.h, l: c.l, c: c.c }); }
+      return out;
+    }
+    var cur = null;
+    for (i = 0; i < TK.length; i++) {
+      var q = TK[i]; if (q.t < tFrom - iv) continue;
+      var bt = Math.floor(q.t / iv) * iv;
+      if (!cur || cur.t !== bt) { cur = { t: bt, o: q.p, h: q.p, l: q.p, c: q.p }; out.push(cur); }
+      else { cur.c = q.p; if (q.p > cur.h) cur.h = q.p; if (q.p < cur.l) cur.l = q.p; }
+    }
+    return out;
+  }
+  function capsule(g, x, yT, yB, w, up, alpha, glow) {
+    var h = Math.max(5, yB - yT), r = Math.min(w / 2, 5, h / 2);
+    var c1 = up ? "#6dffe0" : "#ff86a8", c2 = up ? "#0fae8a" : "#bd1f4c", gl = up ? "rgba(44,245,194,.75)" : "rgba(255,77,125,.75)";
+    var grad = g.createLinearGradient(0, yT, 0, yT + h);
+    grad.addColorStop(0, c1); grad.addColorStop(1, c2);
+    g.save(); g.globalAlpha = alpha;
+    if (glow && !REDUCED) { g.shadowColor = gl; g.shadowBlur = 14; }
+    g.fillStyle = grad; rr(g, x - w / 2, yT, w, h, r); g.fill();
+    g.shadowBlur = 0;
+    // glass highlight on the left edge + faint rim
+    g.fillStyle = "rgba(255,255,255,.28)"; rr(g, x - w / 2 + 1.5, yT + 1.5, Math.max(1.5, w * 0.22), Math.max(1, h - 3), 1.5); g.fill();
+    g.strokeStyle = up ? "rgba(190,255,240,.55)" : "rgba(255,200,214,.5)"; g.lineWidth = 1;
+    rr(g, x - w / 2 + .5, yT + .5, w - 1, h - 1, r); g.stroke();
+    g.restore();
+  }
+  function drawCandles(g, geo, now) {
+    var iv = IVS[S.chartMode] || 5000, sn = nowS(), open = openTrade();
+    var slot = geo.plotW / 36, nowX = geo.padL + 24 * slot;
+    function X(t) { return nowX + (t - sn) / iv * slot; }
+    var tFrom = sn - 25 * iv;
+    var all = buildCandles(iv, tFrom), vis = [], i, c;
+    var liveT = Math.floor(sn / iv) * iv;
+    // make sure the live candle exists and closes on the smoothed price
+    var lastC = all[all.length - 1];
+    if (!lastC || lastC.t < liveT) { lastC = { t: liveT, o: CH.disp, h: CH.disp, l: CH.disp, c: CH.disp }; all.push(lastC); }
+    for (i = 0; i < all.length; i++) { c = all[i]; if (X(c.t + iv / 2) > geo.padL - slot && X(c.t + iv / 2) < geo.plotR) vis.push(c); }
+    var lo = CH.disp, hi = CH.disp;
+    vis.forEach(function (k) { var cl = (k === lastC) ? CH.disp : k.c; lo = Math.min(lo, k.l, cl); hi = Math.max(hi, k.h, cl); });
+    if (open) { lo = Math.min(lo, open.entryPrice); hi = Math.max(hi, open.entryPrice); }
+    var ys = yScale(geo, lo, hi), Y = ys.Y;
+    gridY(g, geo, ys);
+    // time grid
+    var every = iv === 5000 ? 30000 : iv === 15000 ? 60000 : 300000;
+    g.font = "600 9.5px system-ui, sans-serif"; g.textAlign = "center";
+    for (var t = Math.ceil((sn - 25 * iv) / every) * every; t < sn + 13 * iv; t += every) {
+      var gx = X(t); if (gx < geo.padL + 16 || gx > geo.plotR - 16) continue;
+      g.strokeStyle = "rgba(176,160,255,.09)"; g.beginPath(); g.moveTo(gx, geo.padT); g.lineTo(gx, geo.padT + geo.plotH); g.stroke();
+      g.fillStyle = "rgba(199,189,240,.55)"; g.fillText(iv === 5000 ? clock2(t) : clock2(t).slice(0, 5), gx, geo.padT + geo.plotH + 14);
+    }
+    // the future runway: darker, the open trade's remaining window glows amber
+    g.fillStyle = "rgba(5,4,20,.34)"; g.fillRect(nowX, geo.padT, geo.plotR - nowX, geo.plotH);
+    if (open) {
+      drawZones(g, geo, ys, open);
+      var xe0 = Math.min(geo.plotR, X(open.expiresAt));
+      var rg = g.createLinearGradient(nowX, 0, xe0, 0);
+      rg.addColorStop(0, "rgba(255,176,46,.02)"); rg.addColorStop(1, "rgba(255,176,46,.13)");
+      g.fillStyle = rg; g.fillRect(nowX, geo.padT, Math.max(0, xe0 - nowX), geo.plotH);
+    }
+    var op = oppP();
+    if (op && op.open && S.match && S.match.phase === "playing") {
+      var ox0 = Math.max(geo.padL, X(op.open.enteredAt)), ox1 = Math.min(geo.plotR, X(op.open.expiresAt));
+      if (ox1 > ox0) { g.fillStyle = "rgba(139,108,255,.55)"; rr(g, ox0, geo.padT + 1, ox1 - ox0, 4, 2); g.fill(); }
+    }
+    g.strokeStyle = "rgba(255,244,214,.28)"; g.setLineDash([2, 4]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(nowX, geo.padT); g.lineTo(nowX, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
+    // live column: a soft light beam through the running candle
+    var lx = Math.min(geo.plotR - slot * 0.4, Math.max(geo.padL, X(liveT + iv / 2)));
+    var beam = g.createLinearGradient(lx - slot, 0, lx + slot, 0);
+    beam.addColorStop(0, "rgba(255,176,46,0)"); beam.addColorStop(.5, "rgba(255,176,46,.10)"); beam.addColorStop(1, "rgba(255,176,46,0)");
+    g.fillStyle = beam; g.fillRect(lx - slot, geo.padT, slot * 2, geo.plotH);
+    // candles
+    var bw = Math.max(4, Math.min(slot * 0.78, 17)), n = vis.length;
+    g.save(); g.beginPath(); g.rect(geo.padL, geo.padT - 2, geo.plotW, geo.plotH + 6); g.clip();
+    for (i = 0; i < n; i++) {
+      c = vis[i];
+      var isLive = c === lastC, close = isLive ? CH.disp : c.c;
+      var hh = Math.max(c.h, close), ll = Math.min(c.l, close), up = close >= c.o;
+      var cx = X(c.t + iv / 2), age = n > 1 ? i / (n - 1) : 1;
+      var alpha = isLive ? 1 : 0.5 + 0.5 * age;
+      // wick with round caps
+      g.save(); g.globalAlpha = alpha; g.strokeStyle = up ? "#6dffe0" : "#ff86a8"; g.lineWidth = 1.6; g.lineCap = "round";
+      g.beginPath(); g.moveTo(cx, Y(hh)); g.lineTo(cx, Y(ll)); g.stroke(); g.restore();
+      capsule(g, cx, Y(Math.max(c.o, close)), Y(Math.min(c.o, close)), bw, up, alpha, i >= n - 3);
+    }
+    g.restore();
+    if (n < 4) {
+      g.fillStyle = "rgba(199,189,240,.5)"; g.font = "700 11px system-ui, sans-serif"; g.textAlign = "left";
+      g.fillText("شمع‌ها همزمان با قیمت ساخته می‌شوند…", geo.padL + 8, geo.padT + 20);
+    }
+    // opening + finish line
+    var lastY = Y(CH.disp), winning = false;
+    if (open) {
+      winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
+      var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe = X(open.expiresAt);
+      g.strokeStyle = "rgba(255,212,112,.3)"; g.lineWidth = 1; g.setLineDash([6, 5]);
+      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke();
+      g.strokeStyle = "#ffd470"; g.lineWidth = 1.8;
+      g.beginPath(); g.moveTo(Math.max(geo.padL, xs), ey); g.lineTo(Math.min(geo.plotR, xe), ey); g.stroke(); g.setLineDash([]);
+      if (xs >= geo.padL - 4 && xs <= geo.plotR) {
+        g.fillStyle = "#ffd470"; g.beginPath(); g.arc(xs, ey, 5, 0, 6.283); g.fill();
+        g.fillStyle = "#2a1700"; g.font = "900 8px system-ui, sans-serif"; g.textAlign = "center";
+        g.fillText(open.dir === "up" ? "▲" : "▼", xs, ey + 2.8);
+      }
+      if (xe <= geo.plotR + 2) {
+        // chequered finish strip
+        var fy0 = geo.padT + 14, fh = geo.plotH - 14, cell = 5, rows = Math.floor(fh / cell);
+        for (var ry = 0; ry < rows; ry++) for (var cx2 = 0; cx2 < 2; cx2++) {
+          g.fillStyle = (ry + cx2) % 2 ? "rgba(255,244,214,.78)" : "rgba(20,14,50,.78)";
+          g.fillRect(xe - cell + cx2 * cell, fy0 + ry * cell, cell, cell);
+        }
+        var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
+        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe + 4, geo.plotR - 4), geo.padT + 2, "#ffb02e", "#2a1700", xe + 70 > geo.plotR ? "right" : "left");
+      }
+      entryTag(g, geo, ys, open);
+    }
+    var mk = CH.marks.filter(function (m) { return performance.now() - m.born < 7000; });
+    CH.marks = mk;
+    mk.forEach(function (m) {
+      var age2 = (performance.now() - m.born) / 7000, mx2 = X(m.t), my2 = Y(m.price);
+      if (mx2 < geo.padL || mx2 > geo.plotR) return;
+      g.globalAlpha = Math.max(0, 1 - age2 * age2);
+      g.fillStyle = m.kind === "win" ? "#27e0a3" : m.kind === "lose" ? "#ff5b79" : "#ffd470";
+      g.beginPath(); g.arc(mx2, my2, 8, 0, 6.283); g.fill();
+      g.fillStyle = "#06141a"; g.font = "900 11px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText(m.kind === "win" ? "✓" : m.kind === "lose" ? "✗" : "=", mx2, my2 + 4);
+      g.globalAlpha = 1;
+    });
+    // price rail from the running candle to the price tag
+    g.strokeStyle = "rgba(255,176,46,.55)"; g.setLineDash([2, 4]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(lx, lastY); g.lineTo(geo.plotR, lastY); g.stroke(); g.setLineDash([]);
+    CH.dotX = lx; CH.dotY = lastY;
+    priceTag(g, geo, ys, lastY, winning, open);
+  }
+  function drawParts(g) {
+    if (!CH.parts.length) return;
+    var keep = [];
+    CH.parts.forEach(function (p) {
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life -= p.d;
+      if (p.life <= 0) return;
+      g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.c;
+      g.beginPath(); g.arc(p.x, p.y, p.s * (0.5 + p.life * 0.5), 0, 6.283); g.fill();
+      keep.push(p);
+    });
+    g.globalAlpha = 1;
+    CH.parts = keep;
+  }
+  function liveDotPos() {
+    // where the live dot sits (for particle bursts)
+    if (S.chartMode !== "tick" && CH.dotX) return { x: CH.dotX, y: CH.dotY };
+    return { x: CH.w - 72 - CH.pad / 120000 * (CH.w - 78), y: CH.h * 0.5 };
   }
   function rafLoop(t) {
     CH.raf = 0;
-    if (!S.inView || !S.match || S.resultDismissedFor === S.match.matchId) return;
+    if (!S.inView || !inArena()) return;
     var dt = CH.lastT ? Math.min(100, t - CH.lastT) : 16;
     CH.lastT = t;
     if (CH.target && CH.disp) {
-      var k = REDUCED ? 1 : 1 - Math.exp(-dt / 110);
+      var k = REDUCED ? 1 : 1 - Math.exp(-dt / 100);
       CH.disp += (CH.target - CH.disp) * k;
-      if (Math.abs(CH.target - CH.disp) < 0.005) CH.disp = CH.target;
+      if (Math.abs(CH.target - CH.disp) < 0.004) CH.disp = CH.target;
     }
-    drawChart(t);
+    frame(t);
     CH.raf = requestAnimationFrame(rafLoop);
   }
   function startRaf() {
-    if (CH.raf || !S.inView || !S.match) return;
+    if (CH.raf || !S.inView || !inArena()) return;
     resizeChart();
     CH.lastT = 0;
     CH.raf = requestAnimationFrame(rafLoop);
@@ -13554,18 +14127,25 @@ shellRenderFeed([]);
     if (CH.raf) cancelAnimationFrame(CH.raf);
     CH.raf = 0; CH.lastT = 0;
   }
+  function paintChartMode() {
+    [].forEach.call($q("trChartMode").children, function (b) {
+      var on = b.getAttribute("data-cm") === S.chartMode;
+      b.classList.toggle("sel", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
 
-  /* ---------- 250ms ticker (countdown text etc., arena only) ---------- */
+  /* ---------- 250ms ticker (countdown text etc.) ---------- */
   var tickTimer = 0;
   function startTicker() {
     if (tickTimer) return;
     tickTimer = setInterval(function () {
       if (!S.inView) return;
       if (S.room) paintRoomClock();
-      if (!S.match || S.resultDismissedFor === S.match.matchId) return;
-      var now = Date.now();
-      paintCountdown(now);
-      paintStatuses(now);
+      if (!inArena()) { drawSpark(); return; }
+      var sn = nowS();
+      paintCountdown(sn);
+      paintStatuses(sn);
       paintDiff();
     }, 250);
   }
@@ -13603,22 +14183,28 @@ shellRenderFeed([]);
     tSend({ type: "trade_join_room", code: code });
   }
   function enter(dir) {
-    if (!canEnter()) return;
+    if (!canEnter()) {
+      if (S.match && S.match.phase === "playing" && !feedFresh()) tToast("قیمت قطع است؛ ورود موقتاً بسته است");
+      return;
+    }
     ctx();
     S.enterPending = true;
     paintButtons();
-    setStatus(dir === "up" ? "در حال ورود با پیش‌بینی بالا…" : "در حال ورود با پیش‌بینی پایین…");
+    hideCoach(true);
+    setStatus(dir === "up" ? "در حال ثبت پیش‌بینی «بالا»…" : "در حال ثبت پیش‌بینی «پایین»…");
     if (!tSend({ type: "trade_enter", dir: dir })) {
       S.enterPending = false;
       paintButtons();
       setStatus("اتصال برقرار نیست؛ چند لحظه دیگر دوباره تلاش کن.");
       return;
     }
+    var btn = $q(dir === "up" ? "trUpBtn" : "trDownBtn");
+    if (!REDUCED) { btn.classList.remove("hit"); void btn.offsetWidth; btn.classList.add("hit"); }
     sfx(dir === "up" ? "enterUp" : "enterDown");
     haptic("light");
     clearTimeout(S.enterTimer);
     S.enterTimer = setTimeout(function () {
-      if (S.enterPending) { S.enterPending = false; paintButtons(); }
+      if (S.enterPending) { S.enterPending = false; paintButtons(); setStatus("ورود تأیید نشد؛ دوباره تلاش کن."); }
     }, 4000);
   }
   function tryPending() {
@@ -13633,15 +14219,37 @@ shellRenderFeed([]);
     }
   }
 
+  /* ---------- help sheet ---------- */
+  function openHelp() {
+    var h = $q("trHelp"); h.hidden = false;
+    setTimeout(function () { try { $q("trHelpOk").focus(); } catch (e) {} }, 30);
+  }
+  function closeHelp() { $q("trHelp").hidden = true; lsSet("tr_coach", "1"); }
+
   /* ---------- server messages ---------- */
-  function flashArena() {
-    if (REDUCED) return;
+  function flashArena(kind) {
     var a = $q("trArena");
-    a.classList.remove("tr-flash");
-    void a.offsetWidth;              // one reflow, on resolution only
-    a.classList.add("tr-flash");
+    a.classList.remove("win", "lose");
+    a.classList.add(kind === "win" ? "win" : "lose");
+    setTimeout(function () { paintDiff(); if (!openTrade()) a.classList.remove("win", "lose"); }, 1300);
+  }
+  function onResolved(me, match) {
+    var r = me.last.result, ex = me.last.exitPrice;
+    var dot = liveDotPos();
+    if (ex != null) CH.marks.push({ t: me.last.resolvedAt || nowS(), price: ex, kind: r, born: performance.now() });
+    if (r === "win") {
+      sfx("win"); haptic("ok"); setStatus("✓ درست حدس زدی؛ یک امتیاز گرفتی!");
+      showPop("✓ درست بود! +۱ امتیاز", "win"); burst(dot.x, dot.y, "win"); flashArena("win");
+    } else if (r === "lose") {
+      sfx("lose"); haptic("bad"); setStatus("✗ این یکی نشد؛ معاملهٔ بعدی را بهتر بگیر.");
+      showPop("✗ این بار نشد", "lose"); burst(dot.x, dot.y, "lose"); flashArena("lose");
+    } else {
+      sfx("voidS"); setStatus("— معامله باطل شد؛ امتیازی رد و بدل نشد. دوباره وارد شو.");
+      showPop(me.last.result === "void-feed" ? "معامله باطل شد (قطع قیمت)" : "قیمت برابر ماند؛ باطل", "void");
+    }
   }
   function onState(m) {
+    syncClock(m.match && m.match.now);
     if (typeof m.coins === "number" && typeof pkCoins === "function") pkCoins(m.coins);
     if (Array.isArray(m.candles)) setCandles(m.candles);
     var match = m.match || null;
@@ -13649,42 +14257,51 @@ shellRenderFeed([]);
     clearTimeout(S.enterTimer);
     if (!match) {
       S.match = null; PREV.matchId = null;
-      stopRaf(); renderSetup();
+      stopRaf(); clearIntro(); renderSetup();
       return;
     }
     var isNew = PREV.matchId !== match.matchId;
     S.match = match;
-    if (typeof match.price === "number") setPrice(match.price, Date.now(), match.feedFresh);
+    if (typeof match.price === "number") setPrice(match.price, nowS(), match.feedFresh);
     else if (typeof match.feedFresh === "boolean") S.fresh = match.feedFresh;
     S.queued = false; S.room = null;
     if (isNew) {
       PREV.matchId = match.matchId;
       PREV.myResolvedAt = (myP() && myP().last && myP().last.resolvedAt) || 0;
       PREV.oppPoints = oppP() ? oppP().points || 0 : 0;
+      PREV.myPoints = myP() ? myP().points || 0 : 0;
+      PREV.oppOpenAt = 0; PREV.myOpenAt = 0;
       PREV.finishedId = null; PREV.countSec = -1;
-      CH.dMin = CH.dMax = 0;
+      CH.dMin = CH.dMax = 0; CH.padInit = false; CH.marks = []; CH.parts = [];
+      $q("trPop").hidden = true;
       if (match.phase === "playing") {
+        var fresh = (nowS() - (match.startedAt || 0)) < 8000;
         if (!S.inView) tToast("حریف پیدا شد! مسابقه ترید شروع شد");
-        sfx("start"); haptic("ok");
         setStatus("مسابقه شروع شد! نمودار را نگاه کن و هر وقت آماده بودی جهت را انتخاب کن — برای تحلیل وقت نامحدود داری.");
+        if (S.inView && fresh) { sfx("start"); haptic("ok"); }
+        if (fresh && S.inView && !REDUCED) runIntro(match); else { clearIntro(); showCoach(); }
       }
     } else {
       var me = myP(), opp = oppP();
       var resAt = (me && me.last && me.last.resolvedAt) || 0;
       if (resAt && resAt !== PREV.myResolvedAt) {
         PREV.myResolvedAt = resAt;
-        var r = me.last.result;
-        if (r === "win") { sfx("win"); haptic("ok"); setStatus("✓ درست حدس زدی؛ یک امتیاز گرفتی!"); }
-        else if (r === "lose") { sfx("lose"); haptic("bad"); setStatus("✗ این یکی نشد؛ معاملهٔ بعدی را بهتر بگیر."); }
-        else { sfx("voidS"); setStatus("— معامله باطل شد؛ امتیازی رد و بدل نشد."); }
-        flashArena();
+        onResolved(me, match);
       }
+      var mo = me && me.open ? me.open.enteredAt : 0;
+      if (mo && mo !== PREV.myOpenAt) {
+        PREV.myOpenAt = mo;
+        setStatus("پیش‌بینی «" + (me.open.dir === "up" ? "بالا" : "پایین") + "» در قیمت " + fmtPrice(me.open.entryPrice) + " ثبت شد. ۶۰ ثانیه صبر کن؛ ناحیهٔ سبز یعنی داری می‌بری.");
+      }
+      if (!mo) PREV.myOpenAt = 0;
       var op = opp ? opp.points || 0 : 0;
       if (op > PREV.oppPoints) {
         sfx("opp");
-        if (match.phase === "playing") setStatus("حریف یک امتیاز گرفت؛ جبرانش کن!");
+        if (match.phase === "playing") { setStatus("حریف یک امتیاز گرفت؛ جبرانش کن!"); showPop("حریف امتیاز گرفت", "opp"); }
       }
-      PREV.oppPoints = op;
+      var oo = opp && opp.open ? opp.open.enteredAt : 0;
+      if (oo && oo !== PREV.oppOpenAt) { PREV.oppOpenAt = oo; sfx("oppEnter"); }
+      if (!oo) PREV.oppOpenAt = 0;
     }
     if (match.phase === "finished" && PREV.finishedId !== match.matchId) {
       PREV.finishedId = match.matchId;
@@ -13693,9 +14310,10 @@ shellRenderFeed([]);
       haptic(won ? "ok" : "bad");
       setStatus(won ? "🏆 مسابقه تمام شد؛ برنده تویی!" : "مسابقه تمام شد.");
       if (!S.inView) tToast(won ? "مسابقه ترید را بردی! 🏆" : "مسابقه ترید تمام شد");
+      clearIntro();
     }
     renderSetup();
-    if (S.resultDismissedFor !== match.matchId) {
+    if (inArena()) {
       renderArena();
       if (S.inView) { resizeChart(); startRaf(); startTicker(); }
     }
@@ -13704,6 +14322,7 @@ shellRenderFeed([]);
     if (!m || !m.type) return;
     switch (m.type) {
       case "trade_lobby":
+        syncClock(m.now);
         S.lobbies = Array.isArray(m.lobbies) ? m.lobbies : [];
         S.lobbySeen = true;
         if (Array.isArray(m.candles)) setCandles(m.candles);
@@ -13735,10 +14354,11 @@ shellRenderFeed([]);
         onState(m);
         break;
       case "trade_price":
+        syncClock(m.now);
         if (Array.isArray(m.candles)) setCandles(m.candles);
         var wasFresh = S.fresh;
         setPrice(m.price, m.ts, m.fresh);
-        if (S.match && S.resultDismissedFor !== S.match.matchId) {
+        if (inArena()) {
           paintPriceHead();
           if (wasFresh !== S.fresh) { paintFeed(); paintButtons(); }
           paintDiff();
@@ -13759,7 +14379,7 @@ shellRenderFeed([]);
           S.enterPending = false;
           clearTimeout(S.enterTimer);
           paintButtons();
-          setStatus("ورود انجام نشد؛ دوباره تلاش کن.");
+          setStatus("ورود انجام نشد: " + (m.error || "دوباره تلاش کن."));
         }
         break;
     }
@@ -13769,13 +14389,13 @@ shellRenderFeed([]);
   function onViewChange() {
     var view = $q("view-trade");
     var nowIn = view.classList.contains("on");
-    if (nowIn === S.inView) { if (nowIn) { renderSetup(); if (S.match) renderArena(); } return; }
+    if (nowIn === S.inView) { if (nowIn) { renderSetup(); if (inArena()) renderArena(); } return; }
     S.inView = nowIn;
     if (nowIn) {
       tSend({ type: "trade_watch" });
       tSend({ type: "trade_lobby" });
       renderSetup();
-      if (S.match && S.resultDismissedFor !== S.match.matchId) renderArena();
+      if (inArena()) renderArena();
       resizeChart();
       startRaf();
       startTicker();
@@ -13783,8 +14403,10 @@ shellRenderFeed([]);
       tSend({ type: "trade_unwatch" });
       stopRaf();
       stopTicker();
+      closeHelpQuiet();
     }
   }
+  function closeHelpQuiet() { var h = $q("trHelp"); if (h) h.hidden = true; }
 
   /* ---------- wiring ---------- */
   function init() {
@@ -13798,7 +14420,7 @@ shellRenderFeed([]);
         if (S.queued || S.room) return;
         CFG.mode = b.getAttribute("data-mode");
         if (CFG.mode !== "bot" && CFG.stake === 0) CFG.stake = 25; // free stake is bot-only
-        try { localStorage.setItem("tr_mode", CFG.mode); } catch (e) {}
+        lsSet("tr_mode", CFG.mode);
         if (CFG.mode === "online") tSend({ type: "trade_lobby" });
         renderSetup(); sfx("tick");
       });
@@ -13807,16 +14429,25 @@ shellRenderFeed([]);
       b.addEventListener("click", function () {
         if (S.queued || S.room) return;
         CFG.stake = +b.getAttribute("data-bet");
-        try { localStorage.setItem("tr_stake", String(CFG.stake)); } catch (e) {}
+        lsSet("tr_stake", String(CFG.stake));
         renderSetup(); sfx("tick");
       });
     });
-    [].forEach.call($q("trDiff").children, function (b) {
+    [].forEach.call($q("trDiffSeg").children, function (b) {
       b.addEventListener("click", function () {
         if (S.queued || S.room) return;
         CFG.difficulty = b.getAttribute("data-diff");
-        try { localStorage.setItem("tr_diff", CFG.difficulty); } catch (e) {}
+        lsSet("tr_diff", CFG.difficulty);
         renderSetup(); sfx("tick");
+      });
+    });
+    [].forEach.call($q("trChartMode").children, function (b) {
+      b.addEventListener("click", function () {
+        var cm = b.getAttribute("data-cm");
+        S.chartMode = (cm === "c15" || cm === "c60" || cm === "tick") ? cm : "c5";
+        lsSet("tr_cm2", S.chartMode);
+        CH.dMin = CH.dMax = 0;
+        paintChartMode(); sfx("tick");
       });
     });
     $q("trStartBtn").addEventListener("click", function () {
@@ -13844,6 +14475,18 @@ shellRenderFeed([]);
     });
     $q("trUpBtn").addEventListener("click", function () { enter("up"); });
     $q("trDownBtn").addEventListener("click", function () { enter("down"); });
+    $q("trCoachOk").addEventListener("click", function () { hideCoach(true); });
+    $q("trHelpBtn").addEventListener("click", openHelp);
+    $q("trHelpOk").addEventListener("click", closeHelp);
+    $q("trHelp").addEventListener("click", function (e) { if (e.target === this) closeHelp(); });
+    document.addEventListener("keydown", function (e) {
+      if (!S.inView) return;
+      if (e.key === "Escape" && !$q("trHelp").hidden) { closeHelp(); return; }
+      var tn = (e.target && e.target.tagName) || "";
+      if (tn === "INPUT" || tn === "TEXTAREA" || !inArena()) return;
+      if (e.key === "ArrowUp") { e.preventDefault(); enter("up"); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); enter("down"); }
+    });
     $q("trResignBtn").addEventListener("click", function () {
       if (!S.match || S.match.phase !== "playing") return;
       var now = Date.now(), btn = $q("trResignBtn");
@@ -13875,8 +14518,9 @@ shellRenderFeed([]);
     });
     $q("trSndBtn").addEventListener("click", function () {
       soundOn = !soundOn;
-      try { localStorage.setItem("tr_sound", soundOn ? "1" : "0"); } catch (e) {}
+      lsSet("tr_sound", soundOn ? "1" : "0");
       $q("trSndBtn").classList.toggle("off", !soundOn);
+      tToast(soundOn ? "صدا روشن شد" : "صدا خاموش شد");
       if (soundOn) { ctx(); sfx("tick"); }
     });
     // Leaving mid-match: first back tap warns, second (within 3s) lets go.
@@ -13890,12 +14534,15 @@ shellRenderFeed([]);
       tToast("مسابقه در جریانه! برای رفتن، یک بار دیگر بزن — مسابقه ادامه پیدا می‌کند");
     }, true);
     window.addEventListener("resize", function () { if (S.inView) resizeChart(); });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && S.inView) { CH.lastT = 0; if (inArena()) { resizeChart(); startRaf(); } }
+    });
     new MutationObserver(onViewChange)
       .observe($q("view-trade"), { attributes: true, attributeFilter: ["class"] });
     if ($q("view-trade").classList.contains("on")) onViewChange();
   }
   init();
-  window.__trade = { S: S, CFG: CFG, CH: CH };
+  window.__trade = { S: S, CFG: CFG, CH: CH, TK: TK, CK: CK };
 })();
     </script>
 </body>
