@@ -512,19 +512,23 @@ function dropBrokeFromQueue(q, stake, dequeuedType) {
 function settleMatch(game, gameFa, mm) {
   const humans = mm.players.filter((p) => !p.isBot);
   const vsBot = mm.players.some((p) => p.isBot);
+  // Trading Race friend rooms are priv (hidden from lobby counts) but paid,
+  // so their results still belong in stats + the history feed; only free
+  // practice (stake 0) records nothing. Other games keep the priv rule.
+  const record = game === 'trade' ? mm.stake > 0 : !mm.priv;
   if (mm.winner === -2) {
-    for (const p of humans) { store.addCoins(p.userId, mm.paid != null ? mm.paid : mm.stake); store.recordMatch(p.userId, 'draw', 0); }
+    for (const p of humans) { store.addCoins(p.userId, mm.paid != null ? mm.paid : mm.stake); if (record) store.recordMatch(p.userId, 'draw', 0); }
   } else {
     const w = mm.players[mm.winner];
     for (const p of humans) {
       if (p === w) {
         store.addCoins(p.userId, mm.pot);
-        if (!mm.priv) {
+        if (record) {
           const each = mm.paid != null ? mm.paid : mm.stake;     // backgammon: grows with the cube
           store.recordMatch(p.userId, 'win', mm.pot - each);
           store.pushFeed({ game: gameFa, name: String(p.name).split(' ')[0], stake: each, payout: mm.pot, vsBot });
         }
-      } else if (!mm.priv) store.recordMatch(p.userId, 'loss', -(mm.paid != null ? mm.paid : mm.stake));
+      } else if (record) store.recordMatch(p.userId, 'loss', -(mm.paid != null ? mm.paid : mm.stake));
     }
   }
   for (const p of humans) {

@@ -15,6 +15,7 @@
         heat: 0, heartT: null
       };
       var HK_NAMES = ["تو", "رامین", "آرش", "سامان"];
+      function hkHakemTxt(p){ return p === 0 ? "تو حاکم این دست شدی" : HK_NAMES[p] + " حاکم این دست شد"; }
       var HK_FLY = { /* where each player's card flies in FROM, and its resting tilt —
                         cards land upright like on a real table, with a slight natural tilt */
         0: { dx: "0px",    dy: "170px",  rot: "-3deg" },
@@ -554,7 +555,7 @@
           badge.classList.toggle("hidden", !isHakem);
         }
         /* scoreboard */
-        $("hkHandNo").textContent = HK.matchActive ? faNum(HK.handNo) + " از ۷" : "— از ۷";
+        $("hkHandNo").textContent = HK.matchActive ? (HK.handNo > 7 ? faNum(HK.handNo) + " (اضافه)" : faNum(HK.handNo) + " از ۷") : "— از ۷";
         hkSetNum($("hkHandsUs"), String(HK.handsUs));
         hkSetNum($("hkHandsThem"), String(HK.handsThem));
         $("hkTricksUs").textContent = faNum(HK.tricksUs);
@@ -730,7 +731,7 @@
         SFX.crown();
         var b = $("hakem" + p);
         if (b && b.animate) b.animate([{ transform: "scale(1)" }, { transform: "scale(1.6)", offset: 0.3 }, { transform: "scale(1)" }], { duration: 900, delay: 300 });
-        hkToast("us", "👑 حاکم: " + HK_NAMES[p]);
+        hkToast(p === 0 ? "us" : "them", "👑 " + hkHakemTxt(p));
       }
       function hkTrumpReveal(s){
         var fx = $("hkTrumpFx"), suit = $("hkTrumpFxSuit"), red = (s === "h" || s === "d");
@@ -954,9 +955,9 @@
           HK.nextHakem = p; HK.hakemHow = "ace";
           SFX.ace();
           var center = $("hkAceCenter");
-          center.innerHTML = "اولین آس آمد! <b>" + HK_NAMES[p] + "</b> حاکمِ دست اول شد ♠";
+          center.innerHTML = "اولین آس آمد! <b>" + hkHakemTxt(p) + "</b> ♠";
           center.classList.add("show");
-          hkStatus("پخش کارت متوقف شد — کارت " + faNum(HK.aceDealt) + "ام، <b>اولین آس</b> بازی بود و به <b>" + HK_NAMES[p] + "</b> رسید؛ پس حاکمِ دست اول <b>" + HK_NAMES[p] + "</b> است. حالا دست اول شروع می‌شود.");
+          hkStatus("پخش کارت متوقف شد — کارت " + faNum(HK.aceDealt) + "ام، <b>اولین آس</b> بازی بود و به <b>" + HK_NAMES[p] + "</b> رسید؛ پس <b>" + hkHakemTxt(p) + "</b>. حالا دست اول شروع می‌شود.");
           /* the Ace moment breathes: the winner stays highlighted and the
              announcement stays up for a few calm seconds before hand 1
              is dealt — no rush into the game */
@@ -1024,10 +1025,10 @@
           : HK.hakemHow === "stayed" ? "تیم حاکم دست قبل را برد، پس حاکم سر جایش ماند"
           : "در پخش کارتِ ابتدای مسابقه اولین آس را گرفت و حاکم شد";
         if (HK.hakem === 0 && !HK.botForYou){
-          hkStatus("دست " + faNum(HK.handNo) + " از ۷ — این دست <b>تو حاکمی</b> (" + howTxt + "). این ۵ کارت اول توست؛ از روی همین‌ها خال حکم را انتخاب کن، بعد بقیه کارت‌ها پخش می‌شود.");
+          hkStatus("دست " + faNum(HK.handNo) + " از ۷ — <b>تو حاکم این دست شدی</b> (" + howTxt + "). این ۵ کارت اول توست؛ از روی همین‌ها خال حکم را انتخاب کن، بعد بقیه کارت‌ها پخش می‌شود.");
           hkShowTrumpPick();
         } else {
-          hkStatus("دست " + faNum(HK.handNo) + " از ۷ — حاکم این دست: <b>" + HK_NAMES[HK.hakem] + "</b> (" + howTxt + "). ۵ کارت اولش را گرفته و دارد از روی آن‌ها خال حکم را انتخاب می‌کند…");
+          hkStatus("دست " + faNum(HK.handNo) + " از ۷ — <b>" + hkHakemTxt(HK.hakem) + "</b> (" + howTxt + "). ۵ کارت اولش را گرفته و دارد از روی آن‌ها خال حکم را انتخاب می‌کند…");
           hkDelay(function(){
             if (HK.phase === "trump") hkSetTrump(hkBotTrump(HK.hakem));
           }, 2800 + Math.random() * 900);
@@ -1051,7 +1052,7 @@
 
       function hkShowTrumpPick(){
         /* only ever called when the user (player 0) is this hand's hakem */
-        $("hkTrumpPickTitle").textContent = "تو حاکمی — خال حکم را انتخاب کن";
+        $("hkTrumpPickTitle").textContent = "تو حاکم این دست شدی — خال حکم را انتخاب کن";
         $("hkTrumpPickSub").textContent = "از روی همین ۵ کارت اولت انتخاب کن؛ بعد بقیه کارت‌ها پخش می‌شود. ۳۰ ثانیه وقت داری.";
         var rec = hkBotTrump(0);   /* strongest suit, marked as a suggestion only */
         var row = $("hkTrumpRow"); row.innerHTML = "";
@@ -1108,7 +1109,7 @@
           }, 300);
           SFX.deal(24);
           hkDealFx(8);
-          hkStatus("حکم این دست: <b>" + SUIT_FA[s] + " " + SUIT_SYM[s] + "</b> · حاکم: <b>" + HK_NAMES[HK.hakem] + "</b> شروع می‌کند.");
+          hkStatus("حکم این دست: <b>" + SUIT_FA[s] + " " + SUIT_SYM[s] + "</b> · <b>" + (HK.hakem === 0 ? "تو" : HK_NAMES[HK.hakem]) + "</b> شروع می‌کند.");
           hkStartTimer(HK.turn);
           if (HK.turn !== 0 || HK.botForYou) hkDelay(hkAiTurn, 1400 + hkThinkMs(HK.turn));
           else SFX.turn();
@@ -1346,13 +1347,19 @@
         hkStopTimer();
         var usWon = HK.tricksUs >= 7;
         var kot = HK.tricksThem === 0 || HK.tricksUs === 0;
-        if (usWon) HK.handsUs++; else HK.handsThem++;
+        /* standard Hokm scoring: normal hand = 1 point; kot (7-0) by the
+           hakem's team = 2 points; kot AGAINST the hakem (non-hakem team
+           kots the hakem) = 3 points. handsUs/handsThem are match POINTS. */
+        var hakemTeamIsUs = (HK.hakem % 2 === 0);
+        var hakemTeamWonHand = (usWon === hakemTeamIsUs);
+        var pts = kot ? (hakemTeamWonHand ? 2 : 3) : 1;
+        if (usWon) HK.handsUs += pts; else HK.handsThem += pts;
         HK.handResults.push(usWon ? "us" : "them");
         /* hakem rotation for the next hand: the hakem's team is hakem%2
            (seats 0,2 = your team · 1,3 = the opponents). His team won the
            hand → he stays hakem; his team lost → the hakem passes to the
            player on his right, (hakem+1)%4, counterclockwise */
-        var hakemTeamWon = (usWon === (HK.hakem % 2 === 0));
+        var hakemTeamWon = hakemTeamWonHand;
         HK.nextHakem = hakemTeamWon ? HK.hakem : (HK.hakem + 1) % 4;
         HK.hakemHow = hakemTeamWon ? "stayed" : "moved";
         HK.phase = "between"; HK.busy = true;
@@ -1360,20 +1367,21 @@
         if (kot && HK_FX_ON){
           SFX.kot(usWon);
           hkShake(3); hkFlash(usWon ? "win" : "lose");
-          hkCallout(usWon ? "کُت! 💥" : "کُت شدید! 😱", usWon ? "win" : "lose");
+          hkCallout((usWon ? "کُت! 💥" : "کُت شدید! 😱") + " +" + faNum(pts) + " امتیاز", usWon ? "win" : "lose");
         }
         if (usWon) SFX.handWin(kot); else SFX.handLose();
         if (usWon && kot) hkConfetti(2600);
         var rb = usWon ? [2, 2, 1, 3] : [1, 3, 3, 1];
         hkSay(rb[Math.floor(Math.random() * 4)], usWon ? (Math.random() < 0.5 ? "آفرین، خوب بازی کردید 👏" : "این دست مال شما 👌") : (kot ? "کُت! 😎" : "این دست مال ما 😏"), 2400);
         var title = usWon ? "دست " + faNum(HK.handNo) + " را تیم شما برد" : "دست " + faNum(HK.handNo) + " را حریف برد";
-        var text = "نتیجه این دست: <b>" + faNum(HK.tricksUs) + " — " + faNum(HK.tricksThem) + "</b>" + (kot ? " · <b>کُت!</b>" : "") +
-          "<br>دست‌های برده تا اینجا: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>";
-        if (HK.handNo >= 7){ hkDelay(function(){ hkFinishMatch(usWon); }, 1600); return; }
+        var text = "نتیجه این دست: <b>" + faNum(HK.tricksUs) + " — " + faNum(HK.tricksThem) + "</b>" + (kot ? " · <b>کُت! +" + faNum(pts) + " امتیاز</b>" : " · +" + faNum(pts) + " امتیاز") +
+          "<br>امتیاز مسابقه تا اینجا: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>";
+        if (HK.handNo >= 7 && HK.handsUs !== HK.handsThem){ hkDelay(function(){ hkFinishMatch(usWon); }, 1600); return; }
         var nextTxt = HK.hakemHow === "moved"
-          ? "<br>دست بعد: حاکمی به <b>" + HK_NAMES[HK.nextHakem] + "</b> می‌رسد (نفر سمت راست حاکم)."
-          : "<br>دست بعد: <b>" + HK_NAMES[HK.nextHakem] + "</b> دوباره حاکم است.";
-        hkShowBanner(title, text + nextTxt + "<br>دست بعد خودکار شروع می‌شود…", false);
+          ? "<br>دست بعد: " + (HK.nextHakem === 0 ? "<b>تو حاکم دست بعد می‌شوی</b>" : "<b>" + HK_NAMES[HK.nextHakem] + "</b> حاکم دست بعد می‌شود") + " (نفر سمت راست حاکم)."
+          : "<br>دست بعد: " + (HK.nextHakem === 0 ? "<b>تو دوباره حاکمی</b>" : "<b>" + HK_NAMES[HK.nextHakem] + "</b> دوباره حاکم است") + ".";
+        var tieTxt = (HK.handNo >= 7 && HK.handsUs === HK.handsThem) ? "<br><b>امتیازها برابر است؛ دست اضافه برای تعیین برنده بازی می‌شود.</b>" : "";
+        hkShowBanner(title, text + tieTxt + nextTxt + "<br>دست بعد خودکار شروع می‌شود…", false);
         hkDelay(function(){
           $("hkBanner").classList.remove("show");
           hkNextHand();
@@ -1410,7 +1418,7 @@
           changeBalance(gain, "برد مسابقه حکم (" + HK.handsUs + "–" + HK.handsThem + ")");
           recordResult(true, gain - HK.bet);
           hkShowBanner("🏆 مسابقه را بردید!",
-            "نتیجه نهایی ۷ دست: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>" +
+            "نتیجه نهایی مسابقه (امتیاز): شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>" +
             "<br>مبلغ <b>" + fmtUsd(gain) + "</b> به موجودی برگشت (سود خالص: " + fmtUsd(gain - HK.bet) + ").", true);
           hkStatus("مسابقه تمام شد و تیم شما <b>" + faNum(HK.handsUs) + " به " + faNum(HK.handsThem) + "</b> برد.");
         } else {
@@ -1418,7 +1426,7 @@
           recordResult(false, 0);
           addLog("باخت مسابقه حکم (" + HK.handsUs + "–" + HK.handsThem + ")", 0);
           hkShowBanner("مسابقه را حریف برد",
-            "نتیجه نهایی ۷ دست: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>" +
+            "نتیجه نهایی مسابقه (امتیاز): شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>" +
             "<br>شرط <b>" + fmtUsd(HK.bet) + "</b> از دست رفت. مسابقه بعدی جبرانش کن.", true);
           hkStatus("مسابقه تمام شد؛ حریف <b>" + faNum(HK.handsThem) + " به " + faNum(HK.handsUs) + "</b> برد.");
         }

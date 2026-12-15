@@ -770,6 +770,13 @@
       g.fillText(f(p), geo.plotR + 6, y + 3.5);
     }
   }
+  function entryDot(g, x, y, dir) {
+    // Clear entry point without any line: amber disc, dark arrow, white ring
+    g.fillStyle = "#ffb02e"; g.beginPath(); g.arc(x, y, 7, 0, 6.283); g.fill();
+    g.strokeStyle = "#ffffff"; g.lineWidth = 1.8; g.stroke();
+    g.fillStyle = "#2a1700"; g.font = "900 9px system-ui, sans-serif"; g.textAlign = "center";
+    g.fillText(dir === "up" ? "▲" : "▼", x, y + 3.2);
+  }
   function entryTag(g, geo, ys, open, lastY) {
     // Entry price sits on the right price axis, never over the candles
     // (the old in-plot flag pill covered them). The full entry info is
@@ -853,20 +860,17 @@
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
       var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe2 = X(open.expiresAt);
-      g.strokeStyle = "rgba(255,176,46,.85)"; g.lineWidth = 1.2; g.setLineDash([6, 5]);
-      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke(); g.setLineDash([]);
-      // entry marker
-      if (xs >= geo.padL - 4) {
-        g.fillStyle = "#ffd470"; g.beginPath(); g.arc(xs, ey, 5, 0, 6.283); g.fill();
-        g.fillStyle = "#2a1700"; g.font = "900 8px system-ui, sans-serif"; g.textAlign = "center";
-        g.fillText(open.dir === "up" ? "▲" : "▼", xs, ey + 2.8);
-      }
-      // expiry wall
-      if (xe2 <= geo.plotR + 2) {
-        g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.6; g.setLineDash([5, 4]);
-        g.beginPath(); g.moveTo(xe2, geo.padT); g.lineTo(xe2, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
+      // No lines across the plot (Amir 2026-12-15): entry is a dot at the
+      // exact point + amber tag on the price axis; expiry is the countdown
+      // chip on the time axis. Only tiny axis stubs, never over the data.
+      g.strokeStyle = "#ffb02e"; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(geo.plotR - 5, ey); g.lineTo(geo.plotR, ey); g.stroke();
+      if (xs >= geo.padL - 4 && xs <= geo.plotR) entryDot(g, xs, ey, open.dir);
+      if (xe2 <= geo.plotR + 2 && xe2 >= geo.padL) {
+        g.strokeStyle = "#ffffff"; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(xe2, geo.padT + geo.plotH); g.lineTo(xe2, geo.padT + geo.plotH + 5); g.stroke();
         var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
-        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe2 + 4, geo.plotR - 4), geo.padT + geo.plotH + 1, "#ffffff", "#000000", xe2 + 70 > geo.plotR ? "right" : "left");
+        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe2 + 4, geo.plotR - 4), geo.padT + geo.plotH + 6, "#ffffff", "#000000", xe2 + 70 > geo.plotR ? "right" : "left");
       }
       entryTag(g, geo, ys, open, lastY);
     }
@@ -975,18 +979,16 @@
     if (open) {
       winning = open.dir === "up" ? CH.disp > open.entryPrice : CH.disp < open.entryPrice;
       var ey = Y(open.entryPrice), xs = X(open.enteredAt), xe = X(open.expiresAt);
-      g.strokeStyle = "rgba(255,176,46,.85)"; g.lineWidth = 1.2; g.setLineDash([6, 5]);
-      g.beginPath(); g.moveTo(geo.padL, ey); g.lineTo(geo.plotR, ey); g.stroke(); g.setLineDash([]);
-      if (xs >= geo.padL - 4 && xs <= geo.plotR) {
-        g.fillStyle = "#ffd470"; g.beginPath(); g.arc(xs, ey, 5, 0, 6.283); g.fill();
-        g.fillStyle = "#2a1700"; g.font = "900 8px system-ui, sans-serif"; g.textAlign = "center";
-        g.fillText(open.dir === "up" ? "▲" : "▼", xs, ey + 2.8);
-      }
-      if (xe <= geo.plotR + 2) {
-        g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.2; g.setLineDash([5, 4]);
-        g.beginPath(); g.moveTo(xe, geo.padT); g.lineTo(xe, geo.padT + geo.plotH); g.stroke(); g.setLineDash([]);
+      // No lines across the candles (Amir 2026-12-15): entry dot + axis
+      // tags + countdown chip only, with tiny axis stubs.
+      g.strokeStyle = "#ffb02e"; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(geo.plotR - 5, ey); g.lineTo(geo.plotR, ey); g.stroke();
+      if (xs >= geo.padL - 4 && xs <= geo.plotR) entryDot(g, xs, ey, open.dir);
+      if (xe <= geo.plotR + 2 && xe >= geo.padL) {
+        g.strokeStyle = "#ffffff"; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(xe, geo.padT + geo.plotH); g.lineTo(xe, geo.padT + geo.plotH + 5); g.stroke();
         var secL = Math.max(0, Math.ceil((open.expiresAt - sn) / 1000));
-        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe + 4, geo.plotR - 4), geo.padT + geo.plotH + 1, "#ffffff", "#000000", xe + 70 > geo.plotR ? "right" : "left");
+        tag(g, "⏱ " + fa(secL) + "ث", Math.min(xe + 4, geo.plotR - 4), geo.padT + geo.plotH + 6, "#ffffff", "#000000", xe + 70 > geo.plotR ? "right" : "left");
       }
       entryTag(g, geo, ys, open, lastY);
     }
@@ -1002,9 +1004,7 @@
       g.fillText(m.kind === "win" ? "✓" : m.kind === "lose" ? "✗" : "=", mx2, my2 + 4);
       g.globalAlpha = 1;
     });
-    // thin live-price line to the tag
-    g.strokeStyle = "rgba(255,255,255,.35)"; g.setLineDash([2, 4]); g.lineWidth = 1;
-    g.beginPath(); g.moveTo(lx, lastY); g.lineTo(geo.plotR, lastY); g.stroke(); g.setLineDash([]);
+    // live price: tag on the axis only, no line across the candles
     CH.dotX = lx; CH.dotY = lastY;
     priceTag(g, geo, ys, lastY, winning, open);
   }
