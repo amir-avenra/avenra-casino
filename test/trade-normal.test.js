@@ -43,17 +43,123 @@ function mk(feed, opts) {
     feed.fresh = true;
     assert.strictEqual(m.open('A', { dir: 'long', leverage: 10, margin: 10 }).ok, true);
     assert.strictEqual(m.open('A', { dir: 'short', leverage: 1, margin: 1 }).ok, false, 'one position');
-    feed.price = 110; // +10% * 10x * $10 margin = +$10
-    assert.strictEqual(Math.round(m.pnlAt(m.players[0], 110)), 10, 'PnL math');
+    feed.price = 105; // +5% * 10x * $10 margin = +$5
+    assert.strictEqual(Math.round(m.pnlAt(m.players[0], 105)), 5, 'PnL math');
     assert.strictEqual(m.close('A').ok, true);
-    assert.strictEqual(m.players[0].balance, 110, 'balance after close');
+    assert.strictEqual(m.players[0].balance, 105, 'balance after close');
     assert.strictEqual(m.players[0].last.reason, 'manual');
+    assert.strictEqual(m.phase, 'playing', 'still below target');
     // short profit
-    assert.strictEqual(m.open('A', { dir: 'short', leverage: 5, margin: 20 }).ok, true); // entry 110
-    feed.price = 99; // -10% short: +20*5*0.10 = +10
+    assert.strictEqual(m.open('A', { dir: 'short', leverage: 2, margin: 20 }).ok, true); // entry 105
+    feed.price = 94.5; // -10% short: +20*2*0.10 = +4
     assert.strictEqual(m.close('A').ok, true);
-    assert.strictEqual(m.players[0].balance, 120);
+    assert.strictEqual(m.players[0].balance, 109);
     m.resign('B');
+  }
+
+  // 1b. Fixes: a MANUAL close that reaches the target wins at once; margin floor;
+  // TP/SL updates are judged against the current price; manual close broadcasts.
+  {
+    const feed = mockFeed(100);
+    const m = mk(feed); let emits = 0; m.onState = () => { emits++; }; m.start();
+    assert.strictEqual(m.open('A', { dir: 'long', leverage: 5, margin: 0.4 }).ok, false, 'min margin $1');
+    assert.strictEqual(m.open('A', { dir: 'long', leverage: 5, margin: 0.004 }).ok, false, 'rounds to ~0');
+    assert.strictEqual(m.open('A', { dir: 'long', leverage: 10, margin: 20 }).ok, true);
+    feed.price = 99; // already above... below entry
+    assert.strictEqual(m.updateTpsl('A', { tp: 99.5 }).ok, true, 'TP above CURRENT price is fine even if below entry');
+    assert.strictEqual(m.updateTpsl('A', { sl: 99.5 }).ok, false, 'SL above current price for a long is rejected');
+    assert.strictEqual(m.updateTpsl('A', { tp: 98.5 }).ok, false, 'TP below current price for a long is rejected');
+    assert.strictEqual(m.updateTpsl('A', { tp: null, sl: null }).ok, true, 'clearing is allowed');
+    feed.price = 106; // +6% on a $200 notional = +$12 -> 112
+    const before = emits;
+    assert.strictEqual(m.close('A').ok, true);
+    assert.strictEqual(m.phase, 'finished', 'manual close to target ends the race');
+    assert.strictEqual(m.winner, 0);
+    assert.strictEqual(m.result.how, 'target');
+    assert(emits > before, 'state broadcast after close');
+  }
+  {
+    const feed = mockFeed(100);
+    const m = mk(feed); m.start();
+    m.open('A', { dir: 'long', leverage: 100, margin: 100 });
+    feed.price = 100; assert.strictEqual(m.close('A').ok, true);
+    assert.strictEqual(m.phase, 'playing', 'flat close keeps playing');
+    m.players[0].balance = 0.5; // sub-minimum dust: cannot trade any more
+    assert.strictEqual(m._checkEnd(0), true);
+    assert.strictEqual(m.winner, 1);
+    assert.strictEqual(m.result.how, 'liquidation');
+  }
+  // simultaneous end conditions resolve by equity, not by seat order
+  {
+    const feed = mockFeed(100);
+    const m = mk(feed); m.start();
+    m.open('A', { dir: 'long', leverage: 100, margin: 100 });
+    m.open('B', { dir: 'long', leverage: 100, margin: 100 });
+    m.players[1].position.leverage = 100; m.players[0].position.leverage = 100;
+    m.players[0].position.margin = 100; m.players[1].position.margin = 100;
+    // B has the larger move per unit price: give B a bigger margin balance via entry
+    m.players[1].position.entryPrice = 99.9; // B is further in profit at 100.2
+    feed.price = 100.2;
+    await sleep(60);
+    assert.strictEqual(m.phase, 'finished');
+    assert.strictEqual(m.winner, 1, 'higher equity wins a same-tick target');
+  }
+
+  // 1c. Partial close: realise a slice, the rest keeps running
+  {
+    const feed = mockFeed(100);
+    const m = mk(feed); let emits = 0; m.onState = () => { emits++; }; m.start();
+    assert.strictEqual(m.open('A', { dir: 'long', leverage: 10, margin: 20, tp: 120, sl: 90 }).ok, true);
+    const liq0 = m.liquidationPrice(m.players[0]);
+    feed.price = 100.4; // +0.4% on $200 notional = +$0.80 total
+    const e0 = emits;
+    const r = m.close('A', { percent: 50 });
+    assert.strictEqual(r.ok, true); assert.strictEqual(r.partial, true);
+    assert.strictEqual(m.players[0].balance, 100.4, 'half of +$0.80 realised');
+    assert.strictEqual(m.players[0].position.margin, 10, 'half the margin left');
+    assert.strictEqual(m.players[0].position.entryPrice, 100, 'entry unchanged');
+    assert.strictEqual(m.players[0].position.tp, 120); assert.strictEqual(m.players[0].position.sl, 90);
+    assert.strictEqual(m.players[0].last.partial, true); assert.strictEqual(m.players[0].last.margin, 10);
+    assert.strictEqual(m.players[0].last.pnl, 0.4);
+    assert(emits > e0, 'partial close broadcasts');
+    assert(m.liquidationPrice(m.players[0]) < liq0, 'liquidation moves away: balance grew, exposure halved');
+    // invalid percents
+    assert.strictEqual(m.close('A', { percent: 0 }).ok, false);
+    assert.strictEqual(m.close('A', { percent: 150 }).ok, false);
+    assert.strictEqual(m.close('A', { percent: 'x' }).ok, false);
+    // a remainder under the $1 minimum closes everything
+    assert.strictEqual(m.open('B', { dir: 'short', leverage: 5, margin: 10 }).ok, true);
+    const rb = m.close('B', { percent: 95 });
+    assert.strictEqual(rb.ok, true); assert.strictEqual(rb.partial, false);
+    assert.strictEqual(m.players[1].position, null);
+    // finishing the rest ends the race when it reaches the target
+    feed.price = 105; // remaining $10 margin: +5% * 10x * 10 = +$5 -> 100.4+5 = 105.4
+    assert.strictEqual(m.close('A', { percent: 100 }).ok, true);
+    assert.strictEqual(m.players[0].position, null);
+    assert.strictEqual(m.phase, 'playing');
+    m.resign('B');
+  }
+  {
+    const feed = mockFeed(100);
+    const m = mk(feed); m.start();
+    m.open('A', { dir: 'short', leverage: 20, margin: 50 }); // notional $1000
+    feed.price = 99; // -1% short: +$10 total
+    m.close('A', { percent: 100 }); // full close still works through the new signature
+    assert.strictEqual(m.players[0].balance, 110);
+    assert.strictEqual(m.phase, 'finished'); assert.strictEqual(m.winner, 0);
+  }
+  {
+    // partial slices can add up to the target without a full close: equity decides
+    const feed = mockFeed(100);
+    const m = mk(feed); m.start();
+    m.open('A', { dir: 'long', leverage: 10, margin: 50 }); // notional $500
+    feed.price = 101; // +1% = +$5
+    m.close('A', { percent: 50 }); // +$2.50 realised
+    assert.strictEqual(m.players[0].balance, 102.5);
+    feed.price = 103; // remaining $25 margin: notional 250 * 3% = $7.5 -> equity 110
+    await sleep(60);
+    assert.strictEqual(m.phase, 'finished', 'equity reaching the target ends the race');
+    assert.strictEqual(m.winner, 0);
   }
 
   // 2. Target win: equity reaches 110 -> finish, pot.

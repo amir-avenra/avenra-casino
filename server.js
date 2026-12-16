@@ -1209,7 +1209,8 @@ wss.on('connection', (ws, req) => {
       case 'trade_close': {
         const m = tradeClientMatch(me.userId);
         if (!m || typeof m.close !== 'function') return send(ws, { type: 'error', error: 'تو مسابقه ترید نرمال نیستی' });
-        const r = m.close(me.userId);
+        const pct = msg.percent == null ? undefined : Number(msg.percent);
+        const r = m.close(me.userId, pct === undefined ? undefined : { percent: pct });
         if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendTradeState(m, me.userId); }
         return;
       }

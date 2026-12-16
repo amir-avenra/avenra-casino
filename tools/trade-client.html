@@ -152,23 +152,30 @@
                 </div>
                 <div class="tr-stage-r">
                   <div class="tr-pair"><span class="tr-btc" aria-hidden="true">₿</span><span dir="ltr">BTC/USDT</span><span class="tr-livechip" id="trLiveChip"><span class="tr-dot" id="trFeedDot" aria-hidden="true"></span>زنده</span></div>
-                  <div class="tr-cmode" id="trChartMode" role="group" aria-label="بازهٔ هر شمع">
-                    <button type="button" data-cm="c5" class="sel" title="هر شمع ۵ ثانیه" dir="ltr">5s</button>
-                    <button type="button" data-cm="c15" title="هر شمع ۱۵ ثانیه" dir="ltr">15s</button>
-                    <button type="button" data-cm="c60" title="هر شمع ۱ دقیقه" dir="ltr">1m</button>
-                    <button type="button" data-cm="c600" title="هر شمع ۱۰ دقیقه" dir="ltr" hidden>10m</button>
-                    <button type="button" data-cm="c1800" title="هر شمع ۳۰ دقیقه" dir="ltr" hidden>30m</button>
-                    <button type="button" data-cm="c3600" title="هر شمع ۱ ساعت" dir="ltr" hidden>1h</button>
-                    <button type="button" data-cm="tick" title="نمودار خطی">خطی</button>
-                    <button type="button" id="trZoomOut" title="زوم اوت" aria-label="زوم اوت" hidden>−</button>
-                    <button type="button" id="trZoomIn" title="زوم این" aria-label="زوم این" hidden>+</button>
-                  </div>
+                </div>
+              </div>
+              <div class="tr-toolbar" id="trToolbar">
+                <div class="tr-cmode" id="trChartMode" role="group" aria-label="بازهٔ هر شمع">
+                  <button type="button" data-cm="c5" class="sel" title="هر شمع ۵ ثانیه" dir="ltr">5s</button>
+                  <button type="button" data-cm="c15" title="هر شمع ۱۵ ثانیه" dir="ltr">15s</button>
+                  <button type="button" data-cm="c60" title="هر شمع ۱ دقیقه" dir="ltr">1m</button>
+                  <button type="button" data-cm="c600" title="هر شمع ۱۰ دقیقه" dir="ltr" hidden>10m</button>
+                  <button type="button" data-cm="c1800" title="هر شمع ۳۰ دقیقه" dir="ltr" hidden>30m</button>
+                  <button type="button" data-cm="c3600" title="هر شمع ۱ ساعت" dir="ltr" hidden>1h</button>
+                  <button type="button" data-cm="tick" title="نمودار خطی">خطی</button>
+                </div>
+                <div class="tr-tools" id="trTools" hidden>
+                  <button type="button" id="trLiveBtn" class="tr-livebtn" hidden aria-label="برگشت به قیمت زنده">⟳ زنده</button>
+                  <button type="button" id="trZoomOut" title="زوم اوت" aria-label="زوم اوت">−</button>
+                  <button type="button" id="trZoomIn" title="زوم این" aria-label="زوم این">+</button>
                 </div>
               </div>
               <div class="tr-feed" id="trFeedBanner" hidden role="alert">اتصال قیمت قطع شده — ورود به معامله موقتاً بسته است</div>
               <div class="tr-chartwrap" id="trChartWrap">
                 <canvas id="trChart" role="img" aria-label="نمودار زندهٔ قیمت بیت‌کوین"></canvas>
                 <div class="tr-pop" id="trPop" hidden></div>
+                <div class="tr-xhair" id="trXhair" hidden dir="ltr" aria-hidden="true"></div>
+                <div class="tr-charthint" id="trChartHint" hidden>بکش = جابه‌جایی · دو انگشت = زوم · نگه‌دار = نشانگر · خط TP/SL را بکش</div>
               </div>
             </div>
 
@@ -201,54 +208,90 @@
             </div>
 
             <div class="tr-normal" id="trNormalDock" hidden>
-              <div class="tr-nrow tr-nbal">
+              <div class="tr-nstats">
                 <span>موجودی <b id="trNBalance" dir="ltr">$100.00</b></span>
-                <span>تارگت <b dir="ltr">$110</b></span>
-                <span>زمان <b id="trNClock" dir="ltr">30:00</b></span>
+                <span>تارگت <b dir="ltr" id="trNTarget">$110</b></span>
+                <span>زمان <b id="trNClock" dir="ltr">2:00:00</b></span>
               </div>
               <div id="trNOpen">
-                <div class="tr-nrow">
-                  <label class="tr-nfield">اهرم <b id="trLevVal" dir="ltr">10x</b>
-                    <input id="trLev" type="range" min="1" max="100" step="1" value="10" dir="ltr" aria-label="اهرم">
-                  </label>
-                </div>
-                <div class="tr-nrow">
-                  <label class="tr-nfield">مارجین $
-                    <input id="trMargin" type="number" min="1" max="100" step="1" value="25" dir="ltr" inputmode="decimal" aria-label="مارجین دلار">
-                  </label>
-                  <div class="tr-seg tr-npct" id="trMarginPct" role="group" aria-label="درصد مارجین">
-                    <button type="button" data-pct="25">۲۵٪</button>
-                    <button type="button" data-pct="50">۵۰٪</button>
-                    <button type="button" data-pct="100">همه</button>
+                <button type="button" class="tr-nsum" id="trNSum" aria-expanded="false" aria-controls="trNForm"><span id="trNSumTxt">—</span><i aria-hidden="true">▾</i></button>
+                <div id="trNForm" hidden>
+                <div class="tr-nbox">
+                  <div class="tr-nhead"><span>اهرم</span><b id="trLevVal" dir="ltr">10x</b></div>
+                  <input id="trLev" type="range" min="1" max="100" step="1" value="10" dir="ltr" aria-label="اهرم">
+                  <div class="tr-chips" id="trLevChips" role="group" aria-label="اهرم‌های سریع" dir="ltr">
+                    <button type="button" data-lev="2">2x</button><button type="button" data-lev="5">5x</button><button type="button" data-lev="10">10x</button><button type="button" data-lev="25">25x</button><button type="button" data-lev="50">50x</button><button type="button" data-lev="100">100x</button>
                   </div>
                 </div>
-                <div class="tr-nrow">
-                  <label class="tr-nfield">حد سود $
-                    <input id="trTp" type="number" min="0" step="any" placeholder="اختیاری" dir="ltr" inputmode="decimal" aria-label="حد سود">
-                  </label>
-                  <label class="tr-nfield">حد ضرر $
-                    <input id="trSl" type="number" min="0" step="any" placeholder="اختیاری" dir="ltr" inputmode="decimal" aria-label="حد ضرر">
-                  </label>
+                <div class="tr-nbox">
+                  <div class="tr-nhead"><span>مارجین (دلار)</span><small id="trMarginMax" dir="ltr">حداکثر $100</small></div>
+                  <div class="tr-nmrow">
+                    <input id="trMargin" type="number" min="1" step="1" value="25" dir="ltr" inputmode="decimal" aria-label="مارجین دلار">
+                    <div class="tr-chips" id="trMarginPct" role="group" aria-label="درصد مارجین">
+                      <button type="button" data-pct="10">۱۰٪</button><button type="button" data-pct="25">۲۵٪</button><button type="button" data-pct="50">۵۰٪</button><button type="button" data-pct="100">همه</button>
+                    </div>
+                  </div>
                 </div>
+                <div class="tr-npreview" id="trNPreview" aria-live="polite">—</div>
+                <details class="tr-ntp" id="trNTpslBox">
+                  <summary><span>حد سود / حد ضرر</span><small id="trNTpslSum">اختیاری</small></summary>
+                  <div class="tr-ntpbody">
+                    <div class="tr-nfield2 dirrow"><label>برای پوزیشن</label><div class="tr-chips sm" id="trDraftDir" role="group" aria-label="جهت پوزیشن"><button type="button" data-dir="long">لانگ ▲</button><button type="button" data-dir="short">شورت ▼</button></div></div>
+                    <div class="tr-nfield2">
+                      <label for="trTp">حد سود <small>قیمت</small></label>
+                      <input id="trTp" type="number" min="0" step="any" placeholder="قیمت هدف" dir="ltr" inputmode="decimal" aria-label="قیمت حد سود">
+                      <div class="tr-chips sm" id="trTpChips" dir="ltr"><button type="button" data-roe="5">+5%</button><button type="button" data-roe="10">+10%</button><button type="button" data-roe="25">+25%</button><button type="button" data-roe="50">+50%</button></div>
+                    </div>
+                    <div class="tr-nfield2">
+                      <label for="trSl">حد ضرر <small>قیمت</small></label>
+                      <input id="trSl" type="number" min="0" step="any" placeholder="قیمت توقف" dir="ltr" inputmode="decimal" aria-label="قیمت حد ضرر">
+                      <div class="tr-chips sm" id="trSlChips" dir="ltr"><button type="button" data-roe="5">−5%</button><button type="button" data-roe="10">−10%</button><button type="button" data-roe="25">−25%</button><button type="button" data-roe="50">−50%</button></div>
+                    </div>
+                    <div class="tr-nnote">درصدها «بازده روی مارجین» هستند. با اهرم بالا، حرکت کوچک قیمت هم درصد بزرگی می‌شود. خط‌ها را روی چارت هم می‌توانی بکشی.</div>
+                  </div>
+                </details>
+                </div>
+                <div class="tr-nwarn" id="trNWarn" hidden role="alert"></div>
                 <div class="tr-actions">
                   <button class="tr-dir up" id="trLongBtn" type="button"><span class="tr-dir-lbl">لانگ ▲</span><small>خرید</small></button>
                   <button class="tr-dir down" id="trShortBtn" type="button"><span class="tr-dir-lbl">شورت ▼</span><small>فروش</small></button>
                 </div>
               </div>
               <div id="trNPosition" hidden>
-                <div class="tr-nrow tr-npos">
-                  <span id="trNPosInfo">—</span>
-                  <b id="trNPnl" dir="ltr">+$0.00</b>
+                <div class="tr-ncard" id="trNCard">
+                  <div class="tr-ncard-top">
+                    <span class="tr-ndir" id="trNDir">لانگ ▲ 10x</span>
+                    <b id="trNPnl" dir="ltr">+$0.00</b>
+                    <span class="tr-nroe" id="trNRoe" dir="ltr">+0.0%</span>
+                  </div>
+                  <div class="tr-nmeta" id="trNPosInfo">—</div>
+                  <div class="tr-gauge" id="trNGauge" aria-hidden="true"><i class="liq"></i><i class="entry"></i><i class="now" id="trNGaugeNow"></i><span class="gl" id="trNGaugeL" dir="ltr">LIQ</span><span class="gr" id="trNGaugeR" dir="ltr">TP</span></div>
+                  <div class="tr-nliq" id="trNLiq">—</div>
                 </div>
-                <div class="tr-nrow tr-nliq"><span id="trNLiq">—</span></div>
-                <div class="tr-nrow">
-                  <label class="tr-nfield">حد سود $
-                    <input id="trTp2" type="number" min="0" step="any" placeholder="اختیاری" dir="ltr" inputmode="decimal" aria-label="حد سود پوزیشن">
-                  </label>
-                  <label class="tr-nfield">حد ضرر $
-                    <input id="trSl2" type="number" min="0" step="any" placeholder="اختیاری" dir="ltr" inputmode="decimal" aria-label="حد ضرر پوزیشن">
-                  </label>
-                  <button class="tr-btn sm" id="trTpslBtn" type="button">ثبت TP/SL</button>
+                <details class="tr-ntp" id="trNPosTpsl">
+                <summary><span>حد سود / حد ضرر</span><small id="trNPosTpslSum" dir="ltr">—</small></summary>
+                <div class="tr-ntpbody pos">
+                  <div class="tr-nfield2">
+                    <label for="trTp2">حد سود <small>قیمت</small></label>
+                    <input id="trTp2" type="number" min="0" step="any" placeholder="بدون حد سود" dir="ltr" inputmode="decimal" aria-label="قیمت حد سود پوزیشن">
+                    <div class="tr-chips sm" id="trTp2Chips" dir="ltr"><button type="button" data-roe="5">+5%</button><button type="button" data-roe="10">+10%</button><button type="button" data-roe="25">+25%</button><button type="button" data-roe="0">✕</button></div>
+                  </div>
+                  <div class="tr-nfield2">
+                    <label for="trSl2">حد ضرر <small>قیمت</small></label>
+                    <input id="trSl2" type="number" min="0" step="any" placeholder="بدون حد ضرر" dir="ltr" inputmode="decimal" aria-label="قیمت حد ضرر پوزیشن">
+                    <div class="tr-chips sm" id="trSl2Chips" dir="ltr"><button type="button" data-roe="5">−5%</button><button type="button" data-roe="10">−10%</button><button type="button" data-roe="25">−25%</button><button type="button" data-roe="0">✕</button></div>
+                  </div>
+                  <div class="tr-nwarn" id="trNWarn2" hidden role="alert"></div>
+                  <button class="tr-btn sm" id="trTpslBtn" type="button" disabled>ثبت تغییر حد سود/ضرر</button>
+                </div>
+                </details>
+                <div class="tr-nclose" id="trNClose">
+                  <div class="tr-nhead"><span>مقدار بستن</span><b id="trClosePctVal" dir="ltr">100%</b></div>
+                  <input id="trClosePct" type="range" min="5" max="100" step="5" value="100" dir="ltr" aria-label="درصد بستن پوزیشن">
+                  <div class="tr-chips" id="trClosePctChips" role="group" aria-label="درصد بستن" dir="ltr">
+                    <button type="button" data-cp="25">25%</button><button type="button" data-cp="50">50%</button><button type="button" data-cp="75">75%</button><button type="button" data-cp="100">100%</button>
+                  </div>
+                  <div class="tr-nnote" id="trCloseNote">—</div>
                 </div>
                 <button class="tr-btn pri block big" id="trCloseBtn" type="button">بستن پوزیشن</button>
               </div>
