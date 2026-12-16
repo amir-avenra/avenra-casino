@@ -123,6 +123,10 @@ function mk(feed, opts) {
     assert.strictEqual(m.players[0].last.pnl, 0.4);
     assert(emits > e0, 'partial close broadcasts');
     assert(m.liquidationPrice(m.players[0]) < liq0, 'liquidation moves away: balance grew, exposure halved');
+    // target price: balance 100.4, margin 10, lev 10, entry 100 -> need +9.6 on $100 notional = +9.6%
+    assert(Math.abs(m.targetPrice(m.players[0]) - 109.6) < 1e-9, 'target price after partial close');
+    assert(Math.abs(m.stateFor('A').players[0].position.targetPrice - 109.6) < 1e-9, 'target price in view');
+    assert.strictEqual(m.stateFor('B').players[0].position, undefined, 'opponent position/target hidden');
     // invalid percents
     assert.strictEqual(m.close('A', { percent: 0 }).ok, false);
     assert.strictEqual(m.close('A', { percent: 150 }).ok, false);

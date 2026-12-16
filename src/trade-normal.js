@@ -79,6 +79,14 @@ class TradeNormalMatch {
     return pos.margin * pos.leverage * dir * (price / pos.entryPrice - 1);
   }
   equityAt(p, price) { return p.balance + this.pnlAt(p, price); }
+  targetPrice(p) {
+    if (!p.position) return null;
+    const pos = p.position;
+    const dir = pos.dir === 'long' ? 1 : -1;
+    // equity=target -> price/entry = 1 + dir * (target-balance)/(margin*leverage)
+    const f = 1 + dir * ((this.targetBalance - p.balance) / (pos.margin * pos.leverage));
+    return f > 0 ? pos.entryPrice * f : 0;
+  }
   liquidationPrice(p) {
     if (!p.position) return null;
     const pos = p.position;
@@ -417,6 +425,7 @@ class TradeNormalMatch {
           base.position = p.position ? Object.assign({}, p.position, {
             pnl: round2(this.pnlAt(p, price)),
             liquidationPrice: this.liquidationPrice(p),
+            targetPrice: this.targetPrice(p),
           }) : null;
           base.last = p.last ? Object.assign({}, p.last) : null;
           base.history = p.history.map((h) => Object.assign({}, h));

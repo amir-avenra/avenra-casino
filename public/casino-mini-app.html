@@ -2061,7 +2061,8 @@
       #view-trade .tr-prog.me .tr-prog-fill{ background:rgba(0,255,127,.45); }
       #view-trade .tr-prog.opp .tr-prog-fill{ background:rgba(255,43,74,.45); }
       #view-trade .tr-prog span{ position:relative; display:block; text-align:center; font-size:11px; font-weight:900; line-height:17px; font-variant-numeric:tabular-nums; font-family:var(--font-n,system-ui,sans-serif); }
-      #view-trade .tr-normal{ position:sticky; bottom:8px; z-index:4; display:flex; flex-direction:column; gap:8px;
+      /* order/position panel flows BELOW the chart (never sticky over candles) */
+      #view-trade .tr-normal{ position:relative; display:flex; flex-direction:column; gap:8px;
         padding:10px 11px; border-radius:18px; background:#0a0a0a; border:1.5px solid var(--tr-line); }
       #view-trade .tr-nrow{ display:flex; gap:8px; align-items:center; }
       #view-trade .tr-nbal{ justify-content:space-between; font-size:12px; color:var(--tr-mut); }
@@ -2156,6 +2157,7 @@
       #view-trade .tr-gauge span{ position:absolute; top:10px; font-size:9.5px; font-weight:800; color:var(--tr-mut); }
       #view-trade .tr-gauge .gl{ left:0; } #view-trade .tr-gauge .gr{ right:0; }
       #view-trade .tr-nliq{ font-size:11px; color:var(--tr-mut); line-height:1.6; }
+      #view-trade .tr-ntarget{ font-size:11.5px; font-weight:800; color:var(--tr-amberHi); line-height:1.6; }
       #view-trade #trTpslBtn{ width:100%; }
       @media (prefers-reduced-motion: reduce){ #view-trade .tr-tools .tr-livebtn, #view-trade .tr-charthint{ animation:none !important; } }
       #view-trade .tr-nfield2.dirrow{ grid-template-areas:"l c"; } #view-trade .tr-nfield2.dirrow .tr-chips{ grid-area:c; }
@@ -2164,7 +2166,7 @@
       #view-trade .tr-nsum span{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-variant-numeric:tabular-nums; }
       #view-trade .tr-nsum i{ font-style:normal; color:var(--tr-amberHi); font-size:15px; transition:transform .2s ease; }
       #view-trade .tr-nsum[aria-expanded="true"] i{ transform:rotate(180deg); }
-      #view-trade #trNForm{ display:flex; flex-direction:column; gap:7px; max-height:calc(100vh - 330px); overflow-y:auto; overscroll-behavior:contain; }
+      #view-trade #trNForm{ display:flex; flex-direction:column; gap:7px; }
       #view-trade #trNForm[hidden]{ display:none; }
       #view-trade .tr-nclose{ display:flex; flex-direction:column; gap:5px; padding:7px 9px 8px; border-radius:12px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); }
       #view-trade .tr-nclose input[type=range]{ width:100%; accent-color:var(--tr-amber); min-height:26px; margin:0; }
@@ -4152,6 +4154,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
                   </div>
                   <div class="tr-nmeta" id="trNPosInfo">—</div>
                   <div class="tr-gauge" id="trNGauge" aria-hidden="true"><i class="liq"></i><i class="entry"></i><i class="now" id="trNGaugeNow"></i><span class="gl" id="trNGaugeL" dir="ltr">LIQ</span><span class="gr" id="trNGaugeR" dir="ltr">TP</span></div>
+                  <div class="tr-ntarget" id="trNTargetPrice">—</div>
                   <div class="tr-nliq" id="trNLiq">—</div>
                 </div>
                 <details class="tr-ntp" id="trNPosTpsl">
@@ -13819,17 +13822,14 @@ shellRenderFeed([]);
     if (!text) { el.hidden = true; return; }
     el.hidden = false; el.textContent = text; el.classList.toggle("info", !!info);
   }
-  // keep the whole candle area visible above the sticky order dock
-  function fitChart() {
-    try {
-      if (!isNormalMatch() || !S.inView) return;
-      var dock = $q("trNormalDock"), wrap = $q("trChartWrap");
-      if (!dock || dock.hidden || !wrap) return;
-      var d = dock.getBoundingClientRect(), w = wrap.getBoundingClientRect();
-      if (d.height > window.innerHeight * 0.55) return;
-      var over = w.bottom - (d.top - 6);
-      if (over > 4) window.scrollBy({ top: over, behavior: "smooth" });
-    } catch (e) {}
+  // The order/position panel is in normal flow below the chart, so it can
+  // never cover candles; the page scrolls instead. Nothing to fit.
+  function fitChart() {}
+  // Price at which equity hits the game target ($110): mirrors the server.
+  function gameTargetPrice(entry, dir, margin, lev, balance, targetBal) {
+    if (!entry || !margin || !lev) return null;
+    var f = 1 + sideSign(dir) * ((targetBal - balance) / (margin * lev));
+    return f > 0 ? entry * f : 0;
   }
   function formOpen() { return !$q("trNForm").hidden; }
   function setForm(on) {
@@ -13863,8 +13863,10 @@ shellRenderFeed([]);
     else {
       var N = v.margin * v.lev, a = balN / N * 100, need = Math.max(0, (m.targetBalance || 110) - me.equity), b = need / N * 100;
       var cls = a < 0.5 ? "bad" : a < 1.5 ? "hot" : "";
+      var goalP = gameTargetPrice(P, side, v.margin, v.lev, me.balance, m.targetBalance || 110);
       pv.innerHTML = "ارزش پوزیشن <b>" + bdi("$" + N.toFixed(N < 100 ? 2 : 0)) + "</b> · لیکویید با حرکت <b class=\"" + cls + "\">" + bdi(a.toFixed(a < 1 ? 2 : 1) + "%") + "</b> خلاف جهت" +
-        "<br>برای رسیدن به $" + (m.targetBalance || 110) + " قیمت باید ≈ " + bdi(b.toFixed(b < 1 ? 2 : 1) + "%") + " به نفع تو حرکت کند";
+        "<br>🎯 تارگت بازی $" + (m.targetBalance || 110) + " با " + (side === "long" ? "لانگ" : "شورت") + " در قیمت " + bdi(fmtLevel(goalP)) +
+        " (حرکت ≈ " + bdi(b.toFixed(b < 1 ? 2 : 1) + "%") + " به نفع تو)";
     }
     // warnings / button state
     var w = "", info = false;
@@ -13909,14 +13911,21 @@ shellRenderFeed([]);
     // gauge: entry in the middle; left = how far to the stop (SL, else liquidation), right = to the target
     var liq = pos.liquidationPrice, lossB = pos.sl != null ? pos.sl : liq;
     var lossD = lossB != null ? Math.abs(pos.entryPrice - lossB) : pos.entryPrice * 0.01;
-    var goal = pos.tp != null ? pos.tp : pos.entryPrice + s * lossD, goalD = Math.max(1e-9, Math.abs(goal - pos.entryPrice));
+    var goalP2 = pos.targetPrice != null ? pos.targetPrice
+      : gameTargetPrice(pos.entryPrice, pos.dir, pos.margin, pos.leverage, me.balance, m.targetBalance || 110);
+    var goal = pos.tp != null ? pos.tp : (goalP2 || pos.entryPrice + s * lossD), goalD = Math.max(1e-9, Math.abs(goal - pos.entryPrice));
     var mv = (P - pos.entryPrice) * s;
     var f = mv >= 0 ? 0.5 + 0.5 * Math.min(1, mv / goalD) : 0.5 - 0.5 * Math.min(1, -mv / Math.max(1e-9, lossD));
     $q("trNGaugeNow").style.left = (f * 100).toFixed(1) + "%";
     $q("trNGauge").querySelector(".entry").style.left = "50%";
     $q("trNGaugeL").textContent = (pos.sl != null ? "SL " : "LIQ ") + fmtLevel(lossB);
-    $q("trNGaugeR").textContent = pos.tp != null ? "TP " + fmtLevel(goal) : "TP —";
+    $q("trNGaugeR").textContent = pos.tp != null ? "TP " + fmtLevel(goal) : "🎯 " + fmtLevel(goalP2);
     var dl = liq ? Math.abs(P - liq) / P * 100 : 0;
+    var dt = goalP2 ? s * (goalP2 - P) / P * 100 : 0;
+    $q("trNTargetPrice").innerHTML = goalP2
+      ? "🎯 تارگت بازی $" + (m.targetBalance || 110) + " در قیمت " + bdi(fmtLevel(goalP2)) +
+        (dt > 0.0001 ? " (" + bdi(dt.toFixed(dt < 1 ? 2 : 1) + "%") + " حرکت به نفع تو)" : " (رسیدی!)")
+      : "🎯 تارگت بازی: —";
     $q("trNLiq").innerHTML = "لیکویید " + bdi(fmtLevel(liq)) + " (" + bdi(dl.toFixed(dl < 1 ? 2 : 1) + "%") + " فاصله)" + (pos.sl == null ? " · بدون حد ضرر" : "");
     $q("trNPosTpslSum").textContent = (pos.tp != null ? "TP " + fmtLevel(pos.tp) : "TP —") + " · " + (pos.sl != null ? "SL " + fmtLevel(pos.sl) : "SL —");
     arena.classList.toggle("win", pnl > 0.004); arena.classList.toggle("lose", pnl < -0.004);
@@ -14577,7 +14586,8 @@ shellRenderFeed([]);
     var o;
     if (me.position) {
       var p = me.position;
-      o = { mode: "pos", openedAt: p.openedAt, dir: p.dir, entry: p.entryPrice, tp: p.tp, sl: p.sl, liq: p.liquidationPrice, lev: p.leverage, margin: p.margin };
+      o = { mode: "pos", openedAt: p.openedAt, dir: p.dir, entry: p.entryPrice, tp: p.tp, sl: p.sl, liq: p.liquidationPrice, lev: p.leverage, margin: p.margin,
+        goal: p.targetPrice != null ? p.targetPrice : gameTargetPrice(p.entryPrice, p.dir, p.margin, p.leverage, me.balance, S.match.targetBalance || 110) };
       if (V.opt && Date.now() - V.opt.t < 1500) { o.tp = V.opt.tp; o.sl = V.opt.sl; }
     } else {
       var v = nVals(), P = CH.disp || S.price, dd = draftDir(v, P), side = dd && dd !== "conflict" ? dd : V.draftSide;
@@ -14620,7 +14630,7 @@ shellRenderFeed([]);
     if (L) {
       // include TP/SL only when they are close; far levels get an edge marker so they never flatten the candles
       var sp0 = Math.max(hi - lo, CH.disp * 0.0006);
-      [L.tp, L.sl].forEach(function (q) { if (q != null && q > lo - sp0 * 1.6 && q < hi + sp0 * 1.6) { lo = Math.min(lo, q); hi = Math.max(hi, q); } });
+      [L.tp, L.sl, L.goal].forEach(function (q) { if (q != null && q > lo - sp0 * 1.6 && q < hi + sp0 * 1.6) { lo = Math.min(lo, q); hi = Math.max(hi, q); } });
     }
     var ys = yScale(geo, lo, hi), Y = ys.Y;
     function invY(y) { return ys.max - (y - geo.padT) / geo.plotH * (ys.max - ys.min); }
@@ -14711,6 +14721,14 @@ shellRenderFeed([]);
             items.push({ k: "liq", y: lY, col: TR_DN, text: "LIQ " + Math.round(L.liq).toLocaleString("en-US") });
           } else items.push({ k: "liqedge", y: lY <= clipT ? clipT + 10 : clipB - 10, col: TR_DN, text: (lY <= clipT ? "▲ " : "▼ ") + "LIQ " + Math.round(L.liq).toLocaleString("en-US") });
         }
+      }
+      if (L.mode === "pos" && L.goal != null && L.goal > 0) {
+        var gY = Y(L.goal);
+        if (gY > clipT && gY < clipB) {
+          g.strokeStyle = "rgba(255,176,46,.95)"; g.lineWidth = 1.6; g.setLineDash([10, 4]);
+          g.beginPath(); g.moveTo(geo.padL, gY); g.lineTo(geo.plotR, gY); g.stroke(); g.setLineDash([]);
+          items.push({ k: "goal", y: gY, col: "#ffb02e", text: "🎯 $" + (S.match.targetBalance || 110) + " · " + Math.round(L.goal).toLocaleString("en-US") });
+        } else items.push({ k: "goaledge", y: gY <= clipT ? clipT + 10 : clipB - 10, col: "#ffb02e", text: (gY <= clipT ? "▲ " : "▼ ") + "🎯 " + Math.round(L.goal).toLocaleString("en-US") });
       }
       [["tp", "TP", TR_UP], ["sl", "SL", TR_DN]].forEach(function (d) {
         var q = L[d[0]]; if (q == null) return;

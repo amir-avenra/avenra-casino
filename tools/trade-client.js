@@ -511,17 +511,14 @@
     if (!text) { el.hidden = true; return; }
     el.hidden = false; el.textContent = text; el.classList.toggle("info", !!info);
   }
-  // keep the whole candle area visible above the sticky order dock
-  function fitChart() {
-    try {
-      if (!isNormalMatch() || !S.inView) return;
-      var dock = $q("trNormalDock"), wrap = $q("trChartWrap");
-      if (!dock || dock.hidden || !wrap) return;
-      var d = dock.getBoundingClientRect(), w = wrap.getBoundingClientRect();
-      if (d.height > window.innerHeight * 0.55) return;
-      var over = w.bottom - (d.top - 6);
-      if (over > 4) window.scrollBy({ top: over, behavior: "smooth" });
-    } catch (e) {}
+  // The order/position panel is in normal flow below the chart, so it can
+  // never cover candles; the page scrolls instead. Nothing to fit.
+  function fitChart() {}
+  // Price at which equity hits the game target ($110): mirrors the server.
+  function gameTargetPrice(entry, dir, margin, lev, balance, targetBal) {
+    if (!entry || !margin || !lev) return null;
+    var f = 1 + sideSign(dir) * ((targetBal - balance) / (margin * lev));
+    return f > 0 ? entry * f : 0;
   }
   function formOpen() { return !$q("trNForm").hidden; }
   function setForm(on) {
@@ -555,8 +552,10 @@
     else {
       var N = v.margin * v.lev, a = balN / N * 100, need = Math.max(0, (m.targetBalance || 110) - me.equity), b = need / N * 100;
       var cls = a < 0.5 ? "bad" : a < 1.5 ? "hot" : "";
+      var goalP = gameTargetPrice(P, side, v.margin, v.lev, me.balance, m.targetBalance || 110);
       pv.innerHTML = "ارزش پوزیشن <b>" + bdi("$" + N.toFixed(N < 100 ? 2 : 0)) + "</b> · لیکویید با حرکت <b class=\"" + cls + "\">" + bdi(a.toFixed(a < 1 ? 2 : 1) + "%") + "</b> خلاف جهت" +
-        "<br>برای رسیدن به $" + (m.targetBalance || 110) + " قیمت باید ≈ " + bdi(b.toFixed(b < 1 ? 2 : 1) + "%") + " به نفع تو حرکت کند";
+        "<br>🎯 تارگت بازی $" + (m.targetBalance || 110) + " با " + (side === "long" ? "لانگ" : "شورت") + " در قیمت " + bdi(fmtLevel(goalP)) +
+        " (حرکت ≈ " + bdi(b.toFixed(b < 1 ? 2 : 1) + "%") + " به نفع تو)";
     }
     // warnings / button state
     var w = "", info = false;
@@ -601,14 +600,21 @@
     // gauge: entry in the middle; left = how far to the stop (SL, else liquidation), right = to the target
     var liq = pos.liquidationPrice, lossB = pos.sl != null ? pos.sl : liq;
     var lossD = lossB != null ? Math.abs(pos.entryPrice - lossB) : pos.entryPrice * 0.01;
-    var goal = pos.tp != null ? pos.tp : pos.entryPrice + s * lossD, goalD = Math.max(1e-9, Math.abs(goal - pos.entryPrice));
+    var goalP2 = pos.targetPrice != null ? pos.targetPrice
+      : gameTargetPrice(pos.entryPrice, pos.dir, pos.margin, pos.leverage, me.balance, m.targetBalance || 110);
+    var goal = pos.tp != null ? pos.tp : (goalP2 || pos.entryPrice + s * lossD), goalD = Math.max(1e-9, Math.abs(goal - pos.entryPrice));
     var mv = (P - pos.entryPrice) * s;
     var f = mv >= 0 ? 0.5 + 0.5 * Math.min(1, mv / goalD) : 0.5 - 0.5 * Math.min(1, -mv / Math.max(1e-9, lossD));
     $q("trNGaugeNow").style.left = (f * 100).toFixed(1) + "%";
     $q("trNGauge").querySelector(".entry").style.left = "50%";
     $q("trNGaugeL").textContent = (pos.sl != null ? "SL " : "LIQ ") + fmtLevel(lossB);
-    $q("trNGaugeR").textContent = pos.tp != null ? "TP " + fmtLevel(goal) : "TP —";
+    $q("trNGaugeR").textContent = pos.tp != null ? "TP " + fmtLevel(goal) : "🎯 " + fmtLevel(goalP2);
     var dl = liq ? Math.abs(P - liq) / P * 100 : 0;
+    var dt = goalP2 ? s * (goalP2 - P) / P * 100 : 0;
+    $q("trNTargetPrice").innerHTML = goalP2
+      ? "🎯 تارگت بازی $" + (m.targetBalance || 110) + " در قیمت " + bdi(fmtLevel(goalP2)) +
+        (dt > 0.0001 ? " (" + bdi(dt.toFixed(dt < 1 ? 2 : 1) + "%") + " حرکت به نفع تو)" : " (رسیدی!)")
+      : "🎯 تارگت بازی: —";
     $q("trNLiq").innerHTML = "لیکویید " + bdi(fmtLevel(liq)) + " (" + bdi(dl.toFixed(dl < 1 ? 2 : 1) + "%") + " فاصله)" + (pos.sl == null ? " · بدون حد ضرر" : "");
     $q("trNPosTpslSum").textContent = (pos.tp != null ? "TP " + fmtLevel(pos.tp) : "TP —") + " · " + (pos.sl != null ? "SL " + fmtLevel(pos.sl) : "SL —");
     arena.classList.toggle("win", pnl > 0.004); arena.classList.toggle("lose", pnl < -0.004);
@@ -1269,7 +1275,8 @@
     var o;
     if (me.position) {
       var p = me.position;
-      o = { mode: "pos", openedAt: p.openedAt, dir: p.dir, entry: p.entryPrice, tp: p.tp, sl: p.sl, liq: p.liquidationPrice, lev: p.leverage, margin: p.margin };
+      o = { mode: "pos", openedAt: p.openedAt, dir: p.dir, entry: p.entryPrice, tp: p.tp, sl: p.sl, liq: p.liquidationPrice, lev: p.leverage, margin: p.margin,
+        goal: p.targetPrice != null ? p.targetPrice : gameTargetPrice(p.entryPrice, p.dir, p.margin, p.leverage, me.balance, S.match.targetBalance || 110) };
       if (V.opt && Date.now() - V.opt.t < 1500) { o.tp = V.opt.tp; o.sl = V.opt.sl; }
     } else {
       var v = nVals(), P = CH.disp || S.price, dd = draftDir(v, P), side = dd && dd !== "conflict" ? dd : V.draftSide;
@@ -1312,7 +1319,7 @@
     if (L) {
       // include TP/SL only when they are close; far levels get an edge marker so they never flatten the candles
       var sp0 = Math.max(hi - lo, CH.disp * 0.0006);
-      [L.tp, L.sl].forEach(function (q) { if (q != null && q > lo - sp0 * 1.6 && q < hi + sp0 * 1.6) { lo = Math.min(lo, q); hi = Math.max(hi, q); } });
+      [L.tp, L.sl, L.goal].forEach(function (q) { if (q != null && q > lo - sp0 * 1.6 && q < hi + sp0 * 1.6) { lo = Math.min(lo, q); hi = Math.max(hi, q); } });
     }
     var ys = yScale(geo, lo, hi), Y = ys.Y;
     function invY(y) { return ys.max - (y - geo.padT) / geo.plotH * (ys.max - ys.min); }
@@ -1403,6 +1410,14 @@
             items.push({ k: "liq", y: lY, col: TR_DN, text: "LIQ " + Math.round(L.liq).toLocaleString("en-US") });
           } else items.push({ k: "liqedge", y: lY <= clipT ? clipT + 10 : clipB - 10, col: TR_DN, text: (lY <= clipT ? "▲ " : "▼ ") + "LIQ " + Math.round(L.liq).toLocaleString("en-US") });
         }
+      }
+      if (L.mode === "pos" && L.goal != null && L.goal > 0) {
+        var gY = Y(L.goal);
+        if (gY > clipT && gY < clipB) {
+          g.strokeStyle = "rgba(255,176,46,.95)"; g.lineWidth = 1.6; g.setLineDash([10, 4]);
+          g.beginPath(); g.moveTo(geo.padL, gY); g.lineTo(geo.plotR, gY); g.stroke(); g.setLineDash([]);
+          items.push({ k: "goal", y: gY, col: "#ffb02e", text: "🎯 $" + (S.match.targetBalance || 110) + " · " + Math.round(L.goal).toLocaleString("en-US") });
+        } else items.push({ k: "goaledge", y: gY <= clipT ? clipT + 10 : clipB - 10, col: "#ffb02e", text: (gY <= clipT ? "▲ " : "▼ ") + "🎯 " + Math.round(L.goal).toLocaleString("en-US") });
       }
       [["tp", "TP", TR_UP], ["sl", "SL", TR_DN]].forEach(function (d) {
         var q = L[d[0]]; if (q == null) return;
