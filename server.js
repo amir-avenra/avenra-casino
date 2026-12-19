@@ -8,6 +8,7 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const crypto = require('crypto');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const { verifyInitData } = require('./src/telegram');
@@ -17,6 +18,8 @@ const { attachHouseBot, BOT_USER_ID } = require('./src/bot-player');
 const { PenaltyMatch, PENALTY_STAKES, PENALTY_BOT_USER_ID, PENALTY_BOT_NAME } = require('./src/penalty');
 const { NardiMatch, NARDI_STAKES } = require('./src/nardi');
 const { NardiRooms } = require('./src/nardi-rooms');
+const { HokmMatch, HOKM_STAKES } = require('./src/hokm');
+const { HokmRooms } = require('./src/hokm-rooms');
 const { TradeMatch, TRADE_STAKES } = require('./src/trade');
 const { TradeRooms } = require('./src/trade-rooms');
 const { TradeBot, TRADE_BOT_NAME, normalizeDifficulty } = require('./src/trade-bot');
@@ -24,7 +27,8 @@ const { TradeNormalMatch, TradeNormalBot, NORMAL_STAKES } = require('./src/trade
 const { BtcFeed } = require('./src/btc-feed');
 const { RaceMatch, RACE_STAKES, RACE_BOT_USER_ID, RACE_BOT_NAME, trackData } = require('./src/race');
 const { fetchAvatar, avatarRouter } = require('./src/avatars');
-const { startBot, isAdminId } = require('./src/bot');
+const { startBot, isAdminId, callApi: tgCallApi } = require('./src/bot');
+const { makeNotifier: makeTradeNotifier } = require('./src/notify');
 const { createAdminRouter } = require('./src/admin');
 const { createWheel } = require('./src/wheel');
 const { securityHeaders, clientIp, createRateLimiter, createBucket, originAllowed } = require('./src/security');
@@ -96,6 +100,7 @@ app.get('/health', (req, res) => {
       tables: tables.map((t) => t.lobbyInfo()),
       penalty: penaltyLobbyInfo(),
       nardi: nardiLobbyInfo(),
+      hokm: hokmLobbyInfo(),
       trade: tradeLobbyInfo(),
       race: raceLobbyInfo(),
       guestMode: ALLOW_GUEST,
@@ -338,6 +343,210 @@ setInterval(() => {
   }
 }, 1000);
 
+// ---- Hokm online (2v2, server-authoritative) ----
+// Public tables (stake 10/25/50c) only start with 4 real players, so a bot
+// can never win or lose house money. Friend rooms (link / code) can be free
+// and then the host may fill the empty seats with bots; a room with a stake
+// needs 4 humans too. Each human is charged the stake when the match starts;
+// the winning team's players who did not leave get 2 x stake. A player who
+// leaves (or stays disconnected for 2 minutes) forfeits; the AI plays the
+// seat to the end. Friend rooms are never counted in stats or the feed.
+const hokmQueues = new Map(HOKM_STAKES.map((s) => [s, []])); // stake -> [{ userId, name, joinedAt }]
+const hokmMatches = new Map();                               // matchId -> HokmMatch
+const hokmRooms = new HokmRooms();
+// Test-only hook: HOKM_TIMING_JSON='{"paceMs":1,...}' shortens the clocks so a
+// whole match runs in seconds. Numbers only; anything else is ignored.
+const HOKM_TIMING = (() => {
+  try {
+    const o = JSON.parse(process.env.HOKM_TIMING_JSON || '{}'), out = {};
+    for (const k of Object.keys(o)) if (typeof o[k] === 'number' && o[k] >= 0 && o[k] < 3600000) out[k] = o[k];
+    return out;
+  } catch { return {}; }
+})();
+const HOKM_BOT_NAMES = ['آرمان', 'سارا', 'کیان', 'مهسا', 'نیما', 'پریسا'];
+
+function hokmLobbyInfo() {
+  return HOKM_STAKES.map((s) => ({
+    stake: s,
+    waiting: (hokmQueues.get(s) || []).length,
+    playing: [...hokmMatches.values()].filter((m) => m.stake === s && !m.priv && m.phase !== 'finished').length,
+  }));
+}
+function hokmClientMatch(userId) {
+  for (const m of hokmMatches.values()) {
+    if (m.phase === 'finished') continue;
+    const i = m.seatOf(userId);
+    if (i >= 0 && !m.seats[i].forfeited) return m;
+  }
+  return null;
+}
+function hokmInQueue(userId) {
+  for (const q of hokmQueues.values()) if (q.some((e) => e.userId === userId)) return true;
+  return false;
+}
+function sendHokmState(m, userId) {
+  const c = clients.get(userId);
+  if (c) send(c.ws, { type: 'hokm_state', match: m.stateFor(userId), coins: store.getCoins(userId) });
+}
+function broadcastHokm(m) {
+  for (const s of m.humans()) if (!s.forfeited) sendHokmState(m, s.userId);
+}
+function broadcastHokmLobby() {
+  const msg = { type: 'hokm_lobby', lobbies: hokmLobbyInfo() };
+  for (const c of clients.values()) send(c.ws, msg);
+}
+function hokmInviteUrl(code) {
+  if (!BOT_USERNAME) return '';
+  return 'https://t.me/' + BOT_USERNAME + (MINI_APP_SHORT ? '/' + MINI_APP_SHORT : '') + '?startapp=hk_' + code;
+}
+function hokmRoomView(room) {
+  if (!room) return null;
+  return {
+    code: room.code, stake: room.stake, hostId: room.hostId,
+    members: room.members.map((m) => ({ userId: m.userId, name: m.name, seat: m.seat })),
+    full: room.members.length === 4,
+    hostAway: !clients.has(room.hostId),
+    expiresInMs: Math.max(0, room.expiresAt - Date.now()),
+    inviteUrl: hokmInviteUrl(room.code),
+  };
+}
+function sendHokmRoom(userId, reason) {
+  const c = clients.get(userId);
+  if (c) send(c.ws, { type: 'hokm_room', room: hokmRoomView(hokmRooms.roomOf(userId)), reason: reason || null });
+}
+function sendHokmRoomToAll(room) { for (const m of room.members) sendHokmRoom(m.userId); }
+function shuffleCrypto(a) {
+  const b = a.slice();
+  for (let i = b.length - 1; i > 0; i--) { const j = crypto.randomInt(0, i + 1); const t = b[i]; b[i] = b[j]; b[j] = t; }
+  return b;
+}
+function sendCoins(userId) {
+  const c = clients.get(userId);
+  if (c) send(c.ws, { type: 'coins', coins: store.getCoins(userId) });
+}
+
+// entries: [{ userId, name, seat? }]. stake > 0 needs exactly 4 humans.
+function startHokmMatch(stake, entries, priv) {
+  const paid = [];
+  if (stake > 0) {
+    if (entries.length !== 4) return { fail: null };
+    for (const p of entries) {
+      if (store.addCoins(p.userId, -stake) === null) {
+        for (const q of paid) { store.addCoins(q.userId, stake); sendCoins(q.userId); }
+        const c = clients.get(p.userId);
+        if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); if (!priv) send(c.ws, { type: 'hokm_dequeued' }); }
+        if (!priv) {
+          const q = hokmQueues.get(stake);
+          for (const o of entries.slice().reverse()) if (o !== p) q.unshift({ userId: o.userId, name: o.name, joinedAt: Date.now() });
+        }
+        return { fail: p.userId };
+      }
+      paid.push(p);
+    }
+  }
+  const m = new HokmMatch({ stake, priv: !!priv, timing: HOKM_TIMING });
+  const seated = priv ? entries.map((e) => ({ ...e })) : shuffleCrypto(entries).map((e, i) => ({ ...e, seat: i }));
+  const used = new Set();
+  for (const e of seated) { m.sit(e.seat, e.userId, e.name); used.add(e.seat); }
+  const names = shuffleCrypto(HOKM_BOT_NAMES);
+  for (let seat = 0; seat < 4; seat++) if (!used.has(seat)) m.sitBot(seat, 'ربات ' + names.pop());
+  m.onState = () => broadcastHokm(m);
+  m.onForfeit = (uid) => {
+    if (!m.priv && m.stake > 0) {
+      store.recordNegative(uid);
+      const c = clients.get(uid);
+      if (c) send(c.ws, { type: 'stats', stats: store.getStats(uid) });
+    }
+  };
+  m.onEnd = (mm) => {
+    settleHokmMatch(mm);
+    setTimeout(() => hokmMatches.delete(mm.id), 30000);
+    broadcastHokm(mm);
+    broadcastHokmLobby();
+  };
+  hokmMatches.set(m.id, m);
+  const st = m.start();
+  if (!st.ok) { // cannot happen with the checks above; never keep anyone's money
+    hokmMatches.delete(m.id);
+    for (const p of paid) { store.addCoins(p.userId, stake); sendCoins(p.userId); }
+    return { fail: null };
+  }
+  for (const p of entries) sendCoins(p.userId);
+  broadcastHokmLobby();
+  return m;
+}
+
+// Pay out a finished match. Winners (team) who did not leave get 2 x stake;
+// everybody else who paid has lost their stake; if every human left, all get
+// their stake back. Free matches change no coins and record nothing.
+function settleHokmMatch(mm) {
+  const st = mm.settlement();
+  const record = !mm.priv && mm.stake > 0;
+  const nameOf = (uid) => { const i = mm.seatOf(uid); return i >= 0 ? String(mm.seats[i].name).split(' ')[0] : ''; };
+  if (st.kind === 'paid') {
+    for (const uid of st.winners) {
+      store.addCoins(uid, st.payoutEach);
+      mm.result.payouts[uid] = st.stake;
+      if (record) {
+        store.recordMatch(uid, 'win', st.stake);
+        store.pushFeed({ game: 'حکم', name: nameOf(uid), stake: st.stake, payout: st.payoutEach, vsBot: false });
+      }
+    }
+    for (const uid of st.losers) {
+      mm.result.payouts[uid] = -st.stake;
+      if (record) store.recordMatch(uid, 'loss', -st.stake);
+    }
+  } else if (st.kind === 'void') {
+    for (const uid of st.refund) { store.addCoins(uid, mm.stake); mm.result.payouts[uid] = 0; }
+  }
+  mm.result.settled = true;
+  for (const s of mm.humans()) {
+    sendCoins(s.userId);
+    const c = clients.get(s.userId);
+    if (c) send(c.ws, { type: 'stats', stats: store.getStats(s.userId) });
+  }
+  if (record) broadcastFeed();
+}
+
+// Start a friend room (4 humans, or the host's choice when it is free).
+function startHokmRoom(room) {
+  const offline = room.members.filter((m) => !clients.has(m.userId));
+  if (offline.length) {
+    // Nobody is charged or seated while someone is away: the room waits
+    // (until it expires), the absent player gets a Telegram nudge and the
+    // match starts by itself the moment they are back (see resendActive).
+    if (BOT_TOKEN) for (const o of offline) tradeTgNotify(o.userId, 'room-full', { ttlMin: Math.max(1, Math.round((room.expiresAt - Date.now()) / 60000)) });
+    return;
+  }
+  const members = room.members.slice();
+  const res = startHokmMatch(room.stake, members.map((m) => ({ userId: m.userId, name: m.name, seat: m.seat })), true);
+  if (res && res.fail !== undefined) {
+    if (res.fail != null) {
+      hokmRooms.leave(res.fail);
+      sendHokmRoom(res.fail, 'broke');
+      const cur = hokmRooms.roomOf(room.hostId) || (members.find((m) => hokmRooms.roomOf(m.userId)) && hokmRooms.roomOf(members.find((m) => hokmRooms.roomOf(m.userId)).userId));
+      if (cur) sendHokmRoomToAll(cur);
+    }
+    return;
+  }
+  hokmRooms.remove(room.code);
+  for (const m of members) sendHokmRoom(m.userId, 'started');
+}
+setInterval(() => {
+  for (const room of hokmRooms.sweep()) for (const m of room.members) sendHokmRoom(m.userId, 'expired');
+}, 5000);
+setInterval(() => {
+  for (const stake of HOKM_STAKES) {
+    const q = hokmQueues.get(stake);
+    if (!q || q.length === 0) continue;
+    dropBrokeFromQueue(q, stake, 'hokm_dequeued');
+    while (q.length >= 4) {
+      const four = q.splice(0, 4);
+      startHokmMatch(stake, four.map((e) => ({ userId: e.userId, name: e.name })), false);
+    }
+  }
+}, 1000);
+
 // ---- Trading Race: binary options + normal trading on real BTC ----
 // 1v1, server-authoritative. Binary: first to 3 correct 60-second calls.
 // Normal: $100 virtual balance, first equity to $110 wins, liquidation
@@ -364,6 +573,15 @@ function tradeLobbyInfo() {
     playing: [...tradeMatches.values()].filter((m) => (m.mode || 'binary') === kind && m.stake === s && !m.priv && !m.vsBot && m.phase !== 'finished').length,
   });
   return out;
+}
+// Telegram push for the normal-trade race (only to players whose app is closed).
+const tradeTgNotify = makeTradeNotifier({
+  miniAppUrl: process.env.TELEGRAM_MINI_APP_URL || '',
+  send: (chatId, text, reply_markup) => tgCallApi(BOT_TOKEN, 'sendMessage', { chat_id: chatId, text, reply_markup }, 10000),
+});
+function wireTradeNotify(m) {
+  if (typeof m.placeOrder !== 'function') return; // binary mode has no pushes
+  m.onNotify = (idx, kind, data) => (BOT_TOKEN ? tradeTgNotify(m.players[idx].userId, kind, data) : false);
 }
 function tradeClientMatch(userId) {
   for (const m of tradeMatches.values()) {
@@ -423,6 +641,7 @@ function startTradeMatch(stake, a, b, priv, kind) {
     ? new TradeNormalMatch(stake, { priv: !!priv, feed: btcFeed })
     : new TradeMatch(stake, { priv: !!priv, feed: btcFeed });
   m.mode = kind;
+  wireTradeNotify(m);
   m.onState = () => broadcastTrade(m);
   m.onEnd = (mm) => {
     settleMatch('trade', 'مسابقه ترید', mm);
@@ -463,6 +682,7 @@ function startTradeBotMatch(user, stake, difficulty, kind) {
     ? new TradeNormalMatch(stake, { priv: stake === 0, vsBot: true, difficulty: diff, feed: btcFeed })
     : new TradeMatch(stake, { priv: stake === 0, vsBot: true, difficulty: diff, feed: btcFeed });
   m.mode = kind;
+  wireTradeNotify(m);
   const bot = kind === 'normal'
     ? new TradeNormalBot(m, botId, { difficulty: diff })
     : new TradeBot(m, botId, { difficulty: diff });
@@ -670,13 +890,16 @@ function removeFromQueuesAndMatches(userId) {
   for (const q of raceQueues.values()) { const i = q.findIndex((e) => e.userId === userId); if (i >= 0) q.splice(i, 1); }
   for (const q of nardiQueues.values()) { const i = q.findIndex((e) => e.userId === userId); if (i >= 0) q.splice(i, 1); }
   for (const q of tradeQueues.values()) { const i = q.findIndex((e) => e.userId === userId); if (i >= 0) q.splice(i, 1); }
+  for (const q of hokmQueues.values()) { const i = q.findIndex((e) => e.userId === userId); if (i >= 0) q.splice(i, 1); }
+  { const hr = hokmRooms.leave(userId); if (hr && !hr.removed) sendHokmRoomToAll(hr.room); }
+  const hm = hokmClientMatch(userId); if (hm) hm.leave(userId, 'ban');
   tradeRooms.cancel(userId);
   tradeWatchers.delete(userId);
   const pm = penaltyClientMatch(userId); if (pm) pm.playerDisconnected(userId);
   const rm = raceClientMatch(userId); if (rm) rm.playerDisconnected(userId);
   const nm = nardiClientMatch(userId); if (nm) nm.playerDisconnected(userId);
   const tm = tradeClientMatch(userId); if (tm) tm.forfeit(userId); // ban = immediate, no 2-minute wait
-  broadcastPenaltyLobby(); broadcastRaceLobby(); broadcastNardiLobby(); broadcastTradeLobby();
+  broadcastPenaltyLobby(); broadcastRaceLobby(); broadcastNardiLobby(); broadcastTradeLobby(); broadcastHokmLobby();
 }
 
 function resolveUser(req) {
@@ -758,6 +981,10 @@ function resendActive(userId, ws) {
   if (nardiRooms.roomOf(userId)) send(ws, { type: 'nardi_room', room: nardiRoomView(nardiRooms.roomOf(userId)), reason: null });
   const nm = nardiClientMatch(userId);
   if (nm) send(ws, { type: 'nardi_state', match: nm.stateFor(userId), coins: store.getCoins(userId) });
+  if (hokmRooms.roomOf(userId)) send(ws, { type: 'hokm_room', room: hokmRoomView(hokmRooms.roomOf(userId)), reason: null });
+  { const hr = hokmRooms.roomOf(userId); if (hr && hr.members.length === 4 && !hokmClientMatch(userId)) startHokmRoom(hr); }
+  const hm = hokmClientMatch(userId);
+  if (hm) { hm.playerReconnected(userId); send(ws, { type: 'hokm_state', match: hm.stateFor(userId), coins: store.getCoins(userId) }); }
   if (tradeRooms.roomOf(userId)) send(ws, { type: 'trade_room', room: tradeRoomView(tradeRooms.roomOf(userId)), reason: null });
   const tm = tradeClientMatch(userId);
   if (tm) {
@@ -936,7 +1163,7 @@ wss.on('connection', (ws, req) => {
     const client = clients.get(me.userId);
     if (!client) return;
     // Banned users can watch the lobby but cannot join, sit, top up or act.
-    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action', 'penalty_join', 'penalty_choose', 'nardi_join', 'nardi_create_room', 'nardi_join_room', 'nardi_double', 'nardi_double_reply', 'nardi_roll', 'nardi_move', 'race_join', 'race_input', 'trade_join', 'trade_create_room', 'trade_join_room', 'trade_enter', 'trade_bot_join', 'trade_open', 'trade_close', 'trade_tpsl'].includes(msg.type)) {
+    if (store.isBanned(me.userId) && ['join', 'sit', 'topup', 'action', 'penalty_join', 'penalty_choose', 'nardi_join', 'nardi_create_room', 'nardi_join_room', 'nardi_double', 'nardi_double_reply', 'nardi_roll', 'nardi_move', 'hokm_join', 'hokm_create_room', 'hokm_join_room', 'hokm_start_room', 'hokm_play', 'hokm_trump', 'race_join', 'race_input', 'trade_join', 'trade_create_room', 'trade_join_room', 'trade_enter', 'trade_bot_join', 'trade_open', 'trade_close', 'trade_add', 'trade_order', 'trade_order_cancel', 'trade_tpsl'].includes(msg.type)) {
       return send(ws, { type: 'error', error: 'حساب شما مسدود شده است.' });
     }
 
@@ -1026,6 +1253,96 @@ wss.on('connection', (ws, req) => {
         m.forfeit(me.userId);
         return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
       }
+      // ---- Hokm online ----
+      case 'hokm_lobby':
+        return send(ws, { type: 'hokm_lobby', lobbies: hokmLobbyInfo() });
+      case 'hokm_join': {
+        const stake = Number(msg.stake);
+        if (!HOKM_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
+        if (hokmClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی حکم هستی' });
+        if (hokmInQueue(me.userId)) return send(ws, { type: 'error', error: 'الان تو صف حکم هستی' });
+        if (hokmRooms.roomOf(me.userId)) return send(ws, { type: 'error', error: 'اول از اتاق دوستانه بیرون بیا' });
+        if (store.getCoins(me.userId) < stake) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        hokmQueues.get(stake).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
+        broadcastHokmLobby();
+        return send(ws, { type: 'hokm_queued', stake });
+      }
+      case 'hokm_leave_queue': {
+        for (const q of hokmQueues.values()) {
+          const i = q.findIndex((e) => e.userId === me.userId);
+          if (i >= 0) q.splice(i, 1);
+        }
+        broadcastHokmLobby();
+        send(ws, { type: 'hokm_dequeued' });
+        return send(ws, { type: 'hokm_lobby', lobbies: hokmLobbyInfo() });
+      }
+      case 'hokm_create_room': {
+        const stake = Number(msg.stake || 0);
+        if (stake !== 0 && !HOKM_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
+        if (hokmClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی حکم هستی' });
+        if (hokmInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف حکم بیا بیرون' });
+        if (store.getCoins(me.userId) < stake) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        const r = hokmRooms.create(me.userId, me.name, stake, Date.now());
+        if (!r.ok) return send(ws, { type: 'error', error: r.error });
+        return sendHokmRoom(me.userId);
+      }
+      case 'hokm_join_room': {
+        if (hokmClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی حکم هستی' });
+        if (hokmInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف حکم بیا بیرون' });
+        const o = hokmRooms.open(msg.code, me.userId);
+        if (!o.ok) return send(ws, { type: 'error', error: o.error });
+        const room = o.room;
+        if (store.getCoins(me.userId) < room.stake) return send(ws, { type: 'error', error: 'دلار کافی نداری (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' دلار است)' });
+        // Leaving our own open room (if any) so we can't be in two games.
+        const old = hokmRooms.leave(me.userId);
+        if (old && !old.removed) sendHokmRoomToAll(old.room);
+        const j = hokmRooms.join(room, me.userId, me.name);
+        if (!j.ok) return send(ws, { type: 'error', error: j.error });
+        sendHokmRoomToAll(room);
+        // The host's app may be closed (they went to Telegram to send the link):
+        // tell them there. Never when they are watching the room.
+        if (room.members.length === 4) startHokmRoom(room);   // waits + pings by itself if someone is away
+        else if (BOT_TOKEN && me.userId !== room.hostId && !clients.has(room.hostId)) {
+          tradeTgNotify(room.hostId, 'friend-joined', { name: me.name, count: room.members.length, ttlMin: Math.max(1, Math.round((room.expiresAt - Date.now()) / 60000)) });
+        }
+        return;
+      }
+      case 'hokm_start_room': {
+        const room = hokmRooms.roomOf(me.userId);
+        if (!room || room.hostId !== me.userId) return send(ws, { type: 'error', error: 'فقط میزبان اتاق می‌تواند بازی را شروع کند' });
+        if (room.stake > 0 && room.members.length < 4) return send(ws, { type: 'error', error: 'برای بازی شرط‌دار هر چهار نفر باید حاضر باشند' });
+        return startHokmRoom(room);
+      }
+      case 'hokm_leave_room': {
+        const hr = hokmRooms.leave(me.userId);
+        if (hr && !hr.removed) sendHokmRoomToAll(hr.room);
+        return sendHokmRoom(me.userId, 'left');
+      }
+      case 'hokm_trump': {
+        const m = hokmClientMatch(me.userId);
+        if (!m) return;
+        const r = m.chooseTrump(me.userId, String(msg.suit));
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendHokmState(m, me.userId); }
+        return;
+      }
+      case 'hokm_play': {
+        const m = hokmClientMatch(me.userId);
+        if (!m) return;
+        const r = m.playCard(me.userId, Number(msg.id) | 0);
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendHokmState(m, me.userId); }
+        return;
+      }
+      case 'hokm_emote': {
+        const m = hokmClientMatch(me.userId);
+        if (m) m.emote(me.userId, String(msg.key));
+        return;
+      }
+      case 'hokm_leave': {
+        const m = hokmClientMatch(me.userId);
+        if (m) m.leave(me.userId, 'leave');
+        send(ws, { type: 'hokm_left' });
+        return broadcastHokmLobby();
+      }
       // ---- Backgammon online ----
       case 'nardi_lobby':
         return send(ws, { type: 'nardi_lobby', lobbies: nardiLobbyInfo() });
@@ -1060,7 +1377,10 @@ wss.on('connection', (ws, req) => {
         const o = nardiRooms.open(msg.code, me.userId);
         if (!o.ok) return send(ws, { type: 'error', error: o.error });
         const room = o.room;
-        if (!clients.has(room.hostId)) return send(ws, { type: 'error', error: 'میزبان الان آنلاین نیست؛ کمی بعد دوباره امتحان کن' });
+        if (!clients.has(room.hostId)) {
+          const pinged = BOT_TOKEN && tradeTgNotify(room.hostId, 'room-knock', { name: me.name, game: 'تخته‌نرد' });
+          return send(ws, { type: 'error', error: pinged ? 'میزبان الان آنلاین نیست؛ برایش در تلگرام پیام فرستادم. چند دقیقه دیگر دوباره امتحان کن.' : 'میزبان الان آنلاین نیست؛ کمی بعد دوباره امتحان کن.' });
+        }
         if (nardiClientMatch(room.hostId) || nardiInQueue(room.hostId)) return send(ws, { type: 'error', error: 'میزبان الان درگیر بازی دیگری است' });
         if (store.getCoins(me.userId) < room.stake) return send(ws, { type: 'error', error: 'دلار کافی نداری (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' دلار است)' });
         // Leaving our own open room (if any) so we can't be in two games.
@@ -1214,6 +1534,27 @@ wss.on('connection', (ws, req) => {
         if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendTradeState(m, me.userId); }
         return;
       }
+      case 'trade_order': {
+        const m = tradeClientMatch(me.userId);
+        if (!m || typeof m.placeOrder !== 'function') return send(ws, { type: 'error', error: 'تو مسابقه ترید نرمال نیستی' });
+        const r = m.placeOrder(me.userId, { dir: msg.dir, leverage: msg.leverage, margin: msg.margin, price: msg.price, tp: msg.tp, sl: msg.sl });
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendTradeState(m, me.userId); }
+        return;
+      }
+      case 'trade_order_cancel': {
+        const m = tradeClientMatch(me.userId);
+        if (!m || typeof m.cancelOrder !== 'function') return send(ws, { type: 'error', error: 'تو مسابقه ترید نرمال نیستی' });
+        const r = m.cancelOrder(me.userId);
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendTradeState(m, me.userId); }
+        return;
+      }
+      case 'trade_add': {
+        const m = tradeClientMatch(me.userId);
+        if (!m || typeof m.add !== 'function') return send(ws, { type: 'error', error: 'تو مسابقه ترید نرمال نیستی' });
+        const r = m.add(me.userId, { margin: msg.margin });
+        if (!r.ok) { send(ws, { type: 'error', error: r.error }); sendTradeState(m, me.userId); }
+        return;
+      }
       case 'trade_tpsl': {
         const m = tradeClientMatch(me.userId);
         if (!m || typeof m.updateTpsl !== 'function') return send(ws, { type: 'error', error: 'تو مسابقه ترید نرمال نیستی' });
@@ -1307,6 +1648,18 @@ wss.on('connection', (ws, req) => {
       if (i >= 0) q.splice(i, 1);
     }
     broadcastNardiLobby();
+    // Hokm: leave the queue and any open room; a live match keeps the seat
+    // (the AI covers it) and has its own 2-minute forfeit timer.
+    for (const q of hokmQueues.values()) {
+      const i = q.findIndex((e) => e.userId === me.userId);
+      if (i >= 0) q.splice(i, 1);
+    }
+    // A host who only switched apps (to send the invite) keeps the room until it
+    // expires; every other member leaves as before.
+    { const cur = hokmRooms.roomOf(me.userId);
+      if (!(cur && cur.hostId === me.userId)) { const hr = hokmRooms.leave(me.userId); if (hr && !hr.removed) sendHokmRoomToAll(hr.room); } }
+    { const hm = hokmClientMatch(me.userId); if (hm) hm.playerDisconnected(me.userId); }
+    broadcastHokmLobby();
     // Leave a trade queue; a live trade match gets its own 2-minute
     // disconnect timer inside the match (not the short shared grace).
     for (const q of tradeQueues.values()) {

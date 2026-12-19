@@ -907,6 +907,50 @@
   .hk-call{ animation:hkCallRM 1.4s ease both; }
   @keyframes hkCallRM{ 0%{ opacity:0; } 15%,80%{ opacity:1; } 100%{ opacity:0; } }
 }
+
+/* ---------- online lobby: public queue + friend rooms ---------- */
+.hk-on-stakes{ display:flex; flex-wrap:wrap; gap:6px; }
+.hk-on-stakes .chip-btn{ min-width:58px; padding:6px 10px; font-size:12px; }
+.hk-on-stakes .chip-btn:disabled{ opacity:.5; }
+.hk-friends{
+  margin:12px 0; padding:12px; border-radius:16px;
+  border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04);
+  display:flex; flex-direction:column; gap:10px;
+}
+.hk-fr-head{ display:flex; flex-direction:column; gap:2px; }
+.hk-fr-head b{ font-size:15px; }
+.hk-fr-head span{ font-size:11.5px; color:var(--muted); }
+.hk-fr-row{ display:flex; gap:8px; align-items:stretch; }
+.hk-fr-row .btn{ flex:1 1 0; min-height:44px; }
+.hk-fr-row .btn.block{ flex:1 1 0; }
+.hk-fr-stakes{ display:flex; flex-wrap:wrap; gap:6px; }
+.hk-fr-stakes .chip-btn{ flex:1 1 30%; padding:8px 6px; font-size:12px; }
+.hk-fr-note{ font-size:11.5px; line-height:1.8; color:var(--muted); }
+.hk-fr-input{
+  flex:2 1 0; min-width:0; min-height:44px; padding:0 12px; border-radius:12px;
+  background:rgba(0,0,0,.32); border:1px solid rgba(255,255,255,.16); color:#fff;
+  font:inherit; font-size:16px; letter-spacing:.18em; text-transform:uppercase; text-align:center;
+}
+.hk-fr-input:focus{ outline:2px solid var(--gold); outline-offset:1px; }
+.hk-room-code{
+  font-size:34px; font-weight:900; letter-spacing:.3em; text-align:center; padding:6px 0 2px;
+  color:var(--gold); user-select:all; direction:ltr; text-shadow:0 0 18px rgba(255,200,80,.3);
+}
+.hk-room-sub{ font-size:12px; text-align:center; color:var(--muted); }
+.hk-room-teams{ display:flex; align-items:stretch; justify-content:center; gap:8px; }
+.hk-team-col{ flex:1 1 0; display:flex; flex-direction:column; gap:6px; padding:8px; border-radius:12px; background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.1); min-width:0; }
+.hk-team-col b{ font-size:11.5px; color:var(--muted); font-weight:700; }
+.hk-vs{ align-self:center; font-size:11px; color:var(--muted); }
+.hk-slot{ display:flex; align-items:center; gap:7px; min-height:34px; padding:4px 8px; border-radius:10px; background:rgba(255,255,255,.05); border:1px dashed rgba(255,255,255,.18); font-size:12.5px; min-width:0; }
+.hk-slot.on{ border-style:solid; border-color:rgba(255,200,80,.4); background:rgba(255,200,80,.08); }
+.hk-slot i{ flex:0 0 24px; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:800; font-size:12px; background:rgba(255,255,255,.1); }
+.hk-slot span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hk-banner .box p{ line-height:1.9; }
+#hkOnCard{ flex-wrap:wrap; }
+#hkOnCard .hk-tc-enter{ flex:1 1 100%; min-height:46px; }
+#hkOnCard .hk-tc-pills .hk-pill{ font-size:10.5px; padding:4px 8px; }
+#hkOnCard .hk-on-stakes{ flex-wrap:nowrap; }
+#hkOnCard .hk-on-stakes .chip-btn{ min-width:0; flex:1 1 0; padding:6px 4px; }
       /* ---------- poker online (Hold'em) ---------- */
       /* v2 — "private card room": wooden rail + leather bumper + textured felt,
          avatar seats with a ring timer, chip stacks that fly to the pot,
@@ -2172,6 +2216,36 @@
       #view-trade .tr-nclose input[type=range]{ width:100%; accent-color:var(--tr-amber); min-height:26px; margin:0; }
       #view-trade .tr-nclose .tr-nnote b{ color:#fff; font-variant-numeric:tabular-nums; }
       #view-trade .tr-nclose .tr-nnote .pos{ color:var(--tr-mint); } #view-trade .tr-nclose .tr-nnote .neg{ color:var(--tr-coral); }
+      #view-trade #trNAdd .tr-nbody{ display:flex; flex-direction:column; gap:6px; padding:4px 2px 2px; }
+      #view-trade #trNAdd input[type=range]{ width:100%; accent-color:var(--tr-mint); min-height:26px; margin:0; }
+      #view-trade #trNAdd .tr-nnote b{ color:#fff; font-variant-numeric:tabular-nums; }
+      #view-trade #trNAdd #trAddBtn{ background:rgba(0,255,136,.12); border:1px solid rgba(0,255,136,.45); color:var(--tr-mint); font-weight:800; }
+      #view-trade #trNAdd #trAddBtn:disabled{ opacity:.4; }
+
+      /* ---- entry orders ---- */
+      #view-trade #trLimitBox{ display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+      #view-trade #trLimitBox input{ width:100%; min-height:40px; border-radius:10px; border:1px solid var(--tr-line); background:rgba(255,255,255,.06); color:#fff; padding:0 10px; font-size:16px; font-variant-numeric:tabular-nums; }
+      #view-trade #trLimitBox input.bad{ border-color:rgba(255,43,74,.7); }
+      #view-trade #trEntryMode{ margin-top:4px; }
+      #view-trade .tr-nordcard{ border-color:rgba(74,216,255,.45); background:linear-gradient(180deg,rgba(74,216,255,.09),rgba(255,255,255,.03)); gap:8px; display:flex; flex-direction:column; }
+      #view-trade #trOrdCancel{ border-color:rgba(255,43,74,.5); color:#ff8a9c; }
+      /* ---- replay ---- */
+      #view-trade .tr-replay{ position:absolute; inset:0; z-index:9; display:grid; place-items:center; padding:10px; background:rgba(0,0,0,.86); backdrop-filter:blur(6px); }
+      #view-trade .tr-replay[hidden]{ display:none; }
+      #view-trade .tr-rp-card{ width:100%; max-width:420px; max-height:100%; overflow:auto; display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:18px; background:#0b0b0b; border:1px solid rgba(255,255,255,.12); }
+      #view-trade .tr-rp-head{ display:flex; align-items:center; justify-content:space-between; font-size:15px; }
+      #view-trade .tr-rp-x{ min-width:40px; min-height:40px; border-radius:10px; border:1px solid var(--tr-line); background:rgba(255,255,255,.06); color:#fff; font-size:16px; }
+      #view-trade #trRpCanvas{ width:100%; height:310px; display:block; border-radius:12px; background:#000; touch-action:none; }
+      #view-trade .tr-rp-legend{ display:flex; gap:12px; font-size:11.5px; flex-wrap:wrap; color:#aaa; }
+      #view-trade .tr-rp-legend .me{ color:#00ff7f; } #view-trade .tr-rp-legend .opp{ color:#ffb02e; } #view-trade .tr-rp-legend .px{ color:#8e9aa6; }
+      #view-trade .tr-rp-ctl{ display:flex; align-items:center; gap:8px; direction:ltr; }
+      #view-trade .tr-rp-ctl .tr-btn{ min-width:46px; min-height:42px; padding:0; font-size:17px; }
+      #view-trade .tr-rp-ctl input[type=range]{ flex:1; accent-color:#ffb02e; min-height:30px; margin:0; }
+      #view-trade #trRpTime{ min-width:44px; font-size:12px; font-variant-numeric:tabular-nums; color:#ccc; text-align:right; }
+      #view-trade .tr-rp-log{ display:flex; flex-direction:column; gap:3px; font-size:12px; min-height:68px; color:#cfcfcf; }
+      #view-trade .tr-rp-log div{ padding:3px 8px; border-radius:7px; background:rgba(255,255,255,.04); line-height:1.5; }
+      #view-trade .tr-rp-log div.me{ border-inline-start:3px solid #00ff7f; } #view-trade .tr-rp-log div.opp{ border-inline-start:3px solid #ffb02e; }
+      #view-trade .tr-rp-log div.empty{ color:#777; background:none; }
 
       /* ---------- raika-style lobby ---------- */
       .hero{
@@ -3152,7 +3226,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
             </button>
             <h2>حکم</h2>
-            <span class="tag">تیم شما: تو + آرش</span>
+            <span class="tag" id="hkTeamTag">تیم شما: تو + آرش</span>
             <div class="spacer"></div>
             <span class="tag dim">مسابقه ۷ دست</span>
             <button class="btn danger small hidden" id="hkExitBtn" type="button">خروج از بازی</button>
@@ -3194,17 +3268,48 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
                 </div>
                 <button class="btn gold hk-tc-enter hk-sit-btn" type="button">ورود به میز</button>
               </div>
-              <div class="hk-table-card">
+              <div class="hk-table-card" id="hkOnCard">
                 <div class="hk-mini-table" id="hkMiniTable2" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
                 <div class="hk-tc-info">
-                  <div class="hk-tc-head"><b>میز ۲ • حکم</b></div>
+                  <div class="hk-tc-head"><b>میز ۲ • آنلاین</b></div>
                   <div class="hk-tc-pills">
+                    <span class="hk-pill">بازیکن واقعی</span>
                     <span class="hk-pill">بدون ربات</span>
-                    <span class="hk-pill">به‌زودی</span>
                   </div>
+                  <div class="hk-on-stakes" id="hkOnStakes"></div>
                   <div class="hk-tc-seats" id="hkTable2Seats">۰ از ۴ نفر</div>
                 </div>
-                <button class="btn hk-tc-enter" type="button" disabled>به‌زودی</button>
+                <button class="btn gold hk-tc-enter" type="button" id="hkOnJoin">پیدا کردن میز</button>
+              </div>
+            </div>
+            <!-- play with friends: private room, invite link or code -->
+            <div class="hk-friends" id="hkFriends">
+              <div class="hk-fr-head"><b>🤝 حکم با دوستان</b><span>اتاق خصوصی با لینک دعوت</span></div>
+              <div id="hkFrIdle">
+                <div class="hk-fr-row">
+                  <button class="btn block" type="button" id="hkFrCreateFree">اتاق رایگان</button>
+                  <button class="btn block" type="button" id="hkFrCreateStake">اتاق با شرط</button>
+                </div>
+                <div class="hk-fr-stakes hidden" id="hkFrStakes"></div>
+                <div class="hk-fr-note" id="hkFrNote">اتاق رایگان: جای خالی را ربات پر می‌کند و سکه‌ای جابه‌جا نمی‌شود. اتاق با شرط فقط با ۴ بازیکن واقعی شروع می‌شود.</div>
+                <div class="hk-fr-row">
+                  <input id="hkFrCode" class="hk-fr-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="8" placeholder="کد اتاق دوستت" aria-label="کد اتاق">
+                  <button class="btn gold" type="button" id="hkFrJoin">ورود</button>
+                </div>
+              </div>
+              <div id="hkFrRoom" class="hidden">
+                <div class="hk-room-code" id="hkRoomCode"></div>
+                <div class="hk-room-sub" id="hkRoomSub"></div>
+                <div class="hk-room-teams" id="hkRoomTeams"></div>
+                <div class="hk-fr-row">
+                  <button class="btn" type="button" id="hkRoomShare">ارسال به دوست</button>
+                  <button class="btn" type="button" id="hkRoomCopy">کپی لینک</button>
+                </div>
+                <div class="hk-fr-row">
+                  <button class="btn gold block" type="button" id="hkRoomStart">شروع بازی</button>
+                  <button class="btn danger" type="button" id="hkRoomLeave">خروج از اتاق</button>
+                </div>
+                <div class="hk-fr-note" id="hkRoomNote"></div>
               </div>
             </div>
             <!-- bottom actions, like the poker lobby -->
@@ -3228,6 +3333,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
                 <li>باید از خالِ کارتِ اول بازی کنی، اگر از آن خال داری؛ اگر نداری می‌توانی حکم ببری یا هر کارتی بندازی.</li>
                 <li>برنده‌ی هر دست (۴ کارت روی میز) دست را می‌برد و دست بعد را شروع می‌کند.</li>
                 <li>خروج وسط مسابقه <b>یک امتیاز منفی</b> ثبت می‌کند — <b>۵۰ امتیاز از سطحت کم می‌شود</b> — و شرط برنمی‌گردد.</li>
+                <li><b>حکم آنلاین:</b> سر میز ۲ فقط بازیکن واقعی هست و هر ۴ نفر باید حاضر باشند؛ هر نفر شرط را می‌دهد و دو نفرِ تیم برنده هرکدام <b>۲ برابر شرط</b> می‌گیرند. در اتاق دوستانهٔ رایگان جای خالی را ربات پر می‌کند و سکه‌ای جابه‌جا نمی‌شود.</li>
               </ul>
               <div class="row">
                 <button class="btn gold" type="button" id="hkRulesClose">باشه، فهمیدم</button>
@@ -3240,7 +3346,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
 
           <div class="hk-score" id="hkScore">
             <div class="hk-team us">
-              <div class="tname">تو + آرش</div>
+              <div class="tname" id="hkTeamUs">تو + آرش</div>
               <div class="twin"><b id="hkHandsUs">0</b></div>
               <div class="tpips" id="hkPipsUs"></div>
               <div class="tsub">این دست: <span id="hkTricksUs">۰</span> از ۷</div>
@@ -3251,7 +3357,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
               <div class="hk-pot" id="hkPot"></div>
             </div>
             <div class="hk-team them">
-              <div class="tname">رامین + سامان</div>
+              <div class="tname" id="hkTeamThem">رامین + سامان</div>
               <div class="twin"><b id="hkHandsThem">0</b></div>
               <div class="tpips" id="hkPipsThem"></div>
               <div class="tsub">این دست: <span id="hkTricksThem">۰</span> از ۷</div>
@@ -3270,15 +3376,15 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
               <canvas class="hk-confetti" id="hkConfetti"></canvas>
 
               <div class="seat seat-top">
-                <div class="who"><div class="savatar" id="av2">آ</div><span>آرش · یار</span><span class="hakem-badge hidden" id="hakem2"></span></div>
+                <div class="who"><div class="savatar" id="av2">آ</div><span id="hkName2">آرش · یار</span><span class="hakem-badge hidden" id="hakem2"></span></div>
                 <div class="backs" id="hkBacks2"></div>
               </div>
               <div class="seat seat-right">
-                <div class="who"><div class="savatar foe" id="av1">ر</div><span>رامین</span><span class="hakem-badge hidden" id="hakem1"></span></div>
+                <div class="who"><div class="savatar foe" id="av1">ر</div><span id="hkName1">رامین</span><span class="hakem-badge hidden" id="hakem1"></span></div>
                 <div class="backs backs-v" id="hkBacks1"></div>
               </div>
               <div class="seat seat-left">
-                <div class="who"><div class="savatar foe" id="av3">س</div><span>سامان</span><span class="hakem-badge hidden" id="hakem3"></span></div>
+                <div class="who"><div class="savatar foe" id="av3">س</div><span id="hkName3">سامان</span><span class="hakem-badge hidden" id="hakem3"></span></div>
                 <div class="backs backs-v" id="hkBacks3"></div>
               </div>
 
@@ -3287,9 +3393,9 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
               <div class="hk-ace" id="hkAceRace">
                 <div class="ace-title">انتخاب حاکم — پخش کارت تا اولین آس</div>
                 <div class="ace-sub" id="hkAceSub">کارت‌ها یکی‌یکی جلوی بازیکن‌ها گذاشته می‌شود؛ اولین آس، حاکم را مشخص می‌کند.</div>
-                <div class="ace-pile p2" id="acePile2"><span class="plbl">آرش</span></div>
-                <div class="ace-pile p1" id="acePile1"><span class="plbl">رامین</span></div>
-                <div class="ace-pile p3" id="acePile3"><span class="plbl">سامان</span></div>
+                <div class="ace-pile p2" id="acePile2"><span class="plbl" id="plbl2">آرش</span></div>
+                <div class="ace-pile p1" id="acePile1"><span class="plbl" id="plbl1">رامین</span></div>
+                <div class="ace-pile p3" id="acePile3"><span class="plbl" id="plbl3">سامان</span></div>
                 <div class="ace-pile p0" id="acePile0"><span class="plbl">تو</span></div>
                 <div class="ace-center" id="hkAceCenter"></div>
               </div>
@@ -3337,7 +3443,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           <div class="box">
             <h3 id="hkExitTitle">از مسابقه خارج می‌شوی؟</h3>
             <p>خروج در هر لحظه از بازی ممکن است، اما قبل از تأیید این‌ها را بدان:</p>
-            <ul>
+            <ul id="hkExitList">
               <li>خروج وسط مسابقه برایت <b>یک امتیاز منفی</b> ثبت می‌کند — <b>۵۰ امتیاز از سطحت کم می‌شود</b> — و در پروفایلت می‌ماند.</li>
               <li>این مسابقه برای تو <b>باخت</b> حساب می‌شود و شرط مسابقه برنمی‌گردد.</li>
               <li>برای اینکه بازی سه بازیکن دیگر ناتمام نماند، <b>یک ربات جای تو می‌نشیند</b> و مسابقه را تا پایان ادامه می‌دهد.</li>
@@ -4104,6 +4210,17 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
               <div id="trNOpen">
                 <button type="button" class="tr-nsum" id="trNSum" aria-expanded="false" aria-controls="trNForm"><span id="trNSumTxt">—</span><i aria-hidden="true">▾</i></button>
                 <div id="trNForm" hidden>
+                <div class="tr-nbox" id="trEntryBox">
+                  <div class="tr-nhead"><span>نوع ورود</span><small id="trEntryHint">با قیمت بازار، همین حالا</small></div>
+                  <div class="tr-chips" id="trEntryMode" role="group" aria-label="نوع ورود">
+                    <button type="button" data-em="market" class="on">قیمت بازار</button><button type="button" data-em="limit">سفارش در قیمت دلخواه</button>
+                  </div>
+                  <div id="trLimitBox" hidden>
+                    <input id="trLimitPrice" type="number" min="0" step="any" placeholder="قیمتی که می‌خواهی در آن وارد شوی" dir="ltr" inputmode="decimal" aria-label="قیمت ورود سفارش">
+                    <div class="tr-chips sm" id="trLimitChips" dir="ltr"><button type="button" data-lp="-0.5">−0.5%</button><button type="button" data-lp="-0.25">−0.25%</button><button type="button" data-lp="-0.1">−0.1%</button><button type="button" data-lp="0.1">+0.1%</button><button type="button" data-lp="0.25">+0.25%</button><button type="button" data-lp="0.5">+0.5%</button></div>
+                    <div class="tr-nnote" id="trLimitNote">—</div>
+                  </div>
+                </div>
                 <div class="tr-nbox">
                   <div class="tr-nhead"><span>اهرم</span><b id="trLevVal" dir="ltr">10x</b></div>
                   <input id="trLev" type="range" min="1" max="100" step="1" value="10" dir="ltr" aria-label="اهرم">
@@ -4145,6 +4262,13 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
                   <button class="tr-dir down" id="trShortBtn" type="button"><span class="tr-dir-lbl">شورت ▼</span><small>فروش</small></button>
                 </div>
               </div>
+              <div id="trNOrder" hidden>
+                <div class="tr-ncard tr-nordcard">
+                  <div class="tr-ncard-top"><span class="tr-ndir" id="trOrdDir">—</span><b id="trOrdTitle">سفارش در انتظار</b></div>
+                  <div class="tr-nnote" id="trOrdInfo">—</div>
+                  <button class="tr-btn block" id="trOrdCancel" type="button">لغو سفارش</button>
+                </div>
+              </div>
               <div id="trNPosition" hidden>
                 <div class="tr-ncard" id="trNCard">
                   <div class="tr-ncard-top">
@@ -4173,6 +4297,18 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
                   <div class="tr-nwarn" id="trNWarn2" hidden role="alert"></div>
                   <button class="tr-btn sm" id="trTpslBtn" type="button" disabled>ثبت تغییر حد سود/ضرر</button>
                 </div>
+                </details>
+                <details class="tr-ntp" id="trNAdd">
+                  <summary><span>اضافه کردن به پوزیشن</span><small id="trNAddSum" dir="ltr">—</small></summary>
+                  <div class="tr-nbody">
+                    <div class="tr-nhead"><span>مارجین اضافه</span><b id="trAddVal" dir="ltr">$0</b></div>
+                    <input id="trAddRange" type="range" min="0" max="100" step="1" value="0" dir="ltr" aria-label="مارجین اضافه">
+                    <div class="tr-chips" id="trAddChips" role="group" aria-label="درصد موجودی آزاد" dir="ltr">
+                      <button type="button" data-ap="25">25%</button><button type="button" data-ap="50">50%</button><button type="button" data-ap="75">75%</button><button type="button" data-ap="100">Max</button>
+                    </div>
+                    <div class="tr-nnote" id="trAddNote">—</div>
+                    <button class="tr-btn block" id="trAddBtn" type="button">اضافه کن</button>
+                  </div>
                 </details>
                 <div class="tr-nclose" id="trNClose">
                   <div class="tr-nhead"><span>مقدار بستن</span><b id="trClosePctVal" dir="ltr">100%</b></div>
@@ -4218,11 +4354,26 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
                 <div class="tr-result-score" id="trResultScore"></div>
                 <div class="tr-result-rounds" id="trResultRounds"></div>
                 <div class="tr-result-acts">
+                  <button class="tr-btn" id="trReplayBtn" type="button" hidden>▶ بازپخش مسابقه</button>
                   <button class="tr-btn pri" id="trAgainBtn" type="button">مسابقهٔ دوباره</button>
                   <button class="tr-btn" id="trResultBtn" type="button">بازگشت به لابی</button>
                 </div>
               </div>
             </div>
+            <div class="tr-replay" id="trReplay" hidden role="dialog" aria-label="بازپخش مسابقه">
+            <div class="tr-rp-card">
+              <div class="tr-rp-head"><b>بازپخش مسابقه</b><button class="tr-rp-x" id="trRpClose" type="button" aria-label="بستن">✕</button></div>
+              <canvas id="trRpCanvas" aria-label="مسیر قیمت و موجودی دو بازیکن"></canvas>
+              <div class="tr-rp-legend"><span class="me">● تو</span><span class="opp" id="trRpOppName">● حریف</span><span class="px">▌قیمت بیت‌کوین</span></div>
+              <div class="tr-rp-ctl">
+                <button class="tr-btn" id="trRpPlay" type="button" aria-label="پخش یا توقف">⏸</button>
+                <input id="trRpSeek" type="range" min="0" max="1000" value="0" dir="ltr" aria-label="جلو و عقب بردن بازپخش">
+                <span id="trRpTime" dir="ltr">0:00</span>
+              </div>
+              <div class="tr-chips sm" id="trRpLen" role="group" aria-label="سرعت بازپخش"><button type="button" data-len="15">سریع</button><button type="button" data-len="30" class="on">معمولی</button><button type="button" data-len="60">آرام</button></div>
+              <div class="tr-rp-log" id="trRpLog" aria-live="polite"></div>
+            </div>
+          </div>
           </div>
 
           <!-- ============ HELP SHEET ============ -->
@@ -4601,7 +4752,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
       "use strict";
       /* ================= HOKM — match of 7 hands, hand = first to 7 tricks ================= */
       var HK = {
-        bet: 50, matchActive: false, phase: "idle", /* idle | trump | play | between | done */
+        online: false, bet: 50, matchActive: false, phase: "idle", /* idle | trump | play | between | done */
         hands: [[],[],[],[]], trump: null, hakem: 0, leader: 0, turn: 0,
         trick: [],            /* [{p, card, slot}] */
         tricksUs: 0, tricksThem: 0,
@@ -5161,7 +5312,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         $("hkTricksUs").textContent = faNum(HK.tricksUs);
         $("hkTricksThem").textContent = faNum(HK.tricksThem);
         hkPips("hkPipsUs", HK.tricksUs); hkPips("hkPipsThem", HK.tricksThem);
-        $("hkPot").textContent = HK.matchActive ? "پات " + fmtUsd(HK.bet * 2) : "";
+        $("hkPot").textContent = !HK.matchActive ? "" : (HK.online ? (HK.bet > 0 ? "جایزهٔ هر برنده " + fmtUsd(HK.bet * 2) : "بازی دوستانه") : "پات " + fmtUsd(HK.bet * 2));
         var tl = $("hkTools"); if (tl) tl.classList.toggle("show", !!(HK.matchActive && !HK.left));
         var dots = $("hkDots").children;
         for (var d = 0; d < 7; d++){
@@ -5405,6 +5556,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         if (!b || !HK.matchActive || HK.left) return;
         if (Date.now() - HK.emoteAt < 2500) return;
         HK.emoteAt = Date.now();
+        if (HK.online){ var ek = HKO_EM[b.getAttribute("data-em")]; if (ek) hkoSend({ type: "hokm_emote", key: ek }); return; }
         hkSay(0, b.getAttribute("data-em"), 2000);
         var em = b.getAttribute("data-em");
         setTimeout(function(){
@@ -5444,7 +5596,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
          any change in who is seated shows up at once. */
       function hkPaintLobbySeats(){
         var seated1 = HK.matchActive ? 4 : 3;   /* you + 3 bots while a match runs */
-        var seated2 = 0;                        /* table 2: no bots, no players yet */
+        var seated2 = (typeof hkoWaiting === "function") ? hkoWaiting() : 0;   /* table 2: real players waiting in the queue */
         [ [$("hkMiniTable1"), seated1, "hkTable1Seats"], [$("hkMiniTable2"), seated2, "hkTable2Seats"] ].forEach(function(row){
           var box = row[0]; if (!box) return;
           var dots = box.querySelectorAll("i");
@@ -5473,6 +5625,8 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
       function hkStartMatch(){
         if (HK.matchActive) return;
         SFX.unlock();   /* browsers only allow audio after a user gesture */
+        if (HKO.queued || HKO.room){ toast("اول از صف یا اتاق آنلاین بیا بیرون"); return; }
+        hkoResetLabels();
         if (balance < HK.bet){ toast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
         changeBalance(-HK.bet, "شرط مسابقه حکم");
         HK.matchActive = true;
@@ -5665,6 +5819,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           btn.innerHTML = SUIT_SYM[s] + "<small>" + SUIT_FA[s] + " · " + faNum(mine.length) + " کارت" + bestTxt + "</small>" + (s === rec ? '<span class="rec-tag">پیشنهاد</span>' : "");
           btn.addEventListener("click", function(){
             $("hkTrumpPick").classList.remove("show");
+            if (HK.online){ hkoSend({ type: "hokm_trump", suit: s }); return; }
             hkSetTrump(s);
           });
           row.appendChild(btn);
@@ -5723,6 +5878,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         if (!hkLegal(card)){ SFX.deny(); toast("باید از خالِ کارتِ اول بازی کنی، اگر از آن خال داری"); return; }
         var cel = $("hkHand0").querySelector('[data-cid="' + card.id + '"]');
         if (cel) HK.fromRect = cel.getBoundingClientRect();
+        if (HK.online){ HK.busy = true; HKO.sentId = card.id; hkRender(); hkoSend({ type: "hokm_play", id: card.id }); return; }
         HK.hands[0].splice(idx, 1);
         hkPlayCard(0, card);
         /* after I play, once, gently scroll UP to the score panels so the
@@ -6039,12 +6195,14 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
          unfinished. */
       function hkOpenExit(){
         if (!HK.matchActive || HK.left){ showView("games"); return; }
+        hkoExitCopy();
         $("hkExitModal").classList.add("show");
       }
       function hkCloseExit(){ $("hkExitModal").classList.remove("show"); }
       function hkConfirmExit(){
         hkCloseExit();
         if (!HK.matchActive || HK.left) return;
+        if (HK.online){ hkoConfirmLeave(); return; }
         stats.negatives++;
         recordResult(false, 0);
         // Report the negative point to the server so it hits the level right
@@ -6091,6 +6249,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
       });
 
       $("hkBannerBtn").addEventListener("click", function(){
+        if (HK.online){ $("hkBannerBtn").textContent = "مسابقه جدید"; hkoEnd(); return; }
         hkStopTimer();
         $("hkBanner").classList.remove("show");
         hkSetLobbyStartDisabled(false);
@@ -6102,8 +6261,534 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
         hkStatus("شرط مسابقه را انتخاب کن و «شروع مسابقه» را بزن. مسابقه ۷ دست است؛ حاکم دست اول با پخش کارت تا اولین آس مشخص می‌شود و بعد، اگر تیم حاکم دست را ببازد حاکمی به نفر سمت راستش می‌رسد، وگرنه سر جایش می‌ماند. خروج وسط مسابقه هم ممکن است، ولی امتیاز منفی دارد و ربات جای تو ادامه می‌دهد.");
         hkShowLobby();
       });
+      /* ============================================================
+         HOKM ONLINE — real players, server-authoritative.
+         The server shuffles, deals, validates every card and runs every
+         clock. This block only (1) runs the lobby / queue / friend room
+         and (2) mirrors each server state onto the SAME table the local
+         game uses: it fills HK.* from the state and reuses hkRender,
+         hkRenderTrick, hkFlyCard, hkImpact, hkClaimFx, the heat/heartbeat
+         and the sounds, so online feels exactly like the local table.
+         Seat mapping: the server's seat s is shown at view (s - mySeat + 4) % 4,
+         so I am always at the bottom and my partner is on top.
+         ============================================================ */
+      var HKO = {
+        on: false, st: null, mySeat: 0, matchId: null, ignoreId: null, gen: 0,
+        lastN: 0, claimPending: false, claimedN: -1, turnKey: "", sentId: 0, lastEmoteN: 0,
+        queued: false, queueStake: 0, stake: 10, lobby: [], room: null, pendingCode: null,
+        frStake: 25, frPick: false, aceT: [], aceData: null
+      };
+      var HKO_STAKES = [10, 25, 50];
+      var HK_NAMES_DEF = HK_NAMES.slice();
+      var HKO_EM = { "👏 آفرین": "nice", "😅 ای وای": "oops", "🔥 دمت گرم": "fire", "🤝 یار خوب": "thanks", "😎 حالا ببین": "wow" };
+      var HKO_EM_TXT = { nice: "👏 آفرین", oops: "😅 ای وای", fire: "🔥 دمت گرم", thanks: "🤝 یار خوب", wow: "😎 حالا ببین", gg: "👏 خوب بازی کردی", hurry: "⏰ زود باش", sad: "😢" };
+      (function(){   /* invite link: https://t.me/<bot>?startapp=hk_ABC123 reaches us as start_param */
+        try {
+          var tg = window.Telegram && window.Telegram.WebApp, p = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+          if (!p){
+            var q = new URLSearchParams(location.search); p = q.get("tgWebAppStartParam") || q.get("startapp") || "";
+            if (!p && location.hash){ var hm = /tgWebAppStartParam=([^&]+)/.exec(location.hash); if (hm) p = decodeURIComponent(hm[1]); }
+          }
+          var mm = /^hk_([A-Za-z0-9]{6})$/.exec(p);
+          if (mm) HKO.pendingCode = mm[1].toUpperCase();
+        } catch (e) {}
+      })();
+      function hkoSend(o){ return (typeof pkSend === "function") ? pkSend(o) : false; }
+      function hkoV(s){ return (s - HKO.mySeat + 4) % 4; }
+      function hkoLater(fn, ms){ var g = HKO.gen; setTimeout(function(){ if (g === HKO.gen && HKO.on) fn(); }, ms); }
+      function hkoShort(n){ n = String(n || "").trim(); return n.length > 14 ? n.slice(0, 13) + "…" : n; }
+      function hkoWaiting(){
+        var n = 0; HKO.lobby.forEach(function(l){ if (l.stake === HKO.stake) n = l.waiting; });
+        return Math.min(3, n);
+      }
+
+      /* ---------- lobby: public queue + friend rooms ---------- */
+      function hkoRenderLobby(){
+        var box = $("hkOnStakes"); if (!box) return;
+        if (!box.firstChild){
+          HKO_STAKES.forEach(function(st, i){
+            var b = document.createElement("button");
+            b.type = "button"; b.className = "chip-btn " + ["c50", "c100", "c250"][i];
+            b.setAttribute("data-hko-stake", st); b.textContent = fmtUsd(st);
+            b.addEventListener("click", function(){ if (HKO.queued || HK.matchActive) return; HKO.stake = st; hkoRenderLobby(); });
+            box.appendChild(b);
+          });
+        }
+        Array.prototype.forEach.call(box.children, function(b){
+          var st = +b.getAttribute("data-hko-stake");
+          b.classList.toggle("sel", st === (HKO.queued ? HKO.queueStake : HKO.stake));
+          b.disabled = HKO.queued || HK.matchActive;
+        });
+        var waiting = 0, playing = 0;
+        HKO.lobby.forEach(function(l){ if (l.stake === (HKO.queued ? HKO.queueStake : HKO.stake)){ waiting = l.waiting; playing = l.playing; } });
+        var seats = $("hkTable2Seats");
+        if (seats) seats.textContent = HKO.queued
+          ? "در صف: " + faNum(Math.max(1, waiting)) + " از ۴ نفر — منتظر بازیکن‌های دیگر…"
+          : faNum(waiting) + " نفر منتظر" + (playing ? " · " + faNum(playing) + " میز در حال بازی" : "");
+        var jb = $("hkOnJoin");
+        if (jb){
+          jb.textContent = HKO.queued ? "لغو انتظار" : "پیدا کردن میز";
+          jb.classList.toggle("danger", HKO.queued); jb.classList.toggle("gold", !HKO.queued);
+          jb.disabled = !!(HK.matchActive || HKO.room);
+        }
+        hkPaintLobbySeats();
+        /* friends */
+        var r = HKO.room, idle = $("hkFrIdle"), rm = $("hkFrRoom");
+        if (!idle || !rm) return;
+        idle.classList.toggle("hidden", !!r); rm.classList.toggle("hidden", !r);
+        var fs = $("hkFrStakes");
+        if (fs){
+          fs.classList.toggle("hidden", !HKO.frPick);
+          if (!fs.firstChild){
+            HKO_STAKES.forEach(function(st, i){
+              var b = document.createElement("button");
+              b.type = "button"; b.className = "chip-btn " + ["c50", "c100", "c250"][i];
+              b.setAttribute("data-hko-fr", st); b.textContent = "ساخت اتاق " + fmtUsd(st);
+              b.addEventListener("click", function(){ hkoCreateRoom(st); });
+              fs.appendChild(b);
+            });
+          }
+        }
+        if (r){
+          $("hkRoomCode").textContent = r.code;
+          $("hkRoomSub").textContent = r.stake > 0
+            ? "اتاق با شرط " + fmtUsd(r.stake) + " — فقط با ۴ بازیکن واقعی شروع می‌شود"
+            : "اتاق رایگان — جای خالی را ربات پر می‌کند و سکه‌ای جابه‌جا نمی‌شود";
+          var seatBy = {}; r.members.forEach(function(m){ seatBy[m.seat] = m; });
+          function slot(i){
+            var m = seatBy[i];
+            return '<div class="hk-slot' + (m ? " on" : "") + '"><i>' + (m ? hkoEsc(hkoShort(m.name)).slice(0, 1) : "؟") + "</i><span>" +
+              (m ? hkoEsc(hkoShort(m.name)) + (m.userId === r.hostId ? " 👑" : "") : (r.stake > 0 ? "منتظر بازیکن…" : "ربات")) + "</span></div>";
+          }
+          $("hkRoomTeams").innerHTML =
+            '<div class="hk-team-col"><b>تیم اول</b>' + slot(0) + slot(2) + "</div>" +
+            '<div class="hk-vs">در برابر</div>' +
+            '<div class="hk-team-col"><b>تیم دوم</b>' + slot(1) + slot(3) + "</div>";
+          var iAmHost = typeof PKO !== "undefined" && PKO.userId === r.hostId;
+          var sb = $("hkRoomStart");
+          sb.classList.toggle("hidden", !iAmHost);
+          sb.disabled = r.stake > 0 && r.members.length < 4;
+          sb.textContent = r.stake > 0 ? (r.members.length < 4 ? "منتظر " + faNum(4 - r.members.length) + " نفر دیگر" : "شروع بازی")
+            : (r.members.length < 4 ? "شروع (ربات " + faNum(4 - r.members.length) + " جای خالی را پر می‌کند)" : "شروع بازی");
+          var away = r.hostAway && !iAmHost;
+          $("hkRoomNote").textContent = away ? "میزبان الان آنلاین نیست؛ برایش در تلگرام پیام می‌رود. وقتی برگردد بازی شروع می‌شود." : r.stake > 0 ? "وقتی نفر چهارم بیاید بازی خودکار شروع می‌شود." : (iAmHost ? "هر وقت دوستانت آمدند شروع را بزن." : "منتظر میزبان بمان تا بازی را شروع کند.");
+          var cp = $("hkRoomCopy"); cp.textContent = r.inviteUrl ? "کپی لینک" : "کپی کد";
+        }
+      }
+      function hkoEsc(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+      function hkoJoin(){
+        if (HK.matchActive) return;
+        if (HKO.queued){ hkoSend({ type: "hokm_leave_queue" }); return; }
+        if (HKO.room){ toast("اول از اتاق دوستانه بیرون بیا"); return; }
+        if (balance < HKO.stake){ toast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
+        SFX.unlock();
+        hkoSend({ type: "hokm_join", stake: HKO.stake });
+      }
+      function hkoCreateRoom(stake){
+        if (HK.matchActive || HKO.queued){ toast(HKO.queued ? "اول از صف بیا بیرون" : "الان در بازی هستی"); return; }
+        if (stake > 0 && balance < stake){ toast("موجودی کافی نیست"); return; }
+        SFX.unlock();
+        HKO.frPick = false;
+        hkoSend({ type: "hokm_create_room", stake: stake });
+      }
+      function hkoCopy(t){
+        function fb(){ try { var ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0;top:0;left:0"; document.body.appendChild(ta); ta.focus(); ta.select(); var ok = document.execCommand("copy"); ta.remove(); return ok; } catch (e) { return false; } }
+        return new Promise(function(res){
+          try { if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(function(){ res(true); }, function(){ res(fb()); }); return; } } catch (e) {}
+          res(fb());
+        });
+      }
+      function hkoInviteText(r){ return "بیا حکم بازی کنیم! 🃏 " + (r.stake > 0 ? "شرط " + fmtUsd(r.stake) : "بازی رایگان") + (r.inviteUrl ? "" : " — کد اتاق: " + r.code); }
+      $("hkOnJoin").addEventListener("click", hkoJoin);
+      $("hkFrCreateFree").addEventListener("click", function(){ hkoCreateRoom(0); });
+      $("hkFrCreateStake").addEventListener("click", function(){ HKO.frPick = !HKO.frPick; hkoRenderLobby(); });
+      $("hkFrJoin").addEventListener("click", function(){
+        var c = ($("hkFrCode").value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (c.length !== 6){ toast("کد اتاق ۶ حرف است"); return; }
+        if (HK.matchActive || HKO.queued){ toast(HKO.queued ? "اول از صف بیا بیرون" : "الان در بازی هستی"); return; }
+        SFX.unlock();
+        hkoSend({ type: "hokm_join_room", code: c });
+      });
+      $("hkRoomStart").addEventListener("click", function(){ hkoSend({ type: "hokm_start_room" }); });
+      $("hkRoomLeave").addEventListener("click", function(){ hkoSend({ type: "hokm_leave_room" }); });
+      $("hkRoomCopy").addEventListener("click", function(){
+        var r = HKO.room; if (!r) return;
+        hkoCopy(r.inviteUrl || r.code).then(function(ok){ toast(ok ? (r.inviteUrl ? "لینک دعوت کپی شد" : "کد اتاق کپی شد") : "کپی نشد؛ کد را دستی بفرست: " + r.code); });
+      });
+      $("hkRoomShare").addEventListener("click", function(){
+        var r = HKO.room; if (!r) return;
+        var text = hkoInviteText(r), tg = window.Telegram && window.Telegram.WebApp;
+        if (r.inviteUrl){
+          if (tg && typeof tg.openTelegramLink === "function"){ tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(r.inviteUrl) + "&text=" + encodeURIComponent(text)); return; }
+          if (navigator.share){ navigator.share({ text: text, url: r.inviteUrl }).catch(function(){}); return; }
+        }
+        hkoCopy(text + (r.inviteUrl ? "\n" + r.inviteUrl : "")).then(function(ok){ toast(ok ? "متن دعوت کپی شد؛ برای دوستت بفرست" : "کد اتاق: " + r.code); });
+      });
+
+      /* ---------- table: begin / apply / end ---------- */
+      function hkoSetLabels(m){
+        HK_NAMES[0] = "تو";
+        for (var s = 0; s < 4; s++){ var v = hkoV(s); if (v) HK_NAMES[v] = hkoShort(m.seats[s].name) || HK_NAMES_DEF[v]; }
+        $("hkName1").textContent = HK_NAMES[1];
+        $("hkName2").textContent = HK_NAMES[2] + " · یار";
+        $("hkName3").textContent = HK_NAMES[3];
+        $("hkTeamUs").textContent = "تو + " + HK_NAMES[2];
+        $("hkTeamThem").textContent = HK_NAMES[1] + " + " + HK_NAMES[3];
+        $("hkTeamTag").textContent = "تیم شما: تو + " + HK_NAMES[2];
+        [1, 2, 3].forEach(function(v){
+          var a = $("av" + v), pl = $("plbl" + v);
+          if (a) a.textContent = HK_NAMES[v].slice(0, 1);
+          if (pl) pl.textContent = HK_NAMES[v];
+        });
+      }
+      function hkoResetLabels(){
+        HK_NAMES = HK_NAMES_DEF.slice();
+        $("hkName1").textContent = "رامین"; $("hkName2").textContent = "آرش · یار"; $("hkName3").textContent = "سامان";
+        $("hkTeamUs").textContent = "تو + آرش"; $("hkTeamThem").textContent = "رامین + سامان";
+        $("hkTeamTag").textContent = "تیم شما: تو + آرش";
+        var l = { 1: ["ر", "رامین"], 2: ["آ", "آرش"], 3: ["س", "سامان"] };
+        [1, 2, 3].forEach(function(v){ $("av" + v).textContent = l[v][0]; $("plbl" + v).textContent = l[v][1]; });
+      }
+      function hkoClearAce(){
+        HKO.aceT.forEach(clearTimeout); HKO.aceT = [];
+        for (var p = 0; p < 4; p++){ var pile = $("acePile" + p); if (pile) pile.querySelectorAll(".pcard").forEach(function(el){ el.remove(); }); }
+        $("hkAceRace").classList.remove("show");
+        $("hkAceCenter").classList.remove("show"); $("hkAceCenter").innerHTML = "";
+      }
+      function hkoResetTable(){
+        hkStopTimer(); hkHeatStop();
+        HK.gen++;
+        HK.hands = [[],[],[],[]]; HK.trick = []; HK.trump = null; HK.phase = "idle"; HK.busy = false;
+        HK.handNo = 0; HK.handsUs = 0; HK.handsThem = 0; HK.handResults = []; HK.tricksUs = 0; HK.tricksThem = 0;
+        HK.lastTrick = null; HK.nextHakem = null; HK.hakemHow = "ace";
+        hkoClearAce();
+        $("hkTrumpPick").classList.remove("show"); $("hkBanner").classList.remove("show");
+        $("hkDeck").innerHTML = ""; $("hkTrumpFx").classList.remove("show");
+        hkRenderTrick(null);
+      }
+      function hkoBegin(m){
+        HKO.on = true; HKO.gen++; HKO.matchId = m.matchId; HKO.mySeat = m.mySeat; HKO.st = null;
+        HKO.lastN = m.trick.length ? Math.min.apply(null, m.trick.map(function(t){ return t.n; })) - 1 : m.playSeq;
+        HKO.claimPending = false; HKO.claimedN = -1; HKO.turnKey = ""; HKO.sentId = 0;
+        HKO.lastEmoteN = m.lastEmote ? m.lastEmote.n : 0;
+        HKO.queued = false; HKO.room = null;
+        hkoResetTable();
+        HK.online = true; HK.matchActive = true; HK.left = false; HK.botForYou = false; HK.bet = m.stake;
+        hkoSetLabels(m);
+        hkSetLobbyStartDisabled(true);
+        hkHideLobby();
+        if (!HK._inView){ try { showView("hokm"); } catch (e) {} }
+        hkRender();
+        hkoRenderLobby();
+      }
+      function hkoEnd(){
+        HKO.ignoreId = HKO.matchId;
+        HKO.on = false; HKO.gen++; HK.online = false; HK.matchActive = false;
+        hkoResetTable();
+        hkoResetLabels();
+        hkSetLobbyStartDisabled(false);
+        document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
+        hkRender();
+        hkShowLobby();
+        hkoRenderLobby();
+      }
+      function hkoOnState(m){
+        if (!m || m.mySeat < 0 || m.matchId === HKO.ignoreId) return;
+        if (!HKO.on || HKO.matchId !== m.matchId) hkoBegin(m);
+        hkoApply(m);
+      }
+      function hkoHands(m){
+        var mine = m.hand.slice();
+        sortHand(mine, HK.trump);
+        var same = HK.hands[0].length === mine.length && mine.every(function(c, i){ return HK.hands[0][i] && HK.hands[0][i].id === c.id; });
+        if (!same) HK.hands[0] = mine;
+        for (var s = 0; s < 4; s++){
+          var v = hkoV(s); if (!v) continue;
+          var n = m.seats[s].cards, arr = HK.hands[v];
+          while (arr.length > n) arr.pop();
+          while (arr.length < n) arr.push({ s: "x", r: 0, id: -(v * 100 + arr.length + 1) });
+        }
+      }
+      function hkoApply(m){
+        var prev = HKO.st; HKO.st = m;
+        var myTeam = m.mySeat % 2;
+        var fresh = !prev || prev.phase !== m.phase || prev.handNo !== m.handNo;
+        HK.handsUs = m.points[myTeam]; HK.handsThem = m.points[1 - myTeam];
+        HK.handResults = m.handResults.map(function(h){ return h.winTeam === myTeam ? "us" : "them"; });
+        if (m.hakem >= 0){ HK.hakem = hkoV(m.hakem); }
+        HK.nextHakem = m.nextHakem >= 0 ? hkoV(m.nextHakem) : null; HK.hakemHow = m.hakemHow || "ace";
+        HK.bet = m.stake;
+        hkoSeatNotices(prev, m);
+        if (m.lastEmote && m.lastEmote.n > HKO.lastEmoteN){
+          HKO.lastEmoteN = m.lastEmote.n;
+          hkSay(hkoV(m.lastEmote.seat), HKO_EM_TXT[m.lastEmote.key] || "👍", 2000);
+        }
+        switch (m.phase){
+          case "ace": if (fresh) hkoStartAce(m); break;
+          case "trump": if (fresh) hkoStartHand(m); break;
+          case "deal": if (fresh) hkoDeal(m); break;
+          case "play": hkoPlay(m, fresh); break;
+          case "between": if (fresh) hkoHandEnd(m); break;
+          case "finished": hkoMatchEnd(m, fresh); break;
+        }
+        hkRender();
+        if (HKO.on && m.seats[m.mySeat].auto && !m.seats[m.mySeat].forfeited) $("hkMeLabel").textContent = "تو (ربات موقتاً جای تو بازی می‌کند)";
+      }
+      function hkoSeatNotices(prev, m){
+        if (!prev) return;
+        for (var s = 0; s < 4; s++){
+          var a = prev.seats[s], b = m.seats[s], v = hkoV(s);
+          if (!b.isBot && a.connected && !b.connected && v) toast(HK_NAMES[v] + " قطع شد؛ تا برگشتنش ربات جایش بازی می‌کند");
+          else if (!b.isBot && !a.connected && b.connected && v) toast(HK_NAMES[v] + " برگشت");
+          if (!b.isBot && !a.forfeited && b.forfeited && v) toast(HK_NAMES[v] + " از بازی خارج شد؛ ربات جایش بازی می‌کند");
+          if (v === 0 && !a.auto && b.auto && !b.forfeited && b.connected) toast("چند نوبت بازی نکردی؛ ربات جایت بازی می‌کند. با زدن یک کارت دوباره خودت بازی کن");
+        }
+      }
+
+      /* ---- the ace draw (hand 1): the server fixed the cards, we stage them ---- */
+      function hkoStartAce(m){
+        hkoClearAce();
+        HK.phase = "ace"; HK.busy = true; HKO.aceData = m.ace;
+        $("hkAceSub").textContent = "پخش از «" + HK_NAMES[hkoV(m.ace.start)] + "» شروع می‌شود؛ اولین آس حاکم را مشخص می‌کند.";
+        $("hkAceRace").classList.add("show");
+        hkRenderTrick(null); hkScrollToTable();
+        hkStatus("هر ۴ بازیکن واقعی حاضرند. اول حاکمِ دست اول مشخص می‌شود: جلوی هر بازیکن یک کارت می‌آید تا اولین آس.");
+        var ace = m.ace, elapsed = Math.max(0, ace.totalMs - m.msLeft);
+        ace.seq.forEach(function(e, i){
+          var at = ace.introMs + i * ace.stepMs - elapsed;
+          if (at <= -ace.stepMs){ hkoAceCard(i, true); return; }
+          HKO.aceT.push(setTimeout(function(){ if (HKO.on && HK.phase === "ace") hkoAceCard(i, false); }, Math.max(0, at)));
+        });
+      }
+      function hkoAceCard(i, quiet){
+        var ace = HKO.aceData; if (!ace) return;
+        var e = ace.seq[i], p = hkoV(e.seat), card = e.card, last = i === ace.seq.length - 1;
+        var el = cardEl(card); el.classList.add("tiny");
+        $("acePile" + p).appendChild(el);
+        if (!quiet) hkCardLandSound(p, 480);
+        $("hkAceSub").textContent = "کارت " + faNum(i + 1) + " از ۵۲ — «" + HK_NAMES[p] + "»: " + rankTxt(card.r) + " " + SUIT_SYM[card.s] + (last ? "" : " · آس هنوز نیامده");
+        if (!last) return;
+        el.classList.add("ace-hit");
+        if (!quiet) SFX.ace();
+        var center = $("hkAceCenter");
+        center.innerHTML = "اولین آس آمد! <b>" + hkHakemTxt(p) + "</b> ♠";
+        center.classList.add("show");
+        hkStatus("پخش کارت متوقف شد — کارت " + faNum(i + 1) + "ام، <b>اولین آس</b> بازی بود و به <b>" + HK_NAMES[p] + "</b> رسید؛ پس <b>" + hkHakemTxt(p) + "</b>. حالا دست اول شروع می‌شود.");
+      }
+
+      /* ---- a new hand: first 5 cards, the hakem names the trump ---- */
+      function hkoStartHand(m){
+        hkoClearAce();
+        HK.phase = "trump"; HK.busy = true; HK.handNo = m.handNo;
+        HK.tricksUs = 0; HK.tricksThem = 0; HK.trick = []; HK.trump = null; HK.lastTrick = null;
+        HKO.claimPending = false; HKO.turnKey = ""; HKO.sentId = 0;
+        $("hkBanner").classList.remove("show"); $("hkTrumpPick").classList.remove("show");
+        hkMemReset(); hkRenderTrick(null);
+        HK.hands = [[],[],[],[]]; hkoHands(m);
+        hkRender();
+        SFX.deal(20); hkDealFx(5); hkCrownFx(HK.hakem); hkScrollToTable();
+        var howTxt = HK.hakemHow === "moved" ? "تیم حاکم دست قبل را باخت، پس حاکمی پادساعتگرد به نفر سمت راستش رسید"
+          : HK.hakemHow === "stayed" ? "تیم حاکم دست قبل را برد، پس حاکم سر جایش ماند"
+          : "در پخش کارتِ ابتدای مسابقه اولین آس را گرفت و حاکم شد";
+        var auto = m.seats[m.hakem].auto;
+        if (!auto) hkoTimer(HK.hakem, m.msLeft, m.timing.trumpMs);
+        if (HK.hakem === 0){
+          hkStatus("دست " + faNum(HK.handNo) + " — <b>تو حاکم این دست شدی</b> (" + howTxt + "). این ۵ کارت اول توست؛ از روی همین‌ها خال حکم را انتخاب کن.");
+          hkShowTrumpPick();
+        } else {
+          hkStatus("دست " + faNum(HK.handNo) + " — <b>" + hkHakemTxt(HK.hakem) + "</b> (" + howTxt + "). ۵ کارت اولش را گرفته و دارد از روی آن‌ها خال حکم را انتخاب می‌کند…");
+        }
+      }
+      function hkoDeal(m){
+        hkStopTimer();
+        $("hkTrumpPick").classList.remove("show"); $("hkTrumpPickTitle").textContent = "";
+        HK.trump = m.trump; HK.phase = "deal2"; HK.busy = true; HK.handNo = m.handNo;
+        hkoHands(m);
+        hkRender();
+        hkTrumpReveal(m.trump);
+        hkStatus("حکم این دست: <b>" + SUIT_FA[m.trump] + " " + SUIT_SYM[m.trump] + "</b> — حالا بقیه‌ی کارت‌ها پخش می‌شود…");
+        if (HK.hakem !== 0) hkSay(HK.hakem, "حکم " + SUIT_FA[m.trump] + (HK.hakem === 2 ? " 👌" : " 😏"), 2200);
+        SFX.deal(24); hkDealFx(8);
+      }
+
+      /* ---- the play: every new card the server accepted ---- */
+      function hkoPlay(m, fresh){
+        var myTeam = m.mySeat % 2;
+        if (fresh){
+          HK.phase = "play"; HK.trump = m.trump; HK.handNo = m.handNo;
+          if (HK.trick.length === 0 && !HK.hands[0].length) HK.hands = [[],[],[],[]];
+          HK.leader = hkoV(m.leader);
+          if (!HKO.claimPending){ HK.tricksUs = m.tricks[myTeam]; HK.tricksThem = m.tricks[1 - myTeam]; }
+          $("hkTrumpPick").classList.remove("show");
+          setTimeout(function(){
+            if (!HKO.on || HK.phase !== "play") return;
+            var hand = $("hkHand0"); if (hand && hand.scrollIntoView) hand.scrollIntoView({ behavior: "smooth", block: "end" });
+          }, 300);
+        }
+        hkoHands(m);
+        var fresh4 = m.trick.filter(function(t){ return t.n > HKO.lastN; });
+        fresh4.forEach(function(t){ HKO.lastN = t.n; hkoPlayCard(hkoV(t.seat), t.card); });
+        /* the trick is complete: claim it, sweep it, the server clears it later */
+        if (m.trickWinner >= 0 && m.trick.length === 4 && HKO.claimedN !== m.trick[3].n){
+          HKO.claimedN = m.trick[3].n; hkoClaim(m);
+        }
+        /* the server cleared the finished trick: the new count is final */
+        if (!m.trick.length && HK.trick.length){
+          HKO.claimPending = false; HK.trick = []; hkRenderTrick(null);
+        }
+        if (!HKO.claimPending && m.trickWinner < 0){ HK.tricksUs = m.tricks[myTeam]; HK.tricksThem = m.tricks[1 - myTeam]; }
+        if (m.turn >= 0) HK.leader = HK.leader;
+        HK.turn = m.turn >= 0 ? hkoV(m.turn) : HK.turn;
+        var iSent = HKO.sentId && m.turn === m.mySeat && m.hand.some(function(c){ return c.id === HKO.sentId; });
+        if (!iSent) HKO.sentId = 0;
+        HK.busy = (m.turn < 0) || (m.turn !== m.mySeat) || !!iSent;
+        var key = m.handNo + ":" + m.playSeq + ":" + m.turn;
+        if (m.turn >= 0 && key !== HKO.turnKey){
+          HKO.turnKey = key;
+          if (!m.seats[m.turn].auto) hkoTimer(hkoV(m.turn), m.msLeft, m.timing.turnMs); else hkStopTimer();
+          if (m.turn === m.mySeat){ hkStatus("نوبت توست؛ یک کارت بازی کن."); SFX.turn(); }
+          else hkStatus("نوبت <b>" + HK_NAMES[hkoV(m.turn)] + "</b> است…");
+        } else if (m.turn < 0 && m.trickWinner < 0 && !m.trick.length){ /* between tricks */ }
+      }
+      function hkoPlayCard(p, card){
+        hkRemember(p, card);
+        HK.trick.push({ p: p, card: card });
+        var info = hkCardPower(p, card);
+        hkFxMap[card.id] = info;
+        var gg = HKO.gen, hitMs = (HK_THROW[info.lvl] || HK_THROW[1])[1];
+        if (!HK_FX_ON) hitMs = 430;
+        setTimeout(function(){ if (gg === HKO.gen) hkImpact(p, card, info); }, hitMs);
+        hkRenderTrick(null);
+      }
+      function hkoClaim(m){
+        var myTeam = m.mySeat % 2, w = hkoV(m.trickWinner), mine = (m.trickWinner % 2) === myTeam;
+        HKO.claimPending = true;
+        HK.lastTrick = { cards: HK.trick.slice(), winner: w };
+        hkoLater(function(){
+          if (mine) HK.tricksUs++; else HK.tricksThem++;
+          hkToast(mine ? "us" : "them", (w === 0 ? "تو" : HK_NAMES[w]) + " دست را برد");
+          hkRenderTrick(w); hkRender();
+          hkClaimFx(w, HK.tricksUs >= 7 || HK.tricksThem >= 7);
+        }, 620);
+        hkoLater(function(){ SFX.sweep(w); hkCollectTrick(w); }, 1380);
+      }
+
+      /* ---- end of a hand / of the match ---- */
+      function hkoHandEnd(m){
+        hkStopTimer(); hkHeatStop();
+        var myTeam = m.mySeat % 2, h = m.handResults[m.handResults.length - 1];
+        if (!h) return;
+        var usWon = h.winTeam === myTeam, kot = h.kot, pts = h.pts;
+        HK.phase = "between"; HK.busy = true; HKO.claimPending = false;
+        HK.tricksUs = h.tricks[myTeam]; HK.tricksThem = h.tricks[1 - myTeam];
+        hkRender();
+        if (kot && HK_FX_ON){
+          SFX.kot(usWon); hkShake(3); hkFlash(usWon ? "win" : "lose");
+          hkCallout((usWon ? "کُت! 💥" : "کُت شدید! 😱") + " +" + faNum(pts) + " امتیاز", usWon ? "win" : "lose");
+        }
+        if (usWon) SFX.handWin(kot); else SFX.handLose();
+        if (usWon && kot) hkConfetti(2600);
+        var title = usWon ? "دست " + faNum(h.n) + " را تیم شما برد" : "دست " + faNum(h.n) + " را حریف برد";
+        var text = "نتیجه این دست: <b>" + faNum(HK.tricksUs) + " — " + faNum(HK.tricksThem) + "</b>" + (kot ? " · <b>کُت! +" + faNum(pts) + " امتیاز</b>" : " · +" + faNum(pts) + " امتیاز") +
+          "<br>امتیاز مسابقه تا اینجا: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>";
+        var tied = HK.handsUs === HK.handsThem;
+        if (h.n >= 7 && !tied){ hkShowBanner(title, text, false); return; }
+        var nx = HK.nextHakem;
+        var nextTxt = HK.hakemHow === "moved"
+          ? "<br>دست بعد: " + (nx === 0 ? "<b>تو حاکم دست بعد می‌شوی</b>" : "<b>" + HK_NAMES[nx] + "</b> حاکم دست بعد می‌شود") + " (نفر سمت راست حاکم)."
+          : "<br>دست بعد: " + (nx === 0 ? "<b>تو دوباره حاکمی</b>" : "<b>" + HK_NAMES[nx] + "</b> دوباره حاکم است") + ".";
+        var tieTxt = (h.n >= 7 && tied) ? "<br><b>امتیازها برابر است؛ دست اضافه برای تعیین برنده بازی می‌شود.</b>" : "";
+        hkShowBanner(title, text + tieTxt + nextTxt + "<br>دست بعد خودکار شروع می‌شود…", false);
+      }
+      function hkoResultText(m, usWon){
+        var r = m.result, sc = "نتیجه نهایی مسابقه (امتیاز): شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>";
+        if (m.free) return sc + "<br>این بازی دوستانه و رایگان بود؛ سکه‌ای جابه‌جا نشد.";
+        if (!r.settled) return sc + "<br>در حال ثبت نتیجه…";
+        if (usWon && r.myDelta > 0) return sc + "<br>مبلغ <b>" + fmtUsd(m.stake * 2) + "</b> به موجودی اضافه شد (سود خالص: " + fmtUsd(r.myDelta) + ").";
+        if (usWon) return sc + "<br>شرط به حسابت برگشت.";
+        return sc + "<br>شرط <b>" + fmtUsd(m.stake) + "</b> از دست رفت. مسابقه بعدی جبرانش کن.";
+      }
+      function hkoMatchEnd(m, fresh){
+        var myTeam = m.mySeat % 2, usWon = m.result.winnerTeam === myTeam;
+        if (fresh){
+          hkStopTimer(); hkHeatStop();
+          HK.phase = "done"; HK.busy = true; HKO.claimPending = false;
+          HK.handsUs = m.result.points[myTeam]; HK.handsThem = m.result.points[1 - myTeam];
+          if (usWon){ SFX.matchWin(); hkConfetti(4200); } else SFX.matchLose();
+          hkStatus(usWon ? "مسابقه تمام شد و تیم شما <b>" + faNum(HK.handsUs) + " به " + faNum(HK.handsThem) + "</b> برد."
+                         : "مسابقه تمام شد؛ حریف <b>" + faNum(HK.handsThem) + " به " + faNum(HK.handsUs) + "</b> برد.");
+          $("hkBannerBtn").textContent = "بازگشت به لابی";
+        }
+        hkShowBanner(usWon ? "🏆 مسابقه را بردید!" : "مسابقه را حریف برد", hkoResultText(m, usWon), true);
+        HK.matchActive = false;   /* the exit button goes away; the banner button returns to the lobby */
+      }
+
+      /* ---- clocks (display only: the server enforces every one of them) ---- */
+      function hkoTimer(p, msLeft, dur){
+        hkStopTimer();
+        var token = ++HK.timerToken;
+        HK.timerPlayer = p; HK.timerDur = dur; HK.timerDeadline = Date.now() + msLeft;
+        hkPaintTimer(msLeft, p);
+        HK.timerId = setInterval(function(){
+          if (HK.timerToken !== token) return;
+          var left = HK.timerDeadline - Date.now();
+          if (left <= 0){ hkStopTimer(); return; }
+          hkPaintTimer(left, p);
+        }, 100);
+      }
+
+      /* ---------- leaving ---------- */
+      function hkoExitCopy(){
+        var ul = $("hkExitList"); if (!ul) return;
+        if (HK._exitDefault == null) HK._exitDefault = ul.innerHTML;
+        if (!HK.online || !HKO.st){ ul.innerHTML = HK._exitDefault; return; }
+        var m = HKO.st, li = function(t){ return "<li>" + t + "</li>"; };
+        if (m.free) ul.innerHTML = li("این بازی دوستانه و رایگان است؛ خروج سکه‌ای کم نمی‌کند و امتیاز منفی هم ندارد.") +
+          li("برای اینکه بازی دوستانت ناتمام نماند، <b>یک ربات جای تو می‌نشیند</b> و تا پایان ادامه می‌دهد.");
+        else if (m.priv) ul.innerHTML = li("این بازی با شرط " + fmtUsd(m.stake) + " است؛ خروج برایت <b>باخت</b> حساب می‌شود و شرط برنمی‌گردد.") +
+          li("<b>یک ربات جای تو می‌نشیند</b> و بازی سه نفر دیگر را تا پایان ادامه می‌دهد.");
+        else ul.innerHTML = li("خروج وسط مسابقه برایت <b>یک امتیاز منفی</b> ثبت می‌کند — <b>۵۰ امتیاز از سطحت کم می‌شود</b>.") +
+          li("این مسابقه برای تو <b>باخت</b> حساب می‌شود و شرط " + fmtUsd(m.stake) + " برنمی‌گردد.") +
+          li("<b>یک ربات جای تو می‌نشیند</b> و بازی سه بازیکن دیگر را تا پایان ادامه می‌دهد.");
+      }
+      function hkoConfirmLeave(){
+        var m = HKO.st;
+        hkoSend({ type: "hokm_leave" });
+        toast(m && m.free ? "از بازی دوستانه خارج شدی" : "از مسابقه خارج شدی؛ ربات جای تو بازی را ادامه می‌دهد");
+        hkoEnd();
+        showView("games");
+      }
+
+      /* ---------- socket messages (plo-client forwards every message here) ---------- */
+      window.hokmOnWs = function(m){
+        switch (m.type){
+          case "hokm_lobby": HKO.lobby = m.lobbies || []; hkoRenderLobby(); break;
+          case "hokm_queued": HKO.queued = true; HKO.queueStake = m.stake; hkoRenderLobby(); toast("در صف حکم آنلاین هستی؛ وقتی ۴ نفر شدیم شروع می‌شود"); break;
+          case "hokm_dequeued": HKO.queued = false; hkoRenderLobby(); break;
+          case "hokm_room":
+            HKO.room = m.room || null;
+            if (m.reason === "expired") toast("اتاق دوستانه منقضی شد؛ دوباره بساز");
+            else if (m.reason === "broke") toast("موجودی‌ات برای شرط این اتاق کافی نیست");
+            hkoRenderLobby(); break;
+          case "hokm_state":
+            if (typeof m.coins === "number" && typeof pkCoins === "function") pkCoins(m.coins);
+            hkoOnState(m.match); break;
+          case "authed":
+            if (HKO.queued){ HKO.queued = false; hkoRenderLobby(); toast("اتصال دوباره برقرار شد؛ دوباره وارد صف شو"); }
+            hkoSend({ type: "hokm_lobby" });
+            if (HKO.pendingCode){
+              var code = HKO.pendingCode; HKO.pendingCode = null;
+              try { showView("hokm"); } catch (e) {}
+              toast("در حال ورود به اتاق دوستت…");
+              hkoSend({ type: "hokm_join_room", code: code });
+            }
+            break;
+          case "error": if (HKO.on){ HKO.sentId = 0; } break;
+        }
+      };
       hkRender();
       hkShowLobby();   /* idle on load: the lobby shows, the table waits */
+      hkoRenderLobby();
     </script>
 
     <script>
@@ -7384,6 +8069,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
           // Backgammon (online) listens to the same socket; it must never break poker.
           if (typeof window.nardiOnWs === 'function') { try { window.nardiOnWs(m); } catch (e) { console.error('nardi ws', e); } }
           if (typeof window.tradeOnWs === 'function') { try { window.tradeOnWs(m); } catch (e) { console.error('trade ws', e); } }
+          if (typeof window.hokmOnWs === 'function') { try { window.hokmOnWs(m); } catch (e) { console.error('hokm ws', e); } }
           if (m.type === 'avatar') {
             if (window.shellAvatar) window.shellAvatar(m.url);
           } else if (m.type === 'authed') {
@@ -13792,6 +14478,17 @@ shellRenderFeed([]);
     var margin = Number($q("trMargin").value);
     return { lev: lev, margin: margin, tp: numOrNull("trTp"), sl: numOrNull("trSl") };
   }
+  // ---- entry mode: market vs order at a chosen price ----
+  function limitOn() { return V.entryMode === "limit"; }
+  function limitPrice() { var v = Number($q("trLimitPrice").value); return isFinite(v) && v > 0 ? v : null; }
+  function limitGap(lp, P) { return P ? Math.abs(lp / P - 1) : 0; }
+  function limitErr(lp, P) {
+    if (lp == null) return "قیمت سفارش را وارد کن";
+    var g = limitGap(lp, P);
+    if (g < 0.0001) return "قیمت سفارش باید حداقل ۰٫۰۱٪ با قیمت فعلی فاصله داشته باشد؛ برای ورود فوری «قیمت بازار» را بزن";
+    if (g > 0.3) return "قیمت سفارش بیشتر از ۳۰٪ با قیمت فعلی فاصله دارد";
+    return "";
+  }
   function sideSign(dir) { return dir === "long" ? 1 : -1; }
   // Mirrors the server's rule: TP/SL are judged against the CURRENT price.
   function validateLevels(dir, ref, tp, sl) {
@@ -13847,9 +14544,18 @@ shellRenderFeed([]);
     [].forEach.call($q("trLevChips").children, function (b) { b.classList.toggle("on", +b.getAttribute("data-lev") === v.lev); });
     $q("trMarginMax").textContent = "حداکثر $" + balN.toFixed(2);
     var okMargin = isFinite(v.margin) && v.margin >= 1 && v.margin <= balN + 1e-9;
-    $q("trNSumTxt").textContent = "اهرم \u2066" + v.lev + "x\u2069 · مارجین $" + (isFinite(v.margin) ? v.margin : 0) + (okMargin ? " · ارزش $" + (v.margin * v.lev).toFixed(0) : "") +
+    $q("trNSumTxt").textContent = (limitOn() && limitPrice() != null ? "سفارش در " + "\u2066" + fmtLevel(limitPrice()) + "\u2069 · " : "") + "اهرم \u2066" + v.lev + "x\u2069 · مارجین $" + (isFinite(v.margin) ? v.margin : 0) + (okMargin ? " · ارزش $" + (v.margin * v.lev).toFixed(0) : "") +
       (v.tp != null || v.sl != null ? " · TP/SL" : "");
-    var dd = draftDir(v, P), side = dd && dd !== "conflict" ? dd : V.draftSide;
+    var lim = limitOn(), lp = lim ? limitPrice() : null, ref = lim && lp != null && !limitErr(lp, P) ? lp : P;
+    [].forEach.call($q("trEntryMode").children, function (b) { b.classList.toggle("on", (b.getAttribute("data-em") === "limit") === lim); });
+    $q("trLimitBox").hidden = !lim;
+    $q("trLimitPrice").classList.toggle("bad", lim && !!limitErr(lp, P) && $q("trLimitPrice").value !== "");
+    $q("trEntryHint").textContent = lim ? "وقتی قیمت به عدد تو رسید وارد می‌شوی" : "با قیمت بازار، همین حالا";
+    if (lim) {
+      $q("trLimitNote").innerHTML = lp == null ? "قیمت فعلی " + bdi(fmtLevel(P)) + " · یکی از چیپ‌ها را بزن یا عدد بنویس."
+        : limitErr(lp, P) ? "" : "قیمت فعلی " + bdi(fmtLevel(P)) + " · " + (lp < P ? "وقتی قیمت پایین بیاید و به " : "وقتی قیمت بالا برود و به ") + bdi(fmtLevel(lp)) + " برسد، با اولین قیمتی که به آن می‌رسد وارد می‌شوی (" + bdi((lp < P ? "−" : "+") + (limitGap(lp, P) * 100).toFixed(2) + "%") + ").";
+    }
+    var dd = draftDir(v, ref), side = dd && dd !== "conflict" ? dd : V.draftSide;
     [].forEach.call($q("trDraftDir").children, function (b) { b.classList.toggle("on", b.getAttribute("data-dir") === side); });
     var parts = [];
     if (v.tp != null) parts.push("TP " + fmtLevel(v.tp));
@@ -13863,7 +14569,7 @@ shellRenderFeed([]);
     else {
       var N = v.margin * v.lev, a = balN / N * 100, need = Math.max(0, (m.targetBalance || 110) - me.equity), b = need / N * 100;
       var cls = a < 0.5 ? "bad" : a < 1.5 ? "hot" : "";
-      var goalP = gameTargetPrice(P, side, v.margin, v.lev, me.balance, m.targetBalance || 110);
+      var goalP = gameTargetPrice(ref, side, v.margin, v.lev, me.balance, m.targetBalance || 110);
       pv.innerHTML = "ارزش پوزیشن <b>" + bdi("$" + N.toFixed(N < 100 ? 2 : 0)) + "</b> · لیکویید با حرکت <b class=\"" + cls + "\">" + bdi(a.toFixed(a < 1 ? 2 : 1) + "%") + "</b> خلاف جهت" +
         "<br>🎯 تارگت بازی $" + (m.targetBalance || 110) + " با " + (side === "long" ? "لانگ" : "شورت") + " در قیمت " + bdi(fmtLevel(goalP)) +
         " (حرکت ≈ " + bdi(b.toFixed(b < 1 ? 2 : 1) + "%") + " به نفع تو)";
@@ -13874,9 +14580,14 @@ shellRenderFeed([]);
     else if (v.margin < 1) w = "حداقل مارجین ۱ دلار است";
     else if (v.margin > balN + 1e-9) w = "مارجین از موجودی‌ات ($" + balN.toFixed(2) + ") بیشتر است";
     else if (dd === "conflict") w = "حد سود و حد ضرر با هم جور نیستند: برای لانگ سود بالاتر و ضرر پایین‌تر از قیمت فعلی است (شورت برعکس).";
+    else if (lim && limitErr(lp, P)) w = limitErr(lp, P);
     else if (dd === "long" || dd === "short") { w = "حد سود/ضرر فعلی مخصوص " + (dd === "long" ? "لانگ" : "شورت") + " است."; info = true; }
     setWarn("trNWarn", w, info);
-    var canOpen = m.phase === "playing" && feedFresh() && Date.now() >= S.introUntil && okMargin && dd !== "conflict";
+    var canOpen = m.phase === "playing" && feedFresh() && Date.now() >= S.introUntil && okMargin && dd !== "conflict" && !(lim && limitErr(lp, P));
+    [["trLongBtn", "لانگ ▲", "خرید"], ["trShortBtn", "شورت ▼", "فروش"]].forEach(function (d) {
+      var b = $q(d[0]); b.querySelector(".tr-dir-lbl").textContent = lim ? "سفارش " + d[1] : d[1];
+      b.querySelector("small").textContent = lim && lp != null && !limitErr(lp, P) ? "ورود در " + fmtLevel(lp) : lim ? "قیمت را بنویس" : d[2];
+    });
     $q("trLongBtn").disabled = !canOpen || dd === "short";
     $q("trShortBtn").disabled = !canOpen || dd === "long";
   }
@@ -13888,7 +14599,10 @@ shellRenderFeed([]);
     $q("trNClock").textContent = fmtClock((m.endsAt || sn) - sn);
     var pos = me && me.position, playing = m.phase === "playing";
     if (!!pos !== !!S.hadPos) { S.hadPos = !!pos; if (pos) $q("trClosePct").value = 100; setTimeout(fitChart, 80); }
-    $q("trNOpen").hidden = !!pos || !playing;
+    var ord = me && me.order;
+    $q("trNOpen").hidden = !!pos || !!ord || !playing;
+    $q("trNOrder").hidden = !ord || !!pos || !playing;
+    if (ord && !pos) paintOrderCard(ord);
     if (!S.formInit) { S.formInit = true; var fo = lsGet("tr_nform") === "1"; $q("trNForm").hidden = !fo; $q("trNSum").setAttribute("aria-expanded", fo ? "true" : "false"); }
     $q("trNPosition").hidden = !pos;
     var arena = $q("trArena");
@@ -13930,6 +14644,7 @@ shellRenderFeed([]);
     $q("trNPosTpslSum").textContent = (pos.tp != null ? "TP " + fmtLevel(pos.tp) : "TP —") + " · " + (pos.sl != null ? "SL " + fmtLevel(pos.sl) : "SL —");
     arena.classList.toggle("win", pnl > 0.004); arena.classList.toggle("lose", pnl < -0.004);
     paintClosePanel(pos, pnl);
+    paintAddPanel(myP(), pos, P);
     $q("trCloseBtn").disabled = !feedFresh();
     // TP/SL editors: follow the server unless the user is typing or has unsaved edits
     var key = pos.openedAt + "|" + pos.tp + "|" + pos.sl;
@@ -14132,9 +14847,170 @@ shellRenderFeed([]);
     again.hidden = !!m.priv && !m.vsBot;
     again.disabled = bal() < m.stake;
     again.textContent = bal() < m.stake ? "موجودی کافی نیست" : "مسابقهٔ دوباره";
+    $q("trReplayBtn").hidden = !(m.mode === "normal" && m.replay && m.replay.trace && m.replay.trace.length >= 2);
     if (wasHidden && won) startConfetti();
   }
+  /* ---------- replay of a finished normal race: price path, both equities, every entry and exit ---------- */
+  var RP = { data: null, my: 0, names: ["", ""], t: 0, dur: 1000, play: false, last: 0, raf: 0, len: 30 };
+  function rpRate() { return Math.max(1, RP.dur / (RP.len * 1000)); }
+  function rpTime(ms) { var q = Math.max(0, Math.round(ms / 1000)), h = Math.floor(q / 3600), mi = Math.floor(q % 3600 / 60), x = q % 60; return (h ? h + ":" + (mi < 10 ? "0" : "") : "") + mi + ":" + (x < 10 ? "0" : "") + x; }
+  function rpLoad() {
+    var m = S.match, r = m && m.replay;
+    if (!r || !r.trace || r.trace.length < 2) return false;
+    RP.data = r; RP.my = m.myIdx; RP.names = r.names || ["", ""];
+    RP.dur = Math.max(1000, r.trace[r.trace.length - 1][0]);
+    return true;
+  }
+  function rpAt(t) { // last trace row at or before t
+    var tr = RP.data.trace, lo = 0, hi = tr.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (tr[mid][0] <= t) lo = mid; else hi = mid - 1; }
+    return tr[lo];
+  }
+  function rpWho(i) { return i === RP.my ? "تو" : (RP.names[i] || "حریف"); }
+  function rpEventText(e) {
+    var d = e.dir === "long" ? "لانگ" : "شورت", who = rpWho(e.i), sg = function (n) { return (n >= 0 ? "+" : "−") + "$" + Math.abs(n).toFixed(2); };
+    if (e.type === "open") return who + ": " + d + " " + "\u2066" + e.leverage + "x\u2069" + " در " + bdi(fmtLevel(e.price)) + (e.via === "limit" ? " (از سفارش)" : "");
+    if (e.type === "add") return who + ": به پوزیشن " + bdi("$" + e.margin.toFixed(2)) + " اضافه کرد";
+    if (e.type === "order") return who + ": سفارش " + d + " در " + bdi(fmtLevel(e.price)) + " گذاشت";
+    if (e.type === "cancel") return who + ": سفارش لغو شد";
+    var why = e.reason === "tp" ? "حد سود" : e.reason === "sl" ? "حد ضرر" : e.reason === "liquidation" ? "لیکوئید" : e.reason === "target" ? "رسید به تارگت" : e.partial ? "بستن بخشی" : "بستن";
+    return who + ": " + why + " " + bdi(sg(e.pnl || 0));
+  }
+  function rpDraw() {
+    var cv = $q("trRpCanvas"), dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    var tr = RP.data.trace, ev = RP.data.events, dur = RP.dur, t = RP.t, i, e;
+    var padL = 8, padR = 56, x0 = padL, x1 = W - padR, pw = x1 - x0;
+    var pT = 10, pB = Math.round(H * 0.6), eT = pB + 16, eB = H - 20;
+    function X(tt) { return x0 + Math.min(1, tt / dur) * pw; }
+    var lo = Infinity, hi = -Infinity;
+    for (i = 0; i < tr.length; i++) { lo = Math.min(lo, tr[i][1]); hi = Math.max(hi, tr[i][1]); }
+    ev.forEach(function (q) { if (q.price) { lo = Math.min(lo, q.price); hi = Math.max(hi, q.price); } });
+    var sp = Math.max(hi - lo, hi * 0.0004); lo -= sp * 0.08; hi += sp * 0.08;
+    function Y(p) { return pT + (hi - p) / (hi - lo) * (pB - pT); }
+    // price axis labels
+    g.font = "700 10px system-ui, sans-serif"; g.fillStyle = "#6f7b86"; g.textAlign = "left";
+    [hi, (hi + lo) / 2, lo].forEach(function (p) { g.fillText(Math.round(p).toLocaleString("en-US"), x1 + 5, Y(p) + 3.5); });
+    // candles (or a path when the race was short)
+    if (tr.length >= 24) {
+      var nb = Math.max(8, Math.min(64, Math.floor(pw / 6), Math.floor(tr.length / 2))), bk = [];
+      for (i = 0; i < tr.length; i++) {
+        var k = Math.min(nb - 1, Math.floor(tr[i][0] / dur * nb)), pr = tr[i][1];
+        if (!bk[k]) bk[k] = { o: pr, h: pr, l: pr, c: pr }; else { bk[k].h = Math.max(bk[k].h, pr); bk[k].l = Math.min(bk[k].l, pr); bk[k].c = pr; }
+      }
+      var cw = pw / nb, prev = null;
+      for (var b = 0; b < nb; b++) {
+        var c = bk[b]; if (!c) continue;
+        if (prev) c.o = prev.c; prev = c;
+        var up = c.c >= c.o, bx = x0 + b * cw + cw * .5, shown = (b * dur / nb) <= t;
+        g.globalAlpha = shown ? 1 : .22; g.strokeStyle = g.fillStyle = up ? TR_UP : TR_DN; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(bx, Y(c.h)); g.lineTo(bx, Y(c.l)); g.stroke();
+        var by = Y(Math.max(c.o, c.c)), bh = Math.max(1.5, Math.abs(Y(c.o) - Y(c.c)));
+        g.fillRect(bx - cw * .32, by, cw * .64, bh);
+      }
+      g.globalAlpha = 1;
+    } else {
+      [[0, 1, .25], [1, 0, 1]].forEach(function (pass) {
+        g.strokeStyle = "#cfd8dc"; g.globalAlpha = pass[2]; g.lineWidth = 1.6; g.beginPath(); var started = false;
+        for (i = 0; i < tr.length; i++) {
+          var ok = pass[2] === 1 ? tr[i][0] <= t : true; if (!ok) break;
+          var px = X(tr[i][0]), py = Y(tr[i][1]); if (!started) { g.moveTo(px, py); started = true; } else g.lineTo(px, py);
+        }
+        g.stroke(); g.globalAlpha = 1;
+      });
+    }
+    // entries / exits
+    ev.forEach(function (q) {
+      if (q.t > t || !q.price) return;
+      var mine = q.i === RP.my, x = X(q.t), y = Y(q.price), col = mine ? "#00ff7f" : "#ffb02e", r = mine ? 6.5 : 5;
+      if (q.type === "open") {
+        g.fillStyle = col; g.beginPath();
+        if (q.dir === "long") { g.moveTo(x, y - r); g.lineTo(x + r, y + r * .8); g.lineTo(x - r, y + r * .8); } else { g.moveTo(x, y + r); g.lineTo(x + r, y - r * .8); g.lineTo(x - r, y - r * .8); }
+        g.closePath(); g.fill();
+      } else if (q.type === "add") {
+        g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(x - r * .7, y); g.lineTo(x + r * .7, y); g.moveTo(x, y - r * .7); g.lineTo(x, y + r * .7); g.stroke();
+      } else if (q.type === "close") {
+        var win = (q.pnl || 0) >= 0; g.fillStyle = win ? TR_UP : TR_DN; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+        g.lineWidth = 2; g.strokeStyle = col; g.beginPath(); g.arc(x, y, r + 1.5, 0, 6.283); g.stroke();
+        g.fillStyle = "#001"; g.font = "900 9px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(win ? "✓" : "✗", x, y + 3.2);
+      } else if (q.type === "order") {
+        g.strokeStyle = "#4ad8ff"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke();
+      }
+    });
+    // playhead
+    var px0 = X(t); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; g.beginPath(); g.moveTo(px0, pT - 4); g.lineTo(px0, eB); g.stroke();
+    // equities
+    var emin = Infinity, emax = -Infinity;
+    tr.forEach(function (r) { emin = Math.min(emin, r[2], r[3]); emax = Math.max(emax, r[2], r[3]); });
+    emin = Math.min(emin, 100); emax = Math.max(emax, 110); var es = Math.max(emax - emin, 1); emin -= es * .08; emax += es * .08;
+    function EY(v) { return eT + (emax - v) / (emax - emin) * (eB - eT); }
+    g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 1; g.setLineDash([3, 4]);
+    [100, 110].forEach(function (lv) { g.beginPath(); g.moveTo(x0, EY(lv)); g.lineTo(x1, EY(lv)); g.stroke(); });
+    g.setLineDash([]); g.fillStyle = "#6f7b86"; g.font = "700 10px system-ui, sans-serif"; g.textAlign = "left";
+    g.fillText("$110", x1 + 5, EY(110) + 3.5); g.fillText("$100", x1 + 5, EY(100) + 3.5);
+    [[2, RP.my === 0 ? "#00ff7f" : "#ffb02e"], [3, RP.my === 1 ? "#00ff7f" : "#ffb02e"]].forEach(function (cfg) {
+      g.strokeStyle = cfg[1]; g.lineWidth = 2; g.beginPath();
+      var started = false, last = null;
+      for (i = 0; i < tr.length; i++) { if (tr[i][0] > t) break; var qx = X(tr[i][0]), qy = EY(tr[i][cfg[0]]); if (!started) { g.moveTo(qx, qy); started = true; } else g.lineTo(qx, qy); last = [qx, qy]; }
+      g.stroke();
+      if (last) { g.fillStyle = cfg[1]; g.beginPath(); g.arc(last[0], last[1], 3.5, 0, 6.283); g.fill(); g.fillText("$" + rpAt(t)[cfg[0]].toFixed(2), x1 + 5, Math.max(eT + 8, Math.min(eB, last[1])) + 3.5); }
+    });
+    g.fillStyle = "#6f7b86"; g.textAlign = "left"; g.fillText("موجودی", x0, eT - 4);
+    g.textAlign = "left"; g.fillText("0:00", x0, H - 5); g.textAlign = "right"; g.fillText(rpTime(dur), x1, H - 5);
+    // time + seek + log
+    $q("trRpTime").textContent = rpTime(t);
+    $q("trRpSeek").value = String(Math.round(t / dur * 1000));
+    var shownEv = ev.filter(function (q) { return q.t <= t; }).slice(-4), log = $q("trRpLog");
+    var html = shownEv.map(function (q) { return "<div class=\"" + (q.i === RP.my ? "me" : "opp") + "\">" + bdi(rpTime(q.t)) + " · " + rpEventText(q) + "</div>"; }).join("");
+    if (html !== RP.logHtml) { RP.logHtml = html; log.innerHTML = html || "<div class=\"empty\">هنوز رویدادی نیست؛ پخش را شروع کن.</div>"; }
+  }
+  function rpFrame(ts) {
+    RP.raf = 0;
+    if ($q("trReplay").hidden) return;
+    if (RP.play) {
+      var dt = RP.last ? Math.min(100, ts - RP.last) : 16; RP.last = ts;
+      RP.t = Math.min(RP.dur, RP.t + dt * rpRate());
+      if (RP.t >= RP.dur) { RP.play = false; $q("trRpPlay").textContent = "↻"; }
+    } else RP.last = 0;
+    rpDraw();
+    if (RP.play) RP.raf = requestAnimationFrame(rpFrame);
+  }
+  function rpKick() { if (!RP.raf && !$q("trReplay").hidden) RP.raf = requestAnimationFrame(rpFrame); }
+  function openReplay() {
+    if (!rpLoad()) { tToast("داده‌ای برای بازپخش نیست"); return; }
+    RP.t = 0; RP.play = true; RP.last = 0; RP.logHtml = null;
+    $q("trRpOppName").textContent = "● " + (RP.names[1 - RP.my] || "حریف");
+    $q("trRpPlay").textContent = "⏸";
+    $q("trReplay").hidden = false; sfx("tick"); haptic("light");
+    rpDraw(); rpKick();
+  }
+  function closeReplay() { RP.play = false; if (RP.raf) cancelAnimationFrame(RP.raf); RP.raf = 0; $q("trReplay").hidden = true; }
+  function wireReplay() {
+    $q("trReplayBtn").addEventListener("click", openReplay);
+    $q("trRpClose").addEventListener("click", closeReplay);
+    $q("trRpPlay").addEventListener("click", function () {
+      if (!RP.data) return;
+      if (RP.t >= RP.dur) RP.t = 0;
+      RP.play = !RP.play; $q("trRpPlay").textContent = RP.play ? "⏸" : "▶"; rpKick(); if (!RP.play) rpDraw();
+    });
+    $q("trRpSeek").addEventListener("input", function () {
+      if (!RP.data) return;
+      RP.t = Number(this.value) / 1000 * RP.dur; RP.play = false; $q("trRpPlay").textContent = "▶"; rpDraw();
+    });
+    [].forEach.call($q("trRpLen").children, function (b) {
+      b.addEventListener("click", function () {
+        RP.len = Number(b.getAttribute("data-len")) || 30;
+        [].forEach.call($q("trRpLen").children, function (x) { x.classList.toggle("on", x === b); });
+      });
+    });
+    window.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$q("trReplay").hidden) closeReplay(); });
+    window.addEventListener("resize", function () { if (!$q("trReplay").hidden && RP.data) rpDraw(); });
+  }
   function dismissResult() {
+    closeReplay();
     if (S.match) S.resultDismissedFor = S.match.matchId;
     S.match = null;
     PREV.matchId = null; PREV.finishedId = null; PREV.myResolvedAt = 0; PREV.oppPoints = 0; PREV.myPoints = 0; PREV.oppOpenAt = 0;
@@ -14590,9 +15466,16 @@ shellRenderFeed([]);
         goal: p.targetPrice != null ? p.targetPrice : gameTargetPrice(p.entryPrice, p.dir, p.margin, p.leverage, me.balance, S.match.targetBalance || 110) };
       if (V.opt && Date.now() - V.opt.t < 1500) { o.tp = V.opt.tp; o.sl = V.opt.sl; }
     } else {
-      var v = nVals(), P = CH.disp || S.price, dd = draftDir(v, P), side = dd && dd !== "conflict" ? dd : V.draftSide;
-      if (v.tp == null && v.sl == null && !V.drag) return null;
-      o = { mode: "draft", dir: side, entry: P, tp: v.tp, sl: v.sl, liq: null, lev: v.lev, margin: isFinite(v.margin) && v.margin > 0 ? v.margin : 1 };
+      var od = me.order;
+      if (od) {
+        o = { mode: "draft", pending: true, dir: od.dir, entry: od.price, tp: od.tp, sl: od.sl, liq: null, lev: od.leverage, margin: od.margin, ordPrice: od.price };
+      } else {
+        var v = nVals(), P = CH.disp || S.price, lp = limitOn() ? limitPrice() : null;
+        var okLp = lp != null && !limitErr(lp, P);
+        var ref = okLp ? lp : P, dd = draftDir(v, ref), side = dd && dd !== "conflict" ? dd : V.draftSide;
+        if (v.tp == null && v.sl == null && !okLp && !V.drag) return null;
+        o = { mode: "draft", dir: side, entry: ref, tp: v.tp, sl: v.sl, liq: null, lev: v.lev, margin: isFinite(v.margin) && v.margin > 0 ? v.margin : 1, ordPrice: okLp ? lp : null };
+      }
     }
     if (V.drag && V.drag.val != null) o[V.drag.kind] = V.drag.val;
     return o;
@@ -14630,7 +15513,7 @@ shellRenderFeed([]);
     if (L) {
       // include TP/SL only when they are close; far levels get an edge marker so they never flatten the candles
       var sp0 = Math.max(hi - lo, CH.disp * 0.0006);
-      [L.tp, L.sl, L.goal].forEach(function (q) { if (q != null && q > lo - sp0 * 1.6 && q < hi + sp0 * 1.6) { lo = Math.min(lo, q); hi = Math.max(hi, q); } });
+      [L.tp, L.sl, L.goal, L.ordPrice].forEach(function (q) { if (q != null && q > lo - sp0 * 1.6 && q < hi + sp0 * 1.6) { lo = Math.min(lo, q); hi = Math.max(hi, q); } });
     }
     var ys = yScale(geo, lo, hi), Y = ys.Y;
     function invY(y) { return ys.max - (y - geo.padT) / geo.plotH * (ys.max - ys.min); }
@@ -14730,6 +15613,15 @@ shellRenderFeed([]);
           items.push({ k: "goal", y: gY, col: "#ffb02e", text: "🎯 $" + (S.match.targetBalance || 110) + " · " + Math.round(L.goal).toLocaleString("en-US") });
         } else items.push({ k: "goaledge", y: gY <= clipT ? clipT + 10 : clipB - 10, col: "#ffb02e", text: (gY <= clipT ? "▲ " : "▼ ") + "🎯 " + Math.round(L.goal).toLocaleString("en-US") });
       }
+      if (L.ordPrice != null) {
+        var oY = Y(L.ordPrice), oc = "#4ad8ff", otxt = "ORDER " + (L.dir === "long" ? "▲ " : "▼ ") + Math.round(L.ordPrice * 100) / 100;
+        if (oY < clipT || oY > clipB) items.push({ k: "ordedge", y: oY < clipT ? clipT + 10 : clipB - 10, col: oc, text: (oY < clipT ? "▲ " : "▼ ") + otxt });
+        else {
+          g.strokeStyle = oc; g.lineWidth = 1.5; g.globalAlpha = L.pending ? .95 : .6; g.setLineDash([3, 5]);
+          g.beginPath(); g.moveTo(geo.padL, oY); g.lineTo(geo.plotR, oY); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+          items.push({ k: "ord", y: oY, col: oc, text: (L.pending ? "⏳ " : "") + otxt });
+        }
+      }
       [["tp", "TP", TR_UP], ["sl", "SL", TR_DN]].forEach(function (d) {
         var q = L[d[0]]; if (q == null) return;
         var y = Y(q), dragging = V.drag && V.drag.kind === d[0];
@@ -14742,7 +15634,7 @@ shellRenderFeed([]);
         g.strokeStyle = colr; g.globalAlpha = dragging ? 1 : .8; g.lineWidth = dragging ? 2 : 1.3; g.setLineDash(dragging ? [] : [8, 4]);
         g.beginPath(); g.moveTo(geo.padL, y); g.lineTo(geo.plotR, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
         var pn = lvlPnl(L, q);
-        items.push({ k: d[0], y: y, col: colr, grip: true, text: d[1] + " " + Math.round(q).toLocaleString("en-US") + " · " + (pn >= 0 ? "+" : "−") + "$" + Math.abs(pn).toFixed(2) + " (" + (pn >= 0 ? "+" : "−") + Math.abs(pn / L.margin * 100).toFixed(Math.abs(pn / L.margin * 100) < 10 ? 1 : 0) + "%)" });
+        items.push({ k: d[0], y: y, col: colr, grip: !L.pending, text: d[1] + " " + Math.round(q).toLocaleString("en-US") + " · " + (pn >= 0 ? "+" : "−") + "$" + Math.abs(pn).toFixed(2) + " (" + (pn >= 0 ? "+" : "−") + Math.abs(pn / L.margin * 100).toFixed(Math.abs(pn / L.margin * 100) < 10 ? 1 : 0) + "%)" });
       });
       g.restore();
       // pills on the left, pushed apart so they never overlap
@@ -14963,11 +15855,22 @@ shellRenderFeed([]);
     var v = nVals(), me = myP(), P = S.price || CH.disp;
     if (!isFinite(v.margin) || v.margin < 1) { tToast("حداقل مارجین ۱ دلار است"); return; }
     if (me && v.margin > me.balance + 1e-9) { tToast("مارجین از موجودی‌ات بیشتر است"); return; }
-    var dd = draftDir(v, P);
+    var lim = limitOn(), lp = lim ? limitPrice() : null;
+    if (lim) { var le = limitErr(lp, P); if (le) { tToast(le); return; } }
+    var ref = lim ? lp : P;
+    var dd = draftDir(v, ref);
     if (dd === "conflict" || (dd && dd !== dir)) { tToast("حد سود/ضرر با جهت " + (dir === "long" ? "لانگ" : "شورت") + " جور نیست"); return; }
-    var err = validateLevels(dir, P, v.tp, v.sl);
+    var err = validateLevels(dir, ref, v.tp, v.sl);
     if (err) { tToast(err); return; }
     ctx(); hideCoach(true);
+    if (lim) {
+      if (!tSend({ type: "trade_order", dir: dir, leverage: v.lev, margin: v.margin, price: lp, tp: v.tp, sl: v.sl })) { tToast("اتصال برقرار نیست"); return; }
+      sfx("tick"); haptic("light");
+      $q("trLongBtn").disabled = true; $q("trShortBtn").disabled = true;
+      $q("trTp").value = ""; $q("trSl").value = ""; $q("trLimitPrice").value = "";
+      setStatus("در حال ثبت سفارش " + (dir === "long" ? "لانگ" : "شورت") + " در " + fmtLevel(lp) + "…");
+      return;
+    }
     if (!tSend({ type: "trade_open", dir: dir, leverage: v.lev, margin: v.margin, tp: v.tp, sl: v.sl })) {
       tToast("اتصال برقرار نیست"); return;
     }
@@ -14981,7 +15884,7 @@ shellRenderFeed([]);
   function ptDist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
   function hitLine(pt) {
     var L = normalLines(), m = CH.map; if (!L || !m) return null;
-    if (pt.x < m.geo.padL || pt.x > m.geo.plotR + 10) return null;
+    if (L.pending || pt.x < m.geo.padL || pt.x > m.geo.plotR + 10) return null;
     var best = null, bd = 20;
     ["tp", "sl"].forEach(function (k) {
       if (L[k] == null) return;
@@ -15113,6 +16016,46 @@ shellRenderFeed([]);
     var ok = pct >= 100 ? tSend({ type: "trade_close" }) : tSend({ type: "trade_close", percent: pct });
     if (ok) { sfx("tick"); haptic("light"); setStatus(pct >= 100 ? "در حال بستن پوزیشن…" : "در حال بستن " + fa(pct) + "٪ از پوزیشن…"); }
   }
+  function paintOrderCard(o) {
+    var P = S.price || CH.disp || o.price, d = o.price - P, pct = P ? Math.abs(d) / P * 100 : 0;
+    var d1 = $q("trOrdDir"); d1.textContent = (o.dir === "long" ? "لانگ ▲ " : "شورت ▼ ") + "\u2066" + o.leverage + "x\u2069"; d1.className = "tr-ndir " + o.dir;
+    $q("trOrdTitle").innerHTML = "⏳ منتظر " + bdi(fmtLevel(o.price));
+    $q("trOrdInfo").innerHTML = "قیمت فعلی " + bdi(fmtLevel(P)) + " · " + bdi(pct.toFixed(pct < 1 ? 2 : 1) + "%") + (d < 0 ? " تا پایین‌تر آمدن" : " تا بالاتر رفتن") +
+      "<br>مارجین " + bdi("$" + o.margin.toFixed(2)) + " · ارزش " + bdi("$" + (o.margin * o.leverage).toFixed(0)) +
+      (o.tp != null || o.sl != null ? "<br>" + (o.tp != null ? "TP " + bdi(fmtLevel(o.tp)) : "") + (o.tp != null && o.sl != null ? " · " : "") + (o.sl != null ? "SL " + bdi(fmtLevel(o.sl)) : "") : "") +
+      "<br>تا وقتی پر نشده می‌توانی لغوش کنی؛ با پایان مسابقه خودکار لغو می‌شود.";
+    $q("trOrdCancel").disabled = false;
+  }
+  function addFree(me, pos) { return Math.max(0, Math.floor((me.balance - pos.margin) * 100) / 100); }
+  function addAmount(free) {
+    var v = Math.round(Number($q("trAddRange").value) || 0);
+    return Math.min(free, Math.round(free * v) / 100);
+  }
+  function paintAddPanel(me, pos, P) {
+    var free = addFree(me, pos), ok = free >= 1 && feedFresh();
+    var r = $q("trAddRange"); r.disabled = !ok;
+    [].forEach.call($q("trAddChips").children, function (b) { b.disabled = !ok; });
+    var amt = ok ? addAmount(free) : 0, can = ok && amt >= 1;
+    $q("trAddVal").textContent = "$" + amt.toFixed(2);
+    $q("trNAddSum").textContent = free >= 1 ? "آزاد $" + free.toFixed(2) : "بدون موجودی آزاد";
+    if (!can) {
+      $q("trAddNote").textContent = free < 1 ? "همهٔ موجودی‌ات مارجین است؛ چیزی برای اضافه کردن نمانده." : amt > 0 ? "حداقل اضافه کردن ۱ دلار است." : "مقدار را با اسلایدر یا چیپ‌ها انتخاب کن.";
+      $q("trAddBtn").disabled = true; $q("trAddBtn").textContent = "اضافه کن"; return;
+    }
+    var s = sideSign(pos.dir), n1 = pos.margin * pos.leverage, n2 = amt * pos.leverage;
+    var ne = (n1 + n2) / (n1 / pos.entryPrice + n2 / P), nm = pos.margin + amt;
+    var f = 1 - s * (me.balance / (nm * pos.leverage)), liq = f > 0 ? ne * f : 0, dl = liq ? Math.abs(P - liq) / P * 100 : 0;
+    $q("trAddNote").innerHTML = "ورود میانگین " + bdi(fmtLevel(ne)) + " · مارجین " + bdi("$" + nm.toFixed(2)) + " · ارزش " + bdi("$" + (nm * pos.leverage).toFixed(0)) +
+      "<br>لیکویید جدید " + bdi(fmtLevel(liq)) + " (" + bdi(dl.toFixed(dl < 1 ? 2 : 1) + "%") + " فاصله)";
+    $q("trAddBtn").disabled = false; $q("trAddBtn").textContent = "اضافه کردن $" + amt.toFixed(2);
+  }
+  function addToPosition() {
+    if (!isNormalMatch()) return;
+    var me = myP(), pos = me && me.position; if (!pos) return;
+    var amt = addAmount(addFree(me, pos)); if (amt < 1) return;
+    ctx();
+    if (tSend({ type: "trade_add", margin: amt })) { sfx("tick"); haptic("light"); setStatus("در حال اضافه کردن $" + amt.toFixed(2) + " به پوزیشن…"); $q("trAddRange").value = 0; }
+  }
   function paintClosePanel(pos, pnl) {
     var pct = closePct(), cm = Math.round(pos.margin * pct) / 100, rest = Math.round((pos.margin - cm) * 100) / 100;
     var whole = pct >= 100 || rest < 1;
@@ -15124,134 +16067,6 @@ shellRenderFeed([]);
       ? "کل پوزیشن بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود" + (pct < 100 ? " (باقی‌مانده زیر $1 بود)" : "")
       : "$" + bdi(cm.toFixed(2)) + " مارجین بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود · $" + bdi(rest.toFixed(2)) + " باز می‌ماند";
     $q("trCloseBtn").textContent = whole ? "بستن کل پوزیشن" : "بستن " + fa(pct) + "٪ از پوزیشن";
-  }
-  // ---- pro chart gestures: pan, pinch/wheel zoom, crosshair, drag TP/SL ----
-  function chartPtr(e) { var r = $q("trChartWrap").getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-  function ptDist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
-  function hitLine(pt) {
-    var L = normalLines(), m = CH.map; if (!L || !m) return null;
-    if (pt.x < m.geo.padL || pt.x > m.geo.plotR + 10) return null;
-    var best = null, bd = 20;
-    ["tp", "sl"].forEach(function (k) {
-      if (L[k] == null) return;
-      var d = Math.abs(m.Y(L[k]) - pt.y);
-      if (d < bd) { bd = d; best = k; }
-    });
-    return best;
-  }
-  function hitGhost(pt) {
-    var gs = CH.ghosts || [];
-    for (var i = 0; i < gs.length; i++) if (pt.x >= gs[i].x && pt.x <= gs[i].x + gs[i].w && pt.y >= gs[i].y && pt.y <= gs[i].y + gs[i].h) return gs[i];
-    return null;
-  }
-  function sendTpsl(tp, sl, label) {
-    V.opt = { tp: tp, sl: sl, t: Date.now() };
-    if (tSend({ type: "trade_tpsl", tp: tp, sl: sl })) { sfx("tick"); haptic("light"); if (label) setStatus(label); }
-  }
-  function addGhost(k) {
-    var me = myP(), p = me && me.position; if (!p) return;
-    // a visible, draggable starting level: about a third of the chart's height away from the live price
-    var P = S.price || CH.disp, m = CH.map, span = m ? m.ys.span : P * 0.0006;
-    var off = Math.max(span * 0.33, P * 0.00025), up = (k === "tp") === (p.dir === "long");
-    var lvl = Math.round((P + (up ? off : -off)) * 100) / 100;
-    sendTpsl(k === "tp" ? lvl : p.tp, k === "sl" ? lvl : p.sl, (k === "tp" ? "حد سود" : "حد ضرر") + " گذاشته شد؛ خط را بکش تا جابه‌جا شود.");
-  }
-  function finishDrag() {
-    var d = V.drag; V.drag = null;
-    $q("trChartWrap").classList.remove("dragging-line");
-    if (!d || d.val == null) return;
-    var me = myP(), v = Math.round(d.val * 100) / 100;
-    if (d.pos) {
-      var p = me && me.position; if (!p) return;
-      var tp = d.kind === "tp" ? v : p.tp, sl = d.kind === "sl" ? v : p.sl;
-      var err = validateLevels(p.dir, CH.disp, d.kind === "tp" ? v : null, d.kind === "sl" ? v : null);
-      if (err) { tToast(err); return; }
-      sendTpsl(tp, sl, (d.kind === "tp" ? "حد سود" : "حد ضرر") + " به " + fmtLevel(v) + " رفت.");
-    } else {
-      $q(d.kind === "tp" ? "trTp" : "trSl").value = v.toFixed(2);
-      $q("trNTpslBox").open = true;
-      paintNormalForm(); sfx("tick"); haptic("light");
-    }
-  }
-  function wireChartGestures() {
-    var wrap = $q("trChartWrap");
-    function active() { return isNormalMatch() && !!CH.map; }
-    wrap.addEventListener("pointerdown", function (e) {
-      if (!active()) return;
-      var pt = chartPtr(e); V.ptrs[e.pointerId] = pt;
-      try { wrap.setPointerCapture(e.pointerId); } catch (x) {}
-      var ids = Object.keys(V.ptrs);
-      if (ids.length === 2) {
-        clearTimeout(V.longT); V.drag = null; V.ghost = null; V.cross = null; V.crossMode = false;
-        V.pinch = { d: Math.max(10, ptDist(V.ptrs[ids[0]], V.ptrs[ids[1]])), z: S.zoom || 1 };
-        return;
-      }
-      V.moved = false; V.start = pt; V.panStart = V.pan; V.crossMode = false; V.panTarget = null;
-      var gh = hitGhost(pt);
-      if (gh) { V.ghost = gh.k; return; }
-      var k = hitLine(pt);
-      if (k) {
-        var L = normalLines(), me = myP();
-        V.drag = { kind: k, val: L[k], pos: !!(me && me.position) };
-        wrap.classList.add("dragging-line"); V.cross = null; haptic("light");
-        return;
-      }
-      if (e.pointerType !== "mouse") {
-        V.longT = setTimeout(function () { if (!V.moved && V.start) { V.crossMode = true; V.cross = V.start; haptic("light"); } }, 380);
-      }
-    });
-    wrap.addEventListener("pointermove", function (e) {
-      if (!active()) return;
-      var pt = chartPtr(e), m = CH.map;
-      if (V.ptrs[e.pointerId]) V.ptrs[e.pointerId] = pt;
-      var ids = Object.keys(V.ptrs);
-      if (V.pinch && ids.length >= 2) {
-        S.zoom = Math.max(0.4, Math.min(3, V.pinch.z * ptDist(V.ptrs[ids[0]], V.ptrs[ids[1]]) / V.pinch.d));
-        V.pan = clampPan(V.pan); CH.dMin = CH.dMax = 0;
-        return;
-      }
-      if (V.drag) { V.drag.val = m.invY(pt.y); return; }
-      if (V.ghost) { if (V.start && ptDist(pt, V.start) > 8) V.ghost = null; return; }
-      var down = !!V.ptrs[e.pointerId] && V.start;
-      if (down) {
-        if (!V.moved && ptDist(pt, V.start) > 6) { V.moved = true; if (!V.crossMode) clearTimeout(V.longT); }
-        if (V.crossMode) V.cross = pt;
-        else if (V.moved) { V.pan = clampPan(V.panStart + (pt.x - V.start.x) / m.slot * m.iv); V.cross = null; }
-      } else if (e.pointerType === "mouse") {
-        V.cross = pt;
-        wrap.classList.toggle("dragging-line", hitLine(pt) != null);
-      }
-    });
-    function up(e) {
-      if (!V.ptrs[e.pointerId] && !V.start) return;
-      delete V.ptrs[e.pointerId];
-      clearTimeout(V.longT);
-      var left = Object.keys(V.ptrs).length;
-      if (V.pinch) { if (left < 2) V.pinch = null; V.start = null; return; }
-      if (V.drag) { finishDrag(); V.start = null; return; }
-      if (V.ghost) { var k = V.ghost; V.ghost = null; if (e.type === "pointerup" && !V.moved) addGhost(k); V.start = null; return; }
-      if (e.pointerType !== "mouse") {
-        if (V.crossMode) { V.crossMode = false; clearTimeout(V.crossHide); V.crossHide = setTimeout(function () { V.cross = null; }, 2500); }
-        else if (!V.moved && e.type === "pointerup") {
-          var now = Date.now();
-          if (now - V.lastTap < 320) { S.zoom = 1; V.panTarget = 0; CH.dMin = CH.dMax = 0; V.cross = null; }
-          else V.cross = null;
-          V.lastTap = now;
-        }
-      }
-      V.start = null;
-    }
-    wrap.addEventListener("pointerup", up);
-    wrap.addEventListener("pointercancel", up);
-    wrap.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse" && !V.start) V.cross = null; });
-    wrap.addEventListener("dblclick", function () { if (!active()) return; S.zoom = 1; V.panTarget = 0; CH.dMin = CH.dMax = 0; });
-    wrap.addEventListener("wheel", function (e) {
-      if (!active()) return;
-      e.preventDefault();
-      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-        var m = CH.map; V.pan = clampPan(V.pan + (e.deltaX || e.deltaY) / m.slot * m.iv * 0.5);
-      } else setZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15);
-    }, { passive: false });
   }
   function tryPending() {
     if (!S.pendingCode || (!S.authed && !S.lobbySeen)) return;
@@ -15362,6 +16177,23 @@ shellRenderFeed([]);
         setStatus("پوزیشن " + (meN.position.dir === "long" ? "لانگ" : "شورت") + " " + fa(meN.position.leverage) +
           "x در قیمت " + fmtPrice(meN.position.entryPrice) + " باز شد.");
       }
+      var on = meN && meN.orderNote, onAt = on ? on.at : 0;
+      if (PREV.myOrdAt === undefined) PREV.myOrdAt = onAt;
+      if (onAt && onAt !== PREV.myOrdAt) {
+        PREV.myOrdAt = onAt;
+        if (on.status === "filled") { setStatus("سفارشت پر شد و پوزیشن در " + fmtPrice(on.price) + " باز شد."); sfx("enterUp"); haptic("ok"); tToast("سفارشت پر شد"); }
+        else if (on.reason !== "manual" && on.reason !== "end") {
+          var why = on.reason === "insufficient" ? "موجودی برای مارجین کافی نبود" : "قیمت از حد سود یا ضرر سفارش رد شده بود";
+          setStatus("سفارشت لغو شد: " + why + "."); tToast("سفارش لغو شد");
+        } else setStatus("سفارش لغو شد.");
+      }
+      if (!onAt) PREV.myOrdAt = 0;
+      var adds = (meN && meN.position && meN.position.adds) || 0;
+      if (openedAt && adds > (PREV.myAdds || 0) && PREV.myAddsAt === openedAt) {
+        setStatus("به پوزیشن اضافه شد؛ ورود میانگین " + fmtPrice(meN.position.entryPrice) + " و مارجین $" + meN.position.margin.toFixed(2) + " شد.");
+        sfx("start"); haptic("ok");
+      }
+      PREV.myAdds = adds; PREV.myAddsAt = openedAt;
       if (!openedAt) PREV.myOpenAt = 0;
     } else {
       var me = myP(), opp = oppP();
@@ -15562,6 +16394,25 @@ shellRenderFeed([]);
     $q("trLongBtn").addEventListener("click", function () { openNormal("long"); });
     $q("trShortBtn").addEventListener("click", function () { openNormal("short"); });
     $q("trCloseBtn").addEventListener("click", closeNormal);
+    [].forEach.call($q("trEntryMode").children, function (b) {
+      b.addEventListener("click", function () {
+        V.entryMode = b.getAttribute("data-em"); sfx("tick"); haptic("light");
+        if (V.entryMode === "limit" && !$q("trLimitPrice").value) { var P0 = S.price || CH.disp; if (P0) $q("trLimitPrice").value = (Math.round(P0 * 0.997 * 100) / 100).toString(); }
+        paintNormalForm();
+      });
+    });
+    $q("trLimitPrice").addEventListener("input", function () { if (isNormalMatch()) paintNormalForm(); });
+    [].forEach.call($q("trLimitChips").children, function (b) {
+      b.addEventListener("click", function () {
+        var P0 = S.price || CH.disp; if (!P0) return;
+        $q("trLimitPrice").value = (Math.round(P0 * (1 + Number(b.getAttribute("data-lp")) / 100) * 100) / 100).toString();
+        paintNormalForm(); sfx("tick"); haptic("light");
+      });
+    });
+    $q("trOrdCancel").addEventListener("click", function () {
+      if (!isNormalMatch()) return;
+      if (tSend({ type: "trade_order_cancel" })) { sfx("tick"); haptic("light"); $q("trOrdCancel").disabled = true; setStatus("در حال لغو سفارش…"); }
+    });
     $q("trTpslBtn").addEventListener("click", function () {
       var me = myP(), p = me && me.position; if (!p) return;
       var tp = numOrNull("trTp2"), sl = numOrNull("trSl2");
@@ -15616,6 +16467,11 @@ shellRenderFeed([]);
     $q("trZoomIn").addEventListener("click", function () { setZoom(1.35); sfx("tick"); });
     $q("trZoomOut").addEventListener("click", function () { setZoom(1 / 1.35); sfx("tick"); });
     $q("trLiveBtn").addEventListener("click", function () { V.panTarget = 0; V.cross = null; sfx("tick"); });
+    $q("trAddRange").addEventListener("input", function () { if (isNormalMatch()) paintNormal(); });
+    [].forEach.call($q("trAddChips").children, function (b) {
+      b.addEventListener("click", function () { $q("trAddRange").value = b.getAttribute("data-ap"); paintNormal(); sfx("tick"); haptic("light"); });
+    });
+    $q("trAddBtn").addEventListener("click", addToPosition);
     $q("trClosePct").addEventListener("input", function () { if (isNormalMatch()) paintNormal(); });
     [].forEach.call($q("trClosePctChips").children, function (b) {
       b.addEventListener("click", function () { $q("trClosePct").value = b.getAttribute("data-cp"); paintNormal(); sfx("tick"); haptic("light"); });
@@ -15656,6 +16512,7 @@ shellRenderFeed([]);
       }
     });
     $q("trResultBtn").addEventListener("click", dismissResult);
+    wireReplay();
     $q("trAgainBtn").addEventListener("click", function () {
       var stake = S.match ? S.match.stake : CFG.stake;
       var vsBot = !!(S.match && S.match.vsBot);

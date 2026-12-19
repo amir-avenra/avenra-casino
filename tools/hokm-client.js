@@ -1,7 +1,7 @@
       "use strict";
       /* ================= HOKM — match of 7 hands, hand = first to 7 tricks ================= */
       var HK = {
-        bet: 50, matchActive: false, phase: "idle", /* idle | trump | play | between | done */
+        online: false, bet: 50, matchActive: false, phase: "idle", /* idle | trump | play | between | done */
         hands: [[],[],[],[]], trump: null, hakem: 0, leader: 0, turn: 0,
         trick: [],            /* [{p, card, slot}] */
         tricksUs: 0, tricksThem: 0,
@@ -561,7 +561,7 @@
         $("hkTricksUs").textContent = faNum(HK.tricksUs);
         $("hkTricksThem").textContent = faNum(HK.tricksThem);
         hkPips("hkPipsUs", HK.tricksUs); hkPips("hkPipsThem", HK.tricksThem);
-        $("hkPot").textContent = HK.matchActive ? "پات " + fmtUsd(HK.bet * 2) : "";
+        $("hkPot").textContent = !HK.matchActive ? "" : (HK.online ? (HK.bet > 0 ? "جایزهٔ هر برنده " + fmtUsd(HK.bet * 2) : "بازی دوستانه") : "پات " + fmtUsd(HK.bet * 2));
         var tl = $("hkTools"); if (tl) tl.classList.toggle("show", !!(HK.matchActive && !HK.left));
         var dots = $("hkDots").children;
         for (var d = 0; d < 7; d++){
@@ -805,6 +805,7 @@
         if (!b || !HK.matchActive || HK.left) return;
         if (Date.now() - HK.emoteAt < 2500) return;
         HK.emoteAt = Date.now();
+        if (HK.online){ var ek = HKO_EM[b.getAttribute("data-em")]; if (ek) hkoSend({ type: "hokm_emote", key: ek }); return; }
         hkSay(0, b.getAttribute("data-em"), 2000);
         var em = b.getAttribute("data-em");
         setTimeout(function(){
@@ -844,7 +845,7 @@
          any change in who is seated shows up at once. */
       function hkPaintLobbySeats(){
         var seated1 = HK.matchActive ? 4 : 3;   /* you + 3 bots while a match runs */
-        var seated2 = 0;                        /* table 2: no bots, no players yet */
+        var seated2 = (typeof hkoWaiting === "function") ? hkoWaiting() : 0;   /* table 2: real players waiting in the queue */
         [ [$("hkMiniTable1"), seated1, "hkTable1Seats"], [$("hkMiniTable2"), seated2, "hkTable2Seats"] ].forEach(function(row){
           var box = row[0]; if (!box) return;
           var dots = box.querySelectorAll("i");
@@ -873,6 +874,8 @@
       function hkStartMatch(){
         if (HK.matchActive) return;
         SFX.unlock();   /* browsers only allow audio after a user gesture */
+        if (HKO.queued || HKO.room){ toast("اول از صف یا اتاق آنلاین بیا بیرون"); return; }
+        hkoResetLabels();
         if (balance < HK.bet){ toast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
         changeBalance(-HK.bet, "شرط مسابقه حکم");
         HK.matchActive = true;
@@ -1065,6 +1068,7 @@
           btn.innerHTML = SUIT_SYM[s] + "<small>" + SUIT_FA[s] + " · " + faNum(mine.length) + " کارت" + bestTxt + "</small>" + (s === rec ? '<span class="rec-tag">پیشنهاد</span>' : "");
           btn.addEventListener("click", function(){
             $("hkTrumpPick").classList.remove("show");
+            if (HK.online){ hkoSend({ type: "hokm_trump", suit: s }); return; }
             hkSetTrump(s);
           });
           row.appendChild(btn);
@@ -1123,6 +1127,7 @@
         if (!hkLegal(card)){ SFX.deny(); toast("باید از خالِ کارتِ اول بازی کنی، اگر از آن خال داری"); return; }
         var cel = $("hkHand0").querySelector('[data-cid="' + card.id + '"]');
         if (cel) HK.fromRect = cel.getBoundingClientRect();
+        if (HK.online){ HK.busy = true; HKO.sentId = card.id; hkRender(); hkoSend({ type: "hokm_play", id: card.id }); return; }
         HK.hands[0].splice(idx, 1);
         hkPlayCard(0, card);
         /* after I play, once, gently scroll UP to the score panels so the
@@ -1439,12 +1444,14 @@
          unfinished. */
       function hkOpenExit(){
         if (!HK.matchActive || HK.left){ showView("games"); return; }
+        hkoExitCopy();
         $("hkExitModal").classList.add("show");
       }
       function hkCloseExit(){ $("hkExitModal").classList.remove("show"); }
       function hkConfirmExit(){
         hkCloseExit();
         if (!HK.matchActive || HK.left) return;
+        if (HK.online){ hkoConfirmLeave(); return; }
         stats.negatives++;
         recordResult(false, 0);
         // Report the negative point to the server so it hits the level right
@@ -1491,6 +1498,7 @@
       });
 
       $("hkBannerBtn").addEventListener("click", function(){
+        if (HK.online){ $("hkBannerBtn").textContent = "مسابقه جدید"; hkoEnd(); return; }
         hkStopTimer();
         $("hkBanner").classList.remove("show");
         hkSetLobbyStartDisabled(false);
@@ -1502,5 +1510,531 @@
         hkStatus("شرط مسابقه را انتخاب کن و «شروع مسابقه» را بزن. مسابقه ۷ دست است؛ حاکم دست اول با پخش کارت تا اولین آس مشخص می‌شود و بعد، اگر تیم حاکم دست را ببازد حاکمی به نفر سمت راستش می‌رسد، وگرنه سر جایش می‌ماند. خروج وسط مسابقه هم ممکن است، ولی امتیاز منفی دارد و ربات جای تو ادامه می‌دهد.");
         hkShowLobby();
       });
+      /* ============================================================
+         HOKM ONLINE — real players, server-authoritative.
+         The server shuffles, deals, validates every card and runs every
+         clock. This block only (1) runs the lobby / queue / friend room
+         and (2) mirrors each server state onto the SAME table the local
+         game uses: it fills HK.* from the state and reuses hkRender,
+         hkRenderTrick, hkFlyCard, hkImpact, hkClaimFx, the heat/heartbeat
+         and the sounds, so online feels exactly like the local table.
+         Seat mapping: the server's seat s is shown at view (s - mySeat + 4) % 4,
+         so I am always at the bottom and my partner is on top.
+         ============================================================ */
+      var HKO = {
+        on: false, st: null, mySeat: 0, matchId: null, ignoreId: null, gen: 0,
+        lastN: 0, claimPending: false, claimedN: -1, turnKey: "", sentId: 0, lastEmoteN: 0,
+        queued: false, queueStake: 0, stake: 10, lobby: [], room: null, pendingCode: null,
+        frStake: 25, frPick: false, aceT: [], aceData: null
+      };
+      var HKO_STAKES = [10, 25, 50];
+      var HK_NAMES_DEF = HK_NAMES.slice();
+      var HKO_EM = { "👏 آفرین": "nice", "😅 ای وای": "oops", "🔥 دمت گرم": "fire", "🤝 یار خوب": "thanks", "😎 حالا ببین": "wow" };
+      var HKO_EM_TXT = { nice: "👏 آفرین", oops: "😅 ای وای", fire: "🔥 دمت گرم", thanks: "🤝 یار خوب", wow: "😎 حالا ببین", gg: "👏 خوب بازی کردی", hurry: "⏰ زود باش", sad: "😢" };
+      (function(){   /* invite link: https://t.me/<bot>?startapp=hk_ABC123 reaches us as start_param */
+        try {
+          var tg = window.Telegram && window.Telegram.WebApp, p = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+          if (!p){
+            var q = new URLSearchParams(location.search); p = q.get("tgWebAppStartParam") || q.get("startapp") || "";
+            if (!p && location.hash){ var hm = /tgWebAppStartParam=([^&]+)/.exec(location.hash); if (hm) p = decodeURIComponent(hm[1]); }
+          }
+          var mm = /^hk_([A-Za-z0-9]{6})$/.exec(p);
+          if (mm) HKO.pendingCode = mm[1].toUpperCase();
+        } catch (e) {}
+      })();
+      function hkoSend(o){ return (typeof pkSend === "function") ? pkSend(o) : false; }
+      function hkoV(s){ return (s - HKO.mySeat + 4) % 4; }
+      function hkoLater(fn, ms){ var g = HKO.gen; setTimeout(function(){ if (g === HKO.gen && HKO.on) fn(); }, ms); }
+      function hkoShort(n){ n = String(n || "").trim(); return n.length > 14 ? n.slice(0, 13) + "…" : n; }
+      function hkoWaiting(){
+        var n = 0; HKO.lobby.forEach(function(l){ if (l.stake === HKO.stake) n = l.waiting; });
+        return Math.min(3, n);
+      }
+
+      /* ---------- lobby: public queue + friend rooms ---------- */
+      function hkoRenderLobby(){
+        var box = $("hkOnStakes"); if (!box) return;
+        if (!box.firstChild){
+          HKO_STAKES.forEach(function(st, i){
+            var b = document.createElement("button");
+            b.type = "button"; b.className = "chip-btn " + ["c50", "c100", "c250"][i];
+            b.setAttribute("data-hko-stake", st); b.textContent = fmtUsd(st);
+            b.addEventListener("click", function(){ if (HKO.queued || HK.matchActive) return; HKO.stake = st; hkoRenderLobby(); });
+            box.appendChild(b);
+          });
+        }
+        Array.prototype.forEach.call(box.children, function(b){
+          var st = +b.getAttribute("data-hko-stake");
+          b.classList.toggle("sel", st === (HKO.queued ? HKO.queueStake : HKO.stake));
+          b.disabled = HKO.queued || HK.matchActive;
+        });
+        var waiting = 0, playing = 0;
+        HKO.lobby.forEach(function(l){ if (l.stake === (HKO.queued ? HKO.queueStake : HKO.stake)){ waiting = l.waiting; playing = l.playing; } });
+        var seats = $("hkTable2Seats");
+        if (seats) seats.textContent = HKO.queued
+          ? "در صف: " + faNum(Math.max(1, waiting)) + " از ۴ نفر — منتظر بازیکن‌های دیگر…"
+          : faNum(waiting) + " نفر منتظر" + (playing ? " · " + faNum(playing) + " میز در حال بازی" : "");
+        var jb = $("hkOnJoin");
+        if (jb){
+          jb.textContent = HKO.queued ? "لغو انتظار" : "پیدا کردن میز";
+          jb.classList.toggle("danger", HKO.queued); jb.classList.toggle("gold", !HKO.queued);
+          jb.disabled = !!(HK.matchActive || HKO.room);
+        }
+        hkPaintLobbySeats();
+        /* friends */
+        var r = HKO.room, idle = $("hkFrIdle"), rm = $("hkFrRoom");
+        if (!idle || !rm) return;
+        idle.classList.toggle("hidden", !!r); rm.classList.toggle("hidden", !r);
+        var fs = $("hkFrStakes");
+        if (fs){
+          fs.classList.toggle("hidden", !HKO.frPick);
+          if (!fs.firstChild){
+            HKO_STAKES.forEach(function(st, i){
+              var b = document.createElement("button");
+              b.type = "button"; b.className = "chip-btn " + ["c50", "c100", "c250"][i];
+              b.setAttribute("data-hko-fr", st); b.textContent = "ساخت اتاق " + fmtUsd(st);
+              b.addEventListener("click", function(){ hkoCreateRoom(st); });
+              fs.appendChild(b);
+            });
+          }
+        }
+        if (r){
+          $("hkRoomCode").textContent = r.code;
+          $("hkRoomSub").textContent = r.stake > 0
+            ? "اتاق با شرط " + fmtUsd(r.stake) + " — فقط با ۴ بازیکن واقعی شروع می‌شود"
+            : "اتاق رایگان — جای خالی را ربات پر می‌کند و سکه‌ای جابه‌جا نمی‌شود";
+          var seatBy = {}; r.members.forEach(function(m){ seatBy[m.seat] = m; });
+          function slot(i){
+            var m = seatBy[i];
+            return '<div class="hk-slot' + (m ? " on" : "") + '"><i>' + (m ? hkoEsc(hkoShort(m.name)).slice(0, 1) : "؟") + "</i><span>" +
+              (m ? hkoEsc(hkoShort(m.name)) + (m.userId === r.hostId ? " 👑" : "") : (r.stake > 0 ? "منتظر بازیکن…" : "ربات")) + "</span></div>";
+          }
+          $("hkRoomTeams").innerHTML =
+            '<div class="hk-team-col"><b>تیم اول</b>' + slot(0) + slot(2) + "</div>" +
+            '<div class="hk-vs">در برابر</div>' +
+            '<div class="hk-team-col"><b>تیم دوم</b>' + slot(1) + slot(3) + "</div>";
+          var iAmHost = typeof PKO !== "undefined" && PKO.userId === r.hostId;
+          var sb = $("hkRoomStart");
+          sb.classList.toggle("hidden", !iAmHost);
+          sb.disabled = r.stake > 0 && r.members.length < 4;
+          sb.textContent = r.stake > 0 ? (r.members.length < 4 ? "منتظر " + faNum(4 - r.members.length) + " نفر دیگر" : "شروع بازی")
+            : (r.members.length < 4 ? "شروع (ربات " + faNum(4 - r.members.length) + " جای خالی را پر می‌کند)" : "شروع بازی");
+          var away = r.hostAway && !iAmHost;
+          $("hkRoomNote").textContent = away ? "میزبان الان آنلاین نیست؛ برایش در تلگرام پیام می‌رود. وقتی برگردد بازی شروع می‌شود." : r.stake > 0 ? "وقتی نفر چهارم بیاید بازی خودکار شروع می‌شود." : (iAmHost ? "هر وقت دوستانت آمدند شروع را بزن." : "منتظر میزبان بمان تا بازی را شروع کند.");
+          var cp = $("hkRoomCopy"); cp.textContent = r.inviteUrl ? "کپی لینک" : "کپی کد";
+        }
+      }
+      function hkoEsc(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+      function hkoJoin(){
+        if (HK.matchActive) return;
+        if (HKO.queued){ hkoSend({ type: "hokm_leave_queue" }); return; }
+        if (HKO.room){ toast("اول از اتاق دوستانه بیرون بیا"); return; }
+        if (balance < HKO.stake){ toast("موجودی کافی نیست؛ شرط کوچکتری انتخاب کن"); return; }
+        SFX.unlock();
+        hkoSend({ type: "hokm_join", stake: HKO.stake });
+      }
+      function hkoCreateRoom(stake){
+        if (HK.matchActive || HKO.queued){ toast(HKO.queued ? "اول از صف بیا بیرون" : "الان در بازی هستی"); return; }
+        if (stake > 0 && balance < stake){ toast("موجودی کافی نیست"); return; }
+        SFX.unlock();
+        HKO.frPick = false;
+        hkoSend({ type: "hokm_create_room", stake: stake });
+      }
+      function hkoCopy(t){
+        function fb(){ try { var ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0;top:0;left:0"; document.body.appendChild(ta); ta.focus(); ta.select(); var ok = document.execCommand("copy"); ta.remove(); return ok; } catch (e) { return false; } }
+        return new Promise(function(res){
+          try { if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(function(){ res(true); }, function(){ res(fb()); }); return; } } catch (e) {}
+          res(fb());
+        });
+      }
+      function hkoInviteText(r){ return "بیا حکم بازی کنیم! 🃏 " + (r.stake > 0 ? "شرط " + fmtUsd(r.stake) : "بازی رایگان") + (r.inviteUrl ? "" : " — کد اتاق: " + r.code); }
+      $("hkOnJoin").addEventListener("click", hkoJoin);
+      $("hkFrCreateFree").addEventListener("click", function(){ hkoCreateRoom(0); });
+      $("hkFrCreateStake").addEventListener("click", function(){ HKO.frPick = !HKO.frPick; hkoRenderLobby(); });
+      $("hkFrJoin").addEventListener("click", function(){
+        var c = ($("hkFrCode").value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (c.length !== 6){ toast("کد اتاق ۶ حرف است"); return; }
+        if (HK.matchActive || HKO.queued){ toast(HKO.queued ? "اول از صف بیا بیرون" : "الان در بازی هستی"); return; }
+        SFX.unlock();
+        hkoSend({ type: "hokm_join_room", code: c });
+      });
+      $("hkRoomStart").addEventListener("click", function(){ hkoSend({ type: "hokm_start_room" }); });
+      $("hkRoomLeave").addEventListener("click", function(){ hkoSend({ type: "hokm_leave_room" }); });
+      $("hkRoomCopy").addEventListener("click", function(){
+        var r = HKO.room; if (!r) return;
+        hkoCopy(r.inviteUrl || r.code).then(function(ok){ toast(ok ? (r.inviteUrl ? "لینک دعوت کپی شد" : "کد اتاق کپی شد") : "کپی نشد؛ کد را دستی بفرست: " + r.code); });
+      });
+      $("hkRoomShare").addEventListener("click", function(){
+        var r = HKO.room; if (!r) return;
+        var text = hkoInviteText(r), tg = window.Telegram && window.Telegram.WebApp;
+        if (r.inviteUrl){
+          if (tg && typeof tg.openTelegramLink === "function"){ tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(r.inviteUrl) + "&text=" + encodeURIComponent(text)); return; }
+          if (navigator.share){ navigator.share({ text: text, url: r.inviteUrl }).catch(function(){}); return; }
+        }
+        hkoCopy(text + (r.inviteUrl ? "\n" + r.inviteUrl : "")).then(function(ok){ toast(ok ? "متن دعوت کپی شد؛ برای دوستت بفرست" : "کد اتاق: " + r.code); });
+      });
+
+      /* ---------- table: begin / apply / end ---------- */
+      function hkoSetLabels(m){
+        HK_NAMES[0] = "تو";
+        for (var s = 0; s < 4; s++){ var v = hkoV(s); if (v) HK_NAMES[v] = hkoShort(m.seats[s].name) || HK_NAMES_DEF[v]; }
+        $("hkName1").textContent = HK_NAMES[1];
+        $("hkName2").textContent = HK_NAMES[2] + " · یار";
+        $("hkName3").textContent = HK_NAMES[3];
+        $("hkTeamUs").textContent = "تو + " + HK_NAMES[2];
+        $("hkTeamThem").textContent = HK_NAMES[1] + " + " + HK_NAMES[3];
+        $("hkTeamTag").textContent = "تیم شما: تو + " + HK_NAMES[2];
+        [1, 2, 3].forEach(function(v){
+          var a = $("av" + v), pl = $("plbl" + v);
+          if (a) a.textContent = HK_NAMES[v].slice(0, 1);
+          if (pl) pl.textContent = HK_NAMES[v];
+        });
+      }
+      function hkoResetLabels(){
+        HK_NAMES = HK_NAMES_DEF.slice();
+        $("hkName1").textContent = "رامین"; $("hkName2").textContent = "آرش · یار"; $("hkName3").textContent = "سامان";
+        $("hkTeamUs").textContent = "تو + آرش"; $("hkTeamThem").textContent = "رامین + سامان";
+        $("hkTeamTag").textContent = "تیم شما: تو + آرش";
+        var l = { 1: ["ر", "رامین"], 2: ["آ", "آرش"], 3: ["س", "سامان"] };
+        [1, 2, 3].forEach(function(v){ $("av" + v).textContent = l[v][0]; $("plbl" + v).textContent = l[v][1]; });
+      }
+      function hkoClearAce(){
+        HKO.aceT.forEach(clearTimeout); HKO.aceT = [];
+        for (var p = 0; p < 4; p++){ var pile = $("acePile" + p); if (pile) pile.querySelectorAll(".pcard").forEach(function(el){ el.remove(); }); }
+        $("hkAceRace").classList.remove("show");
+        $("hkAceCenter").classList.remove("show"); $("hkAceCenter").innerHTML = "";
+      }
+      function hkoResetTable(){
+        hkStopTimer(); hkHeatStop();
+        HK.gen++;
+        HK.hands = [[],[],[],[]]; HK.trick = []; HK.trump = null; HK.phase = "idle"; HK.busy = false;
+        HK.handNo = 0; HK.handsUs = 0; HK.handsThem = 0; HK.handResults = []; HK.tricksUs = 0; HK.tricksThem = 0;
+        HK.lastTrick = null; HK.nextHakem = null; HK.hakemHow = "ace";
+        hkoClearAce();
+        $("hkTrumpPick").classList.remove("show"); $("hkBanner").classList.remove("show");
+        $("hkDeck").innerHTML = ""; $("hkTrumpFx").classList.remove("show");
+        hkRenderTrick(null);
+      }
+      function hkoBegin(m){
+        HKO.on = true; HKO.gen++; HKO.matchId = m.matchId; HKO.mySeat = m.mySeat; HKO.st = null;
+        HKO.lastN = m.trick.length ? Math.min.apply(null, m.trick.map(function(t){ return t.n; })) - 1 : m.playSeq;
+        HKO.claimPending = false; HKO.claimedN = -1; HKO.turnKey = ""; HKO.sentId = 0;
+        HKO.lastEmoteN = m.lastEmote ? m.lastEmote.n : 0;
+        HKO.queued = false; HKO.room = null;
+        hkoResetTable();
+        HK.online = true; HK.matchActive = true; HK.left = false; HK.botForYou = false; HK.bet = m.stake;
+        hkoSetLabels(m);
+        hkSetLobbyStartDisabled(true);
+        hkHideLobby();
+        if (!HK._inView){ try { showView("hokm"); } catch (e) {} }
+        hkRender();
+        hkoRenderLobby();
+      }
+      function hkoEnd(){
+        HKO.ignoreId = HKO.matchId;
+        HKO.on = false; HKO.gen++; HK.online = false; HK.matchActive = false;
+        hkoResetTable();
+        hkoResetLabels();
+        hkSetLobbyStartDisabled(false);
+        document.querySelectorAll("[data-hk-bet]").forEach(function(x){ x.disabled = false; });
+        hkRender();
+        hkShowLobby();
+        hkoRenderLobby();
+      }
+      function hkoOnState(m){
+        if (!m || m.mySeat < 0 || m.matchId === HKO.ignoreId) return;
+        if (!HKO.on || HKO.matchId !== m.matchId) hkoBegin(m);
+        hkoApply(m);
+      }
+      function hkoHands(m){
+        var mine = m.hand.slice();
+        sortHand(mine, HK.trump);
+        var same = HK.hands[0].length === mine.length && mine.every(function(c, i){ return HK.hands[0][i] && HK.hands[0][i].id === c.id; });
+        if (!same) HK.hands[0] = mine;
+        for (var s = 0; s < 4; s++){
+          var v = hkoV(s); if (!v) continue;
+          var n = m.seats[s].cards, arr = HK.hands[v];
+          while (arr.length > n) arr.pop();
+          while (arr.length < n) arr.push({ s: "x", r: 0, id: -(v * 100 + arr.length + 1) });
+        }
+      }
+      function hkoApply(m){
+        var prev = HKO.st; HKO.st = m;
+        var myTeam = m.mySeat % 2;
+        var fresh = !prev || prev.phase !== m.phase || prev.handNo !== m.handNo;
+        HK.handsUs = m.points[myTeam]; HK.handsThem = m.points[1 - myTeam];
+        HK.handResults = m.handResults.map(function(h){ return h.winTeam === myTeam ? "us" : "them"; });
+        if (m.hakem >= 0){ HK.hakem = hkoV(m.hakem); }
+        HK.nextHakem = m.nextHakem >= 0 ? hkoV(m.nextHakem) : null; HK.hakemHow = m.hakemHow || "ace";
+        HK.bet = m.stake;
+        hkoSeatNotices(prev, m);
+        if (m.lastEmote && m.lastEmote.n > HKO.lastEmoteN){
+          HKO.lastEmoteN = m.lastEmote.n;
+          hkSay(hkoV(m.lastEmote.seat), HKO_EM_TXT[m.lastEmote.key] || "👍", 2000);
+        }
+        switch (m.phase){
+          case "ace": if (fresh) hkoStartAce(m); break;
+          case "trump": if (fresh) hkoStartHand(m); break;
+          case "deal": if (fresh) hkoDeal(m); break;
+          case "play": hkoPlay(m, fresh); break;
+          case "between": if (fresh) hkoHandEnd(m); break;
+          case "finished": hkoMatchEnd(m, fresh); break;
+        }
+        hkRender();
+        if (HKO.on && m.seats[m.mySeat].auto && !m.seats[m.mySeat].forfeited) $("hkMeLabel").textContent = "تو (ربات موقتاً جای تو بازی می‌کند)";
+      }
+      function hkoSeatNotices(prev, m){
+        if (!prev) return;
+        for (var s = 0; s < 4; s++){
+          var a = prev.seats[s], b = m.seats[s], v = hkoV(s);
+          if (!b.isBot && a.connected && !b.connected && v) toast(HK_NAMES[v] + " قطع شد؛ تا برگشتنش ربات جایش بازی می‌کند");
+          else if (!b.isBot && !a.connected && b.connected && v) toast(HK_NAMES[v] + " برگشت");
+          if (!b.isBot && !a.forfeited && b.forfeited && v) toast(HK_NAMES[v] + " از بازی خارج شد؛ ربات جایش بازی می‌کند");
+          if (v === 0 && !a.auto && b.auto && !b.forfeited && b.connected) toast("چند نوبت بازی نکردی؛ ربات جایت بازی می‌کند. با زدن یک کارت دوباره خودت بازی کن");
+        }
+      }
+
+      /* ---- the ace draw (hand 1): the server fixed the cards, we stage them ---- */
+      function hkoStartAce(m){
+        hkoClearAce();
+        HK.phase = "ace"; HK.busy = true; HKO.aceData = m.ace;
+        $("hkAceSub").textContent = "پخش از «" + HK_NAMES[hkoV(m.ace.start)] + "» شروع می‌شود؛ اولین آس حاکم را مشخص می‌کند.";
+        $("hkAceRace").classList.add("show");
+        hkRenderTrick(null); hkScrollToTable();
+        hkStatus("هر ۴ بازیکن واقعی حاضرند. اول حاکمِ دست اول مشخص می‌شود: جلوی هر بازیکن یک کارت می‌آید تا اولین آس.");
+        var ace = m.ace, elapsed = Math.max(0, ace.totalMs - m.msLeft);
+        ace.seq.forEach(function(e, i){
+          var at = ace.introMs + i * ace.stepMs - elapsed;
+          if (at <= -ace.stepMs){ hkoAceCard(i, true); return; }
+          HKO.aceT.push(setTimeout(function(){ if (HKO.on && HK.phase === "ace") hkoAceCard(i, false); }, Math.max(0, at)));
+        });
+      }
+      function hkoAceCard(i, quiet){
+        var ace = HKO.aceData; if (!ace) return;
+        var e = ace.seq[i], p = hkoV(e.seat), card = e.card, last = i === ace.seq.length - 1;
+        var el = cardEl(card); el.classList.add("tiny");
+        $("acePile" + p).appendChild(el);
+        if (!quiet) hkCardLandSound(p, 480);
+        $("hkAceSub").textContent = "کارت " + faNum(i + 1) + " از ۵۲ — «" + HK_NAMES[p] + "»: " + rankTxt(card.r) + " " + SUIT_SYM[card.s] + (last ? "" : " · آس هنوز نیامده");
+        if (!last) return;
+        el.classList.add("ace-hit");
+        if (!quiet) SFX.ace();
+        var center = $("hkAceCenter");
+        center.innerHTML = "اولین آس آمد! <b>" + hkHakemTxt(p) + "</b> ♠";
+        center.classList.add("show");
+        hkStatus("پخش کارت متوقف شد — کارت " + faNum(i + 1) + "ام، <b>اولین آس</b> بازی بود و به <b>" + HK_NAMES[p] + "</b> رسید؛ پس <b>" + hkHakemTxt(p) + "</b>. حالا دست اول شروع می‌شود.");
+      }
+
+      /* ---- a new hand: first 5 cards, the hakem names the trump ---- */
+      function hkoStartHand(m){
+        hkoClearAce();
+        HK.phase = "trump"; HK.busy = true; HK.handNo = m.handNo;
+        HK.tricksUs = 0; HK.tricksThem = 0; HK.trick = []; HK.trump = null; HK.lastTrick = null;
+        HKO.claimPending = false; HKO.turnKey = ""; HKO.sentId = 0;
+        $("hkBanner").classList.remove("show"); $("hkTrumpPick").classList.remove("show");
+        hkMemReset(); hkRenderTrick(null);
+        HK.hands = [[],[],[],[]]; hkoHands(m);
+        hkRender();
+        SFX.deal(20); hkDealFx(5); hkCrownFx(HK.hakem); hkScrollToTable();
+        var howTxt = HK.hakemHow === "moved" ? "تیم حاکم دست قبل را باخت، پس حاکمی پادساعتگرد به نفر سمت راستش رسید"
+          : HK.hakemHow === "stayed" ? "تیم حاکم دست قبل را برد، پس حاکم سر جایش ماند"
+          : "در پخش کارتِ ابتدای مسابقه اولین آس را گرفت و حاکم شد";
+        var auto = m.seats[m.hakem].auto;
+        if (!auto) hkoTimer(HK.hakem, m.msLeft, m.timing.trumpMs);
+        if (HK.hakem === 0){
+          hkStatus("دست " + faNum(HK.handNo) + " — <b>تو حاکم این دست شدی</b> (" + howTxt + "). این ۵ کارت اول توست؛ از روی همین‌ها خال حکم را انتخاب کن.");
+          hkShowTrumpPick();
+        } else {
+          hkStatus("دست " + faNum(HK.handNo) + " — <b>" + hkHakemTxt(HK.hakem) + "</b> (" + howTxt + "). ۵ کارت اولش را گرفته و دارد از روی آن‌ها خال حکم را انتخاب می‌کند…");
+        }
+      }
+      function hkoDeal(m){
+        hkStopTimer();
+        $("hkTrumpPick").classList.remove("show"); $("hkTrumpPickTitle").textContent = "";
+        HK.trump = m.trump; HK.phase = "deal2"; HK.busy = true; HK.handNo = m.handNo;
+        hkoHands(m);
+        hkRender();
+        hkTrumpReveal(m.trump);
+        hkStatus("حکم این دست: <b>" + SUIT_FA[m.trump] + " " + SUIT_SYM[m.trump] + "</b> — حالا بقیه‌ی کارت‌ها پخش می‌شود…");
+        if (HK.hakem !== 0) hkSay(HK.hakem, "حکم " + SUIT_FA[m.trump] + (HK.hakem === 2 ? " 👌" : " 😏"), 2200);
+        SFX.deal(24); hkDealFx(8);
+      }
+
+      /* ---- the play: every new card the server accepted ---- */
+      function hkoPlay(m, fresh){
+        var myTeam = m.mySeat % 2;
+        if (fresh){
+          HK.phase = "play"; HK.trump = m.trump; HK.handNo = m.handNo;
+          if (HK.trick.length === 0 && !HK.hands[0].length) HK.hands = [[],[],[],[]];
+          HK.leader = hkoV(m.leader);
+          if (!HKO.claimPending){ HK.tricksUs = m.tricks[myTeam]; HK.tricksThem = m.tricks[1 - myTeam]; }
+          $("hkTrumpPick").classList.remove("show");
+          setTimeout(function(){
+            if (!HKO.on || HK.phase !== "play") return;
+            var hand = $("hkHand0"); if (hand && hand.scrollIntoView) hand.scrollIntoView({ behavior: "smooth", block: "end" });
+          }, 300);
+        }
+        hkoHands(m);
+        var fresh4 = m.trick.filter(function(t){ return t.n > HKO.lastN; });
+        fresh4.forEach(function(t){ HKO.lastN = t.n; hkoPlayCard(hkoV(t.seat), t.card); });
+        /* the trick is complete: claim it, sweep it, the server clears it later */
+        if (m.trickWinner >= 0 && m.trick.length === 4 && HKO.claimedN !== m.trick[3].n){
+          HKO.claimedN = m.trick[3].n; hkoClaim(m);
+        }
+        /* the server cleared the finished trick: the new count is final */
+        if (!m.trick.length && HK.trick.length){
+          HKO.claimPending = false; HK.trick = []; hkRenderTrick(null);
+        }
+        if (!HKO.claimPending && m.trickWinner < 0){ HK.tricksUs = m.tricks[myTeam]; HK.tricksThem = m.tricks[1 - myTeam]; }
+        if (m.turn >= 0) HK.leader = HK.leader;
+        HK.turn = m.turn >= 0 ? hkoV(m.turn) : HK.turn;
+        var iSent = HKO.sentId && m.turn === m.mySeat && m.hand.some(function(c){ return c.id === HKO.sentId; });
+        if (!iSent) HKO.sentId = 0;
+        HK.busy = (m.turn < 0) || (m.turn !== m.mySeat) || !!iSent;
+        var key = m.handNo + ":" + m.playSeq + ":" + m.turn;
+        if (m.turn >= 0 && key !== HKO.turnKey){
+          HKO.turnKey = key;
+          if (!m.seats[m.turn].auto) hkoTimer(hkoV(m.turn), m.msLeft, m.timing.turnMs); else hkStopTimer();
+          if (m.turn === m.mySeat){ hkStatus("نوبت توست؛ یک کارت بازی کن."); SFX.turn(); }
+          else hkStatus("نوبت <b>" + HK_NAMES[hkoV(m.turn)] + "</b> است…");
+        } else if (m.turn < 0 && m.trickWinner < 0 && !m.trick.length){ /* between tricks */ }
+      }
+      function hkoPlayCard(p, card){
+        hkRemember(p, card);
+        HK.trick.push({ p: p, card: card });
+        var info = hkCardPower(p, card);
+        hkFxMap[card.id] = info;
+        var gg = HKO.gen, hitMs = (HK_THROW[info.lvl] || HK_THROW[1])[1];
+        if (!HK_FX_ON) hitMs = 430;
+        setTimeout(function(){ if (gg === HKO.gen) hkImpact(p, card, info); }, hitMs);
+        hkRenderTrick(null);
+      }
+      function hkoClaim(m){
+        var myTeam = m.mySeat % 2, w = hkoV(m.trickWinner), mine = (m.trickWinner % 2) === myTeam;
+        HKO.claimPending = true;
+        HK.lastTrick = { cards: HK.trick.slice(), winner: w };
+        hkoLater(function(){
+          if (mine) HK.tricksUs++; else HK.tricksThem++;
+          hkToast(mine ? "us" : "them", (w === 0 ? "تو" : HK_NAMES[w]) + " دست را برد");
+          hkRenderTrick(w); hkRender();
+          hkClaimFx(w, HK.tricksUs >= 7 || HK.tricksThem >= 7);
+        }, 620);
+        hkoLater(function(){ SFX.sweep(w); hkCollectTrick(w); }, 1380);
+      }
+
+      /* ---- end of a hand / of the match ---- */
+      function hkoHandEnd(m){
+        hkStopTimer(); hkHeatStop();
+        var myTeam = m.mySeat % 2, h = m.handResults[m.handResults.length - 1];
+        if (!h) return;
+        var usWon = h.winTeam === myTeam, kot = h.kot, pts = h.pts;
+        HK.phase = "between"; HK.busy = true; HKO.claimPending = false;
+        HK.tricksUs = h.tricks[myTeam]; HK.tricksThem = h.tricks[1 - myTeam];
+        hkRender();
+        if (kot && HK_FX_ON){
+          SFX.kot(usWon); hkShake(3); hkFlash(usWon ? "win" : "lose");
+          hkCallout((usWon ? "کُت! 💥" : "کُت شدید! 😱") + " +" + faNum(pts) + " امتیاز", usWon ? "win" : "lose");
+        }
+        if (usWon) SFX.handWin(kot); else SFX.handLose();
+        if (usWon && kot) hkConfetti(2600);
+        var title = usWon ? "دست " + faNum(h.n) + " را تیم شما برد" : "دست " + faNum(h.n) + " را حریف برد";
+        var text = "نتیجه این دست: <b>" + faNum(HK.tricksUs) + " — " + faNum(HK.tricksThem) + "</b>" + (kot ? " · <b>کُت! +" + faNum(pts) + " امتیاز</b>" : " · +" + faNum(pts) + " امتیاز") +
+          "<br>امتیاز مسابقه تا اینجا: شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>";
+        var tied = HK.handsUs === HK.handsThem;
+        if (h.n >= 7 && !tied){ hkShowBanner(title, text, false); return; }
+        var nx = HK.nextHakem;
+        var nextTxt = HK.hakemHow === "moved"
+          ? "<br>دست بعد: " + (nx === 0 ? "<b>تو حاکم دست بعد می‌شوی</b>" : "<b>" + HK_NAMES[nx] + "</b> حاکم دست بعد می‌شود") + " (نفر سمت راست حاکم)."
+          : "<br>دست بعد: " + (nx === 0 ? "<b>تو دوباره حاکمی</b>" : "<b>" + HK_NAMES[nx] + "</b> دوباره حاکم است") + ".";
+        var tieTxt = (h.n >= 7 && tied) ? "<br><b>امتیازها برابر است؛ دست اضافه برای تعیین برنده بازی می‌شود.</b>" : "";
+        hkShowBanner(title, text + tieTxt + nextTxt + "<br>دست بعد خودکار شروع می‌شود…", false);
+      }
+      function hkoResultText(m, usWon){
+        var r = m.result, sc = "نتیجه نهایی مسابقه (امتیاز): شما <b>" + faNum(HK.handsUs) + "</b> · حریف <b>" + faNum(HK.handsThem) + "</b>";
+        if (m.free) return sc + "<br>این بازی دوستانه و رایگان بود؛ سکه‌ای جابه‌جا نشد.";
+        if (!r.settled) return sc + "<br>در حال ثبت نتیجه…";
+        if (usWon && r.myDelta > 0) return sc + "<br>مبلغ <b>" + fmtUsd(m.stake * 2) + "</b> به موجودی اضافه شد (سود خالص: " + fmtUsd(r.myDelta) + ").";
+        if (usWon) return sc + "<br>شرط به حسابت برگشت.";
+        return sc + "<br>شرط <b>" + fmtUsd(m.stake) + "</b> از دست رفت. مسابقه بعدی جبرانش کن.";
+      }
+      function hkoMatchEnd(m, fresh){
+        var myTeam = m.mySeat % 2, usWon = m.result.winnerTeam === myTeam;
+        if (fresh){
+          hkStopTimer(); hkHeatStop();
+          HK.phase = "done"; HK.busy = true; HKO.claimPending = false;
+          HK.handsUs = m.result.points[myTeam]; HK.handsThem = m.result.points[1 - myTeam];
+          if (usWon){ SFX.matchWin(); hkConfetti(4200); } else SFX.matchLose();
+          hkStatus(usWon ? "مسابقه تمام شد و تیم شما <b>" + faNum(HK.handsUs) + " به " + faNum(HK.handsThem) + "</b> برد."
+                         : "مسابقه تمام شد؛ حریف <b>" + faNum(HK.handsThem) + " به " + faNum(HK.handsUs) + "</b> برد.");
+          $("hkBannerBtn").textContent = "بازگشت به لابی";
+        }
+        hkShowBanner(usWon ? "🏆 مسابقه را بردید!" : "مسابقه را حریف برد", hkoResultText(m, usWon), true);
+        HK.matchActive = false;   /* the exit button goes away; the banner button returns to the lobby */
+      }
+
+      /* ---- clocks (display only: the server enforces every one of them) ---- */
+      function hkoTimer(p, msLeft, dur){
+        hkStopTimer();
+        var token = ++HK.timerToken;
+        HK.timerPlayer = p; HK.timerDur = dur; HK.timerDeadline = Date.now() + msLeft;
+        hkPaintTimer(msLeft, p);
+        HK.timerId = setInterval(function(){
+          if (HK.timerToken !== token) return;
+          var left = HK.timerDeadline - Date.now();
+          if (left <= 0){ hkStopTimer(); return; }
+          hkPaintTimer(left, p);
+        }, 100);
+      }
+
+      /* ---------- leaving ---------- */
+      function hkoExitCopy(){
+        var ul = $("hkExitList"); if (!ul) return;
+        if (HK._exitDefault == null) HK._exitDefault = ul.innerHTML;
+        if (!HK.online || !HKO.st){ ul.innerHTML = HK._exitDefault; return; }
+        var m = HKO.st, li = function(t){ return "<li>" + t + "</li>"; };
+        if (m.free) ul.innerHTML = li("این بازی دوستانه و رایگان است؛ خروج سکه‌ای کم نمی‌کند و امتیاز منفی هم ندارد.") +
+          li("برای اینکه بازی دوستانت ناتمام نماند، <b>یک ربات جای تو می‌نشیند</b> و تا پایان ادامه می‌دهد.");
+        else if (m.priv) ul.innerHTML = li("این بازی با شرط " + fmtUsd(m.stake) + " است؛ خروج برایت <b>باخت</b> حساب می‌شود و شرط برنمی‌گردد.") +
+          li("<b>یک ربات جای تو می‌نشیند</b> و بازی سه نفر دیگر را تا پایان ادامه می‌دهد.");
+        else ul.innerHTML = li("خروج وسط مسابقه برایت <b>یک امتیاز منفی</b> ثبت می‌کند — <b>۵۰ امتیاز از سطحت کم می‌شود</b>.") +
+          li("این مسابقه برای تو <b>باخت</b> حساب می‌شود و شرط " + fmtUsd(m.stake) + " برنمی‌گردد.") +
+          li("<b>یک ربات جای تو می‌نشیند</b> و بازی سه بازیکن دیگر را تا پایان ادامه می‌دهد.");
+      }
+      function hkoConfirmLeave(){
+        var m = HKO.st;
+        hkoSend({ type: "hokm_leave" });
+        toast(m && m.free ? "از بازی دوستانه خارج شدی" : "از مسابقه خارج شدی؛ ربات جای تو بازی را ادامه می‌دهد");
+        hkoEnd();
+        showView("games");
+      }
+
+      /* ---------- socket messages (plo-client forwards every message here) ---------- */
+      window.hokmOnWs = function(m){
+        switch (m.type){
+          case "hokm_lobby": HKO.lobby = m.lobbies || []; hkoRenderLobby(); break;
+          case "hokm_queued": HKO.queued = true; HKO.queueStake = m.stake; hkoRenderLobby(); toast("در صف حکم آنلاین هستی؛ وقتی ۴ نفر شدیم شروع می‌شود"); break;
+          case "hokm_dequeued": HKO.queued = false; hkoRenderLobby(); break;
+          case "hokm_room":
+            HKO.room = m.room || null;
+            if (m.reason === "expired") toast("اتاق دوستانه منقضی شد؛ دوباره بساز");
+            else if (m.reason === "broke") toast("موجودی‌ات برای شرط این اتاق کافی نیست");
+            hkoRenderLobby(); break;
+          case "hokm_state":
+            if (typeof m.coins === "number" && typeof pkCoins === "function") pkCoins(m.coins);
+            hkoOnState(m.match); break;
+          case "authed":
+            if (HKO.queued){ HKO.queued = false; hkoRenderLobby(); toast("اتصال دوباره برقرار شد؛ دوباره وارد صف شو"); }
+            hkoSend({ type: "hokm_lobby" });
+            if (HKO.pendingCode){
+              var code = HKO.pendingCode; HKO.pendingCode = null;
+              try { showView("hokm"); } catch (e) {}
+              toast("در حال ورود به اتاق دوستت…");
+              hkoSend({ type: "hokm_join_room", code: code });
+            }
+            break;
+          case "error": if (HKO.on){ HKO.sentId = 0; } break;
+        }
+      };
       hkRender();
       hkShowLobby();   /* idle on load: the lobby shows, the table waits */
+      hkoRenderLobby();

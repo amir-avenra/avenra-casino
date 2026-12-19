@@ -107,4 +107,4 @@ function startBot() {
   });
 }
 
-module.exports = { buildStartMessage, startBot, isAdminId, adminIds, DEFAULT_MINI_APP_URL };
+module.exports = { buildStartMessage, startBot, isAdminId, adminIds, callApi, DEFAULT_MINI_APP_URL };

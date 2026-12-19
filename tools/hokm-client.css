@@ -365,3 +365,47 @@
   .hk-call{ animation:hkCallRM 1.4s ease both; }
   @keyframes hkCallRM{ 0%{ opacity:0; } 15%,80%{ opacity:1; } 100%{ opacity:0; } }
 }
+
+/* ---------- online lobby: public queue + friend rooms ---------- */
+.hk-on-stakes{ display:flex; flex-wrap:wrap; gap:6px; }
+.hk-on-stakes .chip-btn{ min-width:58px; padding:6px 10px; font-size:12px; }
+.hk-on-stakes .chip-btn:disabled{ opacity:.5; }
+.hk-friends{
+  margin:12px 0; padding:12px; border-radius:16px;
+  border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04);
+  display:flex; flex-direction:column; gap:10px;
+}
+.hk-fr-head{ display:flex; flex-direction:column; gap:2px; }
+.hk-fr-head b{ font-size:15px; }
+.hk-fr-head span{ font-size:11.5px; color:var(--muted); }
+.hk-fr-row{ display:flex; gap:8px; align-items:stretch; }
+.hk-fr-row .btn{ flex:1 1 0; min-height:44px; }
+.hk-fr-row .btn.block{ flex:1 1 0; }
+.hk-fr-stakes{ display:flex; flex-wrap:wrap; gap:6px; }
+.hk-fr-stakes .chip-btn{ flex:1 1 30%; padding:8px 6px; font-size:12px; }
+.hk-fr-note{ font-size:11.5px; line-height:1.8; color:var(--muted); }
+.hk-fr-input{
+  flex:2 1 0; min-width:0; min-height:44px; padding:0 12px; border-radius:12px;
+  background:rgba(0,0,0,.32); border:1px solid rgba(255,255,255,.16); color:#fff;
+  font:inherit; font-size:16px; letter-spacing:.18em; text-transform:uppercase; text-align:center;
+}
+.hk-fr-input:focus{ outline:2px solid var(--gold); outline-offset:1px; }
+.hk-room-code{
+  font-size:34px; font-weight:900; letter-spacing:.3em; text-align:center; padding:6px 0 2px;
+  color:var(--gold); user-select:all; direction:ltr; text-shadow:0 0 18px rgba(255,200,80,.3);
+}
+.hk-room-sub{ font-size:12px; text-align:center; color:var(--muted); }
+.hk-room-teams{ display:flex; align-items:stretch; justify-content:center; gap:8px; }
+.hk-team-col{ flex:1 1 0; display:flex; flex-direction:column; gap:6px; padding:8px; border-radius:12px; background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.1); min-width:0; }
+.hk-team-col b{ font-size:11.5px; color:var(--muted); font-weight:700; }
+.hk-vs{ align-self:center; font-size:11px; color:var(--muted); }
+.hk-slot{ display:flex; align-items:center; gap:7px; min-height:34px; padding:4px 8px; border-radius:10px; background:rgba(255,255,255,.05); border:1px dashed rgba(255,255,255,.18); font-size:12.5px; min-width:0; }
+.hk-slot.on{ border-style:solid; border-color:rgba(255,200,80,.4); background:rgba(255,200,80,.08); }
+.hk-slot i{ flex:0 0 24px; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:800; font-size:12px; background:rgba(255,255,255,.1); }
+.hk-slot span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hk-banner .box p{ line-height:1.9; }
+#hkOnCard{ flex-wrap:wrap; }
+#hkOnCard .hk-tc-enter{ flex:1 1 100%; min-height:46px; }
+#hkOnCard .hk-tc-pills .hk-pill{ font-size:10.5px; padding:4px 8px; }
+#hkOnCard .hk-on-stakes{ flex-wrap:nowrap; }
+#hkOnCard .hk-on-stakes .chip-btn{ min-width:0; flex:1 1 0; padding:6px 4px; }

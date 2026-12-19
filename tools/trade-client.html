@@ -216,6 +216,17 @@
               <div id="trNOpen">
                 <button type="button" class="tr-nsum" id="trNSum" aria-expanded="false" aria-controls="trNForm"><span id="trNSumTxt">—</span><i aria-hidden="true">▾</i></button>
                 <div id="trNForm" hidden>
+                <div class="tr-nbox" id="trEntryBox">
+                  <div class="tr-nhead"><span>نوع ورود</span><small id="trEntryHint">با قیمت بازار، همین حالا</small></div>
+                  <div class="tr-chips" id="trEntryMode" role="group" aria-label="نوع ورود">
+                    <button type="button" data-em="market" class="on">قیمت بازار</button><button type="button" data-em="limit">سفارش در قیمت دلخواه</button>
+                  </div>
+                  <div id="trLimitBox" hidden>
+                    <input id="trLimitPrice" type="number" min="0" step="any" placeholder="قیمتی که می‌خواهی در آن وارد شوی" dir="ltr" inputmode="decimal" aria-label="قیمت ورود سفارش">
+                    <div class="tr-chips sm" id="trLimitChips" dir="ltr"><button type="button" data-lp="-0.5">−0.5%</button><button type="button" data-lp="-0.25">−0.25%</button><button type="button" data-lp="-0.1">−0.1%</button><button type="button" data-lp="0.1">+0.1%</button><button type="button" data-lp="0.25">+0.25%</button><button type="button" data-lp="0.5">+0.5%</button></div>
+                    <div class="tr-nnote" id="trLimitNote">—</div>
+                  </div>
+                </div>
                 <div class="tr-nbox">
                   <div class="tr-nhead"><span>اهرم</span><b id="trLevVal" dir="ltr">10x</b></div>
                   <input id="trLev" type="range" min="1" max="100" step="1" value="10" dir="ltr" aria-label="اهرم">
@@ -257,6 +268,13 @@
                   <button class="tr-dir down" id="trShortBtn" type="button"><span class="tr-dir-lbl">شورت ▼</span><small>فروش</small></button>
                 </div>
               </div>
+              <div id="trNOrder" hidden>
+                <div class="tr-ncard tr-nordcard">
+                  <div class="tr-ncard-top"><span class="tr-ndir" id="trOrdDir">—</span><b id="trOrdTitle">سفارش در انتظار</b></div>
+                  <div class="tr-nnote" id="trOrdInfo">—</div>
+                  <button class="tr-btn block" id="trOrdCancel" type="button">لغو سفارش</button>
+                </div>
+              </div>
               <div id="trNPosition" hidden>
                 <div class="tr-ncard" id="trNCard">
                   <div class="tr-ncard-top">
@@ -285,6 +303,18 @@
                   <div class="tr-nwarn" id="trNWarn2" hidden role="alert"></div>
                   <button class="tr-btn sm" id="trTpslBtn" type="button" disabled>ثبت تغییر حد سود/ضرر</button>
                 </div>
+                </details>
+                <details class="tr-ntp" id="trNAdd">
+                  <summary><span>اضافه کردن به پوزیشن</span><small id="trNAddSum" dir="ltr">—</small></summary>
+                  <div class="tr-nbody">
+                    <div class="tr-nhead"><span>مارجین اضافه</span><b id="trAddVal" dir="ltr">$0</b></div>
+                    <input id="trAddRange" type="range" min="0" max="100" step="1" value="0" dir="ltr" aria-label="مارجین اضافه">
+                    <div class="tr-chips" id="trAddChips" role="group" aria-label="درصد موجودی آزاد" dir="ltr">
+                      <button type="button" data-ap="25">25%</button><button type="button" data-ap="50">50%</button><button type="button" data-ap="75">75%</button><button type="button" data-ap="100">Max</button>
+                    </div>
+                    <div class="tr-nnote" id="trAddNote">—</div>
+                    <button class="tr-btn block" id="trAddBtn" type="button">اضافه کن</button>
+                  </div>
                 </details>
                 <div class="tr-nclose" id="trNClose">
                   <div class="tr-nhead"><span>مقدار بستن</span><b id="trClosePctVal" dir="ltr">100%</b></div>
@@ -330,11 +360,26 @@
                 <div class="tr-result-score" id="trResultScore"></div>
                 <div class="tr-result-rounds" id="trResultRounds"></div>
                 <div class="tr-result-acts">
+                  <button class="tr-btn" id="trReplayBtn" type="button" hidden>▶ بازپخش مسابقه</button>
                   <button class="tr-btn pri" id="trAgainBtn" type="button">مسابقهٔ دوباره</button>
                   <button class="tr-btn" id="trResultBtn" type="button">بازگشت به لابی</button>
                 </div>
               </div>
             </div>
+            <div class="tr-replay" id="trReplay" hidden role="dialog" aria-label="بازپخش مسابقه">
+            <div class="tr-rp-card">
+              <div class="tr-rp-head"><b>بازپخش مسابقه</b><button class="tr-rp-x" id="trRpClose" type="button" aria-label="بستن">✕</button></div>
+              <canvas id="trRpCanvas" aria-label="مسیر قیمت و موجودی دو بازیکن"></canvas>
+              <div class="tr-rp-legend"><span class="me">● تو</span><span class="opp" id="trRpOppName">● حریف</span><span class="px">▌قیمت بیت‌کوین</span></div>
+              <div class="tr-rp-ctl">
+                <button class="tr-btn" id="trRpPlay" type="button" aria-label="پخش یا توقف">⏸</button>
+                <input id="trRpSeek" type="range" min="0" max="1000" value="0" dir="ltr" aria-label="جلو و عقب بردن بازپخش">
+                <span id="trRpTime" dir="ltr">0:00</span>
+              </div>
+              <div class="tr-chips sm" id="trRpLen" role="group" aria-label="سرعت بازپخش"><button type="button" data-len="15">سریع</button><button type="button" data-len="30" class="on">معمولی</button><button type="button" data-len="60">آرام</button></div>
+              <div class="tr-rp-log" id="trRpLog" aria-live="polite"></div>
+            </div>
+          </div>
           </div>
 
           <!-- ============ HELP SHEET ============ -->

@@ -38,6 +38,7 @@ class TradeNormalMatch {
     this.targetBalance = opts.targetBalance || NORMAL_TARGET_BALANCE;
     this.timeCapMs = opts.timeCapMs || NORMAL_TIME_CAP_MS;
     this.disconnectMs = opts.disconnectMs || NORMAL_DISCONNECT_MS;
+    this.disconnectNoticeMs = opts.disconnectNoticeMs; // grace before the 'connection lost' push (default 20s)
     this.tickMs = opts.tickMs || NORMAL_TICK_MS;
     this.feedWaitMs = opts.feedWaitMs != null ? opts.feedWaitMs : 30000;
     this.players = [];
@@ -52,6 +53,10 @@ class TradeNormalMatch {
     this._capWaitSince = 0;
     this.onState = null;
     this.onEnd = null;
+    this.onNotify = null; // (idx, kind, data) -> true if a push message was attempted
+    this.events = [];     // replay: every open/add/close/order, ms since start
+    this.trace = [];      // replay: [ms, price, equity0, equity1]
+    this._traceStep = 2000; this._traceAt = 0;
   }
   get pot() { return 2 * this.paid; }
   addPlayer(userId, name, isBot) {
@@ -60,12 +65,31 @@ class TradeNormalMatch {
     this.players.push({
       userId, name, isBot: !!isBot, connected: true,
       balance: this.startBalance, position: null, last: null, history: [],
+      order: null, orderNote: null, _nearWarn: false,
     });
     return { ok: true };
   }
   isFull() { return this.players.length === 2; }
   idxOf(userId) { return this.players.findIndex((p) => p.userId === userId); }
   emit() { if (this.onState) this.onState(); }
+  _log(idx, type, extra) {
+    this.events.push(Object.assign({ t: this.startedAt ? Date.now() - this.startedAt : 0, i: idx, type }, extra));
+    if (this.events.length > 600) this.events.splice(0, this.events.length - 600);
+  }
+  // Push message only for a human whose app is closed. Returns true if attempted.
+  _notify(idx, kind, data) {
+    const p = this.players[idx];
+    if (!p || p.isBot || p.connected || !this.onNotify) return false;
+    try { return !!this.onNotify(idx, kind, data || {}); } catch (e) { return false; }
+  }
+  _sample(price, force) {
+    const t = this.startedAt ? Date.now() - this.startedAt : 0;
+    if (!force && t - this._traceAt < this._traceStep) return;
+    this._traceAt = t;
+    const eq = (p) => Math.round(Math.max(0, this.equityAt(p, price)) * 100) / 100;
+    this.trace.push([t, Math.round(price * 100) / 100, eq(this.players[0]), eq(this.players[1])]);
+    if (this.trace.length > 3600) { this.trace = this.trace.filter((_, k) => k % 2 === 0); this._traceStep *= 2; }
+  }
   _price() {
     try { const p = this.feed.getPrice(); return typeof p === 'number' && isFinite(p) && p > 0 ? p : null; }
     catch (e) { return null; }
@@ -102,6 +126,7 @@ class TradeNormalMatch {
     this.phase = 'playing';
     this.startedAt = Date.now();
     this.endsAt = this.startedAt + this.timeCapMs;
+    { const p0 = this._price(); if (p0 != null) this._sample(p0, true); }
     this.players.forEach((p, i) => { if (!p.connected) this._armDisconnect(i); });
     this._tickTimer = setInterval(() => this._tick(), this.tickMs);
     if (this._tickTimer.unref) this._tickTimer.unref();
@@ -136,6 +161,7 @@ class TradeNormalMatch {
     if (idx < 0) return { ok: false, error: 'تو این بازی نیستی' };
     const p = this.players[idx];
     if (p.position) return { ok: false, error: 'یک پوزیشن باز داری؛ اول ببندش' };
+    if (p.order) return { ok: false, error: 'یک سفارش در انتظار داری؛ اول لغوش کن' };
     const dir = opts.dir;
     if (dir !== 'long' && dir !== 'short') return { ok: false, error: 'جهت پوزیشن نامعتبر است' };
     const leverage = Number(opts.leverage);
@@ -154,6 +180,8 @@ class TradeNormalMatch {
       dir, leverage: Math.round(leverage * 100) / 100, margin: round2(margin),
       entryPrice: price, openedAt: Date.now(), tp: v.tp, sl: v.sl,
     };
+    p._nearWarn = false;
+    this._log(idx, 'open', { dir, price, margin: p.position.margin, leverage: p.position.leverage, via: 'market' });
     this.emit();
     return { ok: true };
   }
@@ -172,6 +200,112 @@ class TradeNormalMatch {
     p.position.tp = v.tp; p.position.sl = v.sl;
     this.emit();
     return { ok: true };
+  }
+
+  // placeOrder: "enter when the price reaches X". Below the market it is a
+  // limit entry, above it a breakout entry; either way it fills at the first
+  // price that touches the trigger (so it can be equal or better for a limit,
+  // worse for a breakout; never a better-than-market price). One order at a
+  // time, only while flat. Margin is checked again when it fills.
+  placeOrder(userId, opts = {}) {
+    if (this.phase !== 'playing') return { ok: false, error: 'بازی در جریان نیست' };
+    const idx = this.idxOf(userId);
+    if (idx < 0) return { ok: false, error: 'تو این بازی نیستی' };
+    const p = this.players[idx];
+    if (p.position) return { ok: false, error: 'یک پوزیشن باز داری؛ اول ببندش' };
+    if (p.order) return { ok: false, error: 'یک سفارش در انتظار داری؛ اول لغوش کن' };
+    const dir = opts.dir;
+    if (dir !== 'long' && dir !== 'short') return { ok: false, error: 'جهت پوزیشن نامعتبر است' };
+    const leverage = Number(opts.leverage);
+    if (!isFinite(leverage) || leverage < 1 || leverage > NORMAL_MAX_LEVERAGE)
+      return { ok: false, error: 'اهرم باید بین ۱ تا ۱۰۰ باشد' };
+    const margin = round2(Number(opts.margin));
+    if (!isFinite(margin) || margin <= 0) return { ok: false, error: 'مارجین نامعتبر است' };
+    if (margin < NORMAL_MIN_MARGIN) return { ok: false, error: 'حداقل مارجین ۱ دلار است' };
+    if (margin > p.balance + 1e-9) return { ok: false, error: 'مارجین بیشتر از موجودی توست' };
+    const price = this._price();
+    if (!this._fresh() || price == null)
+      return { ok: false, error: 'قیمت بیت‌کوین موقتاً قطع است؛ ثبت سفارش متوقف شده' };
+    const trigger = Number(opts.price);
+    if (!isFinite(trigger) || trigger <= 0) return { ok: false, error: 'قیمت سفارش نامعتبر است' };
+    const gap = Math.abs(trigger / price - 1);
+    if (gap < 0.0001) return { ok: false, error: 'قیمت سفارش خیلی به قیمت فعلی نزدیک است؛ از ورود با قیمت بازار استفاده کن' };
+    if (gap > 0.3) return { ok: false, error: 'قیمت سفارش بیشتر از ۳۰٪ با قیمت فعلی فاصله دارد' };
+    const v = this._validateTpsl(dir, trigger, opts.tp, opts.sl);
+    if (v.error) return { ok: false, error: v.error };
+    p.order = {
+      dir, leverage: Math.round(leverage * 100) / 100, margin, price: trigger,
+      side: trigger < price ? 'down' : 'up', tp: v.tp, sl: v.sl, placedAt: Date.now(),
+    };
+    p.orderNote = null;
+    this._log(idx, 'order', { dir, price: trigger, margin, leverage: p.order.leverage });
+    this.emit();
+    return { ok: true };
+  }
+  cancelOrder(userId, reason) {
+    const idx = this.idxOf(userId);
+    if (idx < 0) return { ok: false, error: 'تو این بازی نیستی' };
+    const p = this.players[idx];
+    if (!p.order) return { ok: false, error: 'سفارش در انتظاری نداری' };
+    p.order = null;
+    p.orderNote = { status: 'cancelled', reason: reason || 'manual', at: Date.now() };
+    this._log(idx, 'cancel', { reason: p.orderNote.reason });
+    this.emit();
+    return { ok: true };
+  }
+  _fillOrder(idx, price) {
+    const p = this.players[idx], o = p.order;
+    p.order = null;
+    const drop = (reason) => {
+      p.orderNote = { status: 'cancelled', reason, at: Date.now() };
+      this._log(idx, 'cancel', { reason });
+      this._notify(idx, 'limit-cancelled', { reason });
+    };
+    if (o.margin > p.balance + 1e-9) return drop('insufficient');
+    const v = this._validateTpsl(o.dir, price, o.tp, o.sl);
+    if (v.error) return drop('tpsl');
+    p.position = {
+      dir: o.dir, leverage: o.leverage, margin: round2(o.margin),
+      entryPrice: price, openedAt: Date.now(), tp: v.tp, sl: v.sl, viaOrder: true,
+    };
+    p._nearWarn = false;
+    p.orderNote = { status: 'filled', price, at: Date.now() };
+    this._log(idx, 'open', { dir: o.dir, price, margin: p.position.margin, leverage: o.leverage, via: 'limit' });
+    this._notify(idx, 'limit-filled', { dir: o.dir, leverage: o.leverage, price, margin: p.position.margin });
+  }
+
+  // add(userId, { margin }) -> puts more margin into the OPEN position at the current price,
+  // same direction and leverage. The entry price becomes the notional-weighted average, so
+  // the position stays one position (TP/SL kept, liquidation recomputed from the new size).
+  add(userId, opts = {}) {
+    if (this.phase !== 'playing') return { ok: false, error: 'بازی در جریان نیست' };
+    const idx = this.idxOf(userId);
+    if (idx < 0) return { ok: false, error: 'تو این بازی نیستی' };
+    const p = this.players[idx];
+    const pos = p.position;
+    if (!pos) return { ok: false, error: 'پوزیشن بازی نداری' };
+    const add = round2(Number(opts.margin));
+    if (!isFinite(add) || add <= 0) return { ok: false, error: 'مارجین نامعتبر است' };
+    if (add < NORMAL_MIN_MARGIN) return { ok: false, error: 'حداقل مارجین ۱ دلار است' };
+    const price = this._price();
+    if (!this._fresh() || price == null)
+      return { ok: false, error: 'قیمت بیت‌کوین موقتاً قطع است؛ اضافه کردن به پوزیشن متوقف شده' };
+    // Margin is part of the balance (cross margin): total margin may not exceed it, and a
+    // position already in loss may only be topped up with what is really left over.
+    const free = round2(p.balance - pos.margin);
+    if (add > free + 1e-9) return { ok: false, error: free >= NORMAL_MIN_MARGIN
+      ? 'بیشتر از موجودی آزادت ($' + free.toFixed(2) + ') نمی‌شود اضافه کرد'
+      : 'موجودی آزادی برای اضافه کردن نداری' };
+    if (this.equityAt(p, price) <= 0) return { ok: false, error: 'پوزیشن در آستانهٔ لیکویید است' };
+    const n1 = pos.margin * pos.leverage, n2 = add * pos.leverage;
+    const entry = (n1 + n2) / (n1 / pos.entryPrice + n2 / price);
+    const before = { margin: pos.margin, entryPrice: pos.entryPrice };
+    pos.entryPrice = entry;
+    pos.margin = round2(pos.margin + add);
+    pos.adds = (pos.adds || 0) + 1;
+    this._log(idx, 'add', { dir: pos.dir, price, margin: add, total: pos.margin, entry: entry });
+    this.emit();
+    return { ok: true, before, entryPrice: entry, margin: pos.margin };
   }
 
   // close(userId)                  -> whole position (manual)
@@ -228,6 +362,7 @@ class TradeNormalMatch {
     p.last = rec;
     p.history.push(rec);
     if (p.history.length > KEEP_HISTORY) p.history.splice(0, p.history.length - KEEP_HISTORY);
+    this._log(idx, 'close', { dir: pos.dir, price, pnl: rec.pnl, reason, margin: closeMargin, partial: true });
     return rec;
   }
   // Realized balance decides the race once nothing is open: target reached
@@ -259,6 +394,8 @@ class TradeNormalMatch {
     p.last = rec;
     p.history.push(rec);
     if (p.history.length > KEEP_HISTORY) p.history.splice(0, p.history.length - KEEP_HISTORY);
+    this._log(idx, 'close', { dir: pos.dir, price, pnl: rec.pnl, reason, margin: pos.margin });
+    if (reason === 'tp' || reason === 'sl' || reason === 'liquidation') this._notify(idx, reason, { pnl: rec.pnl, balance: p.balance });
     return rec;
   }
 
@@ -266,6 +403,7 @@ class TradeNormalMatch {
     if (this.phase !== 'playing') return;
     const price = this._price();
     if (!this._fresh() || price == null) return; // never settle on stale price
+    this._sample(price);
     let changed = false;
     // Both players can hit an end condition in the same tick: resolve by
     // equity (higher wins), never by array order.
@@ -302,6 +440,24 @@ class TradeNormalMatch {
         this._closeAt(i, price, tpHit ? 'tp' : 'sl');
         changed = true;
         if (this._checkEnd(i)) return;
+      }
+    }
+    // pending entry orders: fill at the first price that touches the trigger
+    for (let i = 0; i < 2; i++) {
+      const o = this.players[i].order;
+      if (!o) continue;
+      if (o.side === 'down' ? price <= o.price : price >= o.price) { this._fillOrder(i, price); changed = true; }
+    }
+    // near-liquidation push (only ever sent to a player whose app is closed)
+    for (let i = 0; i < 2; i++) {
+      const p = this.players[i];
+      if (!p.position || p.isBot) continue;
+      const liq = this.liquidationPrice(p), d0 = Math.abs(p.position.entryPrice - liq), d = Math.abs(price - liq);
+      if (!(d0 > 0)) continue;
+      const ratio = d / d0;
+      if (ratio >= 0.5) p._nearWarn = false;
+      else if (ratio <= 0.3 && !p._nearWarn) {
+        if (this._notify(i, 'near-liq', { dir: p.position.dir, leverage: p.position.leverage, price, liq, pct: d / price * 100 })) p._nearWarn = true;
       }
     }
     // Equity is live data for both screens; broadcast on tick only when a
@@ -349,6 +505,12 @@ class TradeNormalMatch {
     if (idx < 0) return;
     this.players[idx].connected = false;
     if (this.phase === 'playing' && !this._discTimers[idx]) this._armDisconnect(idx);
+    if (this.phase === 'playing') {
+      const t = setTimeout(() => {
+        if (this.phase === 'playing' && !this.players[idx].connected) this._notify(idx, 'disconnect', { ms: this.disconnectMs });
+      }, this.disconnectNoticeMs != null ? this.disconnectNoticeMs : 20000);
+      if (t.unref) t.unref();
+    }
     this.emit();
   }
   _armDisconnect(idx) {
@@ -383,7 +545,18 @@ class TradeNormalMatch {
     this.phase = 'finished';
     this.winner = winnerIdx;
     this.result = { how };
-    for (const p of this.players) p.position = null;
+    const priceNow = this._price();
+    if (priceNow != null) this._sample(priceNow, true);
+    for (let i = 0; i < 2; i++) {
+      const p = this.players[i];
+      if (p.order) { this._log(i, 'cancel', { reason: 'end' }); p.order = null; }
+      if (p.position) this._log(i, 'close', { dir: p.position.dir, price: priceNow, pnl: priceNow != null ? Math.round(this.pnlAt(p, priceNow) * 100) / 100 : 0, reason: how, margin: p.position.margin });
+      p.position = null;
+    }
+    for (let i = 0; i < 2; i++) {
+      if (how === 'liquidation' && winnerIdx === 1 - i) continue; // the liquidation message already says it
+      this._notify(i, 'match-end', { result: winnerIdx === -2 ? 'draw' : winnerIdx === i ? 'win' : 'lose' });
+    }
     this.emit();
     if (this.onEnd) this.onEnd(this);
   }
@@ -428,10 +601,17 @@ class TradeNormalMatch {
             targetPrice: this.targetPrice(p),
           }) : null;
           base.last = p.last ? Object.assign({}, p.last) : null;
+          base.order = p.order ? Object.assign({}, p.order) : null;
+          base.orderNote = p.orderNote ? Object.assign({}, p.orderNote) : null;
           base.history = p.history.map((h) => Object.assign({}, h));
         }
         return base;
       }),
+      // Finished games ship their whole story once so the result screen can replay it.
+      replay: this.phase === 'finished' ? {
+        trace: this.trace, events: this.events, startedAt: this.startedAt,
+        names: this.players.map((p) => p.name),
+      } : null,
     };
   }
 }

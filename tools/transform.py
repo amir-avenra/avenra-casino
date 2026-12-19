@@ -5,11 +5,12 @@
   with the 2D top-down client, and the Hokm game with the upgraded
   trick-taking client; Crash, Backgammon and the rest are untouched.
 """
-import sys
+import os, sys
 
-SRC = '/home/hatch/workspace/user/files/casino-mini-app.html'
-OUT = '/home/hatch/workspace/casino-server/public/casino-mini-app.html'
-TOOLS = '/home/hatch/workspace/casino-server/tools'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'source', 'casino-mini-app.html')
+OUT = os.path.join(ROOT, 'public', 'casino-mini-app.html')
+TOOLS = os.path.join(ROOT, 'tools')
 
 lines = open(SRC, encoding='utf-8').read().splitlines(keepends=True)
 

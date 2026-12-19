@@ -105,6 +105,155 @@ function mk(feed, opts) {
     assert.strictEqual(m.winner, 1, 'higher equity wins a same-tick target');
   }
 
+  // 1d. Add to position: weighted-average entry, same dir/leverage, TP/SL kept
+  {
+    const feed = mockFeed(100);
+    const m = mk(feed); let emits = 0; m.onState = () => { emits++; }; m.start();
+    assert.strictEqual(m.add('A', { margin: 10 }).ok, false, 'no position -> cannot add');
+    assert.strictEqual(m.open('A', { dir: 'long', leverage: 10, margin: 20, tp: 130, sl: 90 }).ok, true);
+    const liq0 = m.liquidationPrice(m.players[0]);
+    feed.price = 110; // +10% on 200 notional = +20 unrealised
+    const e0 = emits;
+    const r = m.add('A', { margin: 20 });
+    assert.strictEqual(r.ok, true, r.error);
+    const pos = m.players[0].position;
+    assert.strictEqual(pos.margin, 40); assert.strictEqual(pos.leverage, 10); assert.strictEqual(pos.dir, 'long');
+    // notional 200 @100 -> 2 units, +200 @110 -> 1.818 units: entry = 400/3.818 = 104.76
+    assert(Math.abs(pos.entryPrice - 400 / (2 + 200 / 110)) < 1e-9, 'weighted average entry');
+    assert.strictEqual(pos.tp, 130); assert.strictEqual(pos.sl, 90); assert.strictEqual(pos.adds, 1);
+    assert(emits > e0, 'add broadcasts');
+    // unrealised pnl is continuous across the add (no free money, no loss from the add itself)
+    const pnlNow = m.pnlAt(m.players[0], 110);
+    assert(Math.abs(pnlNow - 20) < 1e-6, 'pnl unchanged by the add: ' + pnlNow);
+    assert(m.liquidationPrice(m.players[0]) > liq0, 'bigger exposure -> liquidation closer');
+    // validation
+    assert.strictEqual(m.add('A', { margin: 0 }).ok, false);
+    assert.strictEqual(m.add('A', { margin: 0.5 }).ok, false, 'below $1 minimum');
+    assert.strictEqual(m.add('A', { margin: 'x' }).ok, false);
+    assert.strictEqual(m.add('A', { margin: 61 }).ok, false, 'more than free balance (100-40=60)');
+    assert.strictEqual(m.add('A', { margin: 60 }).ok, true, 'exactly the free balance is allowed');
+    assert.strictEqual(m.add('A', { margin: 1 }).ok, false, 'nothing free left');
+    assert.strictEqual(m.players[0].position.margin, 100);
+    assert.strictEqual(m.add('nobody', { margin: 1 }).ok, false);
+    // short averages too; feed down -> cannot add while a stale feed is paused
+    const f2 = mockFeed(100); const m2 = mk(f2); m2.start();
+    assert.strictEqual(m2.open('B', { dir: 'short', leverage: 5, margin: 10 }).ok, true);
+    f2.price = 90;
+    assert.strictEqual(m2.add('B', { margin: 10 }).ok, true);
+    const q = m2.players[1].position; // 50 notional @100 = .5u ; +50 @90 = .5556u -> 100/1.0556 = 94.74
+    assert(Math.abs(q.entryPrice - 100 / (0.5 + 50 / 90)) < 1e-9);
+    f2.fresh = false;
+    assert.strictEqual(m2.add('B', { margin: 1 }).ok, false, 'stale feed blocks adding');
+    // add then partial close keeps working on the averaged position
+    f2.fresh = true;
+    const rc = m2.close('B', { percent: 50 }); assert.strictEqual(rc.ok, true);
+    assert.strictEqual(m2.players[1].position.margin, 10);
+  }
+
+  // 1e. Entry orders ("enter when price reaches X"): limit (below) and breakout (above)
+  {
+    const feed = mockFeed(100);
+    const m = mk(feed); m.start();
+    const ord = (o) => m.placeOrder('A', Object.assign({ dir: 'long', leverage: 10, margin: 20, price: 95 }, o));
+    assert.strictEqual(ord({ dir: 'x' }).ok, false);
+    assert.strictEqual(ord({ price: 100.001 }).ok, false, 'too close to market');
+    assert.strictEqual(ord({ price: 60 }).ok, false, 'more than 30% away');
+    assert.strictEqual(ord({ price: 'x' }).ok, false);
+    assert.strictEqual(ord({ margin: 0.5 }).ok, false); assert.strictEqual(ord({ margin: 101 }).ok, false);
+    assert.strictEqual(ord({ leverage: 101 }).ok, false);
+    assert.strictEqual(ord({ tp: 94 }).ok, false, 'TP must be above the trigger for a long');
+    assert.strictEqual(ord({ sl: 96 }).ok, false, 'SL must be below the trigger for a long');
+    assert.strictEqual(m.placeOrder('nobody', { dir: 'long', leverage: 2, margin: 5, price: 95 }).ok, false);
+    assert.strictEqual(ord({ tp: 120, sl: 90 }).ok, true);
+    assert.strictEqual(m.players[0].order.side, 'down'); assert.strictEqual(m.players[0].order.price, 95);
+    assert.strictEqual(ord().ok, false, 'one pending order at a time');
+    assert.strictEqual(m.open('A', { dir: 'long', leverage: 2, margin: 5 }).ok, false, 'market entry blocked while an order waits');
+    assert.strictEqual(m.stateFor('A').players[0].order.price, 95, 'owner sees the order');
+    assert.strictEqual(m.stateFor('B').players[0].order, undefined, 'opponent never sees it');
+    feed.price = 96; await sleep(60);
+    assert(m.players[0].order, 'not filled above the trigger');
+    feed.price = 94.8; await sleep(60);   // gapped through 95: fills at the first price that touches it
+    assert.strictEqual(m.players[0].order, null);
+    const pos = m.players[0].position;
+    assert(pos && pos.entryPrice === 94.8 && pos.margin === 20 && pos.leverage === 10 && pos.tp === 120 && pos.sl === 90, 'filled at market on touch');
+    assert.strictEqual(m.players[0].orderNote.status, 'filled');
+    assert.strictEqual(m.placeOrder('A', { dir: 'long', leverage: 2, margin: 5, price: 90 }).ok, false, 'no orders while in a position');
+    assert.strictEqual(m.close('A').ok, true);
+    // breakout (above market), short side, then cancel
+    feed.price = 100;
+    assert.strictEqual(m.placeOrder('A', { dir: 'short', leverage: 5, margin: 10, price: 105, tp: 90, sl: 110 }).ok, true);
+    assert.strictEqual(m.players[0].order.side, 'up');
+    assert.strictEqual(m.cancelOrder('A').ok, true); assert.strictEqual(m.players[0].order, null);
+    assert.strictEqual(m.players[0].orderNote.reason, 'manual');
+    assert.strictEqual(m.cancelOrder('A').ok, false, 'nothing to cancel');
+    assert.strictEqual(m.open('A', { dir: 'long', leverage: 2, margin: 5 }).ok, true, 'market entry works again');
+    assert.strictEqual(m.close('A').ok, true);
+    // breakout fires upward
+    assert.strictEqual(m.placeOrder('A', { dir: 'long', leverage: 5, margin: 10, price: 102 }).ok, true);
+    feed.price = 101; await sleep(40); assert(m.players[0].order);
+    feed.price = 102.5; await sleep(60); assert(m.players[0].position && m.players[0].position.entryPrice === 102.5);
+    m.close('A');
+    // a fill is cancelled (not forced) when the stop is already behind the fill price
+    feed.price = 100;
+    assert.strictEqual(m.placeOrder('A', { dir: 'long', leverage: 5, margin: 10, price: 95, sl: 94 }).ok, true);
+    feed.price = 93; await sleep(60);
+    assert.strictEqual(m.players[0].position, null, 'no position forced into an instant stop-out');
+    assert.strictEqual(m.players[0].orderNote.status, 'cancelled'); assert.strictEqual(m.players[0].orderNote.reason, 'tpsl');
+    // an order left waiting is dropped when the race ends
+    feed.price = 100;
+    assert.strictEqual(m.placeOrder('A', { dir: 'long', leverage: 5, margin: 10, price: 95 }).ok, true);
+    m.resign('B');
+    assert.strictEqual(m.players[0].order, null); assert.strictEqual(m.phase, 'finished');
+  }
+
+  // 1f. Replay data + push notifications (only for a player whose app is closed)
+  {
+    const feed = mockFeed(100);
+    const m = mk(feed, { disconnectNoticeMs: 30, disconnectMs: 5000 }); const pushes = [];
+    m.onNotify = (idx, kind, data) => { pushes.push([idx, kind, data]); return true; };
+    m.start();
+    assert.strictEqual(m.stateFor('A').replay, null, 'no replay while playing');
+    assert.strictEqual(m.open('A', { dir: 'long', leverage: 10, margin: 20, tp: 103, sl: 90 }).ok, true);
+    feed.price = 100.5; await sleep(40);
+    m.add('A', { margin: 10 });
+    assert.strictEqual(m.close('A', { percent: 50 }).ok, true);
+    assert.strictEqual(pushes.length, 0, 'nothing is pushed while the app is open');
+    m.playerDisconnected('A');
+    await sleep(60);
+    assert(pushes.some((x) => x[0] === 0 && x[1] === 'disconnect'), 'disconnect notice after the grace delay');
+    feed.price = 104; await sleep(60);
+    assert(pushes.some((x) => x[0] === 0 && x[1] === 'tp' && x[2].pnl > 0), 'take profit pushed');
+    // near-liquidation: warns once, re-arms after recovering
+    m.playerReconnected('A'); m.players[0].connected = true;
+    assert.strictEqual(m.open('A', { dir: 'long', leverage: 20, margin: 30 }).ok, true);
+    m.playerDisconnected('A');
+    const liq = m.liquidationPrice(m.players[0]); const entry = m.players[0].position.entryPrice;
+    feed.price = liq + (entry - liq) * 0.2; await sleep(60);
+    const near = () => pushes.filter((x) => x[1] === 'near-liq').length;
+    assert.strictEqual(near(), 1, 'near-liq pushed');
+    await sleep(60); assert.strictEqual(near(), 1, 'but only once while it stays near');
+    feed.price = entry; await sleep(60);
+    feed.price = liq + (entry - liq) * 0.2; await sleep(60);
+    assert.strictEqual(near(), 2, 'warns again after recovering');
+    // filled limit order pushes too; opponent B (connected) never gets pushes
+    m.close('A'); feed.price = 100;
+    assert.strictEqual(m.placeOrder('A', { dir: 'long', leverage: 5, margin: 10, price: 98 }).ok, true);
+    feed.price = 97.9; await sleep(60);
+    assert(pushes.some((x) => x[1] === 'limit-filled'), 'limit fill pushed');
+    assert(pushes.every((x) => x[0] === 0), 'connected player B got nothing');
+    // replay: trace + events, shipped once the race is over
+    m.resign('B');
+    const st = m.stateFor('A'); const rp = st.replay;
+    assert(rp && rp.trace.length >= 2 && rp.events.length >= 5, 'replay present when finished');
+    assert(rp.trace.every((r) => r.length === 4 && r[0] >= 0 && r[1] > 0), 'trace rows [t, price, eq0, eq1]');
+    for (let k = 1; k < rp.trace.length; k++) assert(rp.trace[k][0] >= rp.trace[k - 1][0], 'trace is time ordered');
+    const types = rp.events.map((e) => e.type);
+    for (const t of ['open', 'add', 'close', 'order']) assert(types.includes(t), 'event ' + t);
+    assert(rp.events.every((e) => e.t >= 0 && (e.i === 0 || e.i === 1)));
+    assert.deepStrictEqual(rp.names, ['الف', 'ب']);
+    assert(pushes.some((x) => x[0] === 0 && x[1] === 'match-end' && x[2].result === 'win'), 'result pushed to the disconnected player (B resigned, A wins)');
+  }
+
   // 1c. Partial close: realise a slice, the rest keeps running
   {
     const feed = mockFeed(100);

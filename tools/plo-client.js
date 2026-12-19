@@ -480,6 +480,7 @@
           PKO.hbLast = Date.now(); PKO.hbDead = false;
           // Backgammon (online) listens to the same socket; it must never break poker.
           if (typeof window.nardiOnWs === 'function') { try { window.nardiOnWs(m); } catch (e) { console.error('nardi ws', e); } }
+          if (typeof window.hokmOnWs === 'function') { try { window.hokmOnWs(m); } catch (e) { console.error('hokm ws', e); } }
           if (m.type === 'authed') {
             PKO.authed = true; PKO.userId = m.userId; PKO.name = m.name;
             pkCoins(m.coins);

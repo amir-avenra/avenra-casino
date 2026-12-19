@@ -481,6 +481,17 @@
     var margin = Number($q("trMargin").value);
     return { lev: lev, margin: margin, tp: numOrNull("trTp"), sl: numOrNull("trSl") };
   }
+  // ---- entry mode: market vs order at a chosen price ----
+  function limitOn() { return V.entryMode === "limit"; }
+  function limitPrice() { var v = Number($q("trLimitPrice").value); return isFinite(v) && v > 0 ? v : null; }
+  function limitGap(lp, P) { return P ? Math.abs(lp / P - 1) : 0; }
+  function limitErr(lp, P) {
+    if (lp == null) return "قیمت سفارش را وارد کن";
+    var g = limitGap(lp, P);
+    if (g < 0.0001) return "قیمت سفارش باید حداقل ۰٫۰۱٪ با قیمت فعلی فاصله داشته باشد؛ برای ورود فوری «قیمت بازار» را بزن";
+    if (g > 0.3) return "قیمت سفارش بیشتر از ۳۰٪ با قیمت فعلی فاصله دارد";
+    return "";
+  }
   function sideSign(dir) { return dir === "long" ? 1 : -1; }
   // Mirrors the server's rule: TP/SL are judged against the CURRENT price.
   function validateLevels(dir, ref, tp, sl) {
@@ -536,9 +547,18 @@
     [].forEach.call($q("trLevChips").children, function (b) { b.classList.toggle("on", +b.getAttribute("data-lev") === v.lev); });
     $q("trMarginMax").textContent = "حداکثر $" + balN.toFixed(2);
     var okMargin = isFinite(v.margin) && v.margin >= 1 && v.margin <= balN + 1e-9;
-    $q("trNSumTxt").textContent = "اهرم \u2066" + v.lev + "x\u2069 · مارجین $" + (isFinite(v.margin) ? v.margin : 0) + (okMargin ? " · ارزش $" + (v.margin * v.lev).toFixed(0) : "") +
+    $q("trNSumTxt").textContent = (limitOn() && limitPrice() != null ? "سفارش در " + "\u2066" + fmtLevel(limitPrice()) + "\u2069 · " : "") + "اهرم \u2066" + v.lev + "x\u2069 · مارجین $" + (isFinite(v.margin) ? v.margin : 0) + (okMargin ? " · ارزش $" + (v.margin * v.lev).toFixed(0) : "") +
       (v.tp != null || v.sl != null ? " · TP/SL" : "");
-    var dd = draftDir(v, P), side = dd && dd !== "conflict" ? dd : V.draftSide;
+    var lim = limitOn(), lp = lim ? limitPrice() : null, ref = lim && lp != null && !limitErr(lp, P) ? lp : P;
+    [].forEach.call($q("trEntryMode").children, function (b) { b.classList.toggle("on", (b.getAttribute("data-em") === "limit") === lim); });
+    $q("trLimitBox").hidden = !lim;
+    $q("trLimitPrice").classList.toggle("bad", lim && !!limitErr(lp, P) && $q("trLimitPrice").value !== "");
+    $q("trEntryHint").textContent = lim ? "وقتی قیمت به عدد تو رسید وارد می‌شوی" : "با قیمت بازار، همین حالا";
+    if (lim) {
+      $q("trLimitNote").innerHTML = lp == null ? "قیمت فعلی " + bdi(fmtLevel(P)) + " · یکی از چیپ‌ها را بزن یا عدد بنویس."
+        : limitErr(lp, P) ? "" : "قیمت فعلی " + bdi(fmtLevel(P)) + " · " + (lp < P ? "وقتی قیمت پایین بیاید و به " : "وقتی قیمت بالا برود و به ") + bdi(fmtLevel(lp)) + " برسد، با اولین قیمتی که به آن می‌رسد وارد می‌شوی (" + bdi((lp < P ? "−" : "+") + (limitGap(lp, P) * 100).toFixed(2) + "%") + ").";
+    }
+    var dd = draftDir(v, ref), side = dd && dd !== "conflict" ? dd : V.draftSide;
     [].forEach.call($q("trDraftDir").children, function (b) { b.classList.toggle("on", b.getAttribute("data-dir") === side); });
     var parts = [];
     if (v.tp != null) parts.push("TP " + fmtLevel(v.tp));
@@ -552,7 +572,7 @@
     else {
       var N = v.margin * v.lev, a = balN / N * 100, need = Math.max(0, (m.targetBalance || 110) - me.equity), b = need / N * 100;
       var cls = a < 0.5 ? "bad" : a < 1.5 ? "hot" : "";
-      var goalP = gameTargetPrice(P, side, v.margin, v.lev, me.balance, m.targetBalance || 110);
+      var goalP = gameTargetPrice(ref, side, v.margin, v.lev, me.balance, m.targetBalance || 110);
       pv.innerHTML = "ارزش پوزیشن <b>" + bdi("$" + N.toFixed(N < 100 ? 2 : 0)) + "</b> · لیکویید با حرکت <b class=\"" + cls + "\">" + bdi(a.toFixed(a < 1 ? 2 : 1) + "%") + "</b> خلاف جهت" +
         "<br>🎯 تارگت بازی $" + (m.targetBalance || 110) + " با " + (side === "long" ? "لانگ" : "شورت") + " در قیمت " + bdi(fmtLevel(goalP)) +
         " (حرکت ≈ " + bdi(b.toFixed(b < 1 ? 2 : 1) + "%") + " به نفع تو)";
@@ -563,9 +583,14 @@
     else if (v.margin < 1) w = "حداقل مارجین ۱ دلار است";
     else if (v.margin > balN + 1e-9) w = "مارجین از موجودی‌ات ($" + balN.toFixed(2) + ") بیشتر است";
     else if (dd === "conflict") w = "حد سود و حد ضرر با هم جور نیستند: برای لانگ سود بالاتر و ضرر پایین‌تر از قیمت فعلی است (شورت برعکس).";
+    else if (lim && limitErr(lp, P)) w = limitErr(lp, P);
     else if (dd === "long" || dd === "short") { w = "حد سود/ضرر فعلی مخصوص " + (dd === "long" ? "لانگ" : "شورت") + " است."; info = true; }
     setWarn("trNWarn", w, info);
-    var canOpen = m.phase === "playing" && feedFresh() && Date.now() >= S.introUntil && okMargin && dd !== "conflict";
+    var canOpen = m.phase === "playing" && feedFresh() && Date.now() >= S.introUntil && okMargin && dd !== "conflict" && !(lim && limitErr(lp, P));
+    [["trLongBtn", "لانگ ▲", "خرید"], ["trShortBtn", "شورت ▼", "فروش"]].forEach(function (d) {
+      var b = $q(d[0]); b.querySelector(".tr-dir-lbl").textContent = lim ? "سفارش " + d[1] : d[1];
+      b.querySelector("small").textContent = lim && lp != null && !limitErr(lp, P) ? "ورود در " + fmtLevel(lp) : lim ? "قیمت را بنویس" : d[2];
+    });
     $q("trLongBtn").disabled = !canOpen || dd === "short";
     $q("trShortBtn").disabled = !canOpen || dd === "long";
   }
@@ -577,7 +602,10 @@
     $q("trNClock").textContent = fmtClock((m.endsAt || sn) - sn);
     var pos = me && me.position, playing = m.phase === "playing";
     if (!!pos !== !!S.hadPos) { S.hadPos = !!pos; if (pos) $q("trClosePct").value = 100; setTimeout(fitChart, 80); }
-    $q("trNOpen").hidden = !!pos || !playing;
+    var ord = me && me.order;
+    $q("trNOpen").hidden = !!pos || !!ord || !playing;
+    $q("trNOrder").hidden = !ord || !!pos || !playing;
+    if (ord && !pos) paintOrderCard(ord);
     if (!S.formInit) { S.formInit = true; var fo = lsGet("tr_nform") === "1"; $q("trNForm").hidden = !fo; $q("trNSum").setAttribute("aria-expanded", fo ? "true" : "false"); }
     $q("trNPosition").hidden = !pos;
     var arena = $q("trArena");
@@ -619,6 +647,7 @@
     $q("trNPosTpslSum").textContent = (pos.tp != null ? "TP " + fmtLevel(pos.tp) : "TP —") + " · " + (pos.sl != null ? "SL " + fmtLevel(pos.sl) : "SL —");
     arena.classList.toggle("win", pnl > 0.004); arena.classList.toggle("lose", pnl < -0.004);
     paintClosePanel(pos, pnl);
+    paintAddPanel(myP(), pos, P);
     $q("trCloseBtn").disabled = !feedFresh();
     // TP/SL editors: follow the server unless the user is typing or has unsaved edits
     var key = pos.openedAt + "|" + pos.tp + "|" + pos.sl;
@@ -821,9 +850,170 @@
     again.hidden = !!m.priv && !m.vsBot;
     again.disabled = bal() < m.stake;
     again.textContent = bal() < m.stake ? "موجودی کافی نیست" : "مسابقهٔ دوباره";
+    $q("trReplayBtn").hidden = !(m.mode === "normal" && m.replay && m.replay.trace && m.replay.trace.length >= 2);
     if (wasHidden && won) startConfetti();
   }
+  /* ---------- replay of a finished normal race: price path, both equities, every entry and exit ---------- */
+  var RP = { data: null, my: 0, names: ["", ""], t: 0, dur: 1000, play: false, last: 0, raf: 0, len: 30 };
+  function rpRate() { return Math.max(1, RP.dur / (RP.len * 1000)); }
+  function rpTime(ms) { var q = Math.max(0, Math.round(ms / 1000)), h = Math.floor(q / 3600), mi = Math.floor(q % 3600 / 60), x = q % 60; return (h ? h + ":" + (mi < 10 ? "0" : "") : "") + mi + ":" + (x < 10 ? "0" : "") + x; }
+  function rpLoad() {
+    var m = S.match, r = m && m.replay;
+    if (!r || !r.trace || r.trace.length < 2) return false;
+    RP.data = r; RP.my = m.myIdx; RP.names = r.names || ["", ""];
+    RP.dur = Math.max(1000, r.trace[r.trace.length - 1][0]);
+    return true;
+  }
+  function rpAt(t) { // last trace row at or before t
+    var tr = RP.data.trace, lo = 0, hi = tr.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (tr[mid][0] <= t) lo = mid; else hi = mid - 1; }
+    return tr[lo];
+  }
+  function rpWho(i) { return i === RP.my ? "تو" : (RP.names[i] || "حریف"); }
+  function rpEventText(e) {
+    var d = e.dir === "long" ? "لانگ" : "شورت", who = rpWho(e.i), sg = function (n) { return (n >= 0 ? "+" : "−") + "$" + Math.abs(n).toFixed(2); };
+    if (e.type === "open") return who + ": " + d + " " + "\u2066" + e.leverage + "x\u2069" + " در " + bdi(fmtLevel(e.price)) + (e.via === "limit" ? " (از سفارش)" : "");
+    if (e.type === "add") return who + ": به پوزیشن " + bdi("$" + e.margin.toFixed(2)) + " اضافه کرد";
+    if (e.type === "order") return who + ": سفارش " + d + " در " + bdi(fmtLevel(e.price)) + " گذاشت";
+    if (e.type === "cancel") return who + ": سفارش لغو شد";
+    var why = e.reason === "tp" ? "حد سود" : e.reason === "sl" ? "حد ضرر" : e.reason === "liquidation" ? "لیکوئید" : e.reason === "target" ? "رسید به تارگت" : e.partial ? "بستن بخشی" : "بستن";
+    return who + ": " + why + " " + bdi(sg(e.pnl || 0));
+  }
+  function rpDraw() {
+    var cv = $q("trRpCanvas"), dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    var tr = RP.data.trace, ev = RP.data.events, dur = RP.dur, t = RP.t, i, e;
+    var padL = 8, padR = 56, x0 = padL, x1 = W - padR, pw = x1 - x0;
+    var pT = 10, pB = Math.round(H * 0.6), eT = pB + 16, eB = H - 20;
+    function X(tt) { return x0 + Math.min(1, tt / dur) * pw; }
+    var lo = Infinity, hi = -Infinity;
+    for (i = 0; i < tr.length; i++) { lo = Math.min(lo, tr[i][1]); hi = Math.max(hi, tr[i][1]); }
+    ev.forEach(function (q) { if (q.price) { lo = Math.min(lo, q.price); hi = Math.max(hi, q.price); } });
+    var sp = Math.max(hi - lo, hi * 0.0004); lo -= sp * 0.08; hi += sp * 0.08;
+    function Y(p) { return pT + (hi - p) / (hi - lo) * (pB - pT); }
+    // price axis labels
+    g.font = "700 10px system-ui, sans-serif"; g.fillStyle = "#6f7b86"; g.textAlign = "left";
+    [hi, (hi + lo) / 2, lo].forEach(function (p) { g.fillText(Math.round(p).toLocaleString("en-US"), x1 + 5, Y(p) + 3.5); });
+    // candles (or a path when the race was short)
+    if (tr.length >= 24) {
+      var nb = Math.max(8, Math.min(64, Math.floor(pw / 6), Math.floor(tr.length / 2))), bk = [];
+      for (i = 0; i < tr.length; i++) {
+        var k = Math.min(nb - 1, Math.floor(tr[i][0] / dur * nb)), pr = tr[i][1];
+        if (!bk[k]) bk[k] = { o: pr, h: pr, l: pr, c: pr }; else { bk[k].h = Math.max(bk[k].h, pr); bk[k].l = Math.min(bk[k].l, pr); bk[k].c = pr; }
+      }
+      var cw = pw / nb, prev = null;
+      for (var b = 0; b < nb; b++) {
+        var c = bk[b]; if (!c) continue;
+        if (prev) c.o = prev.c; prev = c;
+        var up = c.c >= c.o, bx = x0 + b * cw + cw * .5, shown = (b * dur / nb) <= t;
+        g.globalAlpha = shown ? 1 : .22; g.strokeStyle = g.fillStyle = up ? TR_UP : TR_DN; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(bx, Y(c.h)); g.lineTo(bx, Y(c.l)); g.stroke();
+        var by = Y(Math.max(c.o, c.c)), bh = Math.max(1.5, Math.abs(Y(c.o) - Y(c.c)));
+        g.fillRect(bx - cw * .32, by, cw * .64, bh);
+      }
+      g.globalAlpha = 1;
+    } else {
+      [[0, 1, .25], [1, 0, 1]].forEach(function (pass) {
+        g.strokeStyle = "#cfd8dc"; g.globalAlpha = pass[2]; g.lineWidth = 1.6; g.beginPath(); var started = false;
+        for (i = 0; i < tr.length; i++) {
+          var ok = pass[2] === 1 ? tr[i][0] <= t : true; if (!ok) break;
+          var px = X(tr[i][0]), py = Y(tr[i][1]); if (!started) { g.moveTo(px, py); started = true; } else g.lineTo(px, py);
+        }
+        g.stroke(); g.globalAlpha = 1;
+      });
+    }
+    // entries / exits
+    ev.forEach(function (q) {
+      if (q.t > t || !q.price) return;
+      var mine = q.i === RP.my, x = X(q.t), y = Y(q.price), col = mine ? "#00ff7f" : "#ffb02e", r = mine ? 6.5 : 5;
+      if (q.type === "open") {
+        g.fillStyle = col; g.beginPath();
+        if (q.dir === "long") { g.moveTo(x, y - r); g.lineTo(x + r, y + r * .8); g.lineTo(x - r, y + r * .8); } else { g.moveTo(x, y + r); g.lineTo(x + r, y - r * .8); g.lineTo(x - r, y - r * .8); }
+        g.closePath(); g.fill();
+      } else if (q.type === "add") {
+        g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(x - r * .7, y); g.lineTo(x + r * .7, y); g.moveTo(x, y - r * .7); g.lineTo(x, y + r * .7); g.stroke();
+      } else if (q.type === "close") {
+        var win = (q.pnl || 0) >= 0; g.fillStyle = win ? TR_UP : TR_DN; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+        g.lineWidth = 2; g.strokeStyle = col; g.beginPath(); g.arc(x, y, r + 1.5, 0, 6.283); g.stroke();
+        g.fillStyle = "#001"; g.font = "900 9px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(win ? "✓" : "✗", x, y + 3.2);
+      } else if (q.type === "order") {
+        g.strokeStyle = "#4ad8ff"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke();
+      }
+    });
+    // playhead
+    var px0 = X(t); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; g.beginPath(); g.moveTo(px0, pT - 4); g.lineTo(px0, eB); g.stroke();
+    // equities
+    var emin = Infinity, emax = -Infinity;
+    tr.forEach(function (r) { emin = Math.min(emin, r[2], r[3]); emax = Math.max(emax, r[2], r[3]); });
+    emin = Math.min(emin, 100); emax = Math.max(emax, 110); var es = Math.max(emax - emin, 1); emin -= es * .08; emax += es * .08;
+    function EY(v) { return eT + (emax - v) / (emax - emin) * (eB - eT); }
+    g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 1; g.setLineDash([3, 4]);
+    [100, 110].forEach(function (lv) { g.beginPath(); g.moveTo(x0, EY(lv)); g.lineTo(x1, EY(lv)); g.stroke(); });
+    g.setLineDash([]); g.fillStyle = "#6f7b86"; g.font = "700 10px system-ui, sans-serif"; g.textAlign = "left";
+    g.fillText("$110", x1 + 5, EY(110) + 3.5); g.fillText("$100", x1 + 5, EY(100) + 3.5);
+    [[2, RP.my === 0 ? "#00ff7f" : "#ffb02e"], [3, RP.my === 1 ? "#00ff7f" : "#ffb02e"]].forEach(function (cfg) {
+      g.strokeStyle = cfg[1]; g.lineWidth = 2; g.beginPath();
+      var started = false, last = null;
+      for (i = 0; i < tr.length; i++) { if (tr[i][0] > t) break; var qx = X(tr[i][0]), qy = EY(tr[i][cfg[0]]); if (!started) { g.moveTo(qx, qy); started = true; } else g.lineTo(qx, qy); last = [qx, qy]; }
+      g.stroke();
+      if (last) { g.fillStyle = cfg[1]; g.beginPath(); g.arc(last[0], last[1], 3.5, 0, 6.283); g.fill(); g.fillText("$" + rpAt(t)[cfg[0]].toFixed(2), x1 + 5, Math.max(eT + 8, Math.min(eB, last[1])) + 3.5); }
+    });
+    g.fillStyle = "#6f7b86"; g.textAlign = "left"; g.fillText("موجودی", x0, eT - 4);
+    g.textAlign = "left"; g.fillText("0:00", x0, H - 5); g.textAlign = "right"; g.fillText(rpTime(dur), x1, H - 5);
+    // time + seek + log
+    $q("trRpTime").textContent = rpTime(t);
+    $q("trRpSeek").value = String(Math.round(t / dur * 1000));
+    var shownEv = ev.filter(function (q) { return q.t <= t; }).slice(-4), log = $q("trRpLog");
+    var html = shownEv.map(function (q) { return "<div class=\"" + (q.i === RP.my ? "me" : "opp") + "\">" + bdi(rpTime(q.t)) + " · " + rpEventText(q) + "</div>"; }).join("");
+    if (html !== RP.logHtml) { RP.logHtml = html; log.innerHTML = html || "<div class=\"empty\">هنوز رویدادی نیست؛ پخش را شروع کن.</div>"; }
+  }
+  function rpFrame(ts) {
+    RP.raf = 0;
+    if ($q("trReplay").hidden) return;
+    if (RP.play) {
+      var dt = RP.last ? Math.min(100, ts - RP.last) : 16; RP.last = ts;
+      RP.t = Math.min(RP.dur, RP.t + dt * rpRate());
+      if (RP.t >= RP.dur) { RP.play = false; $q("trRpPlay").textContent = "↻"; }
+    } else RP.last = 0;
+    rpDraw();
+    if (RP.play) RP.raf = requestAnimationFrame(rpFrame);
+  }
+  function rpKick() { if (!RP.raf && !$q("trReplay").hidden) RP.raf = requestAnimationFrame(rpFrame); }
+  function openReplay() {
+    if (!rpLoad()) { tToast("داده‌ای برای بازپخش نیست"); return; }
+    RP.t = 0; RP.play = true; RP.last = 0; RP.logHtml = null;
+    $q("trRpOppName").textContent = "● " + (RP.names[1 - RP.my] || "حریف");
+    $q("trRpPlay").textContent = "⏸";
+    $q("trReplay").hidden = false; sfx("tick"); haptic("light");
+    rpDraw(); rpKick();
+  }
+  function closeReplay() { RP.play = false; if (RP.raf) cancelAnimationFrame(RP.raf); RP.raf = 0; $q("trReplay").hidden = true; }
+  function wireReplay() {
+    $q("trReplayBtn").addEventListener("click", openReplay);
+    $q("trRpClose").addEventListener("click", closeReplay);
+    $q("trRpPlay").addEventListener("click", function () {
+      if (!RP.data) return;
+      if (RP.t >= RP.dur) RP.t = 0;
+      RP.play = !RP.play; $q("trRpPlay").textContent = RP.play ? "⏸" : "▶"; rpKick(); if (!RP.play) rpDraw();
+    });
+    $q("trRpSeek").addEventListener("input", function () {
+      if (!RP.data) return;
+      RP.t = Number(this.value) / 1000 * RP.dur; RP.play = false; $q("trRpPlay").textContent = "▶"; rpDraw();
+    });
+    [].forEach.call($q("trRpLen").children, function (b) {
+      b.addEventListener("click", function () {
+        RP.len = Number(b.getAttribute("data-len")) || 30;
+        [].forEach.call($q("trRpLen").children, function (x) { x.classList.toggle("on", x === b); });
+      });
+    });
+    window.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$q("trReplay").hidden) closeReplay(); });
+    window.addEventListener("resize", function () { if (!$q("trReplay").hidden && RP.data) rpDraw(); });
+  }
   function dismissResult() {
+    closeReplay();
     if (S.match) S.resultDismissedFor = S.match.matchId;
     S.match = null;
     PREV.matchId = null; PREV.finishedId = null; PREV.myResolvedAt = 0; PREV.oppPoints = 0; PREV.myPoints = 0; PREV.oppOpenAt = 0;
@@ -1279,9 +1469,16 @@
         goal: p.targetPrice != null ? p.targetPrice : gameTargetPrice(p.entryPrice, p.dir, p.margin, p.leverage, me.balance, S.match.targetBalance || 110) };
       if (V.opt && Date.now() - V.opt.t < 1500) { o.tp = V.opt.tp; o.sl = V.opt.sl; }
     } else {
-      var v = nVals(), P = CH.disp || S.price, dd = draftDir(v, P), side = dd && dd !== "conflict" ? dd : V.draftSide;
-      if (v.tp == null && v.sl == null && !V.drag) return null;
-      o = { mode: "draft", dir: side, entry: P, tp: v.tp, sl: v.sl, liq: null, lev: v.lev, margin: isFinite(v.margin) && v.margin > 0 ? v.margin : 1 };
+      var od = me.order;
+      if (od) {
+        o = { mode: "draft", pending: true, dir: od.dir, entry: od.price, tp: od.tp, sl: od.sl, liq: null, lev: od.leverage, margin: od.margin, ordPrice: od.price };
+      } else {
+        var v = nVals(), P = CH.disp || S.price, lp = limitOn() ? limitPrice() : null;
+        var okLp = lp != null && !limitErr(lp, P);
+        var ref = okLp ? lp : P, dd = draftDir(v, ref), side = dd && dd !== "conflict" ? dd : V.draftSide;
+        if (v.tp == null && v.sl == null && !okLp && !V.drag) return null;
+        o = { mode: "draft", dir: side, entry: ref, tp: v.tp, sl: v.sl, liq: null, lev: v.lev, margin: isFinite(v.margin) && v.margin > 0 ? v.margin : 1, ordPrice: okLp ? lp : null };
+      }
     }
     if (V.drag && V.drag.val != null) o[V.drag.kind] = V.drag.val;
     return o;
@@ -1319,7 +1516,7 @@
     if (L) {
       // include TP/SL only when they are close; far levels get an edge marker so they never flatten the candles
       var sp0 = Math.max(hi - lo, CH.disp * 0.0006);
-      [L.tp, L.sl, L.goal].forEach(function (q) { if (q != null && q > lo - sp0 * 1.6 && q < hi + sp0 * 1.6) { lo = Math.min(lo, q); hi = Math.max(hi, q); } });
+      [L.tp, L.sl, L.goal, L.ordPrice].forEach(function (q) { if (q != null && q > lo - sp0 * 1.6 && q < hi + sp0 * 1.6) { lo = Math.min(lo, q); hi = Math.max(hi, q); } });
     }
     var ys = yScale(geo, lo, hi), Y = ys.Y;
     function invY(y) { return ys.max - (y - geo.padT) / geo.plotH * (ys.max - ys.min); }
@@ -1419,6 +1616,15 @@
           items.push({ k: "goal", y: gY, col: "#ffb02e", text: "🎯 $" + (S.match.targetBalance || 110) + " · " + Math.round(L.goal).toLocaleString("en-US") });
         } else items.push({ k: "goaledge", y: gY <= clipT ? clipT + 10 : clipB - 10, col: "#ffb02e", text: (gY <= clipT ? "▲ " : "▼ ") + "🎯 " + Math.round(L.goal).toLocaleString("en-US") });
       }
+      if (L.ordPrice != null) {
+        var oY = Y(L.ordPrice), oc = "#4ad8ff", otxt = "ORDER " + (L.dir === "long" ? "▲ " : "▼ ") + Math.round(L.ordPrice * 100) / 100;
+        if (oY < clipT || oY > clipB) items.push({ k: "ordedge", y: oY < clipT ? clipT + 10 : clipB - 10, col: oc, text: (oY < clipT ? "▲ " : "▼ ") + otxt });
+        else {
+          g.strokeStyle = oc; g.lineWidth = 1.5; g.globalAlpha = L.pending ? .95 : .6; g.setLineDash([3, 5]);
+          g.beginPath(); g.moveTo(geo.padL, oY); g.lineTo(geo.plotR, oY); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+          items.push({ k: "ord", y: oY, col: oc, text: (L.pending ? "⏳ " : "") + otxt });
+        }
+      }
       [["tp", "TP", TR_UP], ["sl", "SL", TR_DN]].forEach(function (d) {
         var q = L[d[0]]; if (q == null) return;
         var y = Y(q), dragging = V.drag && V.drag.kind === d[0];
@@ -1431,7 +1637,7 @@
         g.strokeStyle = colr; g.globalAlpha = dragging ? 1 : .8; g.lineWidth = dragging ? 2 : 1.3; g.setLineDash(dragging ? [] : [8, 4]);
         g.beginPath(); g.moveTo(geo.padL, y); g.lineTo(geo.plotR, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
         var pn = lvlPnl(L, q);
-        items.push({ k: d[0], y: y, col: colr, grip: true, text: d[1] + " " + Math.round(q).toLocaleString("en-US") + " · " + (pn >= 0 ? "+" : "−") + "$" + Math.abs(pn).toFixed(2) + " (" + (pn >= 0 ? "+" : "−") + Math.abs(pn / L.margin * 100).toFixed(Math.abs(pn / L.margin * 100) < 10 ? 1 : 0) + "%)" });
+        items.push({ k: d[0], y: y, col: colr, grip: !L.pending, text: d[1] + " " + Math.round(q).toLocaleString("en-US") + " · " + (pn >= 0 ? "+" : "−") + "$" + Math.abs(pn).toFixed(2) + " (" + (pn >= 0 ? "+" : "−") + Math.abs(pn / L.margin * 100).toFixed(Math.abs(pn / L.margin * 100) < 10 ? 1 : 0) + "%)" });
       });
       g.restore();
       // pills on the left, pushed apart so they never overlap
@@ -1652,11 +1858,22 @@
     var v = nVals(), me = myP(), P = S.price || CH.disp;
     if (!isFinite(v.margin) || v.margin < 1) { tToast("حداقل مارجین ۱ دلار است"); return; }
     if (me && v.margin > me.balance + 1e-9) { tToast("مارجین از موجودی‌ات بیشتر است"); return; }
-    var dd = draftDir(v, P);
+    var lim = limitOn(), lp = lim ? limitPrice() : null;
+    if (lim) { var le = limitErr(lp, P); if (le) { tToast(le); return; } }
+    var ref = lim ? lp : P;
+    var dd = draftDir(v, ref);
     if (dd === "conflict" || (dd && dd !== dir)) { tToast("حد سود/ضرر با جهت " + (dir === "long" ? "لانگ" : "شورت") + " جور نیست"); return; }
-    var err = validateLevels(dir, P, v.tp, v.sl);
+    var err = validateLevels(dir, ref, v.tp, v.sl);
     if (err) { tToast(err); return; }
     ctx(); hideCoach(true);
+    if (lim) {
+      if (!tSend({ type: "trade_order", dir: dir, leverage: v.lev, margin: v.margin, price: lp, tp: v.tp, sl: v.sl })) { tToast("اتصال برقرار نیست"); return; }
+      sfx("tick"); haptic("light");
+      $q("trLongBtn").disabled = true; $q("trShortBtn").disabled = true;
+      $q("trTp").value = ""; $q("trSl").value = ""; $q("trLimitPrice").value = "";
+      setStatus("در حال ثبت سفارش " + (dir === "long" ? "لانگ" : "شورت") + " در " + fmtLevel(lp) + "…");
+      return;
+    }
     if (!tSend({ type: "trade_open", dir: dir, leverage: v.lev, margin: v.margin, tp: v.tp, sl: v.sl })) {
       tToast("اتصال برقرار نیست"); return;
     }
@@ -1670,7 +1887,7 @@
   function ptDist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
   function hitLine(pt) {
     var L = normalLines(), m = CH.map; if (!L || !m) return null;
-    if (pt.x < m.geo.padL || pt.x > m.geo.plotR + 10) return null;
+    if (L.pending || pt.x < m.geo.padL || pt.x > m.geo.plotR + 10) return null;
     var best = null, bd = 20;
     ["tp", "sl"].forEach(function (k) {
       if (L[k] == null) return;
@@ -1802,6 +2019,46 @@
     var ok = pct >= 100 ? tSend({ type: "trade_close" }) : tSend({ type: "trade_close", percent: pct });
     if (ok) { sfx("tick"); haptic("light"); setStatus(pct >= 100 ? "در حال بستن پوزیشن…" : "در حال بستن " + fa(pct) + "٪ از پوزیشن…"); }
   }
+  function paintOrderCard(o) {
+    var P = S.price || CH.disp || o.price, d = o.price - P, pct = P ? Math.abs(d) / P * 100 : 0;
+    var d1 = $q("trOrdDir"); d1.textContent = (o.dir === "long" ? "لانگ ▲ " : "شورت ▼ ") + "\u2066" + o.leverage + "x\u2069"; d1.className = "tr-ndir " + o.dir;
+    $q("trOrdTitle").innerHTML = "⏳ منتظر " + bdi(fmtLevel(o.price));
+    $q("trOrdInfo").innerHTML = "قیمت فعلی " + bdi(fmtLevel(P)) + " · " + bdi(pct.toFixed(pct < 1 ? 2 : 1) + "%") + (d < 0 ? " تا پایین‌تر آمدن" : " تا بالاتر رفتن") +
+      "<br>مارجین " + bdi("$" + o.margin.toFixed(2)) + " · ارزش " + bdi("$" + (o.margin * o.leverage).toFixed(0)) +
+      (o.tp != null || o.sl != null ? "<br>" + (o.tp != null ? "TP " + bdi(fmtLevel(o.tp)) : "") + (o.tp != null && o.sl != null ? " · " : "") + (o.sl != null ? "SL " + bdi(fmtLevel(o.sl)) : "") : "") +
+      "<br>تا وقتی پر نشده می‌توانی لغوش کنی؛ با پایان مسابقه خودکار لغو می‌شود.";
+    $q("trOrdCancel").disabled = false;
+  }
+  function addFree(me, pos) { return Math.max(0, Math.floor((me.balance - pos.margin) * 100) / 100); }
+  function addAmount(free) {
+    var v = Math.round(Number($q("trAddRange").value) || 0);
+    return Math.min(free, Math.round(free * v) / 100);
+  }
+  function paintAddPanel(me, pos, P) {
+    var free = addFree(me, pos), ok = free >= 1 && feedFresh();
+    var r = $q("trAddRange"); r.disabled = !ok;
+    [].forEach.call($q("trAddChips").children, function (b) { b.disabled = !ok; });
+    var amt = ok ? addAmount(free) : 0, can = ok && amt >= 1;
+    $q("trAddVal").textContent = "$" + amt.toFixed(2);
+    $q("trNAddSum").textContent = free >= 1 ? "آزاد $" + free.toFixed(2) : "بدون موجودی آزاد";
+    if (!can) {
+      $q("trAddNote").textContent = free < 1 ? "همهٔ موجودی‌ات مارجین است؛ چیزی برای اضافه کردن نمانده." : amt > 0 ? "حداقل اضافه کردن ۱ دلار است." : "مقدار را با اسلایدر یا چیپ‌ها انتخاب کن.";
+      $q("trAddBtn").disabled = true; $q("trAddBtn").textContent = "اضافه کن"; return;
+    }
+    var s = sideSign(pos.dir), n1 = pos.margin * pos.leverage, n2 = amt * pos.leverage;
+    var ne = (n1 + n2) / (n1 / pos.entryPrice + n2 / P), nm = pos.margin + amt;
+    var f = 1 - s * (me.balance / (nm * pos.leverage)), liq = f > 0 ? ne * f : 0, dl = liq ? Math.abs(P - liq) / P * 100 : 0;
+    $q("trAddNote").innerHTML = "ورود میانگین " + bdi(fmtLevel(ne)) + " · مارجین " + bdi("$" + nm.toFixed(2)) + " · ارزش " + bdi("$" + (nm * pos.leverage).toFixed(0)) +
+      "<br>لیکویید جدید " + bdi(fmtLevel(liq)) + " (" + bdi(dl.toFixed(dl < 1 ? 2 : 1) + "%") + " فاصله)";
+    $q("trAddBtn").disabled = false; $q("trAddBtn").textContent = "اضافه کردن $" + amt.toFixed(2);
+  }
+  function addToPosition() {
+    if (!isNormalMatch()) return;
+    var me = myP(), pos = me && me.position; if (!pos) return;
+    var amt = addAmount(addFree(me, pos)); if (amt < 1) return;
+    ctx();
+    if (tSend({ type: "trade_add", margin: amt })) { sfx("tick"); haptic("light"); setStatus("در حال اضافه کردن $" + amt.toFixed(2) + " به پوزیشن…"); $q("trAddRange").value = 0; }
+  }
   function paintClosePanel(pos, pnl) {
     var pct = closePct(), cm = Math.round(pos.margin * pct) / 100, rest = Math.round((pos.margin - cm) * 100) / 100;
     var whole = pct >= 100 || rest < 1;
@@ -1813,134 +2070,6 @@
       ? "کل پوزیشن بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود" + (pct < 100 ? " (باقی‌مانده زیر $1 بود)" : "")
       : "$" + bdi(cm.toFixed(2)) + " مارجین بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود · $" + bdi(rest.toFixed(2)) + " باز می‌ماند";
     $q("trCloseBtn").textContent = whole ? "بستن کل پوزیشن" : "بستن " + fa(pct) + "٪ از پوزیشن";
-  }
-  // ---- pro chart gestures: pan, pinch/wheel zoom, crosshair, drag TP/SL ----
-  function chartPtr(e) { var r = $q("trChartWrap").getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-  function ptDist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
-  function hitLine(pt) {
-    var L = normalLines(), m = CH.map; if (!L || !m) return null;
-    if (pt.x < m.geo.padL || pt.x > m.geo.plotR + 10) return null;
-    var best = null, bd = 20;
-    ["tp", "sl"].forEach(function (k) {
-      if (L[k] == null) return;
-      var d = Math.abs(m.Y(L[k]) - pt.y);
-      if (d < bd) { bd = d; best = k; }
-    });
-    return best;
-  }
-  function hitGhost(pt) {
-    var gs = CH.ghosts || [];
-    for (var i = 0; i < gs.length; i++) if (pt.x >= gs[i].x && pt.x <= gs[i].x + gs[i].w && pt.y >= gs[i].y && pt.y <= gs[i].y + gs[i].h) return gs[i];
-    return null;
-  }
-  function sendTpsl(tp, sl, label) {
-    V.opt = { tp: tp, sl: sl, t: Date.now() };
-    if (tSend({ type: "trade_tpsl", tp: tp, sl: sl })) { sfx("tick"); haptic("light"); if (label) setStatus(label); }
-  }
-  function addGhost(k) {
-    var me = myP(), p = me && me.position; if (!p) return;
-    // a visible, draggable starting level: about a third of the chart's height away from the live price
-    var P = S.price || CH.disp, m = CH.map, span = m ? m.ys.span : P * 0.0006;
-    var off = Math.max(span * 0.33, P * 0.00025), up = (k === "tp") === (p.dir === "long");
-    var lvl = Math.round((P + (up ? off : -off)) * 100) / 100;
-    sendTpsl(k === "tp" ? lvl : p.tp, k === "sl" ? lvl : p.sl, (k === "tp" ? "حد سود" : "حد ضرر") + " گذاشته شد؛ خط را بکش تا جابه‌جا شود.");
-  }
-  function finishDrag() {
-    var d = V.drag; V.drag = null;
-    $q("trChartWrap").classList.remove("dragging-line");
-    if (!d || d.val == null) return;
-    var me = myP(), v = Math.round(d.val * 100) / 100;
-    if (d.pos) {
-      var p = me && me.position; if (!p) return;
-      var tp = d.kind === "tp" ? v : p.tp, sl = d.kind === "sl" ? v : p.sl;
-      var err = validateLevels(p.dir, CH.disp, d.kind === "tp" ? v : null, d.kind === "sl" ? v : null);
-      if (err) { tToast(err); return; }
-      sendTpsl(tp, sl, (d.kind === "tp" ? "حد سود" : "حد ضرر") + " به " + fmtLevel(v) + " رفت.");
-    } else {
-      $q(d.kind === "tp" ? "trTp" : "trSl").value = v.toFixed(2);
-      $q("trNTpslBox").open = true;
-      paintNormalForm(); sfx("tick"); haptic("light");
-    }
-  }
-  function wireChartGestures() {
-    var wrap = $q("trChartWrap");
-    function active() { return isNormalMatch() && !!CH.map; }
-    wrap.addEventListener("pointerdown", function (e) {
-      if (!active()) return;
-      var pt = chartPtr(e); V.ptrs[e.pointerId] = pt;
-      try { wrap.setPointerCapture(e.pointerId); } catch (x) {}
-      var ids = Object.keys(V.ptrs);
-      if (ids.length === 2) {
-        clearTimeout(V.longT); V.drag = null; V.ghost = null; V.cross = null; V.crossMode = false;
-        V.pinch = { d: Math.max(10, ptDist(V.ptrs[ids[0]], V.ptrs[ids[1]])), z: S.zoom || 1 };
-        return;
-      }
-      V.moved = false; V.start = pt; V.panStart = V.pan; V.crossMode = false; V.panTarget = null;
-      var gh = hitGhost(pt);
-      if (gh) { V.ghost = gh.k; return; }
-      var k = hitLine(pt);
-      if (k) {
-        var L = normalLines(), me = myP();
-        V.drag = { kind: k, val: L[k], pos: !!(me && me.position) };
-        wrap.classList.add("dragging-line"); V.cross = null; haptic("light");
-        return;
-      }
-      if (e.pointerType !== "mouse") {
-        V.longT = setTimeout(function () { if (!V.moved && V.start) { V.crossMode = true; V.cross = V.start; haptic("light"); } }, 380);
-      }
-    });
-    wrap.addEventListener("pointermove", function (e) {
-      if (!active()) return;
-      var pt = chartPtr(e), m = CH.map;
-      if (V.ptrs[e.pointerId]) V.ptrs[e.pointerId] = pt;
-      var ids = Object.keys(V.ptrs);
-      if (V.pinch && ids.length >= 2) {
-        S.zoom = Math.max(0.4, Math.min(3, V.pinch.z * ptDist(V.ptrs[ids[0]], V.ptrs[ids[1]]) / V.pinch.d));
-        V.pan = clampPan(V.pan); CH.dMin = CH.dMax = 0;
-        return;
-      }
-      if (V.drag) { V.drag.val = m.invY(pt.y); return; }
-      if (V.ghost) { if (V.start && ptDist(pt, V.start) > 8) V.ghost = null; return; }
-      var down = !!V.ptrs[e.pointerId] && V.start;
-      if (down) {
-        if (!V.moved && ptDist(pt, V.start) > 6) { V.moved = true; if (!V.crossMode) clearTimeout(V.longT); }
-        if (V.crossMode) V.cross = pt;
-        else if (V.moved) { V.pan = clampPan(V.panStart + (pt.x - V.start.x) / m.slot * m.iv); V.cross = null; }
-      } else if (e.pointerType === "mouse") {
-        V.cross = pt;
-        wrap.classList.toggle("dragging-line", hitLine(pt) != null);
-      }
-    });
-    function up(e) {
-      if (!V.ptrs[e.pointerId] && !V.start) return;
-      delete V.ptrs[e.pointerId];
-      clearTimeout(V.longT);
-      var left = Object.keys(V.ptrs).length;
-      if (V.pinch) { if (left < 2) V.pinch = null; V.start = null; return; }
-      if (V.drag) { finishDrag(); V.start = null; return; }
-      if (V.ghost) { var k = V.ghost; V.ghost = null; if (e.type === "pointerup" && !V.moved) addGhost(k); V.start = null; return; }
-      if (e.pointerType !== "mouse") {
-        if (V.crossMode) { V.crossMode = false; clearTimeout(V.crossHide); V.crossHide = setTimeout(function () { V.cross = null; }, 2500); }
-        else if (!V.moved && e.type === "pointerup") {
-          var now = Date.now();
-          if (now - V.lastTap < 320) { S.zoom = 1; V.panTarget = 0; CH.dMin = CH.dMax = 0; V.cross = null; }
-          else V.cross = null;
-          V.lastTap = now;
-        }
-      }
-      V.start = null;
-    }
-    wrap.addEventListener("pointerup", up);
-    wrap.addEventListener("pointercancel", up);
-    wrap.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse" && !V.start) V.cross = null; });
-    wrap.addEventListener("dblclick", function () { if (!active()) return; S.zoom = 1; V.panTarget = 0; CH.dMin = CH.dMax = 0; });
-    wrap.addEventListener("wheel", function (e) {
-      if (!active()) return;
-      e.preventDefault();
-      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-        var m = CH.map; V.pan = clampPan(V.pan + (e.deltaX || e.deltaY) / m.slot * m.iv * 0.5);
-      } else setZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15);
-    }, { passive: false });
   }
   function tryPending() {
     if (!S.pendingCode || (!S.authed && !S.lobbySeen)) return;
@@ -2051,6 +2180,23 @@
         setStatus("پوزیشن " + (meN.position.dir === "long" ? "لانگ" : "شورت") + " " + fa(meN.position.leverage) +
           "x در قیمت " + fmtPrice(meN.position.entryPrice) + " باز شد.");
       }
+      var on = meN && meN.orderNote, onAt = on ? on.at : 0;
+      if (PREV.myOrdAt === undefined) PREV.myOrdAt = onAt;
+      if (onAt && onAt !== PREV.myOrdAt) {
+        PREV.myOrdAt = onAt;
+        if (on.status === "filled") { setStatus("سفارشت پر شد و پوزیشن در " + fmtPrice(on.price) + " باز شد."); sfx("enterUp"); haptic("ok"); tToast("سفارشت پر شد"); }
+        else if (on.reason !== "manual" && on.reason !== "end") {
+          var why = on.reason === "insufficient" ? "موجودی برای مارجین کافی نبود" : "قیمت از حد سود یا ضرر سفارش رد شده بود";
+          setStatus("سفارشت لغو شد: " + why + "."); tToast("سفارش لغو شد");
+        } else setStatus("سفارش لغو شد.");
+      }
+      if (!onAt) PREV.myOrdAt = 0;
+      var adds = (meN && meN.position && meN.position.adds) || 0;
+      if (openedAt && adds > (PREV.myAdds || 0) && PREV.myAddsAt === openedAt) {
+        setStatus("به پوزیشن اضافه شد؛ ورود میانگین " + fmtPrice(meN.position.entryPrice) + " و مارجین $" + meN.position.margin.toFixed(2) + " شد.");
+        sfx("start"); haptic("ok");
+      }
+      PREV.myAdds = adds; PREV.myAddsAt = openedAt;
       if (!openedAt) PREV.myOpenAt = 0;
     } else {
       var me = myP(), opp = oppP();
@@ -2251,6 +2397,25 @@
     $q("trLongBtn").addEventListener("click", function () { openNormal("long"); });
     $q("trShortBtn").addEventListener("click", function () { openNormal("short"); });
     $q("trCloseBtn").addEventListener("click", closeNormal);
+    [].forEach.call($q("trEntryMode").children, function (b) {
+      b.addEventListener("click", function () {
+        V.entryMode = b.getAttribute("data-em"); sfx("tick"); haptic("light");
+        if (V.entryMode === "limit" && !$q("trLimitPrice").value) { var P0 = S.price || CH.disp; if (P0) $q("trLimitPrice").value = (Math.round(P0 * 0.997 * 100) / 100).toString(); }
+        paintNormalForm();
+      });
+    });
+    $q("trLimitPrice").addEventListener("input", function () { if (isNormalMatch()) paintNormalForm(); });
+    [].forEach.call($q("trLimitChips").children, function (b) {
+      b.addEventListener("click", function () {
+        var P0 = S.price || CH.disp; if (!P0) return;
+        $q("trLimitPrice").value = (Math.round(P0 * (1 + Number(b.getAttribute("data-lp")) / 100) * 100) / 100).toString();
+        paintNormalForm(); sfx("tick"); haptic("light");
+      });
+    });
+    $q("trOrdCancel").addEventListener("click", function () {
+      if (!isNormalMatch()) return;
+      if (tSend({ type: "trade_order_cancel" })) { sfx("tick"); haptic("light"); $q("trOrdCancel").disabled = true; setStatus("در حال لغو سفارش…"); }
+    });
     $q("trTpslBtn").addEventListener("click", function () {
       var me = myP(), p = me && me.position; if (!p) return;
       var tp = numOrNull("trTp2"), sl = numOrNull("trSl2");
@@ -2305,6 +2470,11 @@
     $q("trZoomIn").addEventListener("click", function () { setZoom(1.35); sfx("tick"); });
     $q("trZoomOut").addEventListener("click", function () { setZoom(1 / 1.35); sfx("tick"); });
     $q("trLiveBtn").addEventListener("click", function () { V.panTarget = 0; V.cross = null; sfx("tick"); });
+    $q("trAddRange").addEventListener("input", function () { if (isNormalMatch()) paintNormal(); });
+    [].forEach.call($q("trAddChips").children, function (b) {
+      b.addEventListener("click", function () { $q("trAddRange").value = b.getAttribute("data-ap"); paintNormal(); sfx("tick"); haptic("light"); });
+    });
+    $q("trAddBtn").addEventListener("click", addToPosition);
     $q("trClosePct").addEventListener("input", function () { if (isNormalMatch()) paintNormal(); });
     [].forEach.call($q("trClosePctChips").children, function (b) {
       b.addEventListener("click", function () { $q("trClosePct").value = b.getAttribute("data-cp"); paintNormal(); sfx("tick"); haptic("light"); });
@@ -2345,6 +2515,7 @@
       }
     });
     $q("trResultBtn").addEventListener("click", dismissResult);
+    wireReplay();
     $q("trAgainBtn").addEventListener("click", function () {
       var stake = S.match ? S.match.stake : CFG.stake;
       var vsBot = !!(S.match && S.match.vsBot);
