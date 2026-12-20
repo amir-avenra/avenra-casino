@@ -48,7 +48,7 @@ cut('          <div class="stats-grid">\n            <div class="stat-box"><div 
             <div class="stat-box"><div class="v" id="stBest">$0.00</div><div class="k">بزرگ‌ترین برد</div></div>
             <div class="stat-box wide"><div class="v" id="stNeg">$0.00</div><div class="k">سود / زیان خالص (پنالتی و مسابقه ماشین)</div></div>
           </div>
-          <p class="stat-note">موجودی و آمار پوکر، پنالتی و مسابقه‌ی ماشین روی سرور ذخیره می‌شود و با بستن برنامه پاک نمی‌شود. حکم، کرش و تخته‌نرد فعلاً حالت آزمایشی دارند و روی موجودی واقعی حساب تأثیر نمی‌گذارند.</p>
+          <p class="stat-note">موجودی و آمار بازی‌های آنلاین روی سرور ذخیره می‌شود و با بستن برنامه پاک نمی‌شود. میزهای شرطی حکم آنلاین روی موجودی اثر می‌گذارند؛ اتاق دوستانه رایگان حکم با ربات‌ها سکه جابه‌جا نمی‌کند و کرش و تخته‌نرد فعلاً آزمایشی‌اند.</p>
 ''')
 rep('''          <button class="btn gold hidden" type="button" id="adminEntryBtn" style="margin-top:14px">🛠 پنل مدیریت</button>
         </section>''', '        </section>')

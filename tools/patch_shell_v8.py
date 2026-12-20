@@ -148,10 +148,11 @@ info = {  # game: (category, search name, title, line, exp?)
  'poker':   ('card', 'پوکر هولدم poker', 'پوکر هولدم', 'میز زنده با بازیکن واقعی', False),
  'penalty': ('original popular', 'پنالتی penalty شوت دروازه', 'پنالتی', 'دوئل ۵ ضربه‌ای', False),
  'race':    ('original popular', 'مسابقه ماشین race سرعت', 'مسابقه ماشین', '۳ دور، یک برنده', False),
- 'hokm':    ('card popular', 'حکم hokm کارت تیمی', 'حکم', 'تیمی با دو ربات', True),
+ 'hokm':    ('card popular', 'حکم hokm کارت تیمی آنلاین', 'حکم', 'آنلاین تیمی · میز شرطی و اتاق دوستانه', False),
  'crash':   ('original popular', 'کرش crash انفجار ضریب', 'کرش', 'قبل از انفجار برداشت کن', True),
  'nardi':   ('original', 'تخته نرد نرد backgammon تاس', 'تخته‌نرد', 'با کامپیوتر', True),
 }
+stake['hokm'] = 'شرط از $0.10'  # online betting tables start at 10c
 def tile(g):
     cat, nm, title, line, exp = info[g]
     top = ('<span class="chip8 exp">آزمایشی</span>' if exp else '<span class="stake">%s</span>' % stake[g].replace('شرط از ', 'از ').replace('از $', '$'))
@@ -172,7 +173,7 @@ body = ('''<div class="brand8">%s<div><div class="wm">BLACKBET</div><small>ات�
           <div hidden aria-hidden="true">%s</div>
           <h2 class="sec-title">بازی‌ها</h2>
           <div class="tiles" id="tilesGrid">%s</div>
-          <p class="note8">پوکر، پنالتی و مسابقه ماشین با حریف واقعی‌اند و نتیجه‌شان روی موجودی ثبت می‌شود. حکم، کرش و نرد هنوز آزمایشی‌اند و روی موجودی اثری ندارند.</p>
+          <p class="note8">پوکر، پنالتی، مسابقه ماشین و حکم آنلاین با بازیکن واقعی‌اند و نتیجه میزهای شرطی روی موجودی ثبت می‌شود. اتاق دوستانه رایگان حکم با ربات‌ها سکه جابه‌جا نمی‌کند؛ کرش و نرد هنوز آزمایشی‌اند.</p>
           ''' % (art['logo'], sl, dots, legacy, ''.join(tile(g) for g in ('poker', 'penalty', 'race', 'hokm', 'crash', 'nardi'))))
 s = s[:h0] + body + s[t1:]
 p0 = s.index('<h2 class="sec-title">بخش‌های بازی</h2>'); p1 = s.index('<h2 class="sec-title">بردهای اخیر</h2>')
