@@ -46,6 +46,7 @@ API_HASH = os.environ.get("TELEGRAM_API_HASH", "")
 BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
 PORT = int(os.environ.get("BRIDGE_PORT", "8787"))
 OWNER_ID = int(os.environ.get("OWNER_ID", "6547069720"))  # @EmpierBlum
+OWNER_USERNAME = os.environ.get("OWNER_USERNAME", "@EmpierBlum")
 SESSION = str(BASE / "relay.session")
 
 client = None
@@ -130,20 +131,20 @@ async def api_inbox(limit, after_id):
     kwargs = {"limit": limit}
     if after_id:
         kwargs["min_id"] = after_id
-    msgs = await client.get_messages(OWNER_ID, **kwargs)
+    msgs = await client.get_messages(OWNER_USERNAME, **kwargs)
     out = [msg_dict(m) for m in msgs if not m.out]
     out.reverse()
     return {"count": len(out), "messages": out}
 
 
 async def api_inbox_last():
-    msgs = await client.get_messages(OWNER_ID, limit=5)
+    msgs = await client.get_messages(OWNER_USERNAME, limit=5)
     incoming = [m for m in msgs if not m.out]
     return {"last_id": incoming[0].id if incoming else 0}
 
 
 async def api_send(text, reply_to):
-    sent = await client.send_message(OWNER_ID, text, reply_to=reply_to)
+    sent = await client.send_message(OWNER_USERNAME, text, reply_to=reply_to)
     return {"sent": True, "message_id": sent.id}
 
 
