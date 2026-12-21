@@ -143,9 +143,9 @@ _inbox_cache = {"at": 0.0, "last_id": 0}
 
 
 async def api_inbox_last():
-    # Cache 20s so the fast hook does not hit Telegram every poll.
+    # Cache 10s so the fast hook does not hit Telegram every poll.
     now = _time.monotonic()
-    if now - _inbox_cache["at"] < 20:
+    if now - _inbox_cache["at"] < 10:
         return {"last_id": _inbox_cache["last_id"]}
     msgs = await client.get_messages(OWNER_USERNAME, limit=5)
     incoming = [m for m in msgs if not m.out]
