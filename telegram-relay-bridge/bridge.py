@@ -83,11 +83,13 @@ async def api_health():
             "time_utc": datetime.now(timezone.utc).isoformat()}
 
 
-async def api_messages(channel, limit, after_id):
+async def api_messages(channel, limit, after_id, max_id=0):
     entity = await client.get_entity(channel)
     kwargs = {"limit": limit}
     if after_id:
         kwargs["min_id"] = after_id
+    if max_id:
+        kwargs["max_id"] = max_id
     msgs = await client.get_messages(entity, **kwargs)
     out = [msg_dict(m) for m in msgs]
     out.reverse()  # chronological
@@ -154,6 +156,27 @@ async def api_inbox_last():
     return {"last_id": _inbox_cache["last_id"]}
 
 
+WATCH_CHANNELS = ["@toolais", "@shinzu_updates", "@kittuotps", "@kittu_modz"]
+_watch_cache = {"at": 0.0, "ids": {}}
+
+
+async def api_watch_last():
+    # Cache 120s: urgent-trigger probe, ids only, never content.
+    now = _time.monotonic()
+    if now - _watch_cache["at"] < 120 and _watch_cache["ids"]:
+        return {"ids": _watch_cache["ids"]}
+    ids = {}
+    for ch in WATCH_CHANNELS:
+        try:
+            msgs = await client.get_messages(ch, limit=1)
+            ids[ch] = msgs[0].id if msgs else 0
+        except Exception:
+            ids[ch] = _watch_cache["ids"].get(ch, 0)
+    _watch_cache["at"] = now
+    _watch_cache["ids"] = ids
+    return {"ids": ids}
+
+
 async def api_send(text, reply_to):
     # Human-like pacing: brief typing pause before sending.
     try:
@@ -203,10 +226,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         # Tailnet-only liveness probe for the fast hook: exposes only
         # the newest incoming message id, never any content.
-        if urlparse(self.path).path == "/inbox-last":
+        if urlparse(self.path).path in ("/inbox-last", "/watch-last"):
             try:
                 result = asyncio.run_coroutine_threadsafe(
-                    api_inbox_last(), loop).result(timeout=30)
+                    api_watch_last() if urlparse(self.path).path == "/watch-last" else api_inbox_last(), loop).result(timeout=30)
                 return self.send_json(200, result)
             except Exception as exc:
                 return self.send_json(502, {"error": type(exc).__name__})
@@ -222,7 +245,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not qs.get("channel"):
                     return self.send_json(400, {"error": "channel required"})
                 coro = api_messages(qs["channel"], limit,
-                                    int(qs.get("after_id", "0") or 0))
+                                    int(qs.get("after_id", "0") or 0),
+                                    int(qs.get("max_id", "0") or 0))
             elif u.path == "/inbox":
                 coro = api_inbox(limit, int(qs.get("after_id", "0") or 0))
             elif u.path == "/search":
