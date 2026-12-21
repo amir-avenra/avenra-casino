@@ -12,7 +12,9 @@ Endpoints (all require Authorization: Bearer <BRIDGE_TOKEN>):
   GET /search?q=text&limit=20          (global message search)
   GET /peers?q=text&limit=20           (global peer/channel search)
 
-Read-only by design: no sending, joining, reacting, or marking read.
+Channel reading is read-only: no joining, reacting, or marking read.
+The only send path is POST /send, hard-restricted to OWNER_ID
+(Amir's EmpierBlum account) so Muse can reply to him as Daniel.
 """
 import asyncio
 import hmac
@@ -43,6 +45,7 @@ API_ID = os.environ.get("TELEGRAM_API_ID", "")
 API_HASH = os.environ.get("TELEGRAM_API_HASH", "")
 BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
 PORT = int(os.environ.get("BRIDGE_PORT", "8787"))
+OWNER_ID = int(os.environ.get("OWNER_ID", "6547069720"))  # @EmpierBlum
 SESSION = str(BASE / "relay.session")
 
 client = None
@@ -123,6 +126,21 @@ async def api_peers(q, limit):
     return {"query": q, "count": len(out), "peers": out}
 
 
+async def api_inbox(limit, after_id):
+    kwargs = {"limit": limit}
+    if after_id:
+        kwargs["min_id"] = after_id
+    msgs = await client.get_messages(OWNER_ID, **kwargs)
+    out = [msg_dict(m) for m in msgs if not m.out]
+    out.reverse()
+    return {"count": len(out), "messages": out}
+
+
+async def api_send(text, reply_to):
+    sent = await client.send_message(OWNER_ID, text, reply_to=reply_to)
+    return {"sent": True, "message_id": sent.id}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -135,10 +153,31 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self):
+    def authorized(self):
         auth = self.headers.get("Authorization", "")
         token = auth[7:] if auth.startswith("Bearer ") else ""
-        if not BRIDGE_TOKEN or not hmac.compare_digest(token, BRIDGE_TOKEN):
+        return bool(BRIDGE_TOKEN) and hmac.compare_digest(token, BRIDGE_TOKEN)
+
+    def do_POST(self):
+        if not self.authorized():
+            return self.send_json(401, {"error": "unauthorized"})
+        if urlparse(self.path).path != "/send":
+            return self.send_json(404, {"error": "not found"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            payload = json.loads(self.rfile.read(length) or b"{}")
+            text = str(payload.get("text", "")).strip()
+            if not text:
+                return self.send_json(400, {"error": "text required"})
+            reply_to = payload.get("reply_to") or None
+            result = asyncio.run_coroutine_threadsafe(
+                api_send(text[:4000], reply_to), loop).result(timeout=60)
+            self.send_json(200, result)
+        except Exception as exc:
+            self.send_json(502, {"error": type(exc).__name__, "detail": str(exc)[:300]})
+
+    def do_GET(self):
+        if not self.authorized():
             return self.send_json(401, {"error": "unauthorized"})
         u = urlparse(self.path)
         qs = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -151,6 +190,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(400, {"error": "channel required"})
                 coro = api_messages(qs["channel"], limit,
                                     int(qs.get("after_id", "0") or 0))
+            elif u.path == "/inbox":
+                coro = api_inbox(limit, int(qs.get("after_id", "0") or 0))
             elif u.path == "/search":
                 if not qs.get("q"):
                     return self.send_json(400, {"error": "q required"})
