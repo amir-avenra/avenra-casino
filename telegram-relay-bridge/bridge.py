@@ -136,6 +136,12 @@ async def api_inbox(limit, after_id):
     return {"count": len(out), "messages": out}
 
 
+async def api_inbox_last():
+    msgs = await client.get_messages(OWNER_ID, limit=5)
+    incoming = [m for m in msgs if not m.out]
+    return {"last_id": incoming[0].id if incoming else 0}
+
+
 async def api_send(text, reply_to):
     sent = await client.send_message(OWNER_ID, text, reply_to=reply_to)
     return {"sent": True, "message_id": sent.id}
@@ -177,6 +183,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(502, {"error": type(exc).__name__, "detail": str(exc)[:300]})
 
     def do_GET(self):
+        # Tailnet-only liveness probe for the fast hook: exposes only
+        # the newest incoming message id, never any content.
+        if urlparse(self.path).path == "/inbox-last":
+            try:
+                result = asyncio.run_coroutine_threadsafe(
+                    api_inbox_last(), loop).result(timeout=30)
+                return self.send_json(200, result)
+            except Exception as exc:
+                return self.send_json(502, {"error": type(exc).__name__})
         if not self.authorized():
             return self.send_json(401, {"error": "unauthorized"})
         u = urlparse(self.path)
