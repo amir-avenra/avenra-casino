@@ -1,0 +1,14 @@
+[Unit]
+Description=Read-only Telegram relay bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/telegram-relay-bridge
+ExecStart=/root/telegram-relay-bridge/.venv/bin/python bridge.py serve
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
