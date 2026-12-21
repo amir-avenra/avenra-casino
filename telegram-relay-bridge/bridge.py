@@ -20,7 +20,9 @@ import asyncio
 import hmac
 import json
 import os
+import random
 import sys
+import time as _time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -137,13 +139,28 @@ async def api_inbox(limit, after_id):
     return {"count": len(out), "messages": out}
 
 
+_inbox_cache = {"at": 0.0, "last_id": 0}
+
+
 async def api_inbox_last():
+    # Cache 20s so the fast hook does not hit Telegram every poll.
+    now = _time.monotonic()
+    if now - _inbox_cache["at"] < 20:
+        return {"last_id": _inbox_cache["last_id"]}
     msgs = await client.get_messages(OWNER_USERNAME, limit=5)
     incoming = [m for m in msgs if not m.out]
-    return {"last_id": incoming[0].id if incoming else 0}
+    _inbox_cache["at"] = now
+    _inbox_cache["last_id"] = incoming[0].id if incoming else 0
+    return {"last_id": _inbox_cache["last_id"]}
 
 
 async def api_send(text, reply_to):
+    # Human-like pacing: brief typing pause before sending.
+    try:
+        async with client.action(OWNER_USERNAME, "typing"):
+            await asyncio.sleep(random.uniform(2, 5))
+    except Exception:
+        await asyncio.sleep(2)
     sent = await client.send_message(OWNER_USERNAME, text, reply_to=reply_to)
     return {"sent": True, "message_id": sent.id}
 
