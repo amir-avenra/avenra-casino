@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Read-only Telegram relay bridge.
+
+Runs on Amir's own server with a low-value/spare Telegram account.
+Muse never receives the Telegram API credentials or session; it only
+queries this bridge with a separate bearer token.
+
+Endpoints (all require Authorization: Bearer <BRIDGE_TOKEN>):
+  GET /health
+  GET /me
+  GET /messages?channel=@toolais&limit=20&after_id=0
+  GET /search?q=text&limit=20          (global message search)
+  GET /peers?q=text&limit=20           (global peer/channel search)
+
+Read-only by design: no sending, joining, reacting, or marking read.
+"""
+import asyncio
+import hmac
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+BASE = Path(__file__).resolve().parent
+
+
+def load_env():
+    env_file = BASE / ".env"
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+load_env()
+API_ID = os.environ.get("TELEGRAM_API_ID", "")
+API_HASH = os.environ.get("TELEGRAM_API_HASH", "")
+BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
+PORT = int(os.environ.get("BRIDGE_PORT", "8787"))
+SESSION = str(BASE / "relay.session")
+
+client = None
+loop = None
+
+
+def make_client():
+    from telethon import TelegramClient
+    if not API_ID.isdigit() or not API_HASH:
+        raise SystemExit("TELEGRAM_API_ID / TELEGRAM_API_HASH missing in .env")
+    return TelegramClient(SESSION, int(API_ID), API_HASH)
+
+
+def msg_dict(m):
+    return {
+        "id": m.id,
+        "date_utc": m.date.astimezone(timezone.utc).isoformat() if m.date else None,
+        "text": m.message or "",
+        "views": getattr(m, "views", None),
+        "forwards": getattr(m, "forwards", None),
+        "reply_to": getattr(m.reply_to, "reply_to_msg_id", None) if m.reply_to else None,
+        "has_media": bool(m.media),
+        "media_type": type(m.media).__name__ if m.media else None,
+    }
+
+
+async def api_health():
+    me = await client.get_me()
+    return {"ok": True, "authorized": bool(me),
+            "account_id": me.id if me else None,
+            "username": getattr(me, "username", None) if me else None,
+            "time_utc": datetime.now(timezone.utc).isoformat()}
+
+
+async def api_messages(channel, limit, after_id):
+    entity = await client.get_entity(channel)
+    kwargs = {"limit": limit}
+    if after_id:
+        kwargs["min_id"] = after_id
+    msgs = await client.get_messages(entity, **kwargs)
+    out = [msg_dict(m) for m in msgs]
+    out.reverse()  # chronological
+    return {"channel": channel,
+            "title": getattr(entity, "title", None),
+            "username": getattr(entity, "username", None),
+            "count": len(out), "messages": out}
+
+
+async def api_search(q, limit):
+    from telethon.tl.functions.messages import SearchGlobalRequest
+    from telethon.tl.types import InputMessagesFilterEmpty, InputPeerEmpty
+    res = await client(SearchGlobalRequest(
+        q=q, filter=InputMessagesFilterEmpty(), min_date=None,
+        max_date=None, offset_rate=0, offset_peer=InputPeerEmpty(),
+        offset_id=0, limit=limit))
+    chats = {c.id: c for c in getattr(res, "chats", [])}
+    out = []
+    for m in getattr(res, "messages", []):
+        d = msg_dict(m)
+        peer_id = getattr(m.peer_id, "channel_id", None) or getattr(m.peer_id, "chat_id", None) or getattr(m.peer_id, "user_id", None)
+        chat = chats.get(peer_id)
+        d["chat_title"] = getattr(chat, "title", None)
+        d["chat_username"] = getattr(chat, "username", None)
+        out.append(d)
+    return {"query": q, "count": len(out), "messages": out}
+
+
+async def api_peers(q, limit):
+    from telethon.tl.functions.contacts import SearchRequest
+    res = await client(SearchRequest(q=q, limit=limit))
+    out = []
+    for c in list(getattr(res, "chats", [])) + list(getattr(res, "users", [])):
+        out.append({"id": c.id, "title": getattr(c, "title", None) or
+                    " ".join(x for x in [getattr(c, "first_name", None),
+                                         getattr(c, "last_name", None)] if x),
+                    "username": getattr(c, "username", None),
+                    "type": type(c).__name__})
+    return {"query": q, "count": len(out), "peers": out}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send_json(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        auth = self.headers.get("Authorization", "")
+        token = auth[7:] if auth.startswith("Bearer ") else ""
+        if not BRIDGE_TOKEN or not hmac.compare_digest(token, BRIDGE_TOKEN):
+            return self.send_json(401, {"error": "unauthorized"})
+        u = urlparse(self.path)
+        qs = {k: v[0] for k, v in parse_qs(u.query).items()}
+        try:
+            limit = max(1, min(100, int(qs.get("limit", "20"))))
+            if u.path == "/health" or u.path == "/me":
+                coro = api_health()
+            elif u.path == "/messages":
+                if not qs.get("channel"):
+                    return self.send_json(400, {"error": "channel required"})
+                coro = api_messages(qs["channel"], limit,
+                                    int(qs.get("after_id", "0") or 0))
+            elif u.path == "/search":
+                if not qs.get("q"):
+                    return self.send_json(400, {"error": "q required"})
+                coro = api_search(qs["q"], limit)
+            elif u.path == "/peers":
+                if not qs.get("q"):
+                    return self.send_json(400, {"error": "q required"})
+                coro = api_peers(qs["q"], limit)
+            else:
+                return self.send_json(404, {"error": "not found"})
+            result = asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=60)
+            self.send_json(200, result)
+        except Exception as exc:  # keep bridge alive on Telegram errors
+            self.send_json(502, {"error": type(exc).__name__, "detail": str(exc)[:300]})
+
+
+async def serve():
+    global client, loop
+    loop = asyncio.get_running_loop()
+    client = make_client()
+    await client.connect()
+    if not await client.is_user_authorized():
+        raise SystemExit("Session not authorized. Run: python3 bridge.py login")
+    me = await client.get_me()
+    print(f"Authorized as id={me.id} username=@{me.username}", flush=True)
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    print(f"Bridge listening on 127.0.0.1:{PORT} (localhost only)", flush=True)
+    await asyncio.get_event_loop().run_in_executor(None, server.serve_forever)
+
+
+async def login():
+    c = make_client()
+    await c.start()  # prompts phone / code / 2FA in THIS terminal only
+    me = await c.get_me()
+    print(f"Login OK: id={me.id} username=@{me.username}")
+    await c.disconnect()
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "serve"
+    if cmd == "login":
+        asyncio.run(login())
+    elif cmd == "serve":
+        if not BRIDGE_TOKEN or len(BRIDGE_TOKEN) < 24:
+            raise SystemExit("BRIDGE_TOKEN missing/short in .env (min 24 chars)")
+        asyncio.run(serve())
+    else:
+        raise SystemExit("usage: bridge.py [login|serve]")
