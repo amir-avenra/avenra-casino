@@ -84,9 +84,11 @@ async def api_health():
             "time_utc": datetime.now(timezone.utc).isoformat()}
 
 
-async def api_messages(channel, limit, after_id, max_id=0):
+async def api_messages(channel, limit, after_id, max_id=0, query=None):
     entity = await client.get_entity(channel)
     kwargs = {"limit": limit}
+    if query:
+        kwargs["search"] = query
     if after_id:
         kwargs["min_id"] = after_id
     if max_id:
@@ -134,6 +136,8 @@ async def api_peers(q, limit):
 
 async def api_inbox(limit, after_id):
     kwargs = {"limit": limit}
+    if query:
+        kwargs["search"] = query
     if after_id:
         kwargs["min_id"] = after_id
     msgs = await client.get_messages(OWNER_USERNAME, **kwargs)
