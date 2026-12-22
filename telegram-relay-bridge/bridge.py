@@ -157,7 +157,7 @@ async def api_inbox_last():
     return {"last_id": _inbox_cache["last_id"]}
 
 
-WATCH_CHANNELS = ["@toolais", "@shinzu_updates", "@kittuotps", "@kittu_modz"]
+WATCH_CHANNELS = ["@toolais", "@shinzu_updates", "@kittuotps", "@kittu_modz", "@AlStack", "@DonutsAi"]
 _watch_cache = {"at": 0.0, "ids": {}}
 
 
