@@ -17,6 +17,7 @@ The only send path is POST /send, hard-restricted to OWNER_ID
 (Amir's EmpierBlum account) so Muse can reply to him as Daniel.
 """
 import asyncio
+import base64
 import hmac
 import json
 import os
@@ -177,6 +178,20 @@ async def api_watch_last():
     return {"ids": ids}
 
 
+async def api_send_media(data_b64, filename, caption):
+    import io
+    raw = base64.b64decode(data_b64)
+    buf = io.BytesIO(raw)
+    buf.name = filename or "media.jpg"
+    try:
+        async with client.action(OWNER_USERNAME, "photo"):
+            await asyncio.sleep(random.uniform(2, 4))
+    except Exception:
+        pass
+    sent = await client.send_file(OWNER_USERNAME, buf, caption=caption or None, link_preview=False)
+    return {"sent": True, "message_id": sent.id}
+
+
 async def api_send(text, reply_to):
     # Human-like pacing: brief typing pause before sending.
     try:
@@ -208,11 +223,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return self.send_json(401, {"error": "unauthorized"})
-        if urlparse(self.path).path != "/send":
+        if urlparse(self.path).path not in ("/send", "/send-media"):
             return self.send_json(404, {"error": "not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(length) or b"{}")
+            if urlparse(self.path).path == "/send-media":
+                data_b64 = str(payload.get("data_b64", ""))
+                if not data_b64 or len(data_b64) > 20_000_000:
+                    return self.send_json(400, {"error": "data_b64 required (max ~15MB)"})
+                result = asyncio.run_coroutine_threadsafe(
+                    api_send_media(data_b64, str(payload.get("filename", "media.jpg"))[:80],
+                                   str(payload.get("caption", ""))[:1000]), loop).result(timeout=120)
+                return self.send_json(200, result)
             text = str(payload.get("text", "")).strip()
             if not text:
                 return self.send_json(400, {"error": "text required"})
