@@ -136,8 +136,6 @@ async def api_peers(q, limit):
 
 async def api_inbox(limit, after_id):
     kwargs = {"limit": limit}
-    if query:
-        kwargs["search"] = query
     if after_id:
         kwargs["min_id"] = after_id
     msgs = await client.get_messages(OWNER_USERNAME, **kwargs)
