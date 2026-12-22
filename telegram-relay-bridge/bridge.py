@@ -184,7 +184,7 @@ async def api_send(text, reply_to):
             await asyncio.sleep(random.uniform(2, 5))
     except Exception:
         await asyncio.sleep(2)
-    sent = await client.send_message(OWNER_USERNAME, text, reply_to=reply_to)
+    sent = await client.send_message(OWNER_USERNAME, text, reply_to=reply_to, link_preview=False)
     return {"sent": True, "message_id": sent.id}
 
 
