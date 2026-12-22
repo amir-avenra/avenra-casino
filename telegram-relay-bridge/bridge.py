@@ -178,6 +178,29 @@ async def api_watch_last():
     return {"ids": ids}
 
 
+_inbox_event = None
+_inbox_seen_id = 0
+
+
+async def api_inbox_wait(since, timeout):
+    """Long-poll: return as soon as a new owner message arrives (push via
+    Telethon event handler), or after timeout with the current last id."""
+    global _inbox_seen_id
+    deadline = _time.monotonic() + max(1, min(55, timeout))
+    while True:
+        if _inbox_seen_id > since:
+            return {"last_id": _inbox_seen_id, "new": True}
+        remaining = deadline - _time.monotonic()
+        if remaining <= 0:
+            cur = await api_inbox_last()
+            return {"last_id": cur["last_id"], "new": cur["last_id"] > since}
+        _inbox_event.clear()
+        try:
+            await asyncio.wait_for(_inbox_event.wait(), timeout=remaining)
+        except asyncio.TimeoutError:
+            pass
+
+
 async def api_send_media(data_b64, filename, caption):
     import io
     raw = base64.b64decode(data_b64)
@@ -249,10 +272,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         # Tailnet-only liveness probe for the fast hook: exposes only
         # the newest incoming message id, never any content.
-        if urlparse(self.path).path in ("/inbox-last", "/watch-last"):
+        if urlparse(self.path).path in ("/inbox-last", "/watch-last", "/inbox-wait"):
             try:
-                result = asyncio.run_coroutine_threadsafe(
-                    api_watch_last() if urlparse(self.path).path == "/watch-last" else api_inbox_last(), loop).result(timeout=30)
+                if urlparse(self.path).path == "/inbox-wait":
+                    qs0 = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                    coro0 = api_inbox_wait(int(qs0.get("since", "0") or 0),
+                                           int(qs0.get("timeout", "50") or 50))
+                    result = asyncio.run_coroutine_threadsafe(coro0, loop).result(timeout=70)
+                else:
+                    result = asyncio.run_coroutine_threadsafe(
+                        api_watch_last() if urlparse(self.path).path == "/watch-last" else api_inbox_last(), loop).result(timeout=30)
                 return self.send_json(200, result)
             except Exception as exc:
                 return self.send_json(502, {"error": type(exc).__name__})
@@ -297,6 +326,17 @@ async def serve():
         raise SystemExit("Session not authorized. Run: python3 bridge.py login")
     me = await client.get_me()
     print(f"Authorized as id={me.id} username=@{me.username}", flush=True)
+    global _inbox_event
+    _inbox_event = asyncio.Event()
+    from telethon import events
+
+    @client.on(events.NewMessage(from_users=OWNER_USERNAME))
+    async def _on_owner_msg(event):
+        global _inbox_seen_id
+        if not event.out:
+            _inbox_seen_id = max(_inbox_seen_id, event.id)
+            _inbox_cache["at"] = 0.0
+            _inbox_event.set()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"Bridge listening on 127.0.0.1:{PORT} (localhost only)", flush=True)
     await asyncio.get_event_loop().run_in_executor(None, server.serve_forever)
