@@ -223,6 +223,10 @@ async def api_send(text, reply_to):
     except Exception:
         await asyncio.sleep(2)
     sent = await client.send_message(OWNER_USERNAME, text, reply_to=reply_to, link_preview=False)
+    try:
+        await client.send_read_acknowledge(OWNER_USERNAME)
+    except Exception:
+        pass
     return {"sent": True, "message_id": sent.id}
 
 
@@ -298,7 +302,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(400, {"error": "channel required"})
                 coro = api_messages(qs["channel"], limit,
                                     int(qs.get("after_id", "0") or 0),
-                                    int(qs.get("max_id", "0") or 0))
+                                    int(qs.get("max_id", "0") or 0),
+                                    qs.get("q") or None)
             elif u.path == "/inbox":
                 coro = api_inbox(limit, int(qs.get("after_id", "0") or 0))
             elif u.path == "/search":
