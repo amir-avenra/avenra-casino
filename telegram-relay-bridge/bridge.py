@@ -215,7 +215,76 @@ async def api_send_media(data_b64, filename, caption):
     return {"sent": True, "message_id": sent.id}
 
 
+def _dir_class(ch: str):
+    """Bidi direction class of one char: 'R', 'L', or None (neutral)."""
+    o = ord(ch)
+    if (0x0600 <= o <= 0x06FF or 0x0750 <= o <= 0x077F
+            or 0x08A0 <= o <= 0x08FF or 0xFB50 <= o <= 0xFDFF
+            or 0xFE70 <= o <= 0xFEFF):
+        return "R"
+    if (0x0041 <= o <= 0x005A or 0x0061 <= o <= 0x007A
+            or 0x0030 <= o <= 0x0039
+            or 0x00C0 <= o <= 0x02FF or 0x0370 <= o <= 0x03FF
+            or 0x0400 <= o <= 0x04FF):
+        return "L"
+    return None
+
+
+def _needs_rtl_wrap(line: str) -> bool:
+    """True if the line has RTL chars but its first strong char is LTR.
+
+    Such a line renders as an LTR (left-aligned) paragraph in
+    Telegram, even though its content is mostly Persian.
+    """
+    first_strong = None
+    has_rtl = False
+    for ch in line:
+        cls = _dir_class(ch)
+        if cls == "R":
+            has_rtl = True
+            if first_strong is None:
+                first_strong = "R"
+        elif cls == "L":
+            if first_strong is None:
+                first_strong = "L"
+    return has_rtl and first_strong == "L"
+
+
+def normalize_rtl(text: str) -> str:
+    """Force RTL direction, line by line, for Persian/Arabic messages.
+
+    (v2 — the v1 whole-message RLE...PDF wrap was NOT enough: an
+    explicit embedding only sets the direction of the FIRST paragraph,
+    so bullet lines starting with a Latin channel name (toolais,
+    fork_bot_channel, Link_Digital, ...) still rendered LTR and
+    left-aligned. Amir reported this again 2026-11-22 22:41 Tehran,
+    msg 75533: "راست چین نیست متنت / یکم بهم ریختگی داره".)
+
+    Each line that contains RTL characters but whose first strong
+    character is Latin/digit gets an RLM (U+200F) prepended AND an
+    RLE...PDF (U+202B...U+202C) wrap — both mechanisms, so the line
+    renders as an RTL (right-aligned) paragraph. Lines that already
+    start with a strong RTL character, lines with no RTL characters,
+    and already-wrapped lines are left untouched. No visible character
+    is changed. Applied at the single send chokepoint (send_pending),
+    so it covers digests, instant reports and direct outbox messages.
+    """
+    if not text:
+        return text
+    out_lines = []
+    for line in text.split("\n"):
+        if (line.startswith("\u200f\u202b")
+                or line.startswith("\u202b")
+                or not _needs_rtl_wrap(line)):
+            out_lines.append(line)
+        else:
+            out_lines.append("\u200f\u202b" + line + "\u202c")
+    return "\n".join(out_lines)
+
+
+
 async def api_send(text, reply_to):
+    text = normalize_rtl(text)
     # Human-like pacing: brief typing pause before sending.
     try:
         async with client.action(OWNER_USERNAME, "typing"):
