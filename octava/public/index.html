@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OCTAVA — مرکز فرماندهی پروژه‌ها</title>
+<style>
+:root{--bg:#070b10;--panel:#0e1620;--panel2:#111c28;--line:#1e2f40;--txt:#eef4f8;--mut:#8fa6b8;--acc:#2dd4bf;--gold:#f5c86b;--bad:#fb7185;--ok:#34d399;--warn:#fbbf24}
+*{box-sizing:border-box}body{margin:0;color:var(--txt);font-family:Tahoma,system-ui,sans-serif;line-height:1.9;
+background:radial-gradient(900px 500px at 85% -10%,rgba(45,212,191,.14),transparent 60%),radial-gradient(800px 500px at 5% 0%,rgba(245,200,107,.10),transparent 55%),var(--bg);min-height:100vh}
+header{max-width:1080px;margin:auto;padding:26px 18px 6px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px}
+.octa{width:52px;height:52px;flex:0 0 52px;background:linear-gradient(145deg,#12303a,#0b1a24);border:1px solid var(--acc);
+clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);display:grid;place-items:center;
+font-size:26px;font-weight:900;color:var(--gold)}
+h1{margin:0;font-size:32px;letter-spacing:4px;line-height:1.2}h1 span{color:var(--acc)}
+.sub{color:var(--mut);font-size:13px}.latin{color:var(--mut);font-size:12px;direction:ltr;text-align:left;letter-spacing:1px}
+main{max-width:1080px;margin:auto;padding:12px 18px 70px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+h2{font-size:18px;margin:0}h3{font-size:15px;margin:14px 0 4px;color:var(--acc)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:#0a121b;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.stat b{font-size:26px;display:block;line-height:1.3}.stat span{color:var(--mut);font-size:12px}
+.badge{border:1px solid var(--line);border-radius:999px;padding:1px 12px;font-size:12px;color:var(--acc);display:inline-block;margin:2px}
+.badge.gold{color:var(--gold)}.badge.bad{color:var(--bad)}.badge.ok{color:var(--ok)}.badge.warn{color:var(--warn)}
+.imp{font-weight:900;color:var(--gold);font-size:18px}
+.bar{height:9px;background:#081019;border-radius:99px;overflow:hidden;margin:8px 0;border:1px solid #16242f}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--gold));border-radius:99px}
+.meta{font-size:13px;color:var(--mut)}.meta b{color:var(--txt)}
+.mono{font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:embed;font-size:13px}
+.analysis{background:#0a141e;border:1px solid #17303a;border-right:3px solid var(--acc);border-radius:12px;padding:12px 14px;margin:10px 0}
+.risk{color:var(--warn);font-size:13px}
+.commit{font-size:13px;border-bottom:1px dashed #1a2a38;padding:5px 0}
+label{font-size:13px;color:var(--mut);display:block;margin-top:8px}
+input,textarea{width:100%;background:#081019;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font:inherit}
+button{background:linear-gradient(135deg,var(--acc),#14b8a6);color:#03211c;border:0;border-radius:10px;padding:10px 18px;font:inherit;font-weight:800;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}
+button.gold{background:linear-gradient(135deg,var(--gold),#e8a93d);color:#2a1a02}
+button.small{padding:5px 14px;font-size:13px}button:disabled{opacity:.5}
+.msg{white-space:pre-wrap;background:#081019;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.msg.me{border-color:#14532d}.msg.ai{border-color:#134e4a}.time{color:var(--mut);font-size:11px}
+.err{color:var(--bad)}.hidden{display:none}.stale{color:var(--warn);font-weight:700}
+@media(max-width:640px){h1{font-size:25px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="octa">8</div>
+    <div><h1>OCT<span>AVA</span></h1><div class="sub">مرکز فرماندهی پروژه‌های امیر — هوشمند با Muse</div></div>
+  </div>
+  <div class="row">
+    <span id="clock" class="sub"></span>
+    <button id="backupBtn" class="gold small hidden">⬇ دانلود بکاپ</button>
+    <button id="logout" class="ghost small hidden">خروج</button>
+  </div>
+</header>
+<main>
+  <section id="auth" class="card hidden">
+    <h2 id="authTitle">ورود با اثر انگشت / فیس‌آیدی</h2>
+    <p class="sub">بدون رمز و بدون کد؛ فقط تأیید دستگاه خودت.</p>
+    <div id="setupBox" class="hidden">
+      <label>کد راه‌اندازی یک‌بارمصرف (فقط بار اول)</label><input id="setupToken" autocomplete="off">
+      <label>نام این دستگاه</label><input id="deviceName" placeholder="مثلاً لپ‌تاپ یا گوشی">
+    </div>
+    <p><button id="authBtn">ورود</button></p><p id="authErr" class="err"></p>
+  </section>
+
+  <div id="app" class="hidden">
+    <section class="card">
+      <div class="row"><h2>نمای کلی</h2><span class="sub" id="refreshInfo"></span></div>
+      <div class="grid" id="stats" style="margin-top:12px"></div>
+      <h3>اهمیت پروژه‌ها</h3><div id="impChart"></div>
+    </section>
+
+    <section class="card"><h2>یادآوری‌ها و مهلت‌ها</h2><div id="reminders" class="sub">—</div></section>
+
+    <h2 style="margin-top:24px">پروژه‌ها</h2>
+    <div id="projects"></div>
+
+    <section class="card">
+      <h2>پروژه تازه</h2>
+      <label>نام</label><input id="npName">
+      <label>نام لاتین</label><input id="npLatin">
+      <label>وضعیت</label><input id="npStatus" placeholder="ایده / فعال / در انتظار">
+      <label>اهمیت (درصد)</label><input id="npImp" type="number" min="0" max="100" value="50">
+      <label>قدم بعدی</label><textarea id="npNext" rows="2"></textarea>
+      <label>ریپو گیت‌هاب (اختیاری)</label><input id="npRepo" placeholder="owner/repo" dir="ltr">
+      <label>مهلت</label><input id="npDeadline" placeholder="مثلاً 2026-12-31">
+      <p><button id="addProject">افزودن پروژه</button></p>
+    </section>
+
+    <section class="card">
+      <h2>صندوق ایده‌ها</h2>
+      <label>ایده تازه</label><textarea id="ideaText" rows="2" placeholder="هر ایده‌ای رسید همین‌جا بنداز تا فراموش نشه"></textarea>
+      <p><button id="addIdea">ثبت ایده</button></p><div id="ideas"></div>
+    </section>
+
+    <section class="card">
+      <h2>دستیار — Muse</h2>
+      <p class="sub">اینجا پیام بگذار؛ Muse می‌خواند، تحلیل و به‌روزرسانی می‌کند و جوابش همین‌جا می‌آید.</p>
+      <div id="chat"></div>
+      <label>پیام به دستیار</label><textarea id="aiText" rows="3"></textarea>
+      <p><button id="sendAi">ارسال</button></p>
+    </section>
+
+    <section class="card">
+      <h2>بکاپ و دستگاه‌ها</h2>
+      <p class="sub">بکاپ شامل داده پروژه‌ها و پیام‌های دستیار است؛ کلیدهای ورود و هیچ رازی داخلش نیست.</p>
+      <p><button id="backupBtn2" class="gold">⬇ دانلود بکاپ OCTAVA</button></p>
+      <label>افزودن دستگاه تازه (اثر انگشت/فیس‌آیدی)</label><input id="newDevice" placeholder="مثلاً گوشی">
+      <p><button id="addDevice" class="ghost">افزودن این دستگاه</button></p><p id="devErr" class="err"></p>
+    </section>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path,method='GET',data){
+  const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+  return j;
+}
+const b64ToBuf=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)).buffer;
+const bufToB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function register(setupToken,device){
+  const opts=await api('/auth/register/options','POST',{setupToken});
+  opts.challenge=b64ToBuf(opts.challenge);opts.user.id=b64ToBuf(opts.user.id);
+  (opts.excludeCredentials||[]).forEach(c=>c.id=b64ToBuf(c.id));
+  const cred=await navigator.credentials.create({publicKey:opts});
+  const response={id:cred.id,rawId:bufToB64(cred.rawId),type:cred.type,clientExtensionResults:cred.getClientExtensionResults(),
+    response:{clientDataJSON:bufToB64(cred.response.clientDataJSON),attestationObject:bufToB64(cred.response.attestationObject),
+    transports:cred.response.getTransports?cred.response.getTransports():[]}};
+  return api('/auth/register/verify','POST',{setupToken,device,response});
+}
+async function login(){
+  const opts=await api('/auth/login/options','POST',{});
+  opts.challenge=b64ToBuf(opts.challenge);
+  (opts.allowCredentials||[]).forEach(c=>c.id=b64ToBuf(c.id));
+  const cred=await navigator.credentials.get({publicKey:opts});
+  const response={id:cred.id,rawId:bufToB64(cred.rawId),type:cred.type,clientExtensionResults:cred.getClientExtensionResults(),
+    response:{clientDataJSON:bufToB64(cred.response.clientDataJSON),authenticatorData:bufToB64(cred.response.authenticatorData),
+    signature:bufToB64(cred.response.signature),userHandle:cred.response.userHandle?bufToB64(cred.response.userHandle):undefined}};
+  return api('/auth/login/verify','POST',{response});
+}
+const faDate=s=>s?new Date(s).toLocaleString('fa-IR',{dateStyle:'medium',timeStyle:'short'}):'—';
+const daysSince=s=>s?Math.max(0,Math.floor((Date.now()-new Date(s))/864e5)):null;
+let DATA=null;
+async function load(){
+  DATA=await api('/api/data');
+  $('refreshInfo').textContent='آخرین به‌روزرسانی صفحه: '+new Date().toLocaleTimeString('fa-IR')+' — خودکار هر ۶۰ ثانیه';
+  const ps=DATA.projects, active=ps.filter(p=>p.status==='فعال').length;
+  const stale=ps.filter(p=>{const d=daysSince(p.updatedAt);return d!==null&&d>=7;}).length;
+  const rems=ps.reduce((n,p)=>n+(p.reminders||[]).length+(p.deadline?1:0),0);
+  $('stats').innerHTML=`
+    <div class="stat"><b>${ps.length}</b><span>پروژه</span></div>
+    <div class="stat"><b>${active}</b><span>فعال</span></div>
+    <div class="stat"><b>${DATA.ideas.length}</b><span>ایده ثبت‌شده</span></div>
+    <div class="stat"><b>${rems}</b><span>یادآوری و مهلت</span></div>
+    <div class="stat"><b style="color:${stale?'var(--warn)':'var(--ok)'}">${stale}</b><span>پروژه کهنه (۷+ روز)</span></div>`;
+  $('impChart').innerHTML=ps.slice().sort((a,b)=>b.importance-a.importance).map(p=>`
+    <div class="row" style="justify-content:flex-start;gap:12px"><span style="min-width:130px">${esc(p.name)}</span>
+    <span style="flex:1"><span class="bar" style="display:block;margin:4px 0"><i style="width:${p.importance}%"></i></span></span>
+    <b class="imp">${p.importance}٪</b></div>`).join('');
+  const remList=[];
+  ps.forEach(p=>{
+    if(p.deadline)remList.push(`⏰ ${esc(p.name)} — مهلت: ${esc(p.deadline)}`);
+    (p.reminders||[]).forEach(r=>remList.push(`🔔 ${esc(p.name)} — ${esc(r.text)}${r.due?' ('+esc(r.due)+')':''}`));
+  });
+  $('reminders').innerHTML=remList.length?remList.map(x=>`<div>${x}</div>`).join(''):'یادآوری فعالی نیست.';
+  $('projects').innerHTML=ps.slice().sort((a,b)=>b.importance-a.importance).map(p=>{
+    const d=daysSince(p.updatedAt), a=p.analysis||{};
+    const healthCls=/زنده|سالم/.test(a.health||'')?'ok':/نامشخص|انتظار/.test(a.health||'')?'warn':'';
+    return `<section class="card">
+    <div class="row"><h2>${esc(p.name)}</h2><span class="imp">${p.importance}٪ اهمیت</span></div>
+    <div class="latin">${esc(p.latin||'')}</div>
+    <div class="bar"><i style="width:${p.importance}%"></i></div>
+    <span class="badge">${esc(p.status)}</span>
+    ${a.health?`<span class="badge ${healthCls}">سلامت: ${esc(a.health)}</span>`:''}
+    ${p.head?`<span class="badge gold">نسخه <span class="mono">${esc(p.head)}</span></span>`:''}
+    ${p.deadline?`<span class="badge bad">مهلت: ${esc(p.deadline)}</span>`:''}
+    <p><b>قدم بعدی:</b> ${esc(p.nextStep||'—')}</p>
+    <div class="meta">
+      ${p.repo?`ریپو: <span class="mono">${esc(p.repo)}</span> · `:''}
+      ${p.localPath?`مسیر: <span class="mono">${esc(p.localPath)}</span> · `:''}
+      ${p.port?`پورت: <b>${p.port}</b> · `:''}
+      آخرین به‌روزرسانی: <b>${faDate(p.updatedAt)}</b>
+      ${d!==null&&d>=7?` <span class="stale">⚠ ${d} روز بدون به‌روزرسانی</span>`:''}
+      ${p.lastSync?`<br>آخرین همگام‌سازی گیت‌هاب: <b>${faDate(p.lastSync)}</b>`:''}
+      ${p.backupSchedule?`<br>بکاپ: ${esc(p.backupSchedule)}`:''}
+    </div>
+    ${a.text?`<div class="analysis"><b>تحلیل Muse</b> <span class="time">${faDate(a.updatedAt)}</span><br>${esc(a.text)}
+      ${(a.risks||[]).map(r=>`<div class="risk">⚠ ${esc(r)}</div>`).join('')}</div>`:''}
+    ${(p.commits||[]).length?`<h3>آخرین کامیت‌ها</h3>${p.commits.slice(0,5).map(c=>
+      `<div class="commit"><span class="mono">${esc(c.sha)}</span> ${esc(c.message)} <span class="time">${faDate(c.date)}</span></div>`).join('')}`:''}
+    ${(p.reminders||[]).map(r=>`<div class="sub">🔔 ${esc(r.text)}</div>`).join('')}
+    <div class="row" style="justify-content:flex-start;margin-top:10px">
+      ${p.repo?`<button class="small gold" onclick="syncProject('${p.id}',this)">⟳ همگام‌سازی آخرین نسخه</button>`:''}
+      <button class="small" onclick="doneStep('${p.id}')">قدم بعدی انجام شد</button>
+      <button class="small ghost" onclick="editProject('${p.id}')">ویرایش</button>
+      <span class="sub" id="sync-${p.id}"></span>
+    </div>
+    <div id="edit-${p.id}" class="hidden">
+      <label>نام</label><input id="e-name-${p.id}" value="${esc(p.name)}">
+      <label>وضعیت</label><input id="e-status-${p.id}" value="${esc(p.status)}">
+      <label>اهمیت (درصد)</label><input id="e-imp-${p.id}" type="number" min="0" max="100" value="${p.importance}">
+      <label>قدم بعدی</label><textarea id="e-next-${p.id}" rows="2">${esc(p.nextStep||'')}</textarea>
+      <label>ریپو گیت‌هاب</label><input id="e-repo-${p.id}" value="${esc(p.repo||'')}" dir="ltr">
+      <label>مهلت</label><input id="e-deadline-${p.id}" value="${esc(p.deadline||'')}">
+      <label>یادآوری تازه</label><input id="e-rem-${p.id}" placeholder="متن یادآوری">
+      <p><button class="small" onclick="saveProject('${p.id}')">ذخیره</button></p>
+    </div>
+   </section>`;}).join('');
+  $('ideas').innerHTML=DATA.ideas.map(i=>`<div class="msg">${esc(i.text)}<div class="time">${faDate(i.createdAt)}</div></div>`).join('')||'<p class="sub">ایده‌ای ثبت نشده.</p>';
+  const msgs=[...DATA.assistant.inbox.map(m=>({...m,who:'me'})),...DATA.assistant.outbox.map(m=>({...m,who:'ai'}))]
+    .sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt));
+  $('chat').innerHTML=msgs.map(m=>`<div class="msg ${m.who}"><b>${m.who==='me'?'امیر':'Muse'}</b>\n${esc(m.text)}<div class="time">${faDate(m.createdAt)}</div></div>`).join('')||'<p class="sub">هنوز پیامی نیست.</p>';
+}
+window.syncProject=async(id,btn)=>{
+  btn.disabled=true;$('sync-'+id).textContent='در حال گرفتن آخرین نسخه از گیت‌هاب…';
+  try{
+    const r=await api('/api/projects/'+id+'/sync','POST',{});
+    $('sync-'+id).textContent=r.changed
+      ?`نسخه تازه رسید: ${r.prevHead||'—'} ← ${r.latest.sha} (${r.newCommits.length} کامیت تازه)`
+      :'همین آخرین نسخه است ✅';
+    setTimeout(load,1200);
+  }catch(e){$('sync-'+id).textContent='نشد: '+e.message;btn.disabled=false;}
+};
+window.editProject=id=>$('edit-'+id).classList.toggle('hidden');
+window.saveProject=async id=>{
+  const p=DATA.projects.find(x=>x.id===id);const rem=$('e-rem-'+id).value.trim();
+  await api('/api/projects/'+id,'PUT',{name:$('e-name-'+id).value,status:$('e-status-'+id).value,
+    importance:+$('e-imp-'+id).value,nextStep:$('e-next-'+id).value,deadline:$('e-deadline-'+id).value,
+    repo:$('e-repo-'+id).value.trim(),
+    reminders:rem?[...(p.reminders||[]),{text:rem,due:''}]:(p.reminders||[])});
+  load();
+};
+window.doneStep=async id=>{
+  const next=prompt('قدم بعدی تازه چیست؟ (می‌تواند خالی باشد)','');
+  if(next===null)return;
+  await api('/api/projects/'+id+'/done','POST',{nextStep:next});load();
+};
+$('addProject').onclick=async()=>{
+  await api('/api/projects','POST',{name:$('npName').value,latin:$('npLatin').value,status:$('npStatus').value||'ایده',
+    importance:+$('npImp').value,nextStep:$('npNext').value,deadline:$('npDeadline').value,repo:$('npRepo').value.trim()});
+  load();
+};
+$('addIdea').onclick=async()=>{await api('/api/ideas','POST',{text:$('ideaText').value});$('ideaText').value='';load();};
+$('sendAi').onclick=async()=>{await api('/api/assistant','POST',{text:$('aiText').value});$('aiText').value='';load();};
+const dlBackup=()=>{location.href='/api/backup';};
+$('backupBtn').onclick=dlBackup;$('backupBtn2').onclick=dlBackup;
+$('addDevice').onclick=async()=>{
+  try{await register('',$('newDevice').value||'دستگاه');$('devErr').textContent='دستگاه اضافه شد ✅';}
+  catch(e){$('devErr').textContent=e.message;}
+};
+$('logout').onclick=async()=>{await api('/auth/logout','POST',{});location.reload();};
+setInterval(()=>{$('clock').textContent=new Date().toLocaleString('fa-IR',{dateStyle:'medium',timeStyle:'short'});},1000);
+(async()=>{
+  const st=await api('/auth/state');
+  if(st.authed){
+    $('app').classList.remove('hidden');$('logout').classList.remove('hidden');$('backupBtn').classList.remove('hidden');
+    await load();setInterval(()=>load().catch(()=>{}),60000);return;
+  }
+  $('auth').classList.remove('hidden');
+  if(!st.enrolled){$('setupBox').classList.remove('hidden');$('authTitle').textContent='راه‌اندازی اول — ثبت اثر انگشت / فیس‌آیدی';$('authBtn').textContent='ثبت دستگاه و ورود';}
+  $('authBtn').onclick=async()=>{
+    $('authErr').textContent='';
+    try{
+      if(!st.enrolled)await register($('setupToken').value.trim(),$('deviceName').value||'دستگاه اول');
+      else await login();
+      location.reload();
+    }catch(e){$('authErr').textContent='نشد: '+e.message;}
+  };
+})();
+</script>
+</body>
+</html>
