@@ -56,13 +56,21 @@ button.small{padding:5px 14px;font-size:13px}button:disabled{opacity:.5}
 </header>
 <main>
   <section id="auth" class="card hidden">
-    <h2 id="authTitle">ورود با اثر انگشت / فیس‌آیدی</h2>
-    <p class="sub">بدون رمز و بدون کد؛ فقط تأیید دستگاه خودت.</p>
+    <h2>ورود با کد تلگرام</h2>
+    <p class="sub">کد ۶ رقمی از ربات اختصاصی OCTAVA به تلگرام خودت می‌آید؛ مستقل از حساب دنیل و نظاره‌گر.</p>
+    <p><button id="otpRequest">دریافت کد تلگرام</button></p>
+    <label>کد ۶ رقمی</label>
+    <input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------" dir="ltr" style="text-align:center;font-size:22px;letter-spacing:8px">
+    <p><button id="otpVerify" class="gold">ورود با کد</button></p>
+    <p id="otpMsg" class="sub"></p><p id="otpErr" class="err"></p>
+    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+    <h2 id="authTitle">ورود با اثر انگشت / فیس‌آیدی (اختیاری)</h2>
+    <p class="sub">روش دوم، روی دستگاه‌های ثبت‌شده.</p>
     <div id="setupBox" class="hidden">
       <label>کد راه‌اندازی یک‌بارمصرف (فقط بار اول)</label><input id="setupToken" autocomplete="off">
       <label>نام این دستگاه</label><input id="deviceName" placeholder="مثلاً لپ‌تاپ یا گوشی">
     </div>
-    <p><button id="authBtn">ورود</button></p><p id="authErr" class="err"></p>
+    <p><button id="authBtn" class="ghost">ورود با اثر انگشت</button></p><p id="authErr" class="err"></p>
   </section>
 
   <div id="app" class="hidden">
@@ -263,6 +271,19 @@ setInterval(()=>{$('clock').textContent=new Date().toLocaleString('fa-IR',{dateS
   }
   $('auth').classList.remove('hidden');
   if(!st.enrolled){$('setupBox').classList.remove('hidden');$('authTitle').textContent='راه‌اندازی اول — ثبت اثر انگشت / فیس‌آیدی';$('authBtn').textContent='ثبت دستگاه و ورود';}
+  $('otpRequest').onclick=async()=>{
+    $('otpErr').textContent='';$('otpMsg').textContent='در حال ارسال کد…';$('otpRequest').disabled=true;
+    try{await api('/auth/telegram/request','POST',{});
+      $('otpMsg').textContent='کد به تلگرامت فرستاده شد؛ ۵ دقیقه اعتبار دارد.';$('otpCode').focus();}
+    catch(e){$('otpMsg').textContent='';$('otpErr').textContent='نشد: '+e.message;}
+    setTimeout(()=>{$('otpRequest').disabled=false;},60000);
+  };
+  $('otpVerify').onclick=async()=>{
+    $('otpErr').textContent='';
+    try{await api('/auth/telegram/verify','POST',{code:$('otpCode').value.trim()});location.reload();}
+    catch(e){$('otpErr').textContent='نشد: '+e.message;}
+  };
+  $('otpCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('otpVerify').click();});
   $('authBtn').onclick=async()=>{
     $('authErr').textContent='';
     try{
