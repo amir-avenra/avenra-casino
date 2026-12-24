@@ -34,6 +34,7 @@ const F = {
   outbox: path.join(DATA, 'assistant-outbox.json'),
   magic: path.join(DATA, 'magic.json'),
   otp: path.join(DATA, 'otp.json'),
+  vault: path.join(DATA, 'vault.json'),
   publicUrl: path.join(DATA, 'public-url.txt'),
 };
 const readJSON = (f, dflt) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return dflt; } };
@@ -147,7 +148,7 @@ function backupFiles(){
     const fp=path.join(DATA,name);if(!fs.statSync(fp).isFile())continue;
     out.push({name:'data/'+name,data:fs.readFileSync(fp)});
   }
-  out.push({name:'README-backup.txt',data:Buffer.from('OCTAVA backup '+new Date().toISOString()+'\ncredentials.json و هیچ رازی داخل این بکاپ نیست.\n','utf8')});
+  out.push({name:'README-backup.txt',data:Buffer.from('OCTAVA backup '+new Date().toISOString()+'\ncredentials.json و هیچ رازی داخل این بکاپ نیست.\ndata/vault.json فقط متن رمزشده گاوصندوق است؛ عبارت عبور داخل بکاپ نیست و بدون آن گاوصندوق باز نمی‌شود.\n','utf8')});
   return out;
 }
 /* ---------- GitHub public sync (repos are public; no token) ---------- */
@@ -350,6 +351,25 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/data' && req.method === 'GET') {
         const inbox = fs.readFileSync(F.inbox, 'utf8').trim().split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
         return send(res, 200, { ...db, assistant: { inbox, outbox: readJSON(F.outbox, []) } });
+      }
+      /* ----- encrypted vault: server stores ONLY ciphertext blob.
+         Passphrase/key/plaintext are derived and kept in the browser
+         (PBKDF2 -> AES-GCM); they never reach this server. ----- */
+      if (p === '/api/vault' && req.method === 'GET') {
+        const v = readJSON(F.vault, null);
+        if (!v) return send(res, 200, { exists: false });
+        return send(res, 200, { exists: true, salt: v.salt, iv: v.iv, ciphertext: v.ciphertext, updatedAt: v.updatedAt });
+      }
+      if (p === '/api/vault' && req.method === 'PUT') {
+        const b = await body(req);
+        const isB64 = s => typeof s === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(s);
+        if (!isB64(b.salt) || !isB64(b.iv) || !isB64(b.ciphertext))
+          return send(res, 400, { error: 'قالب گاوصندوق معتبر نیست' });
+        if (b.salt.length > 100 || b.iv.length > 100 || b.ciphertext.length > 900000)
+          return send(res, 413, { error: 'گاوصندوق بیش از حد بزرگ است' });
+        const blob = { salt: b.salt, iv: b.iv, ciphertext: b.ciphertext, updatedAt: new Date().toISOString() };
+        writeJSON(F.vault, blob);
+        return send(res, 200, { ok: true, updatedAt: blob.updatedAt });
       }
       if (p === '/api/projects' && req.method === 'POST') {
         const b = await body(req);
