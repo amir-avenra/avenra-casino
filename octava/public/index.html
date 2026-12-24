@@ -112,8 +112,35 @@ button.small{padding:5px 14px;font-size:13px}button:disabled{opacity:.5}
     </section>
 
     <section class="card">
+      <h2>🔐 گاوصندوق رمزگذاری‌شده</h2>
+      <p class="sub">یادداشت‌های محرمانه اینجا روی همین دستگاه رمز می‌شوند؛ سرور و صاحبش فقط متن رمزشده را می‌بینند.
+      عبارت عبور هیچ‌وقت به سرور نمی‌رود. <b>اگر عبارت عبور را گم کنی، گاوصندوق برای همیشه باز نمی‌شود</b> — نه من، نه صاحب سرور.</p>
+      <div id="vaultLocked">
+        <label id="vaultPassLabel">عبارت عبور گاوصندوق</label>
+        <input id="vaultPass" type="password" autocomplete="current-password">
+        <div id="vaultConfirmBox" class="hidden">
+          <label>تکرار عبارت عبور (بار اول)</label>
+          <input id="vaultPass2" type="password" autocomplete="new-password">
+        </div>
+        <p><button id="vaultUnlock" class="gold">بازکردن گاوصندوق</button></p>
+        <p id="vaultErr" class="err"></p>
+      </div>
+      <div id="vaultOpen" class="hidden">
+        <div class="row"><span class="badge ok">گاوصندوق باز است — بعد از ۵ دقیقه بی‌کاری خودکار قفل می‌شود</span>
+        <button id="vaultLock" class="ghost small">قفل‌کردن</button></div>
+        <div id="vaultNotes"></div>
+        <h3 id="vaultFormTitle">یادداشت محرمانه تازه</h3>
+        <label>عنوان</label><input id="vaultTitle">
+        <label>متن</label><textarea id="vaultBody" rows="4"></textarea>
+        <p><button id="vaultSave">ذخیره رمزشده</button>
+        <button id="vaultCancelEdit" class="ghost hidden">لغو ویرایش</button></p>
+        <p id="vaultMsg" class="sub"></p>
+      </div>
+    </section>
+
+    <section class="card">
       <h2>بکاپ و دستگاه‌ها</h2>
-      <p class="sub">بکاپ شامل داده پروژه‌ها و پیام‌های دستیار است؛ کلیدهای ورود و هیچ رازی داخلش نیست.</p>
+      <p class="sub">بکاپ شامل داده پروژه‌ها، پیام‌های دستیار و متن رمزشده گاوصندوق است؛ کلیدهای ورود و عبارت عبور گاوصندوق داخلش نیست.</p>
       <p><button id="backupBtn2" class="gold">⬇ دانلود بکاپ OCTAVA</button></p>
       <label>افزودن دستگاه تازه (اثر انگشت/فیس‌آیدی)</label><input id="newDevice" placeholder="مثلاً گوشی">
       <p><button id="addDevice" class="ghost">افزودن این دستگاه</button></p><p id="devErr" class="err"></p>
@@ -261,7 +288,111 @@ $('addDevice').onclick=async()=>{
   try{await register('',$('newDevice').value||'دستگاه');$('devErr').textContent='دستگاه اضافه شد ✅';}
   catch(e){$('devErr').textContent=e.message;}
 };
-$('logout').onclick=async()=>{await api('/auth/logout','POST',{});location.reload();};
+/* ----- encrypted vault: PBKDF2(310k,SHA-256) -> AES-GCM-256, browser-only.
+   Passphrase/key/plaintext never leave this device. Server stores ciphertext. ----- */
+const VAULT_ITER=310000;
+let vaultKey=null,vaultSalt=null,vaultNotes=null,vaultEditId=null,vaultTimer=null;
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function vaultDerive(pass,salt){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:VAULT_ITER,hash:'SHA-256'},
+    base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function vaultPersist(){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},vaultKey,
+    new TextEncoder().encode(JSON.stringify({notes:vaultNotes})));
+  await api('/api/vault','PUT',{salt:b64(vaultSalt),iv:b64(iv),ciphertext:b64(ct)});
+}
+function vaultTouch(){
+  clearTimeout(vaultTimer);
+  vaultTimer=setTimeout(()=>vaultLockNow('گاوصندوق به‌خاطر ۵ دقیقه بی‌کاری خودکار قفل شد.'),5*60*1000);
+}
+function vaultLockNow(msg){
+  vaultKey=null;vaultSalt=null;vaultNotes=null;vaultEditId=null;clearTimeout(vaultTimer);
+  $('vaultOpen').classList.add('hidden');$('vaultLocked').classList.remove('hidden');
+  $('vaultNotes').innerHTML='';$('vaultTitle').value='';$('vaultBody').value='';$('vaultPass').value='';
+  if(msg)$('vaultErr').textContent=msg;
+}
+function vaultRender(){
+  $('vaultNotes').innerHTML=(vaultNotes||[]).map(n=>`<div class="msg">
+    <b>${esc(n.title)}</b><div class="time">${faDate(n.updatedAt)}</div>
+    <div style="white-space:pre-wrap">${esc(n.body)}</div>
+    <div class="row" style="justify-content:flex-start;margin-top:6px">
+      <button class="small ghost" onclick="vaultEdit('${n.id}')">ویرایش</button>
+      <button class="small ghost" onclick="vaultDelete('${n.id}')">حذف</button>
+    </div></div>`).join('')||'<p class="sub">هنوز یادداشت محرمانه‌ای نیست.</p>';
+}
+window.vaultEdit=id=>{
+  const n=vaultNotes.find(x=>x.id===id);if(!n)return;vaultTouch();
+  vaultEditId=id;$('vaultTitle').value=n.title;$('vaultBody').value=n.body;
+  $('vaultFormTitle').textContent='ویرایش یادداشت';$('vaultCancelEdit').classList.remove('hidden');
+};
+window.vaultDelete=async id=>{
+  if(!confirm('این یادداشت محرمانه حذف شود؟'))return;vaultTouch();
+  vaultNotes=vaultNotes.filter(x=>x.id!==id);
+  await vaultPersist();vaultRender();$('vaultMsg').textContent='حذف و رمزشده ذخیره شد ✅';
+};
+$('vaultCancelEdit').onclick=()=>{
+  vaultEditId=null;$('vaultTitle').value='';$('vaultBody').value='';
+  $('vaultFormTitle').textContent='یادداشت محرمانه تازه';$('vaultCancelEdit').classList.add('hidden');
+};
+$('vaultSave').onclick=async()=>{
+  vaultTouch();
+  const title=$('vaultTitle').value.trim(),bodyText=$('vaultBody').value;
+  if(!title){$('vaultMsg').textContent='عنوان لازم است.';return;}
+  const now=new Date().toISOString();
+  if(vaultEditId){
+    const n=vaultNotes.find(x=>x.id===vaultEditId);
+    if(n){n.title=title;n.body=bodyText;n.updatedAt=now;}
+  }else{
+    vaultNotes.unshift({id:Math.random().toString(36).slice(2,10),title,body:bodyText,updatedAt:now});
+  }
+  await vaultPersist();vaultRender();$('vaultCancelEdit').click();
+  $('vaultMsg').textContent='رمزشده روی سرور ذخیره شد ✅';
+};
+$('vaultLock').onclick=()=>vaultLockNow('گاوصندوق قفل شد.');
+$('vaultUnlock').onclick=async()=>{
+  $('vaultErr').textContent='';
+  const pass=$('vaultPass').value;
+  if(!pass){$('vaultErr').textContent='عبارت عبور را وارد کن.';return;}
+  try{
+    const blob=await api('/api/vault');
+    if(!blob.exists){
+      if($('vaultConfirmBox').classList.contains('hidden')){
+        $('vaultConfirmBox').classList.remove('hidden');
+        $('vaultPassLabel').textContent='ساخت عبارت عبور گاوصندوق (بار اول — قوی انتخاب کن و جایی امن نگهش دار)';
+        $('vaultUnlock').textContent='ساخت گاوصندوق';
+        $('vaultErr').textContent='هنوز گاوصندوقی ساخته نشده؛ عبارت عبور را تکرار کن و دوباره بزن.';
+        return;
+      }
+      if(pass.length<10){$('vaultErr').textContent='عبارت عبور حداقل ۱۰ حرف باشد.';return;}
+      if(pass!==$('vaultPass2').value){$('vaultErr').textContent='دو عبارت عبور یکی نیستند.';return;}
+      vaultSalt=crypto.getRandomValues(new Uint8Array(16));
+      vaultKey=await vaultDerive(pass,vaultSalt);
+      vaultNotes=[];
+      await vaultPersist();
+    }else{
+      vaultSalt=unb64(blob.salt);
+      vaultKey=await vaultDerive(pass,vaultSalt);
+      let plain;
+      try{
+        plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(blob.iv)},vaultKey,unb64(blob.ciphertext));
+      }catch{
+        vaultKey=null;vaultSalt=null;
+        $('vaultErr').textContent='عبارت عبور اشتباه است؛ گاوصندوق باز نشد.';
+        return;
+      }
+      vaultNotes=JSON.parse(new TextDecoder().decode(plain)).notes||[];
+    }
+    $('vaultPass').value='';$('vaultPass2').value='';
+    $('vaultLocked').classList.add('hidden');$('vaultOpen').classList.remove('hidden');
+    vaultRender();vaultTouch();
+  }catch(e){$('vaultErr').textContent='نشد: '+e.message;}
+};
+['click','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{if(vaultKey)vaultTouch();},{passive:true}));
+$('logout').onclick=async()=>{vaultLockNow();await api('/auth/logout','POST',{});location.reload();};
 setInterval(()=>{$('clock').textContent=new Date().toLocaleString('fa-IR',{dateStyle:'medium',timeStyle:'short'});},1000);
 (async()=>{
   const st=await api('/auth/state');
