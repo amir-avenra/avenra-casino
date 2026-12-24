@@ -17,6 +17,7 @@ const RP_NAME = process.env.RP_NAME || 'OCTAVA';
 const RP_ID = process.env.RP_ID || 'localhost';
 const ORIGIN = process.env.ORIGIN || `http://localhost:${PORT}`;
 const SETUP_TOKEN = process.env.SETUP_TOKEN || '';
+const ASSISTANT_TOKEN = process.env.ASSISTANT_TOKEN || '';
 const DATA = path.join(__dirname, 'data');
 const PUB = path.join(__dirname, 'public');
 fs.mkdirSync(DATA, { recursive: true });
@@ -26,6 +27,8 @@ const F = {
   creds: path.join(DATA, 'credentials.json'),
   inbox: path.join(DATA, 'assistant-inbox.jsonl'),
   outbox: path.join(DATA, 'assistant-outbox.json'),
+  magic: path.join(DATA, 'magic.json'),
+  publicUrl: path.join(DATA, 'public-url.txt'),
 };
 const readJSON = (f, dflt) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return dflt; } };
 const writeJSON = (f, v) => { const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(v, null, 1)); fs.renameSync(t, f); };
@@ -73,10 +76,12 @@ if (!fs.existsSync(F.inbox)) fs.writeFileSync(F.inbox, '');
 /* ---------- sessions (in-memory; restart = re-login with passkey) ---------- */
 const sessions = new Map(); // sid -> expiry
 const challenges = new Map(); // key -> {challenge, exp}
-function newSession(res) {
+function newSession(res, req) {
   const sid = crypto.randomBytes(32).toString('hex');
-  sessions.set(sid, Date.now() + 7 * 24 * 3600e3);
-  res.setHeader('Set-Cookie', `octava_sid=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${7 * 24 * 3600}${ORIGIN.startsWith('https') ? '; Secure' : ''}`);
+  const days = 30;
+  sessions.set(sid, Date.now() + days * 24 * 3600e3);
+  const secure = ORIGIN.startsWith('https') || (req && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https');
+  res.setHeader('Set-Cookie', `octava_sid=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${days * 24 * 3600}${secure ? '; Secure' : ''}`);
 }
 function authed(req) {
   const m = /(?:^|;\s*)octava_sid=([a-f0-9]+)/.exec(req.headers.cookie || '');
@@ -130,7 +135,7 @@ function makeZip(files){ // files: [{name,data:Buffer}]
   return Buffer.concat([...chunks,cenBuf,end]);
 }
 function backupFiles(){
-  const out=[];const skip=new Set(['credentials.json']);
+  const out=[];const skip=new Set(['credentials.json','magic.json']);
   for(const name of fs.readdirSync(DATA)){
     if(skip.has(name)||name.endsWith('.tmp'))continue;
     const fp=path.join(DATA,name);if(!fs.statSync(fp).isFile())continue;
@@ -147,12 +152,58 @@ async function githubCommits(repo){
   return j.map(c=>({sha:String(c.sha).slice(0,7),message:String(c.commit.message).split('\n')[0].slice(0,160),date:c.commit.author.date,author:c.commit.author.name}));
 }
 
+/* ---------- magic links (assistant-minted, one-time, for tunnel URLs) ---------- */
+const magicAttempts = new Map(); // ip -> [timestamps]
+function clientIp(req){ return String(req.headers['x-forwarded-for']||'').split(',')[0].trim() || req.socket.remoteAddress || 'unknown'; }
+function magicRateLimited(req){
+  const ip=clientIp(req), now=Date.now();
+  const list=(magicAttempts.get(ip)||[]).filter(t=>now-t<10*60e3);
+  list.push(now); magicAttempts.set(ip,list);
+  return list.length>10;
+}
+const sha256 = v => crypto.createHash('sha256').update(v).digest('hex');
+function publicUrl(){
+  try{ const u=fs.readFileSync(F.publicUrl,'utf8').trim(); return /^https:\/\/[\w.-]+(?::\d+)?$/.test(u)?u:''; }catch{ return ''; }
+}
+function tokenOk(given){
+  if(!ASSISTANT_TOKEN || !given) return false;
+  const a=Buffer.from(String(given)), b=Buffer.from(ASSISTANT_TOKEN);
+  return a.length===b.length && crypto.timingSafeEqual(a,b);
+}
+const magicError = msg => `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCTAVA</title><body style="font-family:sans-serif;background:#0b0e14;color:#e8ecf4;display:grid;place-items:center;min-height:100vh;margin:0"><div style="text-align:center;padding:24px"><h1>OCTAVA</h1><p>${msg}</p><p>از Muse یک لینک تازه بخواه.</p></div></body></html>`;
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
 
-    if (p === '/health') return send(res, 200, { ok: true, app: 'octava', enrolled: enrolled(), time: new Date().toISOString() });
+    if (p === '/health') { const pu=publicUrl(); return send(res, 200, { ok: true, app: 'octava', enrolled: enrolled(), time: new Date().toISOString(), ...(pu?{publicUrl:pu}:{}) }); }
+
+
+    /* ----- magic link: mint (assistant only) + one-time login ----- */
+    if (p === '/auth/magic/mint' && req.method === 'POST') {
+      if (!tokenOk(req.headers['x-assistant-token'])) return send(res, 403, { error: 'forbidden' });
+      const token = crypto.randomBytes(32).toString('base64url');
+      const now = Date.now();
+      const list = readJSON(F.magic, []).filter(m => m.exp > now);
+      list.push({ hash: sha256(token), exp: now + 10 * 60e3, createdAt: new Date(now).toISOString() });
+      writeJSON(F.magic, list);
+      return send(res, 200, { token, path: '/auth/magic/' + token, expiresAt: new Date(now + 10 * 60e3).toISOString() });
+    }
+    const mMagic = /^\/auth\/magic\/([A-Za-z0-9_-]{20,})$/.exec(p);
+    if (mMagic && req.method === 'GET') {
+      if (magicRateLimited(req)) return send(res, 429, magicError('تلاش‌های زیادی انجام شده؛ چند دقیقه صبر کن.'), 'text/html; charset=utf-8');
+      const hash = sha256(mMagic[1]);
+      const list = readJSON(F.magic, []);
+      const i = list.findIndex(m => m.hash === hash);
+      if (i < 0) return send(res, 400, magicError('این لینک معتبر نیست یا قبلاً استفاده شده.'), 'text/html; charset=utf-8');
+      const entry = list[i];
+      list.splice(i, 1); writeJSON(F.magic, list); // single use: consume even if expired
+      if (entry.exp <= Date.now()) return send(res, 400, magicError('مهلت این لینک تمام شده.'), 'text/html; charset=utf-8');
+      newSession(res, req);
+      res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      return res.end();
+    }
 
     /* ----- WebAuthn registration (first-run: SETUP_TOKEN; later: must be logged in) ----- */
     if (p === '/auth/register/options' && req.method === 'POST') {
@@ -188,7 +239,7 @@ const server = http.createServer(async (req, res) => {
       list.push({ id: c.id, publicKey: b64url(c.publicKey), counter: c.counter, transports: b.response.response.transports || [], device: String(b.device || 'دستگاه').slice(0, 60), createdAt: new Date().toISOString() });
       writeJSON(F.creds, list);
       challenges.delete('reg');
-      newSession(res);
+      newSession(res, req);
       return send(res, 200, { verified: true });
     }
 
@@ -217,7 +268,7 @@ const server = http.createServer(async (req, res) => {
       const list = creds().map(c => c.id === cred.id ? { ...c, counter: v.authenticationInfo.newCounter } : c);
       writeJSON(F.creds, list);
       challenges.delete('login');
-      newSession(res);
+      newSession(res, req);
       return send(res, 200, { verified: true });
     }
     if (p === '/auth/logout' && req.method === 'POST') {
