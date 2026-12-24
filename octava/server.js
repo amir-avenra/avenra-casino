@@ -1,7 +1,9 @@
 'use strict';
 /* OCTAVA — private project hub for Amir.
-   Auth: WebAuthn passkey only (fingerprint / Face ID). No password, no Telegram code.
-   First-run enrollment requires SETUP_TOKEN (one-time, env). */
+   Auth (primary): independent Telegram OTP via dedicated OCTAVA bot
+   (TELEGRAM_BOT_TOKEN + TELEGRAM_ALLOWED_ID in server env only; independent
+   from the Daniel watcher account). Passkey (fingerprint / Face ID) is an
+   optional secondary. First-run passkey enrollment requires SETUP_TOKEN. */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -18,6 +20,9 @@ const RP_ID = process.env.RP_ID || 'localhost';
 const ORIGIN = process.env.ORIGIN || `http://localhost:${PORT}`;
 const SETUP_TOKEN = process.env.SETUP_TOKEN || '';
 const ASSISTANT_TOKEN = process.env.ASSISTANT_TOKEN || '';
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const TELEGRAM_ALLOWED_ID = process.env.TELEGRAM_ALLOWED_ID || '';
+const TELEGRAM_API_BASE = (process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').replace(/\/$/, '');
 const DATA = path.join(__dirname, 'data');
 const PUB = path.join(__dirname, 'public');
 fs.mkdirSync(DATA, { recursive: true });
@@ -28,6 +33,7 @@ const F = {
   inbox: path.join(DATA, 'assistant-inbox.jsonl'),
   outbox: path.join(DATA, 'assistant-outbox.json'),
   magic: path.join(DATA, 'magic.json'),
+  otp: path.join(DATA, 'otp.json'),
   publicUrl: path.join(DATA, 'public-url.txt'),
 };
 const readJSON = (f, dflt) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return dflt; } };
@@ -135,7 +141,7 @@ function makeZip(files){ // files: [{name,data:Buffer}]
   return Buffer.concat([...chunks,cenBuf,end]);
 }
 function backupFiles(){
-  const out=[];const skip=new Set(['credentials.json','magic.json']);
+  const out=[];const skip=new Set(['credentials.json','magic.json','otp.json']);
   for(const name of fs.readdirSync(DATA)){
     if(skip.has(name)||name.endsWith('.tmp'))continue;
     const fp=path.join(DATA,name);if(!fs.statSync(fp).isFile())continue;
@@ -172,6 +178,23 @@ function tokenOk(given){
 }
 const magicError = msg => `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCTAVA</title><body style="font-family:sans-serif;background:#0b0e14;color:#e8ecf4;display:grid;place-items:center;min-height:100vh;margin:0"><div style="text-align:center;padding:24px"><h1>OCTAVA</h1><p>${msg}</p><p>از Muse یک لینک تازه بخواه.</p></div></body></html>`;
 
+
+/* ---------- Telegram OTP login (dedicated OCTAVA bot, independent of Daniel) ---------- */
+const otpRequests = new Map(); // ip -> [timestamps]
+const otpConfigured = () => !!(TELEGRAM_BOT_TOKEN && TELEGRAM_ALLOWED_ID);
+const otpHash = code => sha256('octava-otp:' + TELEGRAM_ALLOWED_ID + ':' + code);
+async function sendTelegramCode(code){
+  const r = await fetch(`${TELEGRAM_API_BASE}/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ chat_id: TELEGRAM_ALLOWED_ID,
+      text: `کد ورود OCTAVA: ${code}\nاین کد ۵ دقیقه اعتبار دارد. اگر خودت درخواست ندادی، نادیده‌اش بگیر.` }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) throw new Error('telegram send failed');
+  const j = await r.json().catch(()=>({}));
+  if (j && j.ok === false) throw new Error('telegram send failed');
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
@@ -179,6 +202,46 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/health') { const pu=publicUrl(); return send(res, 200, { ok: true, app: 'octava', enrolled: enrolled(), time: new Date().toISOString(), ...(pu?{publicUrl:pu}:{}) }); }
 
+
+
+    /* ----- Telegram OTP: request + verify (primary login) ----- */
+    if (p === '/auth/telegram/request' && req.method === 'POST') {
+      if (!otpConfigured()) return send(res, 503, { error: 'ربات تلگرام OCTAVA هنوز روی سرور تنظیم نشده است' });
+      const ip = clientIp(req), now = Date.now();
+      const list = (otpRequests.get(ip)||[]).filter(t => now - t < 3600e3);
+      if (list.length && now - list[list.length-1] < 60e3)
+        return send(res, 429, { error: 'کمی صبر کن؛ هر دقیقه فقط یک کد می‌شود گرفت' });
+      if (list.length >= 5)
+        return send(res, 429, { error: 'سقف درخواست کد در این ساعت پر شده؛ بعداً دوباره امتحان کن' });
+      list.push(now); otpRequests.set(ip, list);
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      writeJSON(F.otp, { hash: otpHash(code), exp: now + 5*60e3, attempts: 0, createdAt: new Date(now).toISOString() });
+      try { await sendTelegramCode(code); }
+      catch { try { fs.unlinkSync(F.otp); } catch {} return send(res, 502, { error: 'ارسال کد تلگرام نشد؛ چند لحظه دیگر دوباره امتحان کن' }); }
+      return send(res, 200, { ok: true, expiresInSec: 300 });
+    }
+    if (p === '/auth/telegram/verify' && req.method === 'POST') {
+      const b = await body(req);
+      const code = String(b.code || '').trim();
+      if (!/^\d{6}$/.test(code)) return send(res, 400, { error: 'کد باید ۶ رقم باشد' });
+      const rec = readJSON(F.otp, null);
+      if (!rec) return send(res, 400, { error: 'کد فعالی نیست؛ اول کد تازه بگیر' });
+      if (rec.exp <= Date.now()) { try { fs.unlinkSync(F.otp); } catch {}
+        return send(res, 400, { error: 'مهلت این کد تمام شده؛ کد تازه بگیر' }); }
+      if ((rec.attempts||0) >= 5) { try { fs.unlinkSync(F.otp); } catch {}
+        return send(res, 429, { error: 'تلاش‌های این کد تمام شد؛ کد تازه بگیر' }); }
+      const a = Buffer.from(otpHash(code)), bb = Buffer.from(String(rec.hash||''));
+      const ok = a.length === bb.length && crypto.timingSafeEqual(a, bb);
+      if (!ok) {
+        rec.attempts = (rec.attempts||0) + 1;
+        if (rec.attempts >= 5) { try { fs.unlinkSync(F.otp); } catch {} }
+        else writeJSON(F.otp, rec);
+        return send(res, 400, { error: 'کد اشتباه است' });
+      }
+      try { fs.unlinkSync(F.otp); } catch {} // single use
+      newSession(res, req);
+      return send(res, 200, { verified: true });
+    }
 
     /* ----- magic link: mint (assistant only) + one-time login ----- */
     if (p === '/auth/magic/mint' && req.method === 'POST') {
@@ -277,7 +340,7 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Set-Cookie', 'octava_sid=; HttpOnly; Path=/; Max-Age=0');
       return send(res, 200, { ok: true });
     }
-    if (p === '/auth/state') return send(res, 200, { enrolled: enrolled(), authed: authed(req) });
+    if (p === '/auth/state') return send(res, 200, { enrolled: enrolled(), authed: authed(req), telegramOtp: otpConfigured() });
 
     /* ----- API (login required) ----- */
     if (p.startsWith('/api/')) {
