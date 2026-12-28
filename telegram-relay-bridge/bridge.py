@@ -50,6 +50,7 @@ BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
 PORT = int(os.environ.get("BRIDGE_PORT", "8787"))
 OWNER_ID = int(os.environ.get("OWNER_ID", "6547069720"))  # @EmpierBlum
 OWNER_USERNAME = os.environ.get("OWNER_USERNAME", "@EmpierBlum")
+TEAM_GROUP_TITLE = os.environ.get("TEAM_GROUP_TITLE", "تیم کور")
 SESSION = str(BASE / "relay.session")
 
 client = None
@@ -301,6 +302,44 @@ async def api_send(text, reply_to):
     return {"sent": True, "message_id": sent.id}
 
 
+async def api_team(limit, after_id):
+    entity=None
+    async for d in client.iter_dialogs():
+        if getattr(d.entity,"title",None)==TEAM_GROUP_TITLE:
+            entity=d.entity; break
+    if entity is None:
+        return {"found":False,"title":TEAM_GROUP_TITLE,"count":0,"messages":[]}
+    kwargs={"limit":limit}
+    if after_id: kwargs["min_id"]=after_id
+    msgs=await client.get_messages(entity,**kwargs)
+    out=[]
+    for m in msgs:
+        d=msg_dict(m); d["sender_id"]=m.sender_id; out.append(d)
+    out.reverse()
+    return {"found":True,"title":TEAM_GROUP_TITLE,"chat_id":entity.id,"count":len(out),"messages":out}
+
+async def api_team_send(text, reply_to=None):
+    entity=None
+    async for d in client.iter_dialogs():
+        if getattr(d.entity,"title",None)==TEAM_GROUP_TITLE:
+            entity=d.entity; break
+    if entity is None:
+        return {"sent":False,"error":"team group not found"}
+    sent=await client.send_message(entity,text,reply_to=reply_to,link_preview=False)
+    return {"sent":True,"message_id":sent.id,"chat_id":entity.id}
+
+async def api_team_media(data_b64, filename, caption, reply_to=None):
+    import io
+    entity=None
+    async for d in client.iter_dialogs():
+        if getattr(d.entity,"title",None)==TEAM_GROUP_TITLE:
+            entity=d.entity; break
+    if entity is None:
+        return {"sent":False,"error":"team group not found"}
+    raw=base64.b64decode(data_b64); buf=io.BytesIO(raw); buf.name=filename or "media.jpg"
+    sent=await client.send_file(entity,buf,caption=caption or None,reply_to=reply_to,link_preview=False)
+    return {"sent":True,"message_id":sent.id,"chat_id":entity.id}
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -321,11 +360,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return self.send_json(401, {"error": "unauthorized"})
-        if urlparse(self.path).path not in ("/send", "/send-media"):
+        if urlparse(self.path).path not in ("/send", "/send-media", "/team-send", "/team-media"):
             return self.send_json(404, {"error": "not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(length) or b"{}")
+            if urlparse(self.path).path == "/team-media":
+                data_b64 = str(payload.get("data_b64", ""))
+                if not data_b64 or len(data_b64) > 20_000_000:
+                    return self.send_json(400, {"error": "data_b64 required (max ~15MB)"})
+                result = asyncio.run_coroutine_threadsafe(api_team_media(data_b64, str(payload.get("filename", "media.jpg"))[:80], str(payload.get("caption", ""))[:1000], payload.get("reply_to") or None), loop).result(timeout=120)
+                return self.send_json(200, result)
             if urlparse(self.path).path == "/send-media":
                 data_b64 = str(payload.get("data_b64", ""))
                 if not data_b64 or len(data_b64) > 20_000_000:
@@ -335,6 +380,11 @@ class Handler(BaseHTTPRequestHandler):
                                    str(payload.get("caption", ""))[:1000]), loop).result(timeout=120)
                 return self.send_json(200, result)
             text = str(payload.get("text", "")).strip()
+            if urlparse(self.path).path == "/team-send":
+                if not text:
+                    return self.send_json(400, {"error": "text required"})
+                result = asyncio.run_coroutine_threadsafe(api_team_send(text[:4000], payload.get("reply_to") or None), loop).result(timeout=60)
+                return self.send_json(200, result)
             if not text:
                 return self.send_json(400, {"error": "text required"})
             reply_to = payload.get("reply_to") or None
@@ -375,6 +425,8 @@ class Handler(BaseHTTPRequestHandler):
                                     int(qs.get("after_id", "0") or 0),
                                     int(qs.get("max_id", "0") or 0),
                                     qs.get("q") or None)
+            elif u.path == "/team":
+                coro = api_team(limit, int(qs.get("after_id", "0") or 0))
             elif u.path == "/inbox":
                 coro = api_inbox(limit, int(qs.get("after_id", "0") or 0))
             elif u.path == "/search":
