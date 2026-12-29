@@ -9774,7 +9774,7 @@ body{background:var(--om-bg)!important}
             onEvent: opts.onEvent || function () {},
           };
           var imgBg = new Image(), imgKeeper = new Image(), bg = null;
-          function gradeBg() { if (!imgBg.naturalWidth) return; var c = document.createElement('canvas'); c.width = imgBg.naturalWidth; c.height = imgBg.naturalHeight; var g = c.getContext('2d'); g.drawImage(imgBg, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#d9a590'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; var v = g.createRadialGradient(c.width / 2, c.height * 0.45, c.width * 0.35, c.width / 2, c.height * 0.5, c.height * 0.72); v.addColorStop(0, 'rgba(20,4,6,0)'); v.addColorStop(1, 'rgba(20,4,6,0.7)'); g.fillStyle = v; g.fillRect(0, 0, c.width, c.height); bg = c; }
+          function gradeBg() { bg = imgBg; }
           var loaded = 0;
           function done() { if (++loaded === 2) { S.ready = true; } }
           imgBg.onload = function () { gradeBg(); done(); }; imgKeeper.onload = done;
