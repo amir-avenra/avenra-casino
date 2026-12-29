@@ -1,7 +1,7 @@
 // House bot — a permanent server-side player at table 1 so a single human
 // can start a hand. Temporary by the owner's decision: to remove it, delete
 // the attachHouseBot() call in server.js (and this file). The bot is always
-// labelled "🤖 ربات" so players know it is not a person. It plays with house
+// labelled "ربات" so players know it is not a person. It plays with house
 // chips (no Telegram account, no balance in the store) and rebuys itself
 // when it runs low. It only ever sits at table 1.
 const { evalBestHoldem, eval5, cmpScore } = require('./holdem');
@@ -16,7 +16,7 @@ function evalCurrent(hole, board) {
 }
 
 const BOT_USER_ID = 'house-bot';
-const BOT_NAME = '🤖 ربات';
+const BOT_NAME = 'ربات';
 const BOT_SEAT = 0;
 const BOT_BUYIN = 200;
 const BOT_MIN_STACK = 40;
