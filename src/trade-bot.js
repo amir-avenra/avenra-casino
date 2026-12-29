@@ -16,7 +16,7 @@
 // is the house and pays no entry; the human's stake is escrowed at start
 // and settleMatch() pays the winner the whole pot (2x stake). Stake 0 is
 // a free practice match (priv: no stats/feed), for testing.
-const TRADE_BOT_NAME = '🤖 ربات';
+const TRADE_BOT_NAME = 'ربات';
 
 // follow = probability of trading WITH the momentum signal instead of
 // against it; think = [min, max] ms of human-like hesitation before an
