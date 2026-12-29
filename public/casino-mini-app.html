@@ -3315,6 +3315,101 @@ body{background:var(--om-bg)!important}
 .tabbar button.om-nav-games.on::after{content:none!important}
 @media (max-width:340px){.om-hero h2{font-size:31px}.tile .tbody::before{font-size:14px}.om-member b{font-size:7px}}
 
+/* ===== OMERTA v4 — phone-test fixes + material depth (same approved design) ===== */
+:root{--om-brass:linear-gradient(135deg,#f3dfaa 0%,#a9823f 28%,#e6c883 52%,#7d5c28 76%,#d9b56c 100%);
+  --om-leather:url("art-omerta-v2/leather.webp");--om-walnut:url("art-omerta-v2/walnut.webp")}
+
+/* art must be visible: a sharp scene banner behind each page that falls into black */
+.phone::before{background:#070605 url("art-omerta-v1/hero-penthouse.webp") center top/100% auto no-repeat!important}
+.phone[data-scene]::before,.phone::before{background-color:#070605!important;
+  background-image:linear-gradient(180deg,rgba(7,6,5,.12) 0,rgba(7,6,5,.42) 32vh,rgba(7,6,5,.86) 46vh,#070605 58vh),var(--bg,url("art-omerta-v1/hero-penthouse.webp"))!important;
+  background-size:100% 100%,max(100%,430px) auto!important;background-position:center top,center 56px!important;background-repeat:no-repeat!important}
+
+/* header / dock: walnut with a brass hairline */
+.appbar{background:linear-gradient(180deg,rgba(7,6,5,.55),rgba(7,6,5,.86)),var(--om-walnut)!important;border-bottom:0!important}
+.appbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1.5px;background:var(--om-brass);opacity:.8}
+.tabbar{background:linear-gradient(180deg,rgba(7,6,5,.7),rgba(7,6,5,.95)),var(--om-walnut)!important;border-top:1px solid #b8934f!important;box-shadow:0 -10px 26px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,232,180,.18)!important}
+.tabbar button{flex:1 1 0;min-width:0}
+
+/* panels: leather, stitched inner line, real depth */
+.phone .game-head,.phone .bg-card,.phone .hk-on-card,.phone .hk-fr,.phone .pen-lobby,.phone .race-how,.phone .wallet-hero,.phone .profile-card,.phone .method,.phone .stat-box,.phone .wheel-wrap{
+  background-image:linear-gradient(165deg,rgba(32,18,13,.42),rgba(7,5,4,.72)),var(--om-leather)!important;background-color:#140c09!important;
+  border:1px solid rgba(201,163,92,.55)!important;box-shadow:0 14px 28px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,228,170,.14),inset 0 0 0 4px rgba(0,0,0,.35),inset 0 0 0 5px rgba(201,163,92,.14)!important}
+.phone .wallet-hero,.phone .profile-card{background-image:linear-gradient(165deg,rgba(74,12,26,.8),rgba(12,5,5,.86)),var(--om-leather)!important}
+
+/* headers never wrap a word or clip a label: extra chips drop to a second row */
+.phone .game-head{flex-wrap:wrap;row-gap:6px}
+.phone .game-head h2{white-space:nowrap;font-size:21px}
+.phone .game-head .pill,.phone .game-head .badge{white-space:nowrap}
+
+/* hero: greeting on the left, the real level badge on the right, never overlapping */
+.om-hero-in{max-width:none;padding-inline-end:104px}
+.om-hero .om-level{left:auto!important;right:14px!important;top:14px;width:88px;letter-spacing:.14em;line-height:1.7;white-space:normal}
+.om-hero .om-level b{display:inline-block;min-width:44px}
+
+/* THE FAMILY: 3 x 2 so every full name fits and faces are not cropped */
+.om-family-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;padding-top:4px}
+.om-member img{width:min(82px,100%);aspect-ratio:1;margin:0 auto;object-position:center 35%;border:2px solid #c9a35c;outline:1px solid rgba(201,163,92,.4);outline-offset:3px;box-shadow:0 10px 18px rgba(0,0,0,.6)}
+.om-member::after{top:62px;inset-inline-end:calc(50% - 36px);width:10px;height:10px}
+.om-member b{font-size:10.5px;white-space:normal;overflow:visible;line-height:1.35;margin-top:9px}
+.om-member span{font-size:10px;white-space:normal;overflow:visible}
+
+/* game cards: brighter art, brass edge, fixed zones — title top, PLAY bottom-left, stake bottom-right */
+.phone .tile{aspect-ratio:auto!important;height:164px!important;border:1px solid transparent!important;
+  background:linear-gradient(#0b0906,#0b0906) padding-box,var(--om-brass) border-box!important;box-shadow:0 12px 24px rgba(0,0,0,.65)!important}
+.tile .poster{filter:brightness(1.38) contrast(1.06) saturate(1.05)!important;background-position:center 56%!important;background-size:cover!important}
+.tile .tbody{background:linear-gradient(180deg,rgba(5,4,3,.86) 0,rgba(5,4,3,.5) 46%,rgba(5,4,3,0) 66%,rgba(5,4,3,.72) 100%)!important;padding:11px 11px 10px!important;overflow:hidden}
+.tile .tbody::before{white-space:nowrap;text-shadow:0 2px 6px #000}
+.tile .tbody h3{white-space:normal;line-height:1.5;text-shadow:0 1px 4px #000}
+.tile .tbody .prov{line-height:1.5;text-shadow:0 1px 4px #000}
+.phone .tile .top{top:auto!important;bottom:11px!important;right:9px!important;left:auto!important;width:auto!important;inset-inline:auto 9px!important;direction:ltr}
+.tile .tbody::after{box-shadow:0 4px 10px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,245,210,.7)}
+.phone .tile[data-goto=bonus] .tbody::before{content:"LUCKY WHEEL"}
+@media (max-width:360px){.tile .tbody::before{font-size:13px!important;letter-spacing:.03em!important}.tile .tbody h3{font-size:10px}.tile .tbody .prov{font-size:8.5px}.phone .tile .top .stake{padding-inline:6px}}
+
+/* signature banner: the button is a pill again, not a stretched bar */
+.om-signature-in span.om-explore{display:inline-block!important;width:auto;color:#241a08!important;margin-top:10px}
+.om-signature-in>span:not(.om-explore){padding-right:6px}
+.om-signature{background-position:right center!important}
+
+/* lobby heroes: show the art */
+.phone .poster.p-penalty,.phone .poster.p-race,.phone .poster.p-poker{filter:brightness(1.3)}
+
+/* wheel: rim stays inside its frame; hub emblem and label no longer collide */
+.phone .wheel-wrap{padding-top:28px!important;padding-inline:16px!important;border-radius:18px}
+.wheel .hub[data-crest]{background:radial-gradient(circle,#5a0f1c,#1a0608)!important;display:flex;align-items:center;justify-content:center;padding:0!important;font-size:13px!important}
+
+/* brass primary buttons */
+.phone .btn.pri,.phone .bg-btn.pri,.phone #hkQuickJoin,.om-enter,.tile .tbody::after,.om-signature-in span.om-explore{background:linear-gradient(180deg,#f6e3ae,#cfa55a 46%,#a67d38 52%,#d3ac62)!important;color:#1f1406!important}
+
+@media (max-width:340px){.om-hero-in{padding:16px 14px;padding-inline-end:86px}.om-hero h2{font-size:30px}.om-hero .om-level{right:10px;width:76px;font-size:7px}.om-member span{display:block}.om-member b{font-size:10px}.brand8 .wm{font-size:18px}.phone .tiles{gap:8px}}
+.phone .tile .tbody .prov{font-size:10px;color:#d8cba8!important}
+.phone .tile .stake,.phone .tile .chip8{color:#f6e6bc!important;background:rgba(7,6,5,.88)!important}
+/* one cinematic scene per game: art sits in its own band above the lobby text, never behind cards or charts */
+.phone #hkLobby .hk-lobby-hero,.phone #bgSetup,.phone #trSetup .tr-hero,.phone .wheel-wrap,.phone #view-crash .game-head{background-repeat:no-repeat!important;overflow:hidden}
+.phone #hkLobby .hk-lobby-hero{padding-top:136px!important;border:1px solid rgba(201,163,92,.55);border-radius:16px;
+  background:linear-gradient(180deg,rgba(7,5,4,0) 0,rgba(12,7,6,.25) 90px,#120b09 138px),url("art-omerta-v1/cover-hokm.webp") center 58%/cover no-repeat!important;background-color:#120b09!important}
+.phone #bgSetup{padding-top:128px!important;border:1px solid rgba(201,163,92,.55)!important;border-radius:16px;
+  background:linear-gradient(180deg,rgba(7,5,4,0) 0,rgba(12,7,6,.25) 84px,#120b09 130px),url("art-omerta-v1/cover-nardi.webp") center 0/100% auto no-repeat!important;background-color:#120b09!important;background-position:0 0,center -112px!important;background-size:100% 100%,100% auto!important}
+.phone #trSetup .tr-hero{padding-top:126px!important;background:linear-gradient(180deg,rgba(7,5,4,0) 0,rgba(12,7,6,.3) 84px,#100a08 128px),url("art-omerta-v1/cover-trade.webp") center -92px/100% auto no-repeat!important;background-color:#100a08!important}
+.phone .wheel-wrap{padding-top:146px!important;background:linear-gradient(180deg,rgba(7,5,4,0) 0,rgba(12,7,6,.3) 96px,#120b09 140px),url("art-omerta-v1/signature-table.webp") right top/100% auto no-repeat!important;background-color:#120b09!important}
+.phone #view-crash .game-head{min-height:112px;align-content:flex-end;align-items:flex-end;background:linear-gradient(180deg,rgba(7,5,4,.05),rgba(7,5,4,.82)),url("art-omerta-v1/cover-crash.webp") center 46%/cover no-repeat!important}
+.phone .bg-who b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.4}
+.phone .game-head h2+*{margin-inline-start:0}
+.phone .profile-card{background-image:linear-gradient(90deg,rgba(40,6,14,.92),rgba(10,5,4,.55)),url("art-omerta-v1/hero-penthouse.webp")!important;background-size:cover!important;background-position:center!important;min-height:128px}
+.phone .wallet-hero{background-image:linear-gradient(180deg,rgba(40,6,14,.5),rgba(10,5,4,.82)),url("art-omerta-v1/signature-table.webp")!important;background-size:cover!important;background-position:center!important}
+@media (max-width:340px){.phone .chip-btn,.phone .hk-on-stakes .chip-btn,.phone .hk-fr-stakes .chip-btn,.phone #hkOnCard .hk-on-stakes .chip-btn{width:46px!important;min-width:46px!important;height:46px!important;font-size:11px!important}}
+.phone .oseat .av img.mf-face{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:center 30%}
+/* table overlays: nothing is written on top of anything else */
+.plo-watermark{display:none!important}
+.plo-center:has(.plo-banner.show) .plo-potrow{visibility:hidden}
+.hk-table:has(.hk-ace.show)>:not(.hk-ace),.hk-table:has(.trump-pick.show)>:not(.trump-pick){visibility:hidden}
+.phone .hk-ace{padding-top:12px}
+.hk-ace .ace-title{line-height:1.6}
+.hk-ace .ace-pile.p2{top:158px}
+.hk-ace .ace-pile.p0{bottom:92px}
+.hk-ace .ace-center{top:auto;bottom:8px;transform:translateX(-50%);width:92%;max-width:92%;line-height:1.9}
+@media (max-width:360px){.hk-ace .ace-title{font-size:12px}.hk-ace .ace-sub{font-size:10px;line-height:1.7}}
 </style>
   </head>
   <body>
@@ -3346,8 +3441,8 @@ body{background:var(--om-bg)!important}
         <!-- ======= TAB: GAMES ======= -->
         <section class="view on" id="view-games">
           <div class="brand8"><svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BLACKBET"><defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d7ac5e"/><stop offset="1" stop-color="#d1a147"/></linearGradient><filter id="af" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="ac"><polygon points="60.0,8.0 105.0,34.0 105.0,86.0 60.0,112.0 15.0,86.0 15.0,34.0"/></clipPath></defs><polygon points="60.0,8.0 105.0,34.0 105.0,86.0 60.0,112.0 15.0,86.0 15.0,34.0" fill="#050a08"/><g clip-path="url(#ac)"><path d="M-10,70 L130,10 L130,36 L-10,96Z" fill="url(#ag)" opacity=".16"/></g><polygon points="60.0,8.0 105.0,34.0 105.0,86.0 60.0,112.0 15.0,86.0 15.0,34.0" fill="none" stroke="url(#ag)" stroke-width="3.5" stroke-linejoin="round" filter="url(#af)"/><g transform="translate(60 60) scale(1.02)" filter="url(#af)"><path d="M0,-26 C0,-26 26,-6 26,10 a13,13 0 0 1 -24,6.5 c.4,9 3,15 8,21 h-20 c5,-6 7.6,-12 8,-21 A13,13 0 0 1 -26,10 C-26,-6 0,-26 0,-26Z" fill="url(#ag)"/></g><g clip-path="url(#ac)"><path d="M14,84 L106,36" stroke="#050a08" stroke-width="4.5" stroke-linecap="butt"/></g></svg><div><div class="wm">OMERTÀ</div><small>Casino Privé</small></div><button class="snd-btn" id="sndBtn" type="button" aria-label="صدا"></button><span class="live"><i></i>آنلاین</span></div>
-          <section class="om-hero" aria-label="OMERTA"><div class="om-hero-in"><div class="om-greet">Good evening,</div><h2>DON</h2><p>The penthouse is open.<br>Your table awaits.</p><a class="om-enter" href="#tilesGrid">ENTER LOBBY&nbsp;&nbsp;→</a></div><div class="om-level">PENTHOUSE LEVEL<b>42</b></div></section>
-<section class="om-family" aria-label="THE FAMILY"><div class="om-family-head">THE FAMILY<span class="om-viewall">View All&nbsp;›</span></div><div class="om-family-row"><div class="om-member"><img src="art-omerta-v1/family-don.webp" alt="THE DON" loading="lazy" decoding="async"><b>THE DON</b><span>Host</span></div><div class="om-member"><img src="art-omerta-v1/family-volpe.webp" alt="LA VOLPE" loading="lazy" decoding="async"><b>LA VOLPE</b><span>Dealer</span></div><div class="om-member"><img src="art-omerta-v1/family-consigliere.webp" alt="IL CONSIGLIERE" loading="lazy" decoding="async"><b>IL CONSIGLIERE</b><span>Strategist</span></div><div class="om-member"><img src="art-omerta-v1/family-capo.webp" alt="CAPO" loading="lazy" decoding="async"><b>CAPO</b><span>High Roller</span></div><div class="om-member"><img src="art-omerta-v1/family-regina.webp" alt="LA REGINA" loading="lazy" decoding="async"><b>LA REGINA</b><span>VIP Host</span></div><div class="om-member"><img src="art-omerta-v1/family-ombra.webp" alt="L'OMBRA" loading="lazy" decoding="async"><b>L'OMBRA</b><span>Private</span></div></div></section>
+          <section class="om-hero" aria-label="OMERTA"><div class="om-hero-in"><div class="om-greet">Good evening,</div><h2>DON</h2><p>The penthouse is open.<br>Your table awaits.</p><a class="om-enter" href="#tilesGrid">ENTER LOBBY&nbsp;&nbsp;→</a></div><div class="om-level">PENTHOUSE LEVEL<br><b id="omLevel">1</b></div></section>
+<section class="om-family" aria-label="THE FAMILY"><div class="om-family-head">THE FAMILY</div><div class="om-family-row"><div class="om-member"><img src="art-omerta-v1/family-don.webp" alt="THE DON" loading="lazy" decoding="async"><b>THE DON</b><span>Host</span></div><div class="om-member"><img src="art-omerta-v1/family-volpe.webp" alt="LA VOLPE" loading="lazy" decoding="async"><b>LA VOLPE</b><span>Dealer</span></div><div class="om-member"><img src="art-omerta-v1/family-consigliere.webp" alt="IL CONSIGLIERE" loading="lazy" decoding="async"><b>IL CONSIGLIERE</b><span>Strategist</span></div><div class="om-member"><img src="art-omerta-v1/family-capo.webp" alt="CAPO" loading="lazy" decoding="async"><b>CAPO</b><span>High Roller</span></div><div class="om-member"><img src="art-omerta-v1/family-regina.webp" alt="LA REGINA" loading="lazy" decoding="async"><b>LA REGINA</b><span>VIP Host</span></div><div class="om-member"><img src="art-omerta-v1/family-ombra.webp" alt="L'OMBRA" loading="lazy" decoding="async"><b>L'OMBRA</b><span>Private</span></div></div></section>
           <section class="hero8" aria-label="بازی‌های ویژه"><div class="h8in"><div class="slides"><article class="slide on"><span class="poster p-penalty"></span><div class="cap"><span class="chip8 live">آنلاین · ۱ به ۱</span><h2>دوئل پنالتی</h2><p>۵ ضربه، یک حریف. هر ضربه می‌تواند همه‌چیز را عوض کند.</p><button class="cta" type="button" data-goto="penalty">همین حالا بازی کن</button></div></article><article class="slide"><span class="poster p-race"></span><div class="cap"><span class="chip8 live">آنلاین · ۱ به ۱</span><h2>مسابقه ماشین</h2><p>گاز بده. اولین نفری که ۳ دور را تمام کند، کل پات را می‌برد.</p><button class="cta" type="button" data-goto="race">همین حالا بازی کن</button></div></article><article class="slide"><span class="poster p-poker"></span><div class="cap"><span class="chip8 live">میز زنده</span><h2>پوکر هولدم</h2><p>بلوف بزن، حریف را بخوان و پشت یک میز واقعی بنشین.</p><button class="cta" type="button" data-goto="poker">همین حالا بازی کن</button></div></article></div><div class="dots"><button type="button" class="on" aria-label="اسلاید 1"></button><button type="button" class="" aria-label="اسلاید 2"></button><button type="button" class="" aria-label="اسلاید 3"></button></div></div></section>
           <section class="ledger" aria-label="موجودی"><div class="l"><div class="lbl">موجودی شما</div><div class="amt"><i>$</i><b id="homeBalance">0.00</b></div></div>
             <div class="acts"><button type="button" class="pri" data-goto="wallet">واریز</button><button type="button" class="sec" data-goto="bonus">جایزه روزانه</button></div></section>
@@ -3427,8 +3522,8 @@ body{background:var(--om-bg)!important}
 
           <h2 class="sec-title" id="gamesAnchor">بازی‌ها</h2>
           </div>
-          <h2 class="sec-title">GAMES<span class="om-viewall">See All&nbsp;›</span></h2>
-          <div class="tiles" id="tilesGrid"><button class="tile" type="button" data-goto="poker" data-cat="card" data-name="پوکر هولدم poker"><span class="poster p-poker"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پوکر هولدم</h3><span class="prov">میز زنده با بازیکن واقعی</span></span></button><button class="tile" type="button" data-goto="penalty" data-cat="original popular" data-name="پنالتی penalty شوت دروازه"><span class="poster p-penalty"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پنالتی</h3><span class="prov">دوئل ۵ ضربه‌ای</span></span></button><button class="tile" type="button" data-goto="race" data-cat="original popular" data-name="مسابقه ماشین race سرعت"><span class="poster p-race"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ماشین</h3><span class="prov">۳ دور، یک برنده</span></span></button><button class="tile" type="button" data-goto="hokm" data-cat="card popular" data-name="حکم hokm کارت تیمی آنلاین"><span class="poster p-hokm"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>حکم</h3><span class="prov">آنلاین تیمی · میز شرطی و اتاق دوستانه</span></span></button><button class="tile is-exp" type="button" data-goto="crash" data-cat="original popular" data-name="کرش crash انفجار ضریب"><span class="poster p-crash"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>کرش</h3><span class="prov">قبل از انفجار برداشت کن</span></span></button><button class="tile is-exp" type="button" data-goto="nardi" data-cat="original" data-name="تخته نرد نرد backgammon تاس"><span class="poster p-nardi"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>تخته‌نرد</h3><span class="prov">با کامپیوتر</span></span></button><button class="tile" type="button" data-goto="trade" data-cat="original popular" data-name="مسابقه ترید باینری آپشن بیت کوین trade binary btc"><span class="poster p-trade"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ترید</h3><span class="prov">باینری آپشن · اولین ۳ امتیاز</span></span></button></div>
+          <h2 class="sec-title">GAMES</h2>
+          <div class="tiles" id="tilesGrid"><button class="tile" type="button" data-goto="poker" data-cat="card" data-name="پوکر هولدم poker"><span class="poster p-poker"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پوکر هولدم</h3><span class="prov">میز زنده با بازیکن واقعی</span></span></button><button class="tile" type="button" data-goto="penalty" data-cat="original popular" data-name="پنالتی penalty شوت دروازه"><span class="poster p-penalty"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پنالتی</h3><span class="prov">دوئل ۵ ضربه‌ای</span></span></button><button class="tile" type="button" data-goto="race" data-cat="original popular" data-name="مسابقه ماشین race سرعت"><span class="poster p-race"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ماشین</h3><span class="prov">۳ دور، یک برنده</span></span></button><button class="tile" type="button" data-goto="hokm" data-cat="card popular" data-name="حکم hokm کارت تیمی آنلاین"><span class="poster p-hokm"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>حکم</h3><span class="prov">آنلاین تیمی · میز شرطی و اتاق دوستانه</span></span></button><button class="tile is-exp" type="button" data-goto="crash" data-cat="original popular" data-name="کرش crash انفجار ضریب"><span class="poster p-crash"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>کرش</h3><span class="prov">قبل از انفجار برداشت کن</span></span></button><button class="tile is-exp" type="button" data-goto="nardi" data-cat="original" data-name="تخته نرد نرد backgammon تاس"><span class="poster p-nardi"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>تخته‌نرد</h3><span class="prov">با کامپیوتر</span></span></button><button class="tile" type="button" data-goto="trade" data-cat="original popular" data-name="مسابقه ترید باینری آپشن بیت کوین trade binary btc"><span class="poster p-trade"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ترید</h3><span class="prov">باینری آپشن · اولین ۳ امتیاز</span></span></button><button class="tile" type="button" data-goto="bonus" data-cat="original" data-name="چرخ شانس wheel"><span class="poster p-wheel"></span><span class="tbody"><h3>چرخ شانس</h3><span class="prov">روزی یک چرخش</span></span></button></div>
           <button class="om-signature" type="button" data-goto="bonus" aria-label="چرخ شانس"><span class="om-signature-in"><b>SIGNATURE TABLE</b><span>The Omertà Collection — چرخ شانس خانواده</span><span class="om-explore">EXPLORE</span></span></button>
           
           <p class="note8">پوکر، پنالتی، مسابقه ماشین و حکم آنلاین با بازیکن واقعی‌اند و نتیجه میزهای شرطی روی موجودی ثبت می‌شود. اتاق دوستانه رایگان حکم با ربات‌ها سکه جابه‌جا نمی‌کند؛ کرش و نرد هنوز آزمایشی‌اند.</p>
@@ -4735,13 +4830,9 @@ body{background:var(--om-bg)!important}
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2 21 11h-2.6v9.2h-4.9v-5.6h-3v5.6H5.6V11H3z"/></svg>
           Home
         </button>
-        <button type="button" data-tab="games" class="om-nav-games" aria-label="Games">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c1.6 3.4 4.6 5.6 6.2 8 .9 1.4.7 3.2-.5 4.3-1.3 1.2-3.4 1.1-5-.3.3 1.7 1 3.3 2.2 4.7H9.1c1.2-1.4 1.9-3 2.2-4.7-1.6 1.4-3.7 1.5-5 .3-1.2-1.1-1.4-2.9-.5-4.3 1.6-2.4 4.6-4.6 6.2-8Z"/></svg>
-          Games
-        </button>
-        <button type="button" data-tab="wallet" aria-label="VIP">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 8 12l4-6 4 6 4.5-3.5-1.7 9H5.2z"/><path d="M5.2 20.2h13.6"/></svg>
-          VIP
+        <button type="button" data-tab="wallet" aria-label="Wallet">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 7.5h15.5V20H4zM4 7.500V6l12-2.500v4"/><path d="M14.500 11.500h5v4h-5z"/></svg>
+          Wallet
         </button>
         <button type="button" data-tab="bonus" aria-label="Rewards">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="4"/><path d="M6 14v6.5h12V14M12 10v10.5M12 10c-2.8 0-4.5-1.2-4.5-2.9C7.5 5.4 9 4.4 10.4 5c1.5.7 1.6 3 1.6 5Zm0 0c2.8 0 4.5-1.2 4.5-2.9 0-1.7-1.5-2.7-2.9-2.1-1.5.7-1.6 3-1.6 5Z"/></svg>
@@ -17389,6 +17480,21 @@ shellRenderFeed([]);
     crashStart: CRASH.start, crashTick: CRASH.tick, crashBoom: CRASH.boom, cashOut: CRASH.cash,
     kit: KIT, fxActive: fxActive, ctx: function () { return ctx; }
   };
+})();
+</script>
+<script>
+(function(){ var a=document.getElementById('lvlHex'), b=document.getElementById('omLevel'); if(!a||!b) return;
+  function sync(){ b.textContent=a.textContent; } new MutationObserver(sync).observe(a,{childList:true,characterData:true,subtree:true}); sync(); })();
+</script>
+<script>
+/* portraits for seats without a Telegram photo, and which room backdrop is on screen */
+(function(){
+  var K=['don','volpe','consigliere','capo','regina','ombra'];
+  window.mafiaAv=function(name,isBot){ var n=String(name||''), h=0, i; for(i=0;i<n.length;i++) h=(h*31+n.charCodeAt(i))>>>0;
+    return 'art-omerta-v1/family-'+(isBot||/ربات/.test(n)?'ombra':K[h%5])+'.webp'; };
+  var phone=document.querySelector('.phone'), views=document.querySelectorAll('.view');
+  function scene(){ var v=document.querySelector('.view.on'); if(v&&phone) phone.setAttribute('data-scene',v.id.replace('view-','')); }
+  var mo=new MutationObserver(scene); views.forEach(function(v){ mo.observe(v,{attributes:true,attributeFilter:['class']}); }); scene();
 })();
 </script>
 </body>
