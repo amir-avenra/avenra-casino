@@ -17521,12 +17521,6 @@ shellRenderFeed([]);
   document.addEventListener('visibilitychange', function(){ if (document.hidden) stopBeds(); });
 })();
 </script>
-<style>
-/* penalty pitch stays bright and clear like before: no dark room
-   backdrop or leather dimming over the stadium scene */
-.phone[data-scene=penalty]::before{background-image:linear-gradient(180deg,rgba(7,6,5,.05) 0,rgba(7,6,5,.18) 32vh,rgba(7,6,5,.55) 52vh,#070605 66vh),var(--bg,url("art-omerta-v1/bg-penalty.webp"))!important}
-#view-penalty .pen-pitch{filter:brightness(1.18) contrast(1.05) saturate(1.08)}
-#view-penalty .pen-canvas{filter:brightness(1.12) contrast(1.04)}
-</style>
+
 </body>
 </html>
