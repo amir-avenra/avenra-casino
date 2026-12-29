@@ -15,7 +15,7 @@ const RACE_LAPS = 3;
 const RACE_TICK_MS = 50; // 20 Hz physics
 const RACE_TIME_LIMIT_MS = 150000; // 2:30 — most progress wins on timeout
 const RACE_BOT_USER_ID = 'race-bot';
-const RACE_BOT_NAME = '🤖 ربات';
+const RACE_BOT_NAME = 'ربات';
 
 const MAX_SPEED = 420; // units / s on asphalt
 const GRASS_MAX = 190; // units / s off-track (was 140 — easier: a mistake off the road costs less)
