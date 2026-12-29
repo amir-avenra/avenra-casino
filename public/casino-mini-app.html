@@ -17496,6 +17496,33 @@ shellRenderFeed([]);
   function scene(){ var v=document.querySelector('.view.on'); if(v&&phone) phone.setAttribute('data-scene',v.id.replace('view-','')); }
   var mo=new MutationObserver(scene); views.forEach(function(v){ mo.observe(v,{attributes:true,attributeFilter:['class']}); }); scene();
 })();
+/* leaving any game stops its ambient sound, even when the exit path
+   bypasses that game's own showView wrapper (penalty forfeit, bottom
+   menu, back buttons). Crowd/engine/room beds must never keep playing
+   on the home screen. */
+(function(){
+  function stopBeds(){
+    try { if (typeof PLO_SND !== 'undefined' && PLO_SND) { if (PLO_SND.penCrowdStop) PLO_SND.penCrowdStop(); if (PLO_SND.ambientStop) PLO_SND.ambientStop(); if (PLO_SND.musicStop) PLO_SND.musicStop(); } } catch (e) {}
+    try { if (typeof RACE_SND !== 'undefined' && RACE_SND && RACE_SND.engineStop) RACE_SND.engineStop(); } catch (e) {}
+  }
+  var views=document.querySelectorAll('.view');
+  function guard(){
+    var v=document.querySelector('.view.on'); if(!v) return;
+    var name=v.id.replace('view-','');
+    if (name !== 'penalty') { try { if (typeof PLO_SND !== 'undefined' && PLO_SND && PLO_SND.penCrowdStop) PLO_SND.penCrowdStop(); } catch (e) {} }
+    if (name !== 'race') { try { if (typeof RACE_SND !== 'undefined' && RACE_SND && RACE_SND.engineStop) RACE_SND.engineStop(); } catch (e) {} }
+    if (name !== 'poker' && name !== 'hokm') { try { if (typeof PLO_SND !== 'undefined' && PLO_SND) { if (PLO_SND.ambientStop) PLO_SND.ambientStop(); if (PLO_SND.musicStop) PLO_SND.musicStop(); } } catch (e) {} }
+  }
+  var mo=new MutationObserver(guard); views.forEach(function(v){ mo.observe(v,{attributes:true,attributeFilter:['class']}); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) stopBeds(); });
+})();
 </script>
+<style>
+/* penalty pitch stays bright and clear like before: no dark room
+   backdrop or leather dimming over the stadium scene */
+.phone[data-scene=penalty]::before{background-image:linear-gradient(180deg,rgba(7,6,5,.05) 0,rgba(7,6,5,.18) 32vh,rgba(7,6,5,.55) 52vh,#070605 66vh),var(--bg,url("art-omerta-v1/bg-penalty.webp"))!important}
+#view-penalty .pen-pitch{filter:brightness(1.18) contrast(1.05) saturate(1.08)}
+#view-penalty .pen-canvas{filter:brightness(1.12) contrast(1.04)}
+</style>
 </body>
 </html>
