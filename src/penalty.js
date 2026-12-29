@@ -13,7 +13,7 @@ const PENALTY_STAKES = [10, 25, 50];
 const PENALTY_ROUNDS = 5;
 const PENALTY_CHOOSE_MS = 15000;
 const PENALTY_BOT_USER_ID = 'penalty-bot';
-const PENALTY_BOT_NAME = '🤖 ربات';
+const PENALTY_BOT_NAME = 'ربات';
 
 function fmtUsd(cents) { return '$' + (Number(cents) / 100).toFixed(2); }
 
