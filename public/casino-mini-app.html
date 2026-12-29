@@ -3184,6 +3184,137 @@ body[data-mfx="0"] [data-mfx-lit]::after, body[data-mfx="0"] [data-mfx-lit]::bef
   #mfxVig, .mfx-chip{ display:none !important; }
   [data-mfx-lit]::after, [data-mfx-lit]::before{ transition:none; }
 }
+
+/* ===== OMERTA-KIAN v1 — visual layer only (prompt 442, ref 491) ===== */
+:root{--om-black:#050807;--om-green:#0b2e23;--om-green2:#123f30;--om-gold:#d7ac5e;--om-gold2:#f1ddb2}
+body{background:#030504!important}
+.phone::before{background-image:linear-gradient(180deg,rgba(3,8,6,.55),rgba(3,8,6,.78) 48%,rgba(3,8,6,.92)),url("art-omerta-v1/hero-penthouse.webp")!important;background-size:cover!important;background-position:center top!important}
+.phone[data-scene=poker]::before{--bg:url("art-omerta-v1/bg-poker.webp")}
+.phone[data-scene=hokm]::before{--bg:url("art-omerta-v1/bg-hokm.webp")}
+.phone[data-scene=nardi]::before{--bg:url("art-omerta-v1/bg-nardi.webp")}
+.phone[data-scene=penalty]::before{--bg:url("art-omerta-v1/bg-penalty.webp")}
+.phone[data-scene=race]::before{--bg:url("art-omerta-v1/bg-race.webp")}
+.phone[data-scene=crash]::before{--bg:url("art-omerta-v1/bg-crash.webp")}
+.phone[data-scene=trade]::before{--bg:url("art-omerta-v1/bg-trade.webp")}
+.phone[data-scene=bonus]::before{--bg:url("art-omerta-v1/bg-wheel.webp")}
+.phone[data-scene=wallet]::before{--bg:url("art-omerta-v1/signature-table.webp")}
+.phone[data-scene=profile]::before{--bg:url("art-omerta-v1/hero-penthouse.webp")}
+.phone[data-scene]::before{background-image:linear-gradient(180deg,rgba(3,8,6,.62),rgba(3,8,6,.82) 50%,rgba(3,8,6,.94)),var(--bg,url("art-omerta-v1/hero-penthouse.webp"))!important;background-size:cover!important;background-position:center top!important}
+.poster.p-poker{background-image:url("art-omerta-v1/cover-poker.webp")!important}
+.poster.p-hokm{background-image:url("art-omerta-v1/cover-hokm.webp")!important}
+.poster.p-nardi{background-image:url("art-omerta-v1/cover-nardi.webp")!important}
+.poster.p-penalty{background-image:url("art-omerta-v1/cover-penalty.webp")!important}
+.poster.p-race{background-image:url("art-omerta-v1/cover-race.webp")!important}
+.poster.p-crash{background-image:url("art-omerta-v1/cover-crash.webp")!important}
+.poster.p-wheel{background-image:url("art-omerta-v1/cover-wheel.webp")!important}
+.poster.p-trade{background-image:url("art-omerta-v1/cover-trade.webp")!important}
+.tile,.hero8,.ledger{border:1px solid rgba(215,172,94,.45)!important;background-color:#07120e!important}
+.tile .tbody{background:linear-gradient(180deg,transparent,rgba(3,8,6,.94) 55%)!important}
+.plo-felt,.plo-table:not([data-felt=noir]) .plo-felt{background:url("art/emblem.webp") center 66%/104px no-repeat,radial-gradient(ellipse at 50% 40%,#17573f,#0b2e23 58%,#04120d)!important;background-blend-mode:normal,normal!important}
+.hk-table{background:radial-gradient(110% 100% at 50% 42%,#17573f,#0b2e23 58%,#04120d)!important}
+.pk-card .bk,.pcard.back{background:radial-gradient(circle at 50% 42%,rgba(215,172,94,.28),transparent 42%),repeating-linear-gradient(45deg,rgba(215,172,94,.16) 0 2px,transparent 2px 9px),linear-gradient(160deg,#123f30,#050807)!important;border-color:#d7ac5e!important}
+.tabbar{background:rgba(4,10,8,.97)!important;border-top:1px solid rgba(215,172,94,.55)!important}
+.tabbar button{color:#b7a888!important;font-size:11px!important}
+.tabbar button.on{color:#f1ddb2!important}
+.om-hero{position:relative;border:1px solid rgba(215,172,94,.55);border-radius:18px;overflow:hidden;margin:10px 0 12px;background:#050807 url("art-omerta-v1/hero-penthouse.webp") center/cover no-repeat;min-height:178px}
+.om-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(270deg,rgba(3,8,6,.88) 8%,rgba(3,8,6,.45) 55%,rgba(3,8,6,.08))}
+.om-hero-in{position:relative;padding:18px 16px;max-width:78%}
+.om-kick{letter-spacing:.22em;font-size:10px;color:var(--om-gold2);font-weight:800}
+.om-hero h2{margin:4px 0 2px;font-size:30px;line-height:1.15;color:#fff7e6;font-family:Georgia,'Times New Roman',serif}
+.om-hero p{margin:0;font-size:12.5px;color:#e8dcc0;line-height:1.7}
+.om-level{position:absolute;top:14px;inset-inline-end:14px;text-align:center;color:#f1ddb2;font-size:9px;letter-spacing:.18em}
+.om-level b{display:block;font-size:20px;letter-spacing:0}
+.om-family{margin:2px 0 14px}
+.om-family-head{display:flex;align-items:center;gap:10px;color:#fff7e6;font-family:Georgia,serif;letter-spacing:.14em;font-size:14px;margin:0 2px 8px}
+.om-family-head::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(215,172,94,.7),transparent)}
+.om-family-row{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.om-member{text-align:center;min-width:0}
+.om-member img{width:100%;aspect-ratio:1;object-fit:cover;object-position:center 18%;border-radius:50%;border:2px solid rgba(215,172,94,.75);background:#0b2e23;display:block}
+.om-member b{display:block;font-size:8.5px;color:#fff7e6;margin-top:4px;letter-spacing:.04em;white-space:nowrap;overflow:hidden}
+.om-member span{display:block;font-size:8px;color:#cbbd97;white-space:nowrap;overflow:hidden}
+.om-signature{position:relative;border:1px solid rgba(215,172,94,.55);border-radius:16px;overflow:hidden;margin:12px 0;background:#050807 url("art-omerta-v1/signature-table.webp") center/cover no-repeat;min-height:118px;width:100%;text-align:right;cursor:pointer;padding:0}
+.om-signature::before{content:"";position:absolute;inset:0;background:linear-gradient(270deg,rgba(3,8,6,.9),rgba(3,8,6,.25) 65%,transparent)}
+.om-signature-in{position:relative;padding:16px;color:#fff7e6}
+.om-signature-in b{font-family:Georgia,serif;letter-spacing:.12em;font-size:15px}
+.om-signature-in span{display:block;font-size:11.5px;color:#e8dcc0;margin-top:3px}
+@media (max-width:340px){.om-hero{min-height:158px}.om-hero h2{font-size:25px}.om-member b{font-size:7.5px}.om-member span{display:none}}
+/* ===== OMERTA-KIAN v2 — design matched to approved reference 491 (Amir 544) ===== */
+:root{--om-bg:#070605;--om-cream:#f3ead6;--om-gold:#c9a35c;--om-gold2:#e8d5a8;--om-dim:#b8a888;--om-serif:"Playfair Display",Georgia,"Times New Roman",serif}
+body{background:var(--om-bg)!important}
+.phone::before{background-image:linear-gradient(180deg,rgba(7,6,5,.72),rgba(7,6,5,.9) 40%,#070605 78%)!important}
+/* clean home like the reference: duplicate carousel/ledger/promo/filter clutter off */
+#view-games .hero8,#view-games .ledger,#view-games .promo-grid,#view-games .cats,#view-games .search-box,#gamesAnchor{display:none!important}
+/* header brand */
+#view-games .brand8{background:none!important;border:none!important;box-shadow:none!important;padding:4px 2px 10px!important}
+.brand8 svg{width:34px!important;height:34px!important}
+.brand8 .wm{font-family:var(--om-serif);font-size:21px;letter-spacing:.14em;color:var(--om-cream);font-weight:500}
+.brand8 small{letter-spacing:.34em;font-size:8.5px;color:var(--om-gold);text-transform:uppercase}
+.brand8 .live{color:var(--om-dim);font-size:10px}
+.appbar{background:rgba(7,6,5,.94)!important;border-bottom:1px solid rgba(201,163,92,.28)!important;box-shadow:none!important}
+.balance{border:1px solid rgba(201,163,92,.55)!important;border-radius:999px!important;background:rgba(20,16,10,.6)!important;color:var(--om-cream)!important}
+.balance .plus{background:transparent!important;border:1px solid rgba(201,163,92,.7)!important;color:var(--om-gold2)!important;border-radius:50%!important}
+/* hero */
+.om-hero{direction:ltr;text-align:left;border:1px solid rgba(201,163,92,.5);border-radius:14px;min-height:196px;margin:2px 0 16px;box-shadow:0 14px 30px rgba(0,0,0,.55)}
+.om-hero::before{background:linear-gradient(90deg,rgba(5,4,3,.92) 0%,rgba(5,4,3,.72) 42%,rgba(5,4,3,.12) 78%,rgba(5,4,3,.3))}
+.om-hero-in{padding:20px 18px;max-width:72%}
+.om-hero .om-greet{font-family:var(--om-serif);font-size:15px;color:var(--om-cream)}
+.om-hero h2{font-family:var(--om-serif);font-size:38px;font-weight:500;letter-spacing:.06em;margin:0 0 6px;color:#fffaf0}
+.om-hero p{font-size:11.5px;line-height:1.55;color:#e6dbc2}
+.om-enter{display:inline-block;margin-top:14px;padding:8px 18px;border-radius:999px;background:linear-gradient(180deg,#e3c07a,#c49a4e);color:#241a08;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.om-level{top:16px;right:16px;inset-inline-end:auto;color:var(--om-gold2);font-size:8px;letter-spacing:.24em}
+.om-level b{font-family:var(--om-serif);font-size:17px;font-weight:500;border-top:1px solid rgba(201,163,92,.6);border-bottom:1px solid rgba(201,163,92,.6);padding:1px 10px;margin-top:3px}
+/* section heads */
+.om-family-head,.sec-title{font-family:var(--om-serif)!important;font-weight:500!important;letter-spacing:.16em;color:var(--om-cream)!important;font-size:15px!important}
+.om-family-head::after{background:linear-gradient(90deg,rgba(201,163,92,.75),rgba(201,163,92,.15))}
+.om-viewall{font-family:Georgia,serif;font-size:10.5px;letter-spacing:.04em;color:var(--om-dim);white-space:nowrap}
+.sec-title{display:flex;align-items:center;gap:10px;margin:16px 2px 10px!important}
+.sec-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(201,163,92,.75),rgba(201,163,92,.15))}
+/* family: oval double-ring portraits, green presence dot */
+.om-family{margin:0 0 4px}
+.om-family-row{gap:7px}
+.om-member{position:relative}
+.om-member img{aspect-ratio:.8;border-radius:50%;border:1px solid rgba(201,163,92,.9);outline:1px solid rgba(201,163,92,.45);outline-offset:2.5px;object-position:center 14%}
+.om-member::after{content:"";position:absolute;top:52%;inset-inline-end:6%;width:8px;height:8px;border-radius:50%;background:#35d07f;border:1.5px solid #0a0908}
+.om-member b{font-family:var(--om-serif);font-size:8px;font-weight:500;letter-spacing:.05em;color:var(--om-cream);margin-top:7px}
+.om-member span{font-family:Georgia,serif;font-style:italic;font-size:8.5px;color:var(--om-dim)}
+/* game cards like the reference: landscape, serif title over art, PLAY pill */
+.phone .tiles{gap:10px}
+.phone .tile{aspect-ratio:1.42/1!important;border-radius:12px!important;border:1px solid rgba(201,163,92,.5)!important;box-shadow:0 10px 22px rgba(0,0,0,.5)!important;background:#0b0906!important;direction:ltr;text-align:left}
+.tile .poster{filter:brightness(.92)}
+.tile .tbody{inset:0!important;padding:12px 13px!important;display:flex!important;flex-direction:column;align-items:flex-start;background:linear-gradient(90deg,rgba(5,4,3,.88) 0%,rgba(5,4,3,.55) 52%,transparent 88%)!important}
+.tile .tbody h3{order:2;font-family:Georgia,serif;font-style:italic;font-weight:400;font-size:10.5px;color:#e6dbc2;margin:2px 0 0}
+.tile .tbody .prov{order:3;font-size:9px;color:var(--om-dim);margin-top:1px}
+.tile .tbody::before{order:1;font-family:var(--om-serif);font-size:16.5px;letter-spacing:.08em;color:#fffaf0;line-height:1.1}
+.tile[data-goto=poker] .tbody::before{content:"POKER"}
+.tile[data-goto=penalty] .tbody::before{content:"PENALTY"}
+.tile[data-goto=race] .tbody::before{content:"CAR RACE"}
+.tile[data-goto=hokm] .tbody::before{content:"HOKM"}
+.tile[data-goto=crash] .tbody::before{content:"CRASH"}
+.tile[data-goto=nardi] .tbody::before{content:"BACKGAMMON"}
+.tile[data-goto=trade] .tbody::before{content:"TRADING RACE"}
+.tile .tbody::after{order:4;content:"PLAY";margin-top:auto;padding:5px 16px;border-radius:999px;background:linear-gradient(180deg,#e3c07a,#c49a4e);color:#241a08;font-size:9px;font-weight:700;letter-spacing:.16em}
+.tile .top{inset-inline-end:8px;inset-inline-start:auto}
+.tile .stake,.tile .chip8{border:1px solid rgba(201,163,92,.6)!important;background:rgba(7,6,5,.72)!important;color:var(--om-gold2)!important;border-radius:999px!important;font-size:9px!important}
+/* signature banner */
+.om-signature{direction:ltr;text-align:left;border:1px solid rgba(201,163,92,.5);border-radius:12px;min-height:104px;margin:12px 0 6px}
+.om-signature::before{background:linear-gradient(90deg,rgba(5,4,3,.92) 0%,rgba(5,4,3,.6) 48%,transparent 85%)}
+.om-signature-in{padding:16px 18px;display:block}
+.om-signature-in b{font-family:var(--om-serif);font-weight:500;letter-spacing:.14em;font-size:15px;color:#fffaf0}
+.om-signature-in span{font-family:Georgia,serif;font-style:italic;font-size:11px;color:#e6dbc2}
+.om-explore{display:inline-block;margin-top:10px;padding:6px 16px;border-radius:999px;background:linear-gradient(180deg,#e3c07a,#c49a4e);color:#241a08;font-size:9.5px;font-weight:700;letter-spacing:.16em;font-style:normal!important;font-family:inherit}
+.note8{color:#8d7f63!important;font-size:10.5px!important;line-height:1.8}
+/* bottom nav — like the approved reference: Home / Games / VIP / Rewards / Profile */
+.tabbar{direction:ltr;background:rgba(7,6,5,.98)!important;border-top:1px solid rgba(201,163,92,.55)!important;box-shadow:0 -8px 24px rgba(0,0,0,.55)}
+.tabbar button{color:#b7a888!important;font-family:Georgia,'Times New Roman',serif!important;font-size:10.5px!important;font-weight:400!important;letter-spacing:.02em;gap:4px!important;padding:9px 0 12px!important;min-height:62px}
+.tabbar button svg{width:22px!important;height:22px!important}
+.tabbar button.on{color:#e8cf9a!important}
+.tabbar button.on::before{content:none!important}
+.tabbar button.on::after{content:"";position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:24px;height:1.5px;border-radius:2px;background:var(--om-gold)}
+/* Home and Games open the same home view; only Home carries the active mark, as in the reference */
+.tabbar button.om-nav-games.on{color:#b7a888!important}
+.tabbar button.om-nav-games.on::after{content:none!important}
+@media (max-width:340px){.om-hero h2{font-size:31px}.tile .tbody::before{font-size:14px}.om-member b{font-size:7px}}
+
 </style>
   </head>
   <body>
@@ -3214,7 +3345,9 @@ body[data-mfx="0"] [data-mfx-lit]::after, body[data-mfx="0"] [data-mfx-lit]::bef
       <main>
         <!-- ======= TAB: GAMES ======= -->
         <section class="view on" id="view-games">
-          <div class="brand8"><svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BLACKBET"><defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d7ac5e"/><stop offset="1" stop-color="#d1a147"/></linearGradient><filter id="af" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="ac"><polygon points="60.0,8.0 105.0,34.0 105.0,86.0 60.0,112.0 15.0,86.0 15.0,34.0"/></clipPath></defs><polygon points="60.0,8.0 105.0,34.0 105.0,86.0 60.0,112.0 15.0,86.0 15.0,34.0" fill="#050a08"/><g clip-path="url(#ac)"><path d="M-10,70 L130,10 L130,36 L-10,96Z" fill="url(#ag)" opacity=".16"/></g><polygon points="60.0,8.0 105.0,34.0 105.0,86.0 60.0,112.0 15.0,86.0 15.0,34.0" fill="none" stroke="url(#ag)" stroke-width="3.5" stroke-linejoin="round" filter="url(#af)"/><g transform="translate(60 60) scale(1.02)" filter="url(#af)"><path d="M0,-26 C0,-26 26,-6 26,10 a13,13 0 0 1 -24,6.5 c.4,9 3,15 8,21 h-20 c5,-6 7.6,-12 8,-21 A13,13 0 0 1 -26,10 C-26,-6 0,-26 0,-26Z" fill="url(#ag)"/></g><g clip-path="url(#ac)"><path d="M14,84 L106,36" stroke="#050a08" stroke-width="4.5" stroke-linecap="butt"/></g></svg><div><div class="wm">BLACKBET</div><small>اتاق بازی آنلاین</small></div><button class="snd-btn" id="sndBtn" type="button" aria-label="صدا"></button><span class="live"><i></i>آنلاین</span></div>
+          <div class="brand8"><svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BLACKBET"><defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d7ac5e"/><stop offset="1" stop-color="#d1a147"/></linearGradient><filter id="af" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="ac"><polygon points="60.0,8.0 105.0,34.0 105.0,86.0 60.0,112.0 15.0,86.0 15.0,34.0"/></clipPath></defs><polygon points="60.0,8.0 105.0,34.0 105.0,86.0 60.0,112.0 15.0,86.0 15.0,34.0" fill="#050a08"/><g clip-path="url(#ac)"><path d="M-10,70 L130,10 L130,36 L-10,96Z" fill="url(#ag)" opacity=".16"/></g><polygon points="60.0,8.0 105.0,34.0 105.0,86.0 60.0,112.0 15.0,86.0 15.0,34.0" fill="none" stroke="url(#ag)" stroke-width="3.5" stroke-linejoin="round" filter="url(#af)"/><g transform="translate(60 60) scale(1.02)" filter="url(#af)"><path d="M0,-26 C0,-26 26,-6 26,10 a13,13 0 0 1 -24,6.5 c.4,9 3,15 8,21 h-20 c5,-6 7.6,-12 8,-21 A13,13 0 0 1 -26,10 C-26,-6 0,-26 0,-26Z" fill="url(#ag)"/></g><g clip-path="url(#ac)"><path d="M14,84 L106,36" stroke="#050a08" stroke-width="4.5" stroke-linecap="butt"/></g></svg><div><div class="wm">OMERTÀ</div><small>Casino Privé</small></div><button class="snd-btn" id="sndBtn" type="button" aria-label="صدا"></button><span class="live"><i></i>آنلاین</span></div>
+          <section class="om-hero" aria-label="OMERTA"><div class="om-hero-in"><div class="om-greet">Good evening,</div><h2>DON</h2><p>The penthouse is open.<br>Your table awaits.</p><a class="om-enter" href="#tilesGrid">ENTER LOBBY&nbsp;&nbsp;→</a></div><div class="om-level">PENTHOUSE LEVEL<b>42</b></div></section>
+<section class="om-family" aria-label="THE FAMILY"><div class="om-family-head">THE FAMILY<span class="om-viewall">View All&nbsp;›</span></div><div class="om-family-row"><div class="om-member"><img src="art-omerta-v1/family-don.webp" alt="THE DON" loading="lazy" decoding="async"><b>THE DON</b><span>Host</span></div><div class="om-member"><img src="art-omerta-v1/family-volpe.webp" alt="LA VOLPE" loading="lazy" decoding="async"><b>LA VOLPE</b><span>Dealer</span></div><div class="om-member"><img src="art-omerta-v1/family-consigliere.webp" alt="IL CONSIGLIERE" loading="lazy" decoding="async"><b>IL CONSIGLIERE</b><span>Strategist</span></div><div class="om-member"><img src="art-omerta-v1/family-capo.webp" alt="CAPO" loading="lazy" decoding="async"><b>CAPO</b><span>High Roller</span></div><div class="om-member"><img src="art-omerta-v1/family-regina.webp" alt="LA REGINA" loading="lazy" decoding="async"><b>LA REGINA</b><span>VIP Host</span></div><div class="om-member"><img src="art-omerta-v1/family-ombra.webp" alt="L'OMBRA" loading="lazy" decoding="async"><b>L'OMBRA</b><span>Private</span></div></div></section>
           <section class="hero8" aria-label="بازی‌های ویژه"><div class="h8in"><div class="slides"><article class="slide on"><span class="poster p-penalty"></span><div class="cap"><span class="chip8 live">آنلاین · ۱ به ۱</span><h2>دوئل پنالتی</h2><p>۵ ضربه، یک حریف. هر ضربه می‌تواند همه‌چیز را عوض کند.</p><button class="cta" type="button" data-goto="penalty">همین حالا بازی کن</button></div></article><article class="slide"><span class="poster p-race"></span><div class="cap"><span class="chip8 live">آنلاین · ۱ به ۱</span><h2>مسابقه ماشین</h2><p>گاز بده. اولین نفری که ۳ دور را تمام کند، کل پات را می‌برد.</p><button class="cta" type="button" data-goto="race">همین حالا بازی کن</button></div></article><article class="slide"><span class="poster p-poker"></span><div class="cap"><span class="chip8 live">میز زنده</span><h2>پوکر هولدم</h2><p>بلوف بزن، حریف را بخوان و پشت یک میز واقعی بنشین.</p><button class="cta" type="button" data-goto="poker">همین حالا بازی کن</button></div></article></div><div class="dots"><button type="button" class="on" aria-label="اسلاید 1"></button><button type="button" class="" aria-label="اسلاید 2"></button><button type="button" class="" aria-label="اسلاید 3"></button></div></div></section>
           <section class="ledger" aria-label="موجودی"><div class="l"><div class="lbl">موجودی شما</div><div class="amt"><i>$</i><b id="homeBalance">0.00</b></div></div>
             <div class="acts"><button type="button" class="pri" data-goto="wallet">واریز</button><button type="button" class="sec" data-goto="bonus">جایزه روزانه</button></div></section>
@@ -3294,8 +3427,10 @@ body[data-mfx="0"] [data-mfx-lit]::after, body[data-mfx="0"] [data-mfx-lit]::bef
 
           <h2 class="sec-title" id="gamesAnchor">بازی‌ها</h2>
           </div>
-          <h2 class="sec-title">بازی‌ها</h2>
+          <h2 class="sec-title">GAMES<span class="om-viewall">See All&nbsp;›</span></h2>
           <div class="tiles" id="tilesGrid"><button class="tile" type="button" data-goto="poker" data-cat="card" data-name="پوکر هولدم poker"><span class="poster p-poker"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پوکر هولدم</h3><span class="prov">میز زنده با بازیکن واقعی</span></span></button><button class="tile" type="button" data-goto="penalty" data-cat="original popular" data-name="پنالتی penalty شوت دروازه"><span class="poster p-penalty"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پنالتی</h3><span class="prov">دوئل ۵ ضربه‌ای</span></span></button><button class="tile" type="button" data-goto="race" data-cat="original popular" data-name="مسابقه ماشین race سرعت"><span class="poster p-race"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ماشین</h3><span class="prov">۳ دور، یک برنده</span></span></button><button class="tile" type="button" data-goto="hokm" data-cat="card popular" data-name="حکم hokm کارت تیمی آنلاین"><span class="poster p-hokm"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>حکم</h3><span class="prov">آنلاین تیمی · میز شرطی و اتاق دوستانه</span></span></button><button class="tile is-exp" type="button" data-goto="crash" data-cat="original popular" data-name="کرش crash انفجار ضریب"><span class="poster p-crash"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>کرش</h3><span class="prov">قبل از انفجار برداشت کن</span></span></button><button class="tile is-exp" type="button" data-goto="nardi" data-cat="original" data-name="تخته نرد نرد backgammon تاس"><span class="poster p-nardi"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>تخته‌نرد</h3><span class="prov">با کامپیوتر</span></span></button><button class="tile" type="button" data-goto="trade" data-cat="original popular" data-name="مسابقه ترید باینری آپشن بیت کوین trade binary btc"><span class="poster p-trade"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ترید</h3><span class="prov">باینری آپشن · اولین ۳ امتیاز</span></span></button></div>
+          <button class="om-signature" type="button" data-goto="bonus" aria-label="چرخ شانس"><span class="om-signature-in"><b>SIGNATURE TABLE</b><span>The Omertà Collection — چرخ شانس خانواده</span><span class="om-explore">EXPLORE</span></span></button>
+          
           <p class="note8">پوکر، پنالتی، مسابقه ماشین و حکم آنلاین با بازیکن واقعی‌اند و نتیجه میزهای شرطی روی موجودی ثبت می‌شود. اتاق دوستانه رایگان حکم با ربات‌ها سکه جابه‌جا نمی‌کند؛ کرش و نرد هنوز آزمایشی‌اند.</p>
           <p class="no-result" id="noResult">بازی‌ای با این جستجو پیدا نشد.</p>
 
@@ -4596,21 +4731,25 @@ body[data-mfx="0"] [data-mfx-lit]::after, body[data-mfx="0"] [data-mfx-lit]::bef
 
       <!-- ======= TAB BAR ======= -->
       <nav class="tabbar" aria-label="ناوبری اصلی">
-        <button type="button" data-tab="games" class="on">
-          <svg class="mi" aria-hidden="true"><use href="#mi-fedora"/></svg>
-          بازی‌ها
+        <button type="button" data-tab="games" class="on" aria-label="Home">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2 21 11h-2.6v9.2h-4.9v-5.6h-3v5.6H5.6V11H3z"/></svg>
+          Home
         </button>
-        <button type="button" data-tab="wallet">
-          <svg class="mi" aria-hidden="true"><use href="#mi-vault"/></svg>
-          کیف پول
+        <button type="button" data-tab="games" class="om-nav-games" aria-label="Games">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c1.6 3.4 4.6 5.6 6.2 8 .9 1.4.7 3.2-.5 4.3-1.3 1.2-3.4 1.1-5-.3.3 1.7 1 3.3 2.2 4.7H9.1c1.2-1.4 1.9-3 2.2-4.7-1.6 1.4-3.7 1.5-5 .3-1.2-1.1-1.4-2.9-.5-4.3 1.6-2.4 4.6-4.6 6.2-8Z"/></svg>
+          Games
         </button>
-        <button type="button" data-tab="bonus">
-          <svg class="mi" aria-hidden="true"><use href="#mi-gift"/></svg>
-          جایزه
+        <button type="button" data-tab="wallet" aria-label="VIP">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 8 12l4-6 4 6 4.5-3.5-1.7 9H5.2z"/><path d="M5.2 20.2h13.6"/></svg>
+          VIP
         </button>
-        <button type="button" data-tab="profile">
-          <svg class="mi" aria-hidden="true"><use href="#mi-crest"/></svg>
-          پروفایل
+        <button type="button" data-tab="bonus" aria-label="Rewards">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="4"/><path d="M6 14v6.5h12V14M12 10v10.5M12 10c-2.8 0-4.5-1.2-4.5-2.9C7.5 5.4 9 4.4 10.4 5c1.5.7 1.6 3 1.6 5Zm0 0c2.8 0 4.5-1.2 4.5-2.9 0-1.7-1.5-2.7-2.9-2.1-1.5.7-1.6 3-1.6 5Z"/></svg>
+          Rewards
+        </button>
+        <button type="button" data-tab="profile" aria-label="Profile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.2c1.4-3.4 4-5 7.2-5s5.8 1.6 7.2 5"/></svg>
+          Profile
         </button>
       </nav>
     </div>
