@@ -3144,7 +3144,7 @@ body.net-wait #winFeed::before{ content:""; display:block; height:132px; border-
 .balance{ position:relative; }
 body[data-mfx="1"] .view.on{ animation:mfxViewIn .3s cubic-bezier(.2,.8,.2,1) both; }
 body[data-mfx="1"][data-mfxk="game"] .view.on{ animation-name:mfxGameIn; animation-duration:.34s; }
-@keyframes mfxViewIn{ from{ opacity:0; transform:translate3d(var(--mfx-x,0px),9px,0); } to{ opacity:1; transform:none; } }
+@keyframes mfxViewIn{ from{ opacity:0; transform:translate3d(calc(var(--mfx-x,0px) * 2.2),6px,0) scale(.995); } to{ opacity:1; transform:none; } }
 @keyframes mfxGameIn{ from{ opacity:0; transform:translate3d(0,14px,0) scale(.985); } to{ opacity:1; transform:none; } }
 
 /* dialogs: soft spring, backdrop fades in */
@@ -17523,15 +17523,5 @@ shellRenderFeed([]);
 </script>
 
 
-<style>
-/* bottom nav: sliding brass indicator, icon lift and soft glow */
-.tabbar{position:relative}
-.tabbar button{transition:color .25s ease,transform .18s ease}
-.tabbar button svg{transition:transform .3s cubic-bezier(.2,.9,.3,1.4),filter .3s ease}
-.tabbar button:active{transform:scale(.94)}
-.tabbar button.on svg{transform:translateY(-3px) scale(1.12);filter:drop-shadow(0 4px 10px rgba(232,207,154,.55))}
-.tabbar button.on::after{transition:width .3s ease,opacity .3s ease;width:30px;box-shadow:0 0 10px rgba(232,207,154,.8)}
-@media (prefers-reduced-motion:reduce){.tabbar button,.tabbar button svg,.tabbar button.on::after{transition:none}}
-</style>
 </body>
 </html>
