@@ -298,11 +298,45 @@ class CasinoLedgerAdapter:
 
     # ---------- mock deposit (intent -> mock network -> credit) ----------
     def mock_bind_wallet(self, user_id, wallet_address, now=None):
-        """MOCK wallet binding. Real flow must prove ownership (ton_proof)
-        before this is ever called; that proof is not built yet."""
         if not self.enabled:
             raise LedgerError("ledger_test_disabled")
         self.ledger.bind_wallet(user_id, wallet_address, now=now)
+
+    def wallet_status(self, user_id, now=None):
+        if not self.enabled: raise LedgerError("ledger_test_disabled")
+        self.ledger.bind_wallet_from_confirmed_deposit(user_id, now=now)
+        return self.ledger.wallet_status(user_id, now=now)
+
+    def set_wallet(self, user_id, wallet_address, now=None):
+        if not self.enabled: raise LedgerError("ledger_test_disabled")
+        from payment_completion.providers import validate_ton_address
+        if validate_ton_address(wallet_address) is None:
+            raise LedgerError("wallet_invalid")
+        return self.ledger.request_wallet_change(user_id, wallet_address, now=now)
+
+    def confirm_wallet(self, user_id, now=None):
+        if not self.enabled: raise LedgerError("ledger_test_disabled")
+        return self.ledger.confirm_wallet_change(user_id, now=now)
+
+    def cancel_wallet(self, user_id, now=None):
+        if not self.enabled: raise LedgerError("ledger_test_disabled")
+        return self.ledger.cancel_wallet_change(user_id, now=now)
+
+    def create_deposit(self, user_id, amount_nano, client_request_id, now=None):
+        if not self.enabled: raise LedgerError("ledger_test_disabled")
+        if type(amount_nano) is not int: raise LedgerError("bad_amount")
+        self.ledger.bind_wallet_from_confirmed_deposit(user_id, now=now)
+        intent = self.ledger.create_deposit_intent(
+            user_id, amount_nano, client_request_id, now=now)
+        return self.ledger.mark_submitted(user_id, intent["correlation_id"], now=now)
+
+    def request_withdrawal_nano(self, user_id, amount_nano, client_request_id, now=None):
+        if not self.enabled: raise LedgerError("ledger_test_disabled")
+        if type(amount_nano) is not int: raise LedgerError("bad_amount")
+        dest = self.ledger.bind_wallet_from_confirmed_deposit(user_id, now=now)
+        if not dest: raise LedgerError("wallet_not_connected")
+        return self.ledger.request_withdrawal(
+            user_id, amount_nano, dest, client_request_id, now=now)
 
     def mock_deposit(self, user_id, amount_cents, client_request_id,
                      tx_hash, now=None, final=True):
