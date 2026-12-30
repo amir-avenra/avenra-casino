@@ -255,7 +255,7 @@ def test_schema_v1_migrates_additively(tmp_path):
         "PRAGMA table_info(withdrawals)")}
     assert {"tx_hash", "expires_at"} <= cols
     assert reopened.conn.execute(
-        "PRAGMA user_version").fetchone()[0] == 2
+        "PRAGMA user_version").fetchone()[0] == 3
     assert reopened.verify() == []
 
 
