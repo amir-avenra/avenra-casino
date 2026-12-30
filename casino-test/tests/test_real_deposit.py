@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Smallest real-network deposit test wiring. Mock RPC/Telegram only:
-no network, no transaction, no key. Real mode = deposit only, 0.01-100 TON."""
+no network, no transaction, no key. Real mode = deposit only, 0.01-100 GRAM."""
 import base64
 import pytest
 from unified.core import NANO, LedgerError, UnifiedLedger, caps_from_env
@@ -275,13 +275,13 @@ def test_toncenter_head_v2_fallback_and_tx_cache():
 def test_amount_format_exact_trimmed_decimal_never_rounds():
     from payment_bot.texts import format_amount, render
     cases={
-        100_000_000:"0.1 واحد تست",
-        99_900_000:"0.0999 واحد تست",
-        99_999_999:"0.099999999 واحد تست",
-        100_000_001:"0.100000001 واحد تست",
-        1:"0.000000001 واحد تست",
-        1_234_567_890:"1.23456789 واحد تست",
-        0:"0 واحد تست",
+        100_000_000:"0.1 GRAM",
+        99_900_000:"0.0999 GRAM",
+        99_999_999:"0.099999999 GRAM",
+        100_000_001:"0.100000001 GRAM",
+        1:"0.000000001 GRAM",
+        1_234_567_890:"1.23456789 GRAM",
+        0:"0 GRAM",
     }
     for nano,expected in cases.items():
         assert format_amount(nano)==expected
@@ -293,9 +293,9 @@ def test_amount_format_exact_trimmed_decimal_never_rounds():
              "received_amount_nano":99_900_000,
              "credited_amount_nano":99_900_000}
     text=render(payload)["text"]
-    assert "مبلغ درخواستی: 0.1 واحد تست" in text
-    assert "مبلغ رسیده: 0.0999 واحد تست" in text
-    assert "مبلغ شارژشده: 0.0999 واحد تست" in text
+    assert "مبلغ درخواستی: 0.1 GRAM" in text
+    assert "مبلغ رسیده: 0.0999 GRAM" in text
+    assert "مبلغ شارژشده: 0.0999 GRAM" in text
     assert "مبلغ رسیده: 0.1" not in text
 
 def test_provider_amount_parsing_exact_int_nano_no_rounding():
@@ -320,7 +320,7 @@ def test_provider_amount_parsing_exact_int_nano_no_rounding():
 
 
 def test_real_deposit_range_001_to_100_and_actual_credit():
-    # Amir 2026-12-30: min 0.01 TON important, max 100 TON for now.
+    # Amir 2026-12-30: min 0.01 GRAM important, max 100 GRAM for now.
     def fresh():
         led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
         led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
@@ -333,7 +333,7 @@ def test_real_deposit_range_001_to_100_and_actual_credit():
         assert any("از 0.01 تا 100" in x[1] for x in tg.sent)
     assert led.conn.execute("SELECT COUNT(*) FROM deposit_intents").fetchone()[0]==0
     svc.handle_update(msg(f"/deposit 0.05 {SENDER_F}"),now=NOW)
-    assert any("مبلغ: 0.05 TON" in x[1] for x in tg.sent)
+    assert any("مبلغ: 0.05 GRAM" in x[1] for x in tg.sent)
     intent=dict(led.conn.execute("SELECT * FROM deposit_intents").fetchone())
     assert intent["amount_nano"]==NANO//20
     assert intent["status"]=="awaiting_network"
@@ -348,7 +348,7 @@ def test_real_deposit_range_001_to_100_and_actual_credit():
     for text,amount in (("0.01",NANO//100),("100",100*NANO)):
         led2,tg2,svc2=fresh()
         svc2.handle_update(msg(f"/deposit {text} {SENDER_F}"),now=NOW)
-        assert any(f"مبلغ: {text} TON" in x[1] for x in tg2.sent)
+        assert any(f"مبلغ: {text} GRAM" in x[1] for x in tg2.sent)
         row=dict(led2.conn.execute("SELECT * FROM deposit_intents").fetchone())
         assert row["amount_nano"]==amount
 
@@ -372,7 +372,7 @@ def test_credited_deposit_visible_in_casino_balance_same_user_shared_db():
               "to_wallet":HOT_F,"final":True}
         out=pay.observe_deposit(intent["correlation_id"],view,dict(view),now=NOW+10)
         assert out["status"]=="confirmed"
-        # Separate casino connection, same DB/user: 0.05 TON = 5 cents.
+        # Separate casino connection, same DB/user: 0.05 GRAM = 5 cents of GRAM.
         assert casino.get_balance_cents(ADMIN)==5
         assert casino.balances_nano(ADMIN)["available"]==NANO//20
     root=os.path.join(os.path.dirname(__file__),"..")
@@ -381,3 +381,15 @@ def test_credited_deposit_visible_in_casino_balance_same_user_shared_db():
     assert "case 'balance_refresh'" in server
     assert "coinsOf(me.userId, true)" in server  # fresh on auth + refresh
     assert "balance_refresh" in html and "visibilitychange" in html
+
+
+def test_casino_balance_display_is_gram_not_usd():
+    # Amir 2026-12-30: balance inside casino test is GRAM-denominated;
+    # 0.05 deposit adds 0.05 GRAM directly, no USD conversion.
+    import os
+    root=os.path.join(os.path.dirname(__file__),"..")
+    html=open(os.path.join(root,"casino","public","casino-mini-app.html"),encoding="utf-8").read()
+    assert "window.fmtGram" in html and "+ ' GRAM'" in html
+    assert "0.10 GRAM" in html and "$0.10" not in html
+    assert 'title="موجودی GRAM"' in html
+    assert "موجودی ($)" not in html
