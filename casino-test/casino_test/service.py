@@ -20,6 +20,7 @@ Routes (POST JSON unless noted):
     POST /wallet/bind        {user_id, wallet_address}        (mock)
     POST /deposit/mock       {user_id, amount_cents, client_request_id, tx_hash}
     POST /history            {user_id, filter?, cursor?, limit?}  (read-only)
+    GET  /price              GRAM/USD display price {usd, stale}
     POST /bet/hold           {user_id, stake_cents, bet_id}
     POST /bet/settle         {bet_id, payout_cents}
     POST /bet/refund         {bet_id}
@@ -99,6 +100,9 @@ class Handler(BaseHTTPRequestHandler):
                     max_age=int(os.environ.get("INITDATA_MAX_AGE", "3600")))
                 if "user_id" in data and data["user_id"] != user["id"]:
                     return self._reply(403, {"error": "initdata_user_mismatch"})
+            if (method, url.path) == ("GET", "/price"):
+                # Display-only price, server-side (no browser fetch/CSP).
+                return self._reply(200, price_cache.get())
             if (method, url.path) == ("POST", "/history"):
                 with _lock:
                     out = adapter().history(
