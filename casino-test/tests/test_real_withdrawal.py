@@ -112,7 +112,11 @@ def wd_view(wd, amount=None, dest=None, frm=None, status="confirmed",
 
 def test_real_withdrawal_caps_and_range():
     caps = caps_from_env({"PAYMENT_REAL_WITHDRAWAL_TEST": "1"})
-    assert caps["per_tx_cap"] == 100 * NANO
+    assert caps["per_tx_cap"] == 100 * NANO  # deposit cap
+    assert caps["withdrawal_per_tx_cap"] == 10 * NANO
+    assert caps["withdrawal_user_daily_cap"] == 20 * NANO
+    assert caps["withdrawal_global_daily_cap"] == 50 * NANO
+    assert caps["withdrawal_alert_amount"] == 5 * NANO
     assert caps["min_withdrawal"] == NANO // 100
     assert caps["withdrawal_ttl"] == 3600
     led = funded()
@@ -120,9 +124,9 @@ def test_real_withdrawal_caps_and_range():
     svc = PaymentBotService(led, tg, admin_id=ADMIN, env=ENV,
                             clock=lambda: NOW)
     svc.handle_update(msg("/withdraw 0.009"), now=NOW)
-    assert any("از 0.01 تا 100" in t for _c, t, _b in tg.sent)
-    svc.handle_update(msg("/withdraw 100.000000001"), now=NOW)
-    assert sum("از 0.01 تا 100" in t for _c, t, _b in tg.sent) == 2
+    assert any("از 0.01 تا 10 GRAM" in t for _c, t, _b in tg.sent)
+    svc.handle_update(msg("/withdraw 10.000000001"), now=NOW)
+    assert sum("از 0.01 تا 10 GRAM" in t for _c, t, _b in tg.sent) == 2
     svc.handle_update(msg(f"/withdraw 0.05 {SENDER_F}"), now=NOW)
     assert any("قالب درست" in t for _c, t, _b in tg.sent)  # no dest arg
     assert led.conn.execute(
