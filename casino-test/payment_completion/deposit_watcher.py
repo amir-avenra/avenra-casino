@@ -7,12 +7,14 @@ anti-replay, RPC-dispute latch, stop switches and finality all stay
 inside the ledger.
 
 Safety rules of this layer:
-- A source outage/timeout/stale head moves no money and does not latch the
+- A transactions outage/timeout moves no money and does not latch the
   ledger's rpc_dispute; the intent is simply retried on a later poll.
-- Lag: if either source's head is older than lag_threshold seconds (or its
-  seq falls behind the other source by more than lag_seq), auto-credit
-  pauses and an alert is recorded; nothing is observed until sources are
-  fresh again.
+- Head is advisory only (2026-12-30 incident: anonymous head calls were
+  throttled and blocked every credit): a failed head is logged with
+  provider+status and the poll still reads transactions — credit proof
+  is both sources agreeing on a final transaction, not the head call.
+- Lag: only when BOTH heads answer and one is stale / far behind the
+  other does auto-credit pause with an rpc_lag alert.
 - Persistent cursor: the last fully processed head seq and every credited
   correlation_id survive restart, so resume after outage never re-credits
   (the ledger also refuses double credit by tx_hash).
@@ -54,20 +56,30 @@ class DepositWatcher:
         return rows
 
     def _lag_ok(self, now, events):
-        try:
-            head_a, head_b = self.source_a.head(), self.source_b.head()
-        except RpcUnavailable:
-            events.append(self.state.alert("rpc_outage", "head", now))
-            return None
-        for name, head in (("a", head_a), ("b", head_b)):
+        """(proceed, head_seq|None). Head failure never blocks the poll;
+        only a both-answered stale/gapped head pauses auto-credit."""
+        heads = {}
+        for name, source in (("a", self.source_a), ("b", self.source_b)):
+            try:
+                heads[name] = source.head()
+            except RpcUnavailable as exc:
+                events.append(self.state.alert(
+                    "rpc_head_unavailable", f"source_{name}:{exc}", now))
+            except Exception as exc:  # malformed head shape etc.
+                events.append(self.state.alert(
+                    "rpc_head_unavailable",
+                    f"source_{name}:{type(exc).__name__}", now))
+        if len(heads) < 2:
+            return True, None
+        for name, head in heads.items():
             if now - head["seen_at"] > self.lag_threshold:
                 events.append(self.state.alert(
                     "rpc_lag", f"source_{name}_stale", now))
-                return None
-        if abs(head_a["seq"] - head_b["seq"]) > self.lag_seq:
+                return False, None
+        if abs(heads["a"]["seq"] - heads["b"]["seq"]) > self.lag_seq:
             events.append(self.state.alert("rpc_lag", "seq_gap", now))
-            return None
-        return min(head_a["seq"], head_b["seq"])
+            return False, None
+        return True, min(heads["a"]["seq"], heads["b"]["seq"])
 
     @staticmethod
     def _canonical(view, intent):
@@ -96,9 +108,9 @@ class DepositWatcher:
         expired = self.ledger.expire_intents(now=now)
         if expired:
             events.append({"kind": "expired", "count": expired, "at": now})
-        head_seq = self._lag_ok(now, events)
-        if head_seq is None:
-            return events  # outage/lag: no auto-credit this round
+        proceed, head_seq = self._lag_ok(now, events)
+        if not proceed:
+            return events  # both heads stale/gapped: pause this round
         for intent in self._open_intents(now=now):
             cid = intent["correlation_id"]
             if self.state.was_processed(cid) and \
@@ -107,8 +119,9 @@ class DepositWatcher:
             try:
                 view_a = self.source_a.deposit_view(cid)
                 view_b = self.source_b.deposit_view(cid)
-            except RpcUnavailable:
-                events.append(self.state.alert("rpc_outage", cid, now))
+            except RpcUnavailable as exc:
+                events.append(self.state.alert(
+                    "rpc_outage", f"{cid}:{exc}", now))
                 continue  # retry next poll; cursor does not skip it
             if view_a is None and view_b is None:
                 continue  # not seen yet on either source: normal waiting
@@ -131,7 +144,8 @@ class DepositWatcher:
                                result.get("credited_amount_nano")})
             if result["status"] in ("confirmed", "failed"):
                 self.state.mark_processed(cid)
-        self.state.advance_cursor(head_seq)
+        if head_seq is not None:
+            self.state.advance_cursor(head_seq)
         return events
 
     def run_forever(self, interval=15, max_rounds=None):  # pragma: no cover
