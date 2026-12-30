@@ -1,0 +1,748 @@
+"""Unified deposit+withdrawal ledger (TEST / MOCK ONLY).
+
+One SQLite database, one append-only double-entry ledger, one set of stop
+switches and one outbox for both sides. No real RPC, wallet, key or network.
+
+Locked decisions (Amir / Kian, Team Core 2026-12-30):
+- Money is integer nano only. Balances: available / held_for_game /
+  held_for_withdrawal. Ledger is append-only; fixes are reversal rows that
+  reference the original and carry reason + actor.
+- Test caps: per transaction 1, per user rolling-24h 3, whole system
+  rolling-24h 10 (test units); minimum deposit 0.1; deposit intent TTL 15 min.
+- A pending withdrawal lives inside held_for_withdrawal and is never counted
+  twice. Double click = same client_request_id = one request. The hot wallet
+  must hold slightly more than total liabilities.
+- RPC disagreement stops ALL credits and alerts; it never reopens by itself,
+  only an admin clears it manually. Credit only after finality, with exact
+  amount + wallet match and a unique tx_hash.
+- Withdrawal only to the connected wallet, only after manual admin approval;
+  the signer is a mock, separate from the game API.
+- One stop source: stop_deposits / stop_withdrawals / stop_games.
+  emergency_stop closes all three from either side.
+- One outbox, dedup key = correlation_id + status, amount_nano in every
+  payload. "Sent" != "delivered": a permanent 403 (bot not started/blocked)
+  is never retried forever and never recorded as delivered; the status stays
+  visible in the in-app history. Retry only transient errors, with backoff.
+- Withdrawal state "requested" IS the admin queue (no second message);
+  "signing" includes broadcast. Deposit states:
+  created -> awaiting_network -> pending -> confirmed / failed / expired.
+"""
+import json
+import sqlite3
+import time
+import uuid
+
+NANO = 1_000_000_000
+DAY = 86400
+
+# Locked test caps (nano).
+PER_TX = 1 * NANO
+USER_DAILY = 3 * NANO
+GLOBAL_DAILY = 10 * NANO
+MIN_DEPOSIT = NANO // 10
+INTENT_TTL = 900
+
+BUCKETS = ("available", "held_for_game", "held_for_withdrawal")
+STOPS = ("stop_deposits", "stop_withdrawals", "stop_games")
+
+
+class LedgerError(Exception):
+    """Domain error; str(exc) is a stable machine-readable code."""
+
+
+class PermanentDeliveryError(Exception):
+    """e.g. Telegram 403: user never started the payment bot, or blocked it."""
+
+
+class TransientDeliveryError(Exception):
+    """Temporary network error; safe to retry with backoff."""
+
+
+class MockSigner:
+    """Separate mock signer. Never holds a real key."""
+
+    def __init__(self, fail=False):
+        self.fail = fail
+        self.calls = []
+
+    def sign(self, withdrawal_id, amount_nano, destination):
+        self.calls.append((withdrawal_id, amount_nano, destination))
+        if self.fail:
+            raise LedgerError("signer_unavailable")
+        return "mock_sig_" + uuid.uuid4().hex[:16]
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users(
+  user_id INTEGER PRIMARY KEY, wallet_address TEXT) STRICT;
+CREATE TABLE IF NOT EXISTS balances(
+  user_id INTEGER PRIMARY KEY REFERENCES users(user_id),
+  available INTEGER NOT NULL DEFAULT 0 CHECK(available>=0),
+  held_for_game INTEGER NOT NULL DEFAULT 0 CHECK(held_for_game>=0),
+  held_for_withdrawal INTEGER NOT NULL DEFAULT 0 CHECK(held_for_withdrawal>=0)) STRICT;
+CREATE TABLE IF NOT EXISTS ledger_tx(
+  tx_id INTEGER PRIMARY KEY, kind TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL UNIQUE, correlation_id TEXT NOT NULL,
+  reverses_tx_id INTEGER UNIQUE REFERENCES ledger_tx(tx_id),
+  reason TEXT, actor TEXT NOT NULL, created_at INTEGER NOT NULL,
+  CHECK(reverses_tx_id IS NULL OR length(trim(coalesce(reason,'')))>0)) STRICT;
+CREATE TABLE IF NOT EXISTS ledger_entries(
+  entry_id INTEGER PRIMARY KEY, tx_id INTEGER NOT NULL REFERENCES ledger_tx(tx_id),
+  user_id INTEGER REFERENCES users(user_id),
+  account TEXT NOT NULL CHECK(account IN
+    ('available','held_for_game','held_for_withdrawal','external','house')),
+  delta INTEGER NOT NULL CHECK(delta<>0),
+  CHECK((user_id IS NULL)=(account IN ('external','house')))) STRICT;
+CREATE TABLE IF NOT EXISTS switches(
+  name TEXT PRIMARY KEY CHECK(name IN
+    ('stop_deposits','stop_withdrawals','stop_games','rpc_dispute','halt_solvency')),
+  is_on INTEGER NOT NULL CHECK(is_on IN (0,1))) STRICT;
+INSERT OR IGNORE INTO switches VALUES
+  ('stop_deposits',0),('stop_withdrawals',0),('stop_games',0),
+  ('rpc_dispute',0),('halt_solvency',0);
+CREATE TABLE IF NOT EXISTS deposit_intents(
+  correlation_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(user_id),
+  client_request_id TEXT NOT NULL, wallet_address TEXT NOT NULL,
+  destination TEXT NOT NULL, amount_nano INTEGER NOT NULL CHECK(amount_nano>0),
+  status TEXT NOT NULL CHECK(status IN
+    ('created','awaiting_network','pending','confirmed','failed','expired')),
+  tx_hash TEXT UNIQUE, reason TEXT,
+  created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+  UNIQUE(user_id, client_request_id)) STRICT;
+CREATE TABLE IF NOT EXISTS withdrawals(
+  withdrawal_id TEXT PRIMARY KEY, correlation_id TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL REFERENCES users(user_id),
+  client_request_id TEXT NOT NULL, amount_nano INTEGER NOT NULL CHECK(amount_nano>0),
+  destination TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN
+    ('requested','approved','signing','confirmed','failed','rejected')),
+  approved_by TEXT, signature TEXT, reason TEXT,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  UNIQUE(user_id, client_request_id)) STRICT;
+CREATE TABLE IF NOT EXISTS outbox(
+  outbox_id INTEGER PRIMARY KEY, dedup_key TEXT NOT NULL UNIQUE,
+  topic TEXT NOT NULL, correlation_id TEXT NOT NULL, user_id INTEGER,
+  status TEXT NOT NULL, payload TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'pending'
+    CHECK(state IN ('pending','delivered','failed_permanent')),
+  attempts INTEGER NOT NULL DEFAULT 0, next_retry_at INTEGER NOT NULL DEFAULT 0,
+  sent_at INTEGER, delivered_at INTEGER, created_at INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS audit_log(
+  audit_id INTEGER PRIMARY KEY, action TEXT NOT NULL, actor TEXT NOT NULL,
+  detail TEXT NOT NULL, created_at INTEGER NOT NULL) STRICT;
+CREATE TRIGGER IF NOT EXISTS lt_no_upd BEFORE UPDATE ON ledger_tx
+  BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS lt_no_del BEFORE DELETE ON ledger_tx
+  BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS le_no_upd BEFORE UPDATE ON ledger_entries
+  BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS le_no_del BEFORE DELETE ON ledger_entries
+  BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS au_no_upd BEFORE UPDATE ON audit_log
+  BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS au_no_del BEFORE DELETE ON audit_log
+  BEGIN SELECT RAISE(ABORT,'append-only'); END;
+"""
+
+
+def _require_nano(amount):
+    if type(amount) is not int or amount <= 0:  # rejects bool/float/str
+        raise LedgerError("amount_must_be_positive_int_nano")
+    return amount
+
+
+SCHEMA_VERSION = 1
+MAX_DELIVERY_ATTEMPTS = 8
+
+
+class UnifiedLedger:
+    def __init__(self, db_path=":memory:", treasury="MOCK_TREASURY",
+                 hot_wallet_balance_nano=10 ** 15, clock=None):
+        self.conn = sqlite3.connect(db_path, isolation_level=None, check_same_thread=False)  # service serializes with a lock
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys=ON")
+        self.conn.execute("PRAGMA recursive_triggers=ON")
+        self._startup_gate()
+        self.conn.executescript(SCHEMA)
+        self.conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+        self.conn.commit()
+        self.treasury = treasury
+        self.hot_wallet_balance_nano = hot_wallet_balance_nano
+        self.clock = clock or (lambda: int(time.time()))
+
+    def _startup_gate(self):
+        """Fail-closed before any money path opens (Thersa, msg 809):
+        unknown/newer schema = full stop; legacy tables without a version
+        must be migrated on a copy after backup, never opened silently;
+        any integrity / foreign-key error stops the money path."""
+        version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+        tables = {r[0] for r in self.conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")}
+        if version > SCHEMA_VERSION:
+            raise LedgerError("schema_newer_than_code")
+        if version == 0 and tables:
+            raise LedgerError("schema_unknown_migrate_on_copy")
+        if version not in (0, SCHEMA_VERSION):
+            raise LedgerError("schema_unknown")
+        integrity = [r[0] for r in self.conn.execute("PRAGMA integrity_check")]
+        if integrity != ["ok"]:
+            raise LedgerError("integrity_check_failed")
+        if self.conn.execute("PRAGMA foreign_key_check").fetchall():
+            raise LedgerError("foreign_key_check_failed")
+
+    # ---------- internals ----------
+    def _now(self, now):
+        return self.clock() if now is None else now
+
+    def _tx(self):
+        return _Tx(self.conn)
+
+    def _audit(self, action, actor, detail, now):
+        self.conn.execute(
+            "INSERT INTO audit_log(action,actor,detail,created_at) VALUES(?,?,?,?)",
+            (action, str(actor), json.dumps(detail, ensure_ascii=False), now))
+
+    def _emit(self, topic, correlation_id, status, amount_nano, user_id, now, **extra):
+        """One outbox row per correlation_id+status; amount always present.
+        audience: alerts/switches are admin-only, never sent to the user or
+        shown in the user's mini-app history (Daniel, msg 813)."""
+        audience = "admin" if topic in ("alert", "switch") else "user"
+        payload = {"amount_nano": amount_nano, "status": status, "topic": topic,
+                   "user_id": user_id, "audience": audience,
+                   "correlation_id": correlation_id, **extra}
+        self.conn.execute(
+            "INSERT OR IGNORE INTO outbox(dedup_key,topic,correlation_id,user_id,"
+            "status,payload,created_at) VALUES(?,?,?,?,?,?,?)",
+            (f"{correlation_id}:{status}", topic, correlation_id, user_id, status,
+             json.dumps(payload, ensure_ascii=False), now))
+
+    def _switch(self, name):
+        return bool(self.conn.execute(
+            "SELECT is_on FROM switches WHERE name=?", (name,)).fetchone()[0])
+
+    def _set_switch(self, name, on, actor, now):
+        self.conn.execute("UPDATE switches SET is_on=? WHERE name=?", (int(on), name))
+        self._audit("switch", actor, {"name": name, "on": bool(on)}, now)
+        self._emit("switch", name, "on" if on else "off", 0, None, now)
+
+    def _ensure_user(self, user_id):
+        self.conn.execute("INSERT OR IGNORE INTO users(user_id) VALUES(?)", (user_id,))
+        self.conn.execute(
+            "INSERT OR IGNORE INTO balances(user_id) VALUES(?)", (user_id,))
+
+    def _post(self, kind, idempotency_key, correlation_id, entries, actor, now,
+              reverses=None, reason=None):
+        """entries: list of (user_id|None, account, delta); must sum to zero."""
+        if sum(d for _, _, d in entries) != 0:
+            raise LedgerError("ledger_not_balanced")
+        cur = self.conn.execute(
+            "INSERT INTO ledger_tx(kind,idempotency_key,correlation_id,"
+            "reverses_tx_id,reason,actor,created_at) VALUES(?,?,?,?,?,?,?)",
+            (kind, idempotency_key, correlation_id, reverses, reason, str(actor), now))
+        tx_id = cur.lastrowid
+        for user_id, account, delta in entries:
+            self.conn.execute(
+                "INSERT INTO ledger_entries(tx_id,user_id,account,delta) VALUES(?,?,?,?)",
+                (tx_id, user_id, account, delta))
+            if account in BUCKETS:
+                self._ensure_user(user_id)
+                self.conn.execute(
+                    f"UPDATE balances SET {account}={account}+? WHERE user_id=?",
+                    (delta, user_id))
+        return tx_id
+
+    def _check_caps(self, table, user_id, amount, now, dead_statuses):
+        if amount > PER_TX:
+            raise LedgerError("per_tx_cap")
+        dead = ",".join("?" * len(dead_statuses))
+        mine = self.conn.execute(
+            f"SELECT COALESCE(SUM(amount_nano),0) FROM {table} WHERE user_id=? "
+            f"AND created_at>? AND status NOT IN ({dead})",
+            (user_id, now - DAY, *dead_statuses)).fetchone()[0]
+        if mine + amount > USER_DAILY:
+            raise LedgerError("user_daily_cap")
+        total = self.conn.execute(
+            f"SELECT COALESCE(SUM(amount_nano),0) FROM {table} WHERE created_at>? "
+            f"AND status NOT IN ({dead})",
+            (now - DAY, *dead_statuses)).fetchone()[0]
+        if total + amount > GLOBAL_DAILY:
+            raise LedgerError("global_daily_cap")
+
+    # ---------- users / wallet ----------
+    def bind_wallet(self, user_id, wallet_address, now=None):
+        """Call only after wallet-ownership proof (outside this module)."""
+        now = self._now(now)
+        with self._tx():
+            self._ensure_user(user_id)
+            self.conn.execute("UPDATE users SET wallet_address=? WHERE user_id=?",
+                              (wallet_address, user_id))
+            self._audit("bind_wallet", user_id, {"wallet": wallet_address}, now)
+
+    def balances(self, user_id):
+        self._ensure_user(user_id)
+        if not self.conn.in_transaction:
+            self.conn.commit()
+        row = self.conn.execute(
+            "SELECT available,held_for_game,held_for_withdrawal FROM balances "
+            "WHERE user_id=?", (user_id,)).fetchone()
+        return dict(row)
+
+    def liabilities(self):
+        return self.conn.execute(
+            "SELECT COALESCE(SUM(available+held_for_game+held_for_withdrawal),0) "
+            "FROM balances").fetchone()[0]
+
+    # ---------- stop switches (single source) ----------
+    def set_stop(self, name, on, actor, now=None):
+        if name not in STOPS:
+            raise LedgerError("unknown_stop")
+        now = self._now(now)
+        with self._tx():
+            self._set_switch(name, on, actor, now)
+
+    def emergency_stop(self, on, actor, now=None):
+        """From either side: closes deposits, withdrawals and games together."""
+        now = self._now(now)
+        with self._tx():
+            for name in STOPS:
+                self._set_switch(name, on, actor, now)
+
+    def stops(self):
+        return {r["name"]: bool(r["is_on"]) for r in
+                self.conn.execute("SELECT name,is_on FROM switches")}
+
+    # ---------- deposits ----------
+    def create_deposit_intent(self, user_id, amount_nano, client_request_id, now=None):
+        _require_nano(amount_nano)
+        now = self._now(now)
+        with self._tx():
+            self._ensure_user(user_id)
+            old = self.conn.execute(
+                "SELECT * FROM deposit_intents WHERE user_id=? AND client_request_id=?",
+                (user_id, client_request_id)).fetchone()
+            if old:
+                if old["amount_nano"] != amount_nano:
+                    raise LedgerError("request_id_reused")
+                return dict(old)
+            if self._switch("stop_deposits"):
+                raise LedgerError("deposits_stopped")
+            wallet = self.conn.execute(
+                "SELECT wallet_address FROM users WHERE user_id=?",
+                (user_id,)).fetchone()[0]
+            if not wallet:
+                raise LedgerError("wallet_not_connected")
+            if amount_nano < MIN_DEPOSIT:
+                raise LedgerError("below_minimum")
+            self._check_caps("deposit_intents", user_id, amount_nano, now,
+                             ("failed", "expired"))
+            cid = "dep_" + uuid.uuid4().hex
+            self.conn.execute(
+                "INSERT INTO deposit_intents VALUES(?,?,?,?,?,?,'created',NULL,NULL,?,?)",
+                (cid, user_id, client_request_id, wallet, self.treasury,
+                 amount_nano, now, now + INTENT_TTL))
+            self._emit("deposit", cid, "created", amount_nano, user_id, now)
+            return dict(self._intent(cid))
+
+    def _intent(self, cid):
+        return self.conn.execute(
+            "SELECT * FROM deposit_intents WHERE correlation_id=?", (cid,)).fetchone()
+
+    def mark_submitted(self, user_id, correlation_id, now=None):
+        now = self._now(now)
+        with self._tx():
+            intent = self._intent(correlation_id)
+            if intent is None or intent["user_id"] != user_id:
+                raise LedgerError("intent_not_found")
+            if intent["status"] == "created":
+                if self._switch("stop_deposits"):
+                    raise LedgerError("deposits_stopped")
+                if now > intent["expires_at"]:
+                    self._move_intent(intent, "expired", now, "ttl")
+                    raise LedgerError("intent_expired")
+                self._move_intent(intent, "awaiting_network", now)
+            return dict(self._intent(correlation_id))
+
+    def _move_intent(self, intent, status, now, reason=None, tx_hash=None):
+        self.conn.execute(
+            "UPDATE deposit_intents SET status=?,reason=?,"
+            "tx_hash=COALESCE(?,tx_hash) WHERE correlation_id=?",
+            (status, reason, tx_hash, intent["correlation_id"]))
+        self._emit("deposit", intent["correlation_id"], status,
+                   intent["amount_nano"], intent["user_id"], now, reason=reason)
+
+    def expire_intents(self, now=None):
+        now = self._now(now)
+        n = 0
+        with self._tx():
+            for intent in self.conn.execute(
+                    "SELECT * FROM deposit_intents WHERE status IN "
+                    "('created','awaiting_network') AND expires_at<?", (now,)).fetchall():
+                self._move_intent(intent, "expired", now, "ttl")
+                n += 1
+        return n
+
+    def observe_deposit(self, correlation_id, view_a, view_b, now=None):
+        """Two mock RPC views of the same tx. Each view is None (not seen) or
+        dict(tx_hash, amount_nano, from_wallet, to_wallet, final: bool).
+        Returns the intent dict. Credits only on final, exact, agreed match."""
+        now = self._now(now)
+        with self._tx():
+            intent = self._intent(correlation_id)
+            if intent is None:
+                raise LedgerError("intent_not_found")
+            if intent["status"] in ("confirmed", "failed", "expired"):
+                return dict(intent)  # replay: no double credit, ever
+            if self._switch("rpc_dispute"):
+                return dict(intent)  # latched until an admin clears it
+            if view_a != view_b:
+                # Disagreement on existence / amount / wallet / finality.
+                self._set_switch("rpc_dispute", True, "system", now)
+                self._emit("alert", correlation_id, "rpc_disagreement",
+                           intent["amount_nano"], intent["user_id"], now)
+                return dict(self._intent(correlation_id))
+            view = view_a
+            if view is None:
+                return dict(intent)
+            # Replay of an already-credited tx_hash under another intent.
+            other = self.conn.execute(
+                "SELECT correlation_id FROM deposit_intents WHERE tx_hash=?",
+                (view["tx_hash"],)).fetchone()
+            if other and other[0] != correlation_id:
+                self._emit("alert", correlation_id, "tx_replay",
+                           intent["amount_nano"], intent["user_id"], now)
+                return dict(intent)
+            if view["from_wallet"] != intent["wallet_address"] or \
+                    view["to_wallet"] != intent["destination"]:
+                # Wrong wallet does not fail the intent (comment is public);
+                # alert only, never credit.
+                self._emit("alert", correlation_id, "wallet_mismatch",
+                           intent["amount_nano"], intent["user_id"], now)
+                return dict(intent)
+            if view["amount_nano"] != intent["amount_nano"]:
+                self._emit("alert", correlation_id, "amount_mismatch_review",
+                           intent["amount_nano"], intent["user_id"], now)
+                return dict(intent)
+            if now > intent["expires_at"]:
+                self._move_intent(intent, "expired", now, "late_arrival_review",
+                                  view["tx_hash"])
+                self._emit("alert", correlation_id, "late_arrival_review",
+                           intent["amount_nano"], intent["user_id"], now)
+                return dict(self._intent(correlation_id))
+            if not view["final"]:
+                if intent["status"] in ("created", "awaiting_network"):
+                    self._move_intent(intent, "pending", now, tx_hash=view["tx_hash"])
+                return dict(self._intent(correlation_id))
+            # Final + exact + agreed + unique tx_hash: credit once.
+            self._post("deposit_credit", f"credit:{view['tx_hash']}", correlation_id,
+                       [(None, "external", -intent["amount_nano"]),
+                        (intent["user_id"], "available", intent["amount_nano"])],
+                       "system", now)
+            self._move_intent(intent, "confirmed", now, tx_hash=view["tx_hash"])
+            return dict(self._intent(correlation_id))
+
+    def resolve_rpc_dispute(self, admin, now=None):
+        """Manual admin reopen only; agreement of the sources never does it."""
+        now = self._now(now)
+        with self._tx():
+            self._set_switch("rpc_dispute", False, admin, now)
+
+    # ---------- withdrawals ----------
+    def request_withdrawal(self, user_id, amount_nano, destination,
+                           client_request_id, now=None):
+        _require_nano(amount_nano)
+        now = self._now(now)
+        with self._tx():
+            self._ensure_user(user_id)
+            old = self.conn.execute(
+                "SELECT * FROM withdrawals WHERE user_id=? AND client_request_id=?",
+                (user_id, client_request_id)).fetchone()
+            if old:  # double click with the same id: one request only
+                if old["amount_nano"] != amount_nano or old["destination"] != destination:
+                    raise LedgerError("request_id_reused")
+                return dict(old)
+            if self._switch("stop_withdrawals") or self._switch("halt_solvency"):
+                raise LedgerError("withdrawals_stopped")
+            wallet = self.conn.execute(
+                "SELECT wallet_address FROM users WHERE user_id=?",
+                (user_id,)).fetchone()[0]
+            if not wallet or destination != wallet:
+                raise LedgerError("wallet_mismatch")
+            self._check_caps("withdrawals", user_id, amount_nano, now,
+                             ("rejected", "failed"))
+            bal = self.balances(user_id)
+            if bal["available"] < amount_nano:
+                raise LedgerError("insufficient_available")
+            wid = "wd_" + uuid.uuid4().hex
+            cid = "wdc_" + uuid.uuid4().hex
+            self.conn.execute(
+                "INSERT INTO withdrawals VALUES(?,?,?,?,?,?,'requested',NULL,NULL,NULL,?,?)",
+                (wid, cid, user_id, client_request_id, amount_nano, destination,
+                 now, now))
+            # Pending withdrawal lives inside held_for_withdrawal (not double).
+            self._post("withdrawal_hold", f"hold:{wid}", cid,
+                       [(user_id, "available", -amount_nano),
+                        (user_id, "held_for_withdrawal", amount_nano)],
+                       user_id, now)
+            # "requested" is the admin queue; exactly one message.
+            self._emit("withdrawal", cid, "requested", amount_nano, user_id, now)
+            return dict(self._withdrawal(wid))
+
+    def _withdrawal(self, wid):
+        return self.conn.execute(
+            "SELECT * FROM withdrawals WHERE withdrawal_id=?", (wid,)).fetchone()
+
+    def _move_withdrawal(self, wd, status, now, reason=None):
+        self.conn.execute(
+            "UPDATE withdrawals SET status=?,reason=?,updated_at=? WHERE withdrawal_id=?",
+            (status, reason, now, wd["withdrawal_id"]))
+        self._emit("withdrawal", wd["correlation_id"], status,
+                   wd["amount_nano"], wd["user_id"], now, reason=reason)
+
+    def _return_held(self, wd, now, actor, kind):
+        self._post(kind, f"{kind}:{wd['withdrawal_id']}", wd["correlation_id"],
+                   [(wd["user_id"], "held_for_withdrawal", -wd["amount_nano"]),
+                    (wd["user_id"], "available", wd["amount_nano"])], actor, now)
+
+    def approve_withdrawal(self, withdrawal_id, admin, now=None):
+        now = self._now(now)
+        with self._tx():
+            wd = self._withdrawal(withdrawal_id)
+            if wd is None:
+                raise LedgerError("withdrawal_not_found")
+            if wd["status"] == "approved":
+                return dict(wd)  # approve replay: idempotent
+            if wd["status"] != "requested":
+                raise LedgerError("illegal_transition")
+            self.conn.execute(
+                "UPDATE withdrawals SET approved_by=? WHERE withdrawal_id=?",
+                (str(admin), withdrawal_id))
+            self._move_withdrawal(wd, "approved", now)
+            self._audit("approve", admin, {"withdrawal": withdrawal_id}, now)
+            return dict(self._withdrawal(withdrawal_id))
+
+    def reject_withdrawal(self, withdrawal_id, admin, reason="rejected_by_admin",
+                          now=None):
+        now = self._now(now)
+        with self._tx():
+            wd = self._withdrawal(withdrawal_id)
+            if wd is None:
+                raise LedgerError("withdrawal_not_found")
+            if wd["status"] not in ("requested", "approved"):
+                raise LedgerError("illegal_transition")  # never after signing
+            self._return_held(wd, now, admin, "withdrawal_reject_return")
+            self._move_withdrawal(wd, "rejected", now, reason)
+            return dict(self._withdrawal(withdrawal_id))
+
+    def check_solvency(self, now=None):
+        """Hot wallet must hold slightly more than liabilities; latch if not."""
+        now = self._now(now)
+        owed = self.liabilities()
+        ok = type(self.hot_wallet_balance_nano) is int and \
+            (self.hot_wallet_balance_nano > owed or owed == 0)
+        if not ok:
+            with self._tx():
+                if not self._switch("halt_solvency"):
+                    self._set_switch("halt_solvency", True, "system", now)
+                    self._emit("alert", "solvency", "halt", owed, None, now)
+        return ok
+
+    def clear_solvency_halt(self, admin, now=None):
+        now = self._now(now)
+        if not self.check_solvency(now):
+            raise LedgerError("still_insolvent")
+        with self._tx():
+            self._set_switch("halt_solvency", False, admin, now)
+
+    def sign_withdrawal(self, withdrawal_id, signer, now=None):
+        """Approved -> signing (includes broadcast). Signer failure leaves the
+        request approved and retryable; funds never get stuck in signing."""
+        now = self._now(now)
+        if not self.check_solvency(now):
+            raise LedgerError("insolvent")
+        with self._tx():
+            wd = self._withdrawal(withdrawal_id)
+            if wd is None:
+                raise LedgerError("withdrawal_not_found")
+            if wd["status"] == "signing":
+                return dict(wd)
+            if wd["status"] != "approved":
+                raise LedgerError("illegal_transition")
+            if self._switch("stop_withdrawals"):
+                raise LedgerError("withdrawals_stopped")
+            signature = signer.sign(withdrawal_id, wd["amount_nano"], wd["destination"])
+            self.conn.execute(
+                "UPDATE withdrawals SET signature=? WHERE withdrawal_id=?",
+                (signature, withdrawal_id))
+            self._move_withdrawal(wd, "signing", now)
+            return dict(self._withdrawal(withdrawal_id))
+
+    def settle_withdrawal(self, withdrawal_id, outcome, now=None):
+        """outcome: 'confirmed' | 'failed' (chain definitively will not run)
+        | 'unknown' (stay in signing, no refund)."""
+        now = self._now(now)
+        with self._tx():
+            wd = self._withdrawal(withdrawal_id)
+            if wd is None:
+                raise LedgerError("withdrawal_not_found")
+            if wd["status"] in ("confirmed", "failed"):
+                return dict(wd)
+            if wd["status"] != "signing":
+                raise LedgerError("illegal_transition")
+            if outcome == "unknown":
+                return dict(wd)
+            if outcome == "confirmed":
+                self._post("withdrawal_payout", f"payout:{withdrawal_id}",
+                           wd["correlation_id"],
+                           [(wd["user_id"], "held_for_withdrawal", -wd["amount_nano"]),
+                            (None, "external", wd["amount_nano"])], "system", now)
+                self._move_withdrawal(wd, "confirmed", now)
+            elif outcome == "failed":
+                self._return_held(wd, now, "system", "withdrawal_failed_return")
+                self._move_withdrawal(wd, "failed", now, "chain_failed")
+            else:
+                raise LedgerError("bad_outcome")
+            return dict(self._withdrawal(withdrawal_id))
+
+    # ---------- game holds ----------
+    def hold_for_game(self, user_id, amount_nano, correlation_id, now=None):
+        _require_nano(amount_nano)
+        now = self._now(now)
+        with self._tx():
+            if self._switch("stop_games"):
+                raise LedgerError("games_stopped")
+            if self.balances(user_id)["available"] < amount_nano:
+                raise LedgerError("insufficient_available")
+            return self._post("game_hold", f"game_hold:{correlation_id}",
+                              correlation_id,
+                              [(user_id, "available", -amount_nano),
+                               (user_id, "held_for_game", amount_nano)], user_id, now)
+
+    def release_game_hold(self, user_id, amount_nano, correlation_id, now=None):
+        _require_nano(amount_nano)
+        now = self._now(now)
+        with self._tx():
+            return self._post("game_release", f"game_release:{correlation_id}",
+                              correlation_id,
+                              [(user_id, "held_for_game", -amount_nano),
+                               (user_id, "available", amount_nano)], "system", now)
+
+    # ---------- corrections ----------
+    def reverse_tx(self, tx_id, reason, actor, now=None):
+        if not reason or not str(reason).strip():
+            raise LedgerError("reason_required")
+        now = self._now(now)
+        with self._tx():
+            orig = self.conn.execute(
+                "SELECT * FROM ledger_tx WHERE tx_id=?", (tx_id,)).fetchone()
+            if orig is None:
+                raise LedgerError("tx_not_found")
+            entries = [(r["user_id"], r["account"], -r["delta"]) for r in
+                       self.conn.execute(
+                           "SELECT * FROM ledger_entries WHERE tx_id=?", (tx_id,))]
+            return self._post("reversal", f"reversal:{tx_id}",
+                              orig["correlation_id"], entries, actor, now,
+                              reverses=tx_id, reason=reason)
+
+    # ---------- outbox ----------
+    def dispatch_outbox(self, send, now=None, limit=100):
+        """send(payload_dict) -> None on delivered; raise
+        PermanentDeliveryError (403) or TransientDeliveryError otherwise.
+        Sent != delivered; permanent failures are never retried."""
+        now = self._now(now)
+        delivered = 0
+        rows = self.conn.execute(
+            "SELECT * FROM outbox WHERE state='pending' AND next_retry_at<=? "
+            "ORDER BY outbox_id LIMIT ?", (now, limit)).fetchall()
+        for row in rows:
+            payload = json.loads(row["payload"])
+            payload["outbox_id"] = row["outbox_id"]
+            payload["dedup_key"] = row["dedup_key"]
+            with self._tx():
+                self.conn.execute(
+                    "UPDATE outbox SET sent_at=?,attempts=attempts+1 WHERE outbox_id=?",
+                    (now, row["outbox_id"]))
+            try:
+                send(payload)
+            except Exception as exc:
+                permanent = isinstance(exc, PermanentDeliveryError) or \
+                    getattr(exc, "status_code", None) == 403 or \
+                    getattr(exc, "permanent", False)  # Daniel bot bad payload
+                if permanent or row["attempts"] + 1 >= MAX_DELIVERY_ATTEMPTS:
+                    # 403, or transient retries exhausted (Daniel: max 8):
+                    # undeliverable, never counted as notified.
+                    with self._tx():
+                        self.conn.execute(
+                            "UPDATE outbox SET state='failed_permanent' "
+                            "WHERE outbox_id=?", (row["outbox_id"],))
+                else:
+                    backoff = min(3600, 30 * (2 ** row["attempts"]))
+                    retry_after = getattr(exc, "retry_after", None)  # Telegram 429
+                    if isinstance(retry_after, int) and retry_after > backoff:
+                        backoff = min(86400, retry_after)
+                    with self._tx():
+                        self.conn.execute(
+                            "UPDATE outbox SET next_retry_at=? WHERE outbox_id=?",
+                            (now + backoff, row["outbox_id"]))
+            else:
+                with self._tx():
+                    self.conn.execute(
+                        "UPDATE outbox SET state='delivered',delivered_at=? "
+                        "WHERE outbox_id=?", (now, row["outbox_id"]))
+                delivered += 1
+        return delivered
+
+    def outbox_history(self, user_id):
+        """In-app history: visible even when Telegram delivery permanently
+        failed (bot not started / blocked)."""
+        history = [dict(r) for r in self.conn.execute(
+            "SELECT outbox_id,topic,correlation_id,status,payload,state,attempts,"
+            "sent_at,delivered_at,created_at FROM outbox WHERE user_id=? "
+            "ORDER BY outbox_id", (user_id,))]
+        history = [r for r in history
+                   if json.loads(r["payload"]).get("audience", "user") == "user"]
+        for row in history:
+            # Mini-app shows the status + "start the payment bot" invite.
+            row["needs_bot_start"] = row["state"] == "failed_permanent"
+        return history
+
+    # ---------- verification ----------
+    def verify(self):
+        problems = []
+        for r in self.conn.execute(
+                "SELECT tx_id,SUM(delta) s FROM ledger_entries GROUP BY tx_id"):
+            if r["s"] != 0:
+                problems.append(f"tx {r['tx_id']} not zero-sum")
+        for user in self.conn.execute("SELECT user_id FROM users"):
+            uid = user[0]
+            bal = self.balances(uid)
+            for bucket in BUCKETS:
+                ledger_sum = self.conn.execute(
+                    "SELECT COALESCE(SUM(delta),0) FROM ledger_entries "
+                    "WHERE user_id=? AND account=?", (uid, bucket)).fetchone()[0]
+                if ledger_sum != bal[bucket]:
+                    problems.append(f"user {uid} {bucket}: ledger {ledger_sum} "
+                                    f"!= balance {bal[bucket]}")
+            pending = self.conn.execute(
+                "SELECT COALESCE(SUM(amount_nano),0) FROM withdrawals WHERE "
+                "user_id=? AND status IN ('requested','approved','signing')",
+                (uid,)).fetchone()[0]
+            if pending != bal["held_for_withdrawal"]:
+                problems.append(f"user {uid} held_for_withdrawal "
+                                f"{bal['held_for_withdrawal']} != pending {pending}")
+        return problems
+
+
+class _Tx:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def __enter__(self):
+        self.conn.execute("BEGIN IMMEDIATE")
+        return self.conn
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is None:
+            self.conn.execute("COMMIT")
+        else:
+            self.conn.execute("ROLLBACK")
+        return False

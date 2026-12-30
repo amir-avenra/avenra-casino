@@ -1,0 +1,287 @@
+"""Casino <-> unified-ledger adapter (TEST / MOCK ONLY, no real money).
+
+Connects the casino's game-balance operations to the unified ledger's
+available / held_for_game / held_for_withdrawal buckets, while keeping the
+existing play-coin path (src/store.js getCoins/addCoins, integer cents in
+balances.json) untouched by default.
+
+Flag: the adapter is DISABLED unless constructed with enabled=True (the HTTP
+service only does that when CASINO_LEDGER_TEST=1). Disabled = every call
+routes to an in-memory play-coin emulation with the same semantics as
+store.js (start 200 cents, addCoins returns None on invalid/negative), and
+the ledger is never touched.
+
+Units (test mapping): casino amounts are integer cents; 1 test unit =
+100 cents = NANO nano, so 1 cent = NANO//100 = 10_000_000 nano exactly.
+No float ever touches money.
+
+Game flow per bet (bet_id is the idempotency key, e.g. match_id+user_id):
+  hold_bet(user, stake_cents, bet_id)     available -> held_for_game
+  settle_bet(bet_id, payout_cents)        held_for_game -> available payout;
+                                          profit paid by house, shortfall
+                                          (rake / partial payout) to house
+  refund_bet(bet_id)                      held_for_game -> available stake
+Repeating any call with the same bet_id and same parameters is a no-op
+returning the recorded bet; reusing bet_id with different parameters is an
+error. Settle/refund stay allowed during emergency stop (returning player
+funds must never be blocked); new holds/deposits/withdrawals are blocked by
+the ledger's stop switches.
+
+Mock deposit/withdrawal wrap the ledger flows unchanged: deposit intent ->
+mock network observation (two agreeing mock RPC views, final) -> credit;
+withdrawal request (holds funds) -> manual admin approval -> mock signer ->
+settle. Caps 1/3/10, minimum 0.1 and 15-minute intent TTL stay locked in
+the ledger core. Nothing here talks to TON, a wallet, Telegram or HTTP
+except the separate test service module.
+"""
+from unified.core import NANO, LedgerError, MockSigner
+
+CENT_NANO = NANO // 100
+START_COINS = 200  # mirrors src/store.js START_COINS ($2.00 play coins)
+
+_BETS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS casino_bets(
+  bet_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
+  stake_nano INTEGER NOT NULL CHECK(stake_nano>0),
+  payout_nano INTEGER,
+  status TEXT NOT NULL CHECK(status IN ('held','settled','refunded')),
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS casino_prizes(
+  prize_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
+  amount_nano INTEGER NOT NULL CHECK(amount_nano>0),
+  created_at INTEGER NOT NULL) STRICT;
+"""
+
+
+def _cents_to_nano(cents, allow_zero=False):
+    if type(cents) is not int or cents < 0 or (cents == 0 and not allow_zero):
+        raise LedgerError("amount_must_be_positive_int_cents")
+    return cents * CENT_NANO
+
+
+class CasinoLedgerAdapter:
+    def __init__(self, ledger, enabled=False):
+        self.ledger = ledger
+        self.enabled = bool(enabled)
+        self._play_coins = {}  # disabled-mode emulation of balances.json
+        if self.enabled:
+            self.ledger.conn.executescript(_BETS_SCHEMA)
+            self.ledger.conn.commit()
+
+    # ---------- play-coin path (default, ledger untouched) ----------
+    def _pc_get(self, user_id):
+        return self._play_coins.setdefault(user_id, START_COINS)
+
+    def _pc_add(self, user_id, delta):
+        if type(delta) is not int:
+            return None
+        now = self._pc_get(user_id) + delta
+        if now < 0:
+            return None
+        self._play_coins[user_id] = now
+        return now
+
+    # ---------- balances ----------
+    def get_balance_cents(self, user_id):
+        """Casino-visible balance: available only (held funds are in play /
+        pending withdrawal and must not be spendable twice)."""
+        if not self.enabled:
+            return self._pc_get(user_id)
+        return self.ledger.balances(user_id)["available"] // CENT_NANO
+
+    def balances_nano(self, user_id):
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        return self.ledger.balances(user_id)
+
+    # ---------- game bets ----------
+    def _bet(self, bet_id):
+        row = self.ledger.conn.execute(
+            "SELECT * FROM casino_bets WHERE bet_id=?", (bet_id,)).fetchone()
+        return dict(row) if row else None
+
+    def hold_bet(self, user_id, stake_cents, bet_id, now=None):
+        stake = _cents_to_nano(stake_cents)
+        if not self.enabled:
+            if self._pc_add(user_id, -stake_cents) is None:
+                raise LedgerError("insufficient_available")
+            return {"bet_id": bet_id, "status": "held", "mode": "play_coin"}
+        old = self._bet(bet_id)
+        if old:
+            if old["user_id"] != user_id or old["stake_nano"] != stake:
+                raise LedgerError("bet_id_reused")
+            return old  # idempotent replay: no second hold
+        now = self.ledger._now(now)
+        # Ledger checks stop_games + available; raises before any write.
+        self.ledger.hold_for_game(user_id, stake, f"bet:{bet_id}", now=now)
+        with self.ledger._tx():
+            self.ledger.conn.execute(
+                "INSERT INTO casino_bets VALUES(?,?,?,NULL,'held',?,?)",
+                (bet_id, user_id, stake, now, now))
+        return self._bet(bet_id)
+
+    def settle_bet(self, bet_id, payout_cents, now=None):
+        """payout_cents = total returned to player (0 = lost, stake = push,
+        >stake = win incl. stake). Profit comes from / shortfall goes to
+        the house account, so every ledger tx stays zero-sum."""
+        payout = _cents_to_nano(payout_cents, allow_zero=True)
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        bet = self._bet(bet_id)
+        if bet is None:
+            raise LedgerError("bet_not_found")
+        if bet["status"] == "settled":
+            if bet["payout_nano"] != payout:
+                raise LedgerError("bet_id_reused")
+            return bet  # idempotent replay
+        if bet["status"] != "held":
+            raise LedgerError("illegal_transition")
+        now = self.ledger._now(now)
+        user_id, stake = bet["user_id"], bet["stake_nano"]
+        entries = [(user_id, "held_for_game", -stake)]
+        if payout:
+            entries.append((user_id, "available", payout))
+        diff = stake - payout  # >0 house keeps, <0 house pays profit
+        if diff:
+            entries.append((None, "house", diff))
+        with self.ledger._tx():
+            self.ledger._post("game_settle", f"game_settle:bet:{bet_id}",
+                              f"bet:{bet_id}", entries, "system", now)
+            self.ledger.conn.execute(
+                "UPDATE casino_bets SET status='settled',payout_nano=?,"
+                "updated_at=? WHERE bet_id=?", (payout, now, bet_id))
+        return self._bet(bet_id)
+
+    def refund_bet(self, bet_id, now=None):
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        bet = self._bet(bet_id)
+        if bet is None:
+            raise LedgerError("bet_not_found")
+        if bet["status"] == "refunded":
+            return bet  # idempotent replay
+        if bet["status"] != "held":
+            raise LedgerError("illegal_transition")
+        now = self.ledger._now(now)
+        self.ledger.release_game_hold(bet["user_id"], bet["stake_nano"],
+                                      f"bet:{bet_id}", now=now)
+        with self.ledger._tx():
+            self.ledger.conn.execute(
+                "UPDATE casino_bets SET status='refunded',payout_nano=?,"
+                "updated_at=? WHERE bet_id=?", (bet["stake_nano"], now, bet_id))
+        return self._bet(bet_id)
+
+    # ---------- house prize (wheel: no stake, prize from house) ----------
+    def credit_prize(self, user_id, amount_cents, prize_id, now=None):
+        """Idempotent house->available prize credit (wheel spin). Blocked
+        by stop_games like any new game result; replay never double-pays."""
+        amount = _cents_to_nano(amount_cents)
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        row = self.ledger.conn.execute(
+            "SELECT * FROM casino_prizes WHERE prize_id=?",
+            (prize_id,)).fetchone()
+        if row:
+            old = dict(row)
+            if old["user_id"] != user_id or old["amount_nano"] != amount:
+                raise LedgerError("prize_id_reused")
+            return old
+        if self.ledger.stops().get("stop_games"):
+            raise LedgerError("games_stopped")
+        now = self.ledger._now(now)
+        with self.ledger._tx():
+            self.ledger._post("game_prize", f"game_prize:{prize_id}",
+                              f"prize:{prize_id}",
+                              [(None, "house", -amount),
+                               (user_id, "available", amount)],
+                              "system", now)
+            self.ledger.conn.execute(
+                "INSERT INTO casino_prizes VALUES(?,?,?,?)",
+                (prize_id, user_id, amount, now))
+        return dict(self.ledger.conn.execute(
+            "SELECT * FROM casino_prizes WHERE prize_id=?",
+            (prize_id,)).fetchone())
+
+    def stops(self):
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        return self.ledger.stops()
+
+    # ---------- mock deposit (intent -> mock network -> credit) ----------
+    def mock_bind_wallet(self, user_id, wallet_address, now=None):
+        """MOCK wallet binding. Real flow must prove ownership (ton_proof)
+        before this is ever called; that proof is not built yet."""
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        self.ledger.bind_wallet(user_id, wallet_address, now=now)
+
+    def mock_deposit(self, user_id, amount_cents, client_request_id,
+                     tx_hash, now=None, final=True):
+        """Full mock deposit: intent + submitted + two agreeing mock RPC
+        views. Replaying the same client_request_id/tx_hash never
+        double-credits (ledger guarantees)."""
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        amount = _cents_to_nano(amount_cents)
+        intent = self.ledger.create_deposit_intent(
+            user_id, amount, client_request_id, now=now)
+        if intent["status"] == "confirmed":
+            return intent
+        self.ledger.mark_submitted(user_id, intent["correlation_id"], now=now)
+        view = {"tx_hash": tx_hash, "amount_nano": amount,
+                "from_wallet": intent["wallet_address"],
+                "to_wallet": intent["destination"], "final": final}
+        return self.ledger.observe_deposit(
+            intent["correlation_id"], view, dict(view), now=now)
+
+    # ---------- mock withdrawal (hold -> admin approval -> mock sign) ----------
+    def mock_withdrawal_request(self, user_id, amount_cents, destination,
+                                client_request_id, now=None):
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        return self.ledger.request_withdrawal(
+            user_id, _cents_to_nano(amount_cents), destination,
+            client_request_id, now=now)
+
+    def admin_approve_withdrawal(self, withdrawal_id, admin, now=None):
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        return self.ledger.approve_withdrawal(withdrawal_id, admin, now=now)
+
+    def admin_reject_withdrawal(self, withdrawal_id, admin, now=None):
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        return self.ledger.reject_withdrawal(withdrawal_id, admin, now=now)
+
+    def mock_sign_and_settle_withdrawal(self, withdrawal_id, now=None,
+                                        outcome="confirmed"):
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        self.ledger.sign_withdrawal(withdrawal_id, MockSigner(), now=now)
+        return self.ledger.settle_withdrawal(withdrawal_id, outcome, now=now)
+
+    # ---------- stops / verification ----------
+    def emergency_stop(self, on, actor, now=None):
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        self.ledger.emergency_stop(on, actor, now=now)
+
+    def verify(self):
+        """Ledger self-check + conservation: every account (users, house,
+        external) summed over all entries must be exactly zero, and the
+        balances table must equal the ledger sums (ledger.verify)."""
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        problems = list(self.ledger.verify())
+        total = self.ledger.conn.execute(
+            "SELECT COALESCE(SUM(delta),0) FROM ledger_entries").fetchone()[0]
+        if total != 0:
+            problems.append(f"conservation: all entries sum to {total}")
+        held_bets = self.ledger.conn.execute(
+            "SELECT COALESCE(SUM(stake_nano),0) FROM casino_bets "
+            "WHERE status='held'").fetchone()[0]
+        held_bal = self.ledger.conn.execute(
+            "SELECT COALESCE(SUM(held_for_game),0) FROM balances").fetchone()[0]
+        if held_bets != held_bal:
+            problems.append(f"held bets {held_bets} != held_for_game {held_bal}")
+        return problems
