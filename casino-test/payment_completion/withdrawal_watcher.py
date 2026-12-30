@@ -68,8 +68,9 @@ class WithdrawalWatcher:
             try:
                 view_a = self.source_a.withdrawal_view(wid)
                 view_b = self.source_b.withdrawal_view(wid)
-            except RpcUnavailable:
-                events.append(self.state.alert("rpc_outage", wid, now))
+            except RpcUnavailable as exc:
+                events.append(self.state.alert(
+                    "rpc_outage", f"{wid}:{exc}", now))
                 continue
             if view_a is None or view_b is None:
                 continue  # not visible yet: stay signing, no refund
