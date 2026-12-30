@@ -45,7 +45,7 @@ const TRUST_PROXY = process.env.TRUST_PROXY === 'true';
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean);
 const WS_MAX_PER_IP = Number(process.env.WS_MAX_PER_IP || 8);
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS || 10000);
-// Guest mode mints a brand-new $2.00 balance on every connection: it is a
+// Guest mode mints a brand-new 2.00 GRAM balance on every connection: it is a
 // local-testing switch and must never be on in production.
 if (IS_PROD && ALLOW_GUEST) {
   console.error('[casino] FATAL: ALLOW_GUEST=true with NODE_ENV=production is refused (free-money exploit). Unset ALLOW_GUEST.');
@@ -107,7 +107,7 @@ async function dropBroke(q, stake, dequeuedType) {
   for (let i = q.length - 1; i >= 0; i--) {
     if (!(await canAffordStake(q[i].userId, stake))) {
       const c = clients.get(q[i].userId);
-      if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: dequeuedType }); }
+      if (c) { send(c.ws, { type: 'error', error: 'موجودی GRAM کافی نیست' }); send(c.ws, { type: dequeuedType }); }
       q.splice(i, 1);
     }
   }
@@ -315,7 +315,7 @@ async function startPenaltyMatch(stake, a, b) {
         return null;
       }
       const c = clients.get(p.userId);
-      if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: 'penalty_lobby', lobbies: penaltyLobbyInfo() }); }
+      if (c) { send(c.ws, { type: 'error', error: 'موجودی GRAM کافی نیست' }); send(c.ws, { type: 'penalty_lobby', lobbies: penaltyLobbyInfo() }); }
       const other = [a, b].find((x) => x !== p && !x.isBot);
       if (other) penaltyQueues.get(stake).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
       return null;
@@ -373,7 +373,7 @@ async function dropBrokeFromPenaltyQueue(q, stake) {
   for (let i = q.length - 1; i >= 0; i--) {
     if (await coinsOf(q[i].userId) < stake) {
       const c = clients.get(q[i].userId);
-      if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: 'penalty_dequeued' }); }
+      if (c) { send(c.ws, { type: 'error', error: 'موجودی GRAM کافی نیست' }); send(c.ws, { type: 'penalty_dequeued' }); }
       q.splice(i, 1);
     }
   }
@@ -455,7 +455,7 @@ async function startNardiMatch(stake, a, b, priv, cube) {
     const stopped = charged.error === 'games_stopped';
     for (const x of stopped ? [a, b] : [a, b].filter((y) => y.userId === charged.fail)) {
       const c = clients.get(x.userId);
-      if (c) { send(c.ws, { type: 'error', error: stopped ? 'بازی موقتاً متوقف است' : 'دلار کافی نداری' }); send(c.ws, { type: 'nardi_dequeued' }); }
+      if (c) { send(c.ws, { type: 'error', error: stopped ? 'بازی موقتاً متوقف است' : 'موجودی GRAM کافی نیست' }); send(c.ws, { type: 'nardi_dequeued' }); }
     }
     const other = [a, b].find((x) => x.userId !== charged.fail);
     if (!priv && !stopped && other) nardiQueues.get(nqKey(stake, cube)).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
@@ -611,7 +611,7 @@ async function startHokmMatch(stake, entries, priv) {
       for (const q of charged.paid) sendCoins(q.userId);
       for (const x of stopped ? entries : entries.filter((y) => y.userId === charged.fail)) {
         const c = clients.get(x.userId);
-        if (c) { send(c.ws, { type: 'error', error: stopped ? 'بازی موقتاً متوقف است' : 'دلار کافی نداری' }); if (!priv) send(c.ws, { type: 'hokm_dequeued' }); }
+        if (c) { send(c.ws, { type: 'error', error: stopped ? 'بازی موقتاً متوقف است' : 'موجودی GRAM کافی نیست' }); if (!priv) send(c.ws, { type: 'hokm_dequeued' }); }
       }
       if (!priv && !stopped) {
         const q = hokmQueues.get(stake);
@@ -775,8 +775,8 @@ setInterval(async () => {
 
 // ---- Trading Race: binary options + normal trading on real BTC ----
 // 1v1, server-authoritative. Binary: first to 3 correct 60-second calls.
-// Normal: $100 virtual balance, first equity to $110 wins, liquidation
-// loses, 2-hour cap. Normal stakes $1/$3/$5; binary stays 10/25/50c. Entry/exit prices are the server's, never the
+// Normal: 100 GRAM virtual balance, first equity to 110 GRAM wins, liquidation
+// loses, 2-hour cap. Normal stakes 1/3/5 GRAM; binary stays 0.10/0.25/0.50 GRAM. Entry/exit prices are the server's, never the
 // client's. A disconnect gets 2 minutes to return (the match owns that
 // timer), unlike the short grace of the other 1v1 games.
 const TRADE_KINDS = ['binary', 'normal'];
@@ -881,7 +881,7 @@ async function startTradeMatch(stake, a, b, priv, kind) {
     const stopped = charged.error === 'games_stopped';
     for (const x of stopped ? [a, b] : [a, b].filter((y) => y.userId === charged.fail)) {
       const c = clients.get(x.userId);
-      if (c) { send(c.ws, { type: 'error', error: stopped ? 'بازی موقتاً متوقف است' : 'دلار کافی نداری' }); send(c.ws, { type: 'trade_dequeued' }); }
+      if (c) { send(c.ws, { type: 'error', error: stopped ? 'بازی موقتاً متوقف است' : 'موجودی GRAM کافی نیست' }); send(c.ws, { type: 'trade_dequeued' }); }
     }
     const other = [a, b].find((x) => x.userId !== charged.fail);
     if (!priv && !stopped && other) tradeQueues.get(tradeQKey(kind, stake)).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
@@ -928,7 +928,7 @@ async function startTradeBotMatch(user, stake, difficulty, kind) {
   const charged = await chargeStakes('trade', m.id, [user], stake);
   if (!charged.ok) {
     const c = clients.get(user.userId);
-    if (c) send(c.ws, { type: 'error', error: charged.error === 'games_stopped' ? 'بازی موقتاً متوقف است' : 'دلار کافی نداری' });
+    if (c) send(c.ws, { type: 'error', error: charged.error === 'games_stopped' ? 'بازی موقتاً متوقف است' : 'موجودی GRAM کافی نیست' });
     return null;
   }
   m.mode = kind;
@@ -996,7 +996,7 @@ function dropBrokeFromQueue(q, stake, dequeuedType) {
   for (let i = q.length - 1; i >= 0; i--) {
     if (store.getCoins(q[i].userId) < stake) {
       const c = clients.get(q[i].userId);
-      if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: dequeuedType }); }
+      if (c) { send(c.ws, { type: 'error', error: 'موجودی GRAM کافی نیست' }); send(c.ws, { type: dequeuedType }); }
       q.splice(i, 1);
     }
   }
@@ -1147,7 +1147,7 @@ async function startRaceMatch(stake, a, b) {
       return null;
     }
     const c = clients.get(charged.fail);
-    if (c) { send(c.ws, { type: 'error', error: 'دلار کافی نداری' }); send(c.ws, { type: 'race_dequeued' }); }
+    if (c) { send(c.ws, { type: 'error', error: 'موجودی GRAM کافی نیست' }); send(c.ws, { type: 'race_dequeued' }); }
     const other = [a, b].find((x) => x.userId !== charged.fail && !x.isBot);
     if (other) raceQueues.get(stake).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
     return null;
@@ -1571,10 +1571,10 @@ wss.on('connection', (ws, req) => {
         const seatNo = Number(msg.seat);
         if (!Number.isSafeInteger(buyin) || !Number.isInteger(seatNo)) return send(ws, { type: 'error', error: 'مقدار نامعتبر' });
         if (ledger.enabled) {
-          if (!(await canAffordStake(me.userId, buyin))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+          if (!(await canAffordStake(me.userId, buyin))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
           let betId;
           try { betId = await pokerHold(table.id, me.userId, buyin); }
-          catch (e) { return send(ws, { type: 'error', error: e.message === 'games_stopped' ? 'بازی موقتاً متوقف است' : 'دلار کافی نداری' }); }
+          catch (e) { return send(ws, { type: 'error', error: e.message === 'games_stopped' ? 'بازی موقتاً متوقف است' : 'موجودی GRAM کافی نیست' }); }
           const r = table.sit(me.userId, me.name, seatNo, buyin, buyin);
           if (!r.ok) {
             // Roll back ONLY this buy-in hold (like top-up): settling the
@@ -1591,7 +1591,7 @@ wss.on('connection', (ws, req) => {
         const coins = store.getCoins(me.userId);
         const r = table.sit(me.userId, me.name, seatNo, buyin, coins);
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
-        if (store.addCoins(me.userId, -buyin) === null) { table.leave(me.userId); return send(ws, { type: 'error', error: 'دلار کافی نداری' }); }
+        if (store.addCoins(me.userId, -buyin) === null) { table.leave(me.userId); return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' }); }
         return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
       }
       case 'topup': {
@@ -1599,10 +1599,10 @@ wss.on('connection', (ws, req) => {
         const amount = Number(msg.amount);
         if (!Number.isSafeInteger(amount)) return send(ws, { type: 'error', error: 'مقدار نامعتبر' });
         if (ledger.enabled) {
-          if (!(await canAffordStake(me.userId, amount))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+          if (!(await canAffordStake(me.userId, amount))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
           let betId;
           try { betId = await pokerHold(table.id, me.userId, amount); }
-          catch (e) { return send(ws, { type: 'error', error: e.message === 'games_stopped' ? 'بازی موقتاً متوقف است' : 'دلار کافی نداری' }); }
+          catch (e) { return send(ws, { type: 'error', error: e.message === 'games_stopped' ? 'بازی موقتاً متوقف است' : 'موجودی GRAM کافی نیست' }); }
           const r = table.topup(me.userId, amount, amount);
           if (!r.ok) {
             // Roll back only this top-up hold, keep the session's other holds.
@@ -1617,7 +1617,7 @@ wss.on('connection', (ws, req) => {
         const coins = store.getCoins(me.userId);
         const r = table.topup(me.userId, amount, coins);
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
-        if (store.addCoins(me.userId, -amount) === null) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (store.addCoins(me.userId, -amount) === null) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         return send(ws, { type: 'coins', coins: store.getCoins(me.userId) });
       }
       case 'leave': {
@@ -1644,7 +1644,7 @@ wss.on('connection', (ws, req) => {
         for (const q of penaltyQueues.values()) {
           if (q.some((e) => e.userId === me.userId)) return send(ws, { type: 'error', error: 'الان تو صف پنالتی هستی' });
         }
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         penaltyQueues.get(stake).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
         broadcastPenaltyLobby();
         return send(ws, { type: 'penalty_queued', stake });
@@ -1680,7 +1680,7 @@ wss.on('connection', (ws, req) => {
         if (hokmClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی حکم هستی' });
         if (hokmInQueue(me.userId)) return send(ws, { type: 'error', error: 'الان تو صف حکم هستی' });
         if (hokmRooms.roomOf(me.userId)) return send(ws, { type: 'error', error: 'اول از اتاق دوستانه بیرون بیا' });
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         hokmQueues.get(stake).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
         broadcastHokmLobby();
         return send(ws, { type: 'hokm_queued', stake });
@@ -1699,7 +1699,7 @@ wss.on('connection', (ws, req) => {
         if (stake !== 0 && !HOKM_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
         if (hokmClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی حکم هستی' });
         if (hokmInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف حکم بیا بیرون' });
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         const r = hokmRooms.create(me.userId, me.name, stake, Date.now());
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
         return sendHokmRoom(me.userId);
@@ -1710,7 +1710,7 @@ wss.on('connection', (ws, req) => {
         const o = hokmRooms.open(msg.code, me.userId);
         if (!o.ok) return send(ws, { type: 'error', error: o.error });
         const room = o.room;
-        if (!(await canAffordStake(me.userId, room.stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' دلار است)' });
+        if (!(await canAffordStake(me.userId, room.stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' GRAM است)' });
         // Leaving our own open room (if any) so we can't be in two games.
         const old = hokmRooms.leave(me.userId);
         if (old && !old.removed) sendHokmRoomToAll(old.room);
@@ -1770,7 +1770,7 @@ wss.on('connection', (ws, req) => {
         if (nardiClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی تخته نرد هستی' });
         if (nardiInQueue(me.userId)) return send(ws, { type: 'error', error: 'الان تو صف تخته نرد هستی' });
         if (nardiRooms.roomOf(me.userId)) return send(ws, { type: 'error', error: 'اول اتاق دوستانه‌ات را ببند' });
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         nardiQueues.get(nqKey(stake, !!msg.cube)).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
         broadcastNardiLobby();
         return send(ws, { type: 'nardi_queued', stake, cube: !!msg.cube });
@@ -1780,7 +1780,7 @@ wss.on('connection', (ws, req) => {
         if (!NARDI_STAKES.includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
         if (nardiClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه بازی تخته نرد هستی' });
         if (nardiInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف تخته نرد بیا بیرون' });
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         const r = nardiRooms.create(me.userId, me.name, stake, Date.now(), !!msg.cube);
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
         return sendNardiRoom(me.userId);
@@ -1800,7 +1800,7 @@ wss.on('connection', (ws, req) => {
           return send(ws, { type: 'error', error: pinged ? 'میزبان الان آنلاین نیست؛ برایش در تلگرام پیام فرستادم. چند دقیقه دیگر دوباره امتحان کن.' : 'میزبان الان آنلاین نیست؛ کمی بعد دوباره امتحان کن.' });
         }
         if (nardiClientMatch(room.hostId) || nardiInQueue(room.hostId)) return send(ws, { type: 'error', error: 'میزبان الان درگیر بازی دیگری است' });
-        if (!(await canAffordStake(me.userId, room.stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' دلار است)' });
+        if (!(await canAffordStake(me.userId, room.stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' GRAM است)' });
         // Leaving our own open room (if any) so we can't be in two games.
         if (nardiRooms.roomOf(me.userId)) { nardiRooms.cancel(me.userId); sendNardiRoom(me.userId, 'cancelled'); }
         const host = { userId: room.hostId, name: room.hostName };
@@ -1874,7 +1874,7 @@ wss.on('connection', (ws, req) => {
         if (tradeClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه مسابقه ترید هستی' });
         if (tradeInQueue(me.userId)) return send(ws, { type: 'error', error: 'الان تو صف مسابقه ترید هستی' });
         if (tradeRooms.roomOf(me.userId)) return send(ws, { type: 'error', error: 'اول اتاق دوستانه‌ات را ببند' });
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         tradeQueues.get(tradeQKey(tradeKind(msg.mode), stake)).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
         broadcastTradeLobby();
         return send(ws, { type: 'trade_queued', stake, mode: tradeKind(msg.mode) });
@@ -1892,7 +1892,7 @@ wss.on('connection', (ws, req) => {
         if (!tradeStakes(tradeKind(msg.mode)).includes(stake)) return send(ws, { type: 'error', error: 'ورودی نامعتبر' });
         if (tradeClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه مسابقه ترید هستی' });
         if (tradeInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف مسابقه ترید بیا بیرون' });
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         const r = tradeRooms.create(me.userId, me.name, stake, Date.now(), tradeKind(msg.mode));
         if (!r.ok) return send(ws, { type: 'error', error: r.error });
         return sendTradeRoom(me.userId);
@@ -1909,7 +1909,7 @@ wss.on('connection', (ws, req) => {
         const room = o.room;
         if (!clients.has(room.hostId)) return send(ws, { type: 'error', error: 'میزبان الان آنلاین نیست؛ کمی بعد دوباره امتحان کن' });
         if (tradeClientMatch(room.hostId) || tradeInQueue(room.hostId)) return send(ws, { type: 'error', error: 'میزبان الان درگیر بازی دیگری است' });
-        if (!(await canAffordStake(me.userId, room.stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' دلار است)' });
+        if (!(await canAffordStake(me.userId, room.stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست (شرط این اتاق ' + (room.stake / 100).toFixed(2) + ' GRAM است)' });
         if (tradeRooms.roomOf(me.userId)) { tradeRooms.cancel(me.userId); sendTradeRoom(me.userId, 'cancelled'); }
         const host = { userId: room.hostId, name: room.hostName };
         const res = await startTradeMatch(room.stake, host, { userId: me.userId, name: me.name }, true, room.mode);
@@ -1927,7 +1927,7 @@ wss.on('connection', (ws, req) => {
         if (tradeClientMatch(me.userId)) return send(ws, { type: 'error', error: 'الان تو یه مسابقه ترید هستی' });
         if (tradeInQueue(me.userId)) return send(ws, { type: 'error', error: 'اول از صف مسابقه ترید بیا بیرون' });
         if (tradeRooms.roomOf(me.userId)) return send(ws, { type: 'error', error: 'اول اتاق دوستانه‌ات را ببند' });
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         await startTradeBotMatch({ userId: me.userId, name: me.name }, stake, msg.difficulty, msg.mode);
         return;
       }
@@ -1997,7 +1997,7 @@ wss.on('connection', (ws, req) => {
         for (const q of raceQueues.values()) {
           if (q.some((e) => e.userId === me.userId)) return send(ws, { type: 'error', error: 'الان تو صف مسابقه هستی' });
         }
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'دلار کافی نداری' });
+        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
         raceQueues.get(stake).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
         broadcastRaceLobby();
         return send(ws, { type: 'race_queued', stake });
@@ -2156,7 +2156,7 @@ if (ledger.enabled) {
 }
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[casino] listening on http://0.0.0.0:${PORT} (guest mode: ${ALLOW_GUEST ? 'ON — test only' : 'off'})`);
-  console.log(`[casino] tables: ${tables.map((t) => t.name).join(', ')} — Holdem $0.01/$0.02, 6-max`);
+  console.log(`[casino] tables: ${tables.map((t) => t.name).join(', ')} — Holdem 0.01/0.02 GRAM, 6-max`);
   if (!BOT_TOKEN) console.log('[casino] WARNING: TELEGRAM_BOT_TOKEN is not set — Telegram login will fail until it is set in .env');
   // Telegram bot: answers /start with the welcome + Mini App button.
   // Long polling, no webhook needed; can never crash the casino.
