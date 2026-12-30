@@ -1,12 +1,14 @@
 """Read-only unified history (deposit / withdrawal / game) for one user.
 
 Reads the real ledger tables only; never writes, expires or moves money.
+Each item carries a `detail` block; a field is present only when the ledger
+actually holds it (no admin ids, reasons or signatures are exposed).
 Amounts are signed integer nano GRAM. USD is NOT computed here: it is a
 display-only equivalent added by the client from the current price.
 """
 import re
 
-from .core import BUCKETS, LedgerError
+from .core import BUCKETS, LedgerError, UnifiedLedger
 
 FILTERS = ("all", "deposit", "withdraw", "game")
 MAX_LIMIT = 50
@@ -52,10 +54,68 @@ ORDER BY ts DESC, key DESC LIMIT :n
 """
 
 
-def _item(key, category, title, amount, status, ts, note="", counted=True):
+def _item(key, category, title, amount, status, ts, note="", counted=True,
+          **detail):
     return {"id": key, "category": category, "title": title,
             "amount_nano": amount, "status": status, "ts": ts,
-            "note": note, "counted": counted}
+            "note": note, "counted": counted,
+            "detail": {k: v for k, v in detail.items() if v}}
+
+
+def _status_times(conn, user_id, correlation_id, topic):
+    """{status: time} of the state changes the ledger recorded (outbox)."""
+    return {r["status"]: r["created_at"] for r in conn.execute(
+        "SELECT status, created_at FROM outbox WHERE correlation_id=? "
+        "AND user_id=? AND topic=?", (correlation_id, user_id, topic))}
+
+
+def _steps(keys, done, mark, times):
+    """First `done` steps are done, the next one is `mark` (current/failed),
+    the rest are todo. A time is attached only if the ledger recorded it."""
+    out = []
+    for i, (key, source) in enumerate(keys):
+        state = "done" if i < done else mark if i == done else "todo"
+        step = {"key": key, "state": state}
+        if state != "todo" and source in times:
+            step["ts"] = times[source]
+        out.append(step)
+    return out
+
+
+def _deposit_steps(status, raw, times):
+    # Deposits have NO admin approval step: they are credited after finality.
+    # (step, outbox status that dates it)
+    seen = raw == "pending" or "pending" in times
+    keys = [("created", "created"), ("network", "pending"),
+            ("final", "confirmed")]
+    if status == "done":
+        return _steps(keys, 3, "current", times)
+    done = 2 if seen else 1
+    if status in ("rejected", "expired"):
+        times = dict(times)
+        end = times.get("expired" if status == "expired" else "failed")
+        if end:
+            times[keys[done][1]] = end
+        else:
+            times.pop(keys[done][1], None)
+        return _steps(keys, done, "failed", times)
+    return _steps(keys, done, "current", times)
+
+
+def _withdraw_steps(raw, approved, times):
+    keys = [("created", "requested"), ("admin", "approved"),
+            ("network", "signing"), ("final", "confirmed")]
+    if raw == "confirmed":
+        return _steps(keys, 4, "current", times)
+    # "signing" only means sending has started: not yet proven on chain.
+    done = 2 if approved else 1
+    if raw in ("rejected", "failed"):
+        times = dict(times)
+        end = times.get(raw)
+        if end:
+            times[keys[done][1]] = end
+        return _steps(keys, done, "failed", times)
+    return _steps(keys, done, "current", times)
 
 
 def _deposit(conn, user_id, key, ref, ts, now):
@@ -79,8 +139,12 @@ def _deposit(conn, user_id, key, ref, ts, now):
     note = "" if status == "done" else (
         "هنوز به موجودی اضافه نشده" if status in ("waiting", "review")
         else "به موجودی اضافه نشد")
-    return _item(key, "deposit", title, amount, status, ts, note,
-                 status == "done")
+    return _item(
+        key, "deposit", title, amount, status, ts, note, status == "done",
+        ref=ref, comment=ref, from_wallet=d["wallet_address"],
+        to_wallet=d["destination"],
+        steps=_deposit_steps(status, d["status"],
+                             _status_times(conn, user_id, ref, "deposit")))
 
 
 def _withdrawal(conn, user_id, key, ref, ts):
@@ -91,8 +155,17 @@ def _withdrawal(conn, user_id, key, ref, ts):
         status = "expired"
     note = {"done": "", "waiting": "مبلغ رزرو شده",
             "review": "مبلغ رزرو شده"}.get(status, "مبلغ به موجودی برگشت")
-    return _item(key, "withdraw", "برداشت", -w["amount_nano"], status, ts,
-                 note, status not in ("rejected", "expired"))
+    cid = w["correlation_id"]
+    times = _status_times(conn, user_id, cid, "withdrawal")
+    times.setdefault("requested", w["created_at"])
+    # The on-chain comment exists only for a manual send (= withdrawal id).
+    manual = w["signature"] == UnifiedLedger.MANUAL_SIGNATURE
+    approved = bool(w["approved_by"]) or w["status"] in ("approved", "signing")
+    return _item(
+        key, "withdraw", "برداشت", -w["amount_nano"], status, ts, note,
+        status not in ("rejected", "expired"), ref=ref,
+        comment=ref if manual else None, to_wallet=w["destination"],
+        steps=_withdraw_steps(w["status"], approved, times))
 
 
 def _game(conn, user_id, key, ref, ts):
@@ -107,27 +180,28 @@ def _game(conn, user_id, key, ref, ts):
     held = sum(r["delta"] for r in rows if r["account"] == "held_for_game")
     kinds = {r["kind"] for r in rows}
     if ref.startswith("prize:"):
-        return _item(key, "game", "جایزهٔ گردونه", net, "done", ts)
+        return _item(key, "game", "جایزهٔ گردونه", net, "done", ts, ref=ref)
     title = _GAMES.get(ref[4:].split(":")[0], "بازی") if ref.startswith("bet:") \
         else "بازی"
     if held > 0 and not kinds & {"game_settle", "game_release"}:
         return _item(key, "game", title, -held, "review", ts,
-                     "بازی در جریان؛ شرط رزرو شده")
+                     "بازی در جریان؛ شرط رزرو شده", ref=ref)
     note = "شرط برگشت داده شد" if "game_release" in kinds else (
         "برد" if net > 0 else "باخت" if net < 0 else "مساوی")
-    return _item(key, "game", title, net, "done", ts, note)
+    return _item(key, "game", title, net, "done", ts, note, ref=ref)
 
 
 def _reversal(conn, user_id, key, ref, ts):
     t = conn.execute(
-        "SELECT o.kind FROM ledger_tx t JOIN ledger_tx o "
+        "SELECT o.kind, t.correlation_id FROM ledger_tx t JOIN ledger_tx o "
         "ON o.tx_id=t.reverses_tx_id WHERE t.tx_id=?", (ref,)).fetchone()
     net = sum(r["delta"] for r in conn.execute(
         "SELECT account, delta FROM ledger_entries WHERE tx_id=? AND user_id=?",
         (ref, user_id)) if r["account"] in BUCKETS)
     category = ("deposit" if t["kind"].startswith("deposit") else
                 "withdraw" if t["kind"].startswith("withdrawal") else "game")
-    return _item(key, category, "اصلاح دفتر", net, "done", ts, "اصلاح توسط مدیر")
+    return _item(key, category, "اصلاح دفتر", net, "done", ts, "اصلاح توسط مدیر",
+                 ref=t["correlation_id"])
 
 
 def user_history(ledger, user_id, filter="all", cursor=None, limit=10, now=None):
