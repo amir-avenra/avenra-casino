@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const enabled = process.env.CASINO_LEDGER_TEST === '1';
 const BASE = process.env.CASINO_LEDGER_TEST_URL || 'http://127.0.0.1:8791';
 const cache = new Map(); // casino userId -> { coins, at } last known balance
+let cacheGen = 0; // bumped on every money move; stale fetches never re-cache
 const CACHE_MS = 250; // state broadcasts are frequent; money moves clear it
 
 function ledgerUserId(userId) {
@@ -45,29 +46,31 @@ module.exports = {
   async balanceCents(userId, fresh) {
     const hit = cache.get(userId);
     if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit.coins;
+    const gen = cacheGen;
     const r = await call('GET', `/balance?user_id=${ledgerUserId(userId)}`);
-    cache.set(userId, { coins: r.balance_cents, at: Date.now() });
+    if (gen === cacheGen) cache.set(userId, { coins: r.balance_cents, at: Date.now() });
     return r.balance_cents;
   },
   holdBet: async (userId, stakeCents, betId) => {
     const r = await call('POST', '/bet/hold', { user_id: ledgerUserId(userId), stake_cents: stakeCents, bet_id: betId });
-    cache.delete(userId);
+    cacheGen++; cache.delete(userId);
     return r;
   },
   settleBet: async (betId, payoutCents) => {
     const r = await call('POST', '/bet/settle', { bet_id: betId, payout_cents: payoutCents });
-    cache.clear();
+    cacheGen++; cache.clear();
     return r;
   },
   refundBet: async (betId) => {
     const r = await call('POST', '/bet/refund', { bet_id: betId });
-    cache.clear();
+    cacheGen++; cache.clear();
     return r;
   },
   creditPrize: async (userId, amountCents, prizeId) => {
     const r = await call('POST', '/prize/credit', { user_id: ledgerUserId(userId), amount_cents: amountCents, prize_id: prizeId });
-    cache.delete(userId);
+    cacheGen++; cache.delete(userId);
     return r;
   },
+  refundHeld: async () => call('POST', '/bet/refund-held', {}),
   stops: async () => (await call('GET', '/stops')).stops,
 };
