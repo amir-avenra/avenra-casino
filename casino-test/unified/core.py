@@ -28,6 +28,7 @@ Locked decisions (Amir / Kian, Team Core 2026-12-30):
   created -> awaiting_network -> pending -> confirmed / failed / expired.
 """
 import json
+import os
 import sqlite3
 import time
 import uuid
@@ -41,6 +42,25 @@ USER_DAILY = 3 * NANO
 GLOBAL_DAILY = 10 * NANO
 MIN_DEPOSIT = NANO // 10
 INTENT_TTL = 900
+
+def caps_from_env(env=None):
+    """Caps/TTL from env. Real-deposit test mode is tiny by default:
+    exactly 0.1 TON per tx, 0.3 TON user/global per rolling 24h,
+    60-minute intent. Explicit *_NANO env values override (int only)."""
+    env = os.environ if env is None else env
+    real = env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1"
+    def val(name, default):
+        raw = (env.get(name) or "").strip()
+        if not raw: return default
+        if not raw.isdigit() or int(raw) <= 0: raise LedgerError("payment_cap_env_invalid")
+        return int(raw)
+    return {
+        "per_tx_cap": val("PAYMENT_PER_TX_CAP_NANO", NANO//10 if real else PER_TX),
+        "user_daily_cap": val("PAYMENT_USER_DAILY_CAP_NANO", 3*NANO//10 if real else USER_DAILY),
+        "global_daily_cap": val("PAYMENT_GLOBAL_DAILY_CAP_NANO", 3*NANO//10 if real else GLOBAL_DAILY),
+        "min_deposit": val("PAYMENT_MIN_DEPOSIT_NANO", MIN_DEPOSIT),
+        "intent_ttl": val("PAYMENT_INTENT_TTL_SECONDS", 3600 if real else INTENT_TTL),
+    }
 
 BUCKETS = ("available", "held_for_game", "held_for_withdrawal")
 STOPS = ("stop_deposits", "stop_withdrawals", "stop_games")
@@ -160,7 +180,7 @@ MAX_DELIVERY_ATTEMPTS = 8
 
 class UnifiedLedger:
     def __init__(self, db_path=":memory:", treasury="MOCK_TREASURY",
-                 hot_wallet_balance_nano=10 ** 15, clock=None):
+                 hot_wallet_balance_nano=10 ** 15, clock=None, caps=None):
         self.conn = sqlite3.connect(db_path, isolation_level=None, check_same_thread=False)  # service serializes with a lock
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys=ON")
@@ -172,6 +192,12 @@ class UnifiedLedger:
         self.treasury = treasury
         self.hot_wallet_balance_nano = hot_wallet_balance_nano
         self.clock = clock or (lambda: int(time.time()))
+        caps = caps or {}
+        self.per_tx_cap = caps.get("per_tx_cap", PER_TX)
+        self.user_daily_cap = caps.get("user_daily_cap", USER_DAILY)
+        self.global_daily_cap = caps.get("global_daily_cap", GLOBAL_DAILY)
+        self.min_deposit = caps.get("min_deposit", MIN_DEPOSIT)
+        self.intent_ttl = caps.get("intent_ttl", INTENT_TTL)
 
     def _startup_gate(self):
         """Fail-closed before any money path opens (Thersa, msg 809):
@@ -284,7 +310,7 @@ class UnifiedLedger:
     SEED_REQUEST_PREFIX = "phone-test-fund-"
 
     def _check_caps(self, table, user_id, amount, now, dead_statuses):
-        if amount > PER_TX:
+        if amount > self.per_tx_cap:
             raise LedgerError("per_tx_cap")
         dead = ",".join("?" * len(dead_statuses))
         seed = " AND client_request_id NOT LIKE ?"
@@ -293,13 +319,13 @@ class UnifiedLedger:
             f"SELECT COALESCE(SUM(amount_nano),0) FROM {table} WHERE user_id=? "
             f"AND created_at>? AND status NOT IN ({dead}){seed}",
             (user_id, now - DAY, *dead_statuses, seed_arg)).fetchone()[0]
-        if mine + amount > USER_DAILY:
+        if mine + amount > self.user_daily_cap:
             raise LedgerError("user_daily_cap")
         total = self.conn.execute(
             f"SELECT COALESCE(SUM(amount_nano),0) FROM {table} WHERE created_at>? "
             f"AND status NOT IN ({dead}){seed}",
             (now - DAY, *dead_statuses, seed_arg)).fetchone()[0]
-        if total + amount > GLOBAL_DAILY:
+        if total + amount > self.global_daily_cap:
             raise LedgerError("global_daily_cap")
 
     # ---------- users / wallet ----------
@@ -363,7 +389,7 @@ class UnifiedLedger:
         return out
 
     # ---------- deposits ----------
-    def create_deposit_intent(self, user_id, amount_nano, client_request_id, now=None):
+    def create_deposit_intent(self, user_id, amount_nano, client_request_id, now=None, sender_wallet=None):
         _require_nano(amount_nano)
         now = self._now(now)
         with self._tx():
@@ -377,12 +403,12 @@ class UnifiedLedger:
                 return dict(old)
             if self._switch("stop_deposits"):
                 raise LedgerError("deposits_stopped")
-            wallet = self.conn.execute(
+            wallet = sender_wallet or self.conn.execute(
                 "SELECT wallet_address FROM users WHERE user_id=?",
                 (user_id,)).fetchone()[0]
             if not wallet:
                 raise LedgerError("wallet_not_connected")
-            if amount_nano < MIN_DEPOSIT:
+            if amount_nano < self.min_deposit:
                 raise LedgerError("below_minimum")
             # Lazy-expire stale intents so they stop counting toward caps
             # even if no sweep job ever runs.
@@ -397,7 +423,7 @@ class UnifiedLedger:
             self.conn.execute(
                 "INSERT INTO deposit_intents VALUES(?,?,?,?,?,?,'created',NULL,NULL,?,?)",
                 (cid, user_id, client_request_id, wallet, self.treasury,
-                 amount_nano, now, now + INTENT_TTL))
+                 amount_nano, now, now + self.intent_ttl))
             self._emit("deposit", cid, "created", amount_nano, user_id, now)
             return dict(self._intent(cid))
 
