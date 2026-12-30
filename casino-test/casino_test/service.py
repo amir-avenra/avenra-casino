@@ -51,8 +51,18 @@ def adapter():
     global _adapter
     if _adapter is None:
         db = os.environ.get("CASINO_LEDGER_TEST_DB", ":memory:")
+        # Test hot/receiving wallet address: PAYMENT_HOT_WALLET env only
+        # (server .env.test), never a code default and never a seed/key.
+        # Unset = mock treasury; invalid configured value fails closed.
+        from payment_completion.providers import hot_wallet_from_env
+        from payment_completion.rpc import RpcUnavailable
+        try:
+            treasury = hot_wallet_from_env() or "MOCK_TREASURY"
+        except RpcUnavailable as exc:
+            raise LedgerError(str(exc)) from exc
         _adapter = CasinoLedgerAdapter(
-            UnifiedLedger(db, hot_wallet_balance_nano=100 * NANO),
+            UnifiedLedger(db, treasury=treasury,
+                          hot_wallet_balance_nano=100 * NANO),
             enabled=ENABLED)
     return _adapter
 
