@@ -104,8 +104,8 @@ ERROR_TEXTS_FA = {
                       "این سقف حساب نمی‌شود؛ بعد از ۲۴ ساعت دوباره تلاش کن.",
     "global_daily_cap": "سقف روزانهٔ کل سیستم پر شده است؛ بعد از ۲۴ ساعت "
                         "دوباره تلاش کن.",
-    "per_tx_cap": "مبلغ از سقف هر تراکنش بیشتر است؛ در تست شبکهٔ واقعی "
-                  "حداکثر 100 GRAM مجاز است.",
+    "per_tx_cap": "مبلغ از سقف مجاز بیشتر است؛ سقف واریز 100 GRAM و "
+                  "سقف هر برداشت 10 GRAM است.",
     "below_minimum": "حداقل مبلغ واریز واقعی 0.01 GRAM است؛ مثلاً /deposit 0.05",
     "below_minimum_withdrawal": "حداقل مبلغ برداشت واقعی 0.01 GRAM است؛ مثلاً /withdraw 0.05",
     "insufficient_available": "موجودی GRAM کافی نیست.",
@@ -433,7 +433,10 @@ class PaymentBotService:
                  "پول واقعی وصل نیست؛ تسویه فقط mock است."))
 
     def _withdrawal_line(self, row):
-        return (f"{STATUS_FA.get(row['status'], row['status'])}\n"
+        large = row['amount_nano'] >= getattr(
+            self.ledger, "withdrawal_alert_amount", 5 * NANO)
+        return ((("🚨 مبلغ بزرگ — با دقت بررسی کن\n") if large else "") +
+                f"{STATUS_FA.get(row['status'], row['status'])}\n"
                 f"مبلغ: {format_amount(row['amount_nano'])} | کاربر: {row['user_id']}\n"
                 f"مقصد: {mask_wallet(row['destination'])}\n"
                 f"زمان: {format_time_tehran(row['created_at'])} | "
@@ -555,9 +558,10 @@ class PaymentBotService:
                         "/withdraw 0.05\n"
                         "مقصد فقط ولت ثبت‌شدهٔ خودت است؛ آدرس دیگری نمی‌شود داد.")
             amount = parse_amount_nano(parts[1])
-            if not (NANO // 100 <= amount <= 100 * NANO):
-                return ("⚠️ مبلغ برداشت واقعی باید از 0.01 تا 100 GRAM "
-                        "باشد.")
+            cap = getattr(self.ledger, "withdrawal_per_tx_cap", 10 * NANO)
+            if not (NANO // 100 <= amount <= cap):
+                return ("⚠️ مبلغ برداشت واقعی باید از 0.01 تا "
+                        f"{format_amount(cap)} باشد.")
             destination = self.ledger.bind_wallet_from_confirmed_deposit(
                 user_id, now=now)
             from payment_completion.providers import (canonical_address,
@@ -573,6 +577,13 @@ class PaymentBotService:
             wd = self.ledger.request_withdrawal(
                 user_id, amount, destination,
                 "bot-real-wd-" + uuid.uuid4().hex, now=now)
+            if wd.get("large_alert"):
+                self._send(self.admin_id,
+                           "🚨 هشدار برداشت بزرگ\n"
+                           f"مبلغ: {format_amount(amount)} | کاربر: {user_id}\n"
+                           f"موجودی کل کاربر: {format_amount(wd.get('user_total_balance_nano', 0))}\n"
+                           f"مقصد: {destination}\nشناسه: {wd['withdrawal_id']}\n"
+                           "قبل از تأیید دستی با دقت بررسی کن.")
             return ("⏳ درخواست برداشت واقعی ثبت شد و مبلغ از موجودی‌ات "
                     "قفل شد؛ هنوز تأیید مدیر نشده است.\n"
                     f"مبلغ: {format_amount(amount)}\n"
