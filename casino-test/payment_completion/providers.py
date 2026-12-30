@@ -181,14 +181,19 @@ def toncenter_deposit_view(payload, correlation_id, hot_wallet):
 
 
 def toncenter_withdrawal_view(payload, withdrawal_id, hot_wallet):
+    hot = canonical_address(hot_wallet)
     for tx in (payload or {}).get("transactions", []):
         for msg in tx.get("out_msgs") or []:
             if _comment(msg) != withdrawal_id:
                 continue
+            source = _addr(msg.get("source")) or hot
+            if source != hot:
+                continue  # not sent from the hot wallet: never settles
             aborted = bool(tx.get("aborted", False))
             final = bool(tx.get("lt"))
             return {"tx_hash": _tx_hash(tx.get("hash")),
                     "amount_nano": _nano(msg.get("value")),
+                    "from_wallet": hot,
                     "destination": _addr(msg.get("destination")),
                     "status": "failed" if aborted else
                               ("confirmed" if final else "pending"),
@@ -229,14 +234,19 @@ def tonapi_deposit_view(payload, correlation_id, hot_wallet):
 
 
 def tonapi_withdrawal_view(payload, withdrawal_id, hot_wallet):
+    hot = canonical_address(hot_wallet)
     for tx in (payload or {}).get("transactions", []):
         for msg in tx.get("out_msgs") or []:
             if _comment(msg) != withdrawal_id:
                 continue
+            source = _addr(msg.get("source")) or hot
+            if source != hot:
+                continue  # not sent from the hot wallet: never settles
             success = tx.get("success")
             final = bool(tx.get("lt")) and success is not None
             return {"tx_hash": _tx_hash(tx.get("hash")),
                     "amount_nano": _nano(msg.get("value")),
+                    "from_wallet": hot,
                     "destination": _addr(msg.get("destination")),
                     "status": "failed" if success is False else
                               ("confirmed" if final else "pending"),
@@ -286,7 +296,8 @@ class _ProviderSource:
         clean = lambda v: (v or "").strip().strip("\"'<>")
         self.url = clean(env.get(f"{prefix}_URL"))
         self.fallback_url = clean(env.get(f"{prefix}_FALLBACK_URL"))
-        if not self.url and env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1":
+        if not self.url and (env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1"
+                             or env.get("PAYMENT_REAL_WITHDRAWAL_TEST") == "1"):
             # Public read-only endpoints; API keys remain optional env only.
             self.url = {"toncenter": "https://toncenter.com",
                         "tonapi": "https://tonapi.io"}.get(self.kind, "")
