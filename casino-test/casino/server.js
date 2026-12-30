@@ -1525,6 +1525,7 @@ wss.on('connection', (ws, req) => {
         banned: store.isBanned(me.userId),
       });
       send(ws, { type: 'stats', stats: store.getStats(me.userId) });
+      if (ledger.enabled && !guest) { try { send(ws, { type: 'wallet_status', wallet: await ledger.walletStatus(me.userId) }); } catch (e) {} }
       send(ws, { type: 'feed', feed: store.getFeed() });
       resendActive(me.userId, ws);
       return;
@@ -1547,6 +1548,36 @@ wss.on('connection', (ws, req) => {
     const table = msg.tableId ? tableById(msg.tableId) : (client.tableId ? tableById(client.tableId) : null);
 
     switch (msg.type) {
+      case 'wallet_status': {
+        if (!ledger.enabled || guest) return send(ws, { type: 'wallet_status', wallet: null });
+        try { return send(ws, { type: 'wallet_status', wallet: await ledger.walletStatus(me.userId) }); }
+        catch (e) { return send(ws, { type: 'wallet_error', error: e.message }); }
+      }
+      case 'wallet_set': case 'wallet_confirm': case 'wallet_cancel': {
+        if (!ledger.enabled || guest) return send(ws, { type: 'wallet_error', error: 'اول از مینی‌اپ تلگرام وارد شو.' });
+        try {
+          const wallet = msg.type === 'wallet_set' ? await ledger.setWallet(me.userId, String(msg.wallet || '').trim())
+            : msg.type === 'wallet_confirm' ? await ledger.confirmWallet(me.userId)
+            : await ledger.cancelWallet(me.userId);
+          return send(ws, { type: 'wallet_status', wallet });
+        } catch (e) { return send(ws, { type: 'wallet_error', error: e.message }); }
+      }
+      case 'deposit_create': case 'withdrawal_request': {
+        if (!ledger.enabled || guest) return send(ws, { type: 'wallet_error', error: 'اول از مینی‌اپ تلگرام وارد شو.' });
+        const amountNano = Number(msg.amountNano);
+        if (!Number.isSafeInteger(amountNano) || amountNano < 10000000 || amountNano > 100000000000)
+          return send(ws, { type: 'wallet_error', error: 'مبلغ باید از 0.01 تا 100 GRAM باشد.' });
+        const reqId = 'miniapp-' + me.userId + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        try {
+          if (msg.type === 'deposit_create') {
+            const intent = await ledger.createDeposit(me.userId, amountNano, reqId);
+            return send(ws, { type: 'deposit_created', intent });
+          }
+          const wd = await ledger.requestWithdrawal(me.userId, amountNano, reqId);
+          send(ws, { type: 'withdrawal_created', withdrawal: wd });
+          return send(ws, { type: 'coins', coins: await coinsOf(me.userId, true) });
+        } catch (e) { return send(ws, { type: 'wallet_error', error: e.message }); }
+      }
       case 'balance_refresh':
         // External credit (payment bot/watcher, same ledger DB + same
         // Telegram user id) must show in the Mini App without a game
