@@ -210,6 +210,7 @@ class PenaltyMatch {
   }
 
   finish(winnerIdx) {
+    if (this.phase === 'finished') return; // onEnd (payout) exactly once
     this.clearChooseTimer();
     this.phase = 'finished';
     this.winner = winnerIdx;
