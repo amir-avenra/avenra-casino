@@ -73,8 +73,8 @@ ERROR_TEXTS_FA = {
     "global_daily_cap": "سقف روزانهٔ کل سیستم پر شده است؛ بعد از ۲۴ ساعت "
                         "دوباره تلاش کن.",
     "per_tx_cap": "مبلغ از سقف هر تراکنش بیشتر است؛ در تست شبکهٔ واقعی "
-                  "فقط دقیقاً 0.1 TON مجاز است.",
-    "below_minimum": "حداقل مبلغ ۰٫۱ واحد تست است؛ مثلاً /deposit 0.1",
+                  "حداکثر 100 TON مجاز است.",
+    "below_minimum": "حداقل مبلغ واریز واقعی 0.01 TON است؛ مثلاً /deposit 0.05",
     "bad_amount": "مبلغ را درست بنویس، مثلاً /deposit 0.1",
     "wallet_not_connected": "ولت متصل برای حسابت ثبت نشده است؛ اول اتصال "
                             "ولت را در مینی‌اپ تست انجام بده.",
@@ -266,7 +266,7 @@ class PaymentBotService:
         on = [name for name, value in stops.items() if value]
         pending = len(self.queue.pending_queue())
         base = public_base_url(self.env)
-        mode = ("⚠️ تست شبکهٔ واقعی: فقط واریز دقیقاً 0.1 TON؛ "
+        mode = ("⚠️ تست شبکهٔ واقعی: واریز از 0.01 تا 100 TON؛ "
                 "برداشت واقعی خاموش است.\n" if self.real_deposit else "")
         return ("🧪 وضعیت ربات پرداخت تستی\n" + mode +
                 f"ربات: {self.env.get('PAYMENT_BOT_USERNAME', '@Botsaz_yeah_bot')}\n"
@@ -304,13 +304,14 @@ class PaymentBotService:
     def _deposit_text(self, parts, now):
         if self.real_deposit:
             if len(parts) != 3:
-                return ("⚠️ تست شبکهٔ واقعی — فقط واریز 0.1 TON\n"
-                        "قالب درست:\n/deposit 0.1 <آدرس-ولت-فرستنده>\n"
+                return ("⚠️ تست شبکهٔ واقعی — واریز از 0.01 تا 100 TON\n"
+                        "قالب درست:\n/deposit 0.05 <آدرس-ولت-فرستنده>\n"
                         "آدرس فرستنده همان ولتی است که از آن پول را "
                         "می‌فرستی؛ سید/کلید خصوصی را هرگز نفرست.")
             amount = parse_amount_nano(parts[1])
-            if amount != NANO // 10:
-                return "⚠️ در این تست فقط دقیقاً 0.1 TON مجاز است؛ مبلغ دیگری نفرست."
+            if not (NANO // 100 <= amount <= 100 * NANO):
+                return ("⚠️ در این تست مبلغ واریز باید از 0.01 تا 100 TON "
+                        "باشد؛ مبلغ دیگری نفرست.")
             from payment_completion.providers import (canonical_address,
                                                       validate_ton_address)
             sender = parts[2].strip()
@@ -319,7 +320,7 @@ class PaymentBotService:
                 return "⚠️ آدرس ولت فرستنده معتبر نیست؛ آدرس عمومی ولتت را دوباره چک کن."
             if hot and canonical_address(sender) == canonical_address(hot):
                 return ("⚠️ ولت فرستنده با ولت دریافت یکی است. از یک ولت "
-                        "دیگر دقیقاً 0.1 TON به ولت تست بفرست.")
+                        "دیگر مبلغ واریز را به ولت تست بفرست.")
             if self.ledger.stops().get("stop_deposits"):
                 return "⛔ واریز متوقف است (کلید توقف روشن است)؛ هیچ پولی نفرست."
             intent = self.ledger.create_deposit_intent(
@@ -327,8 +328,9 @@ class PaymentBotService:
                 now=now, sender_wallet=sender)
             intent = self.ledger.mark_submitted(
                 self.admin_id, intent["correlation_id"], now=now)
+            amount_text = format_amount(amount).removesuffix(" واحد تست")
             return ("⚠️ واریز واقعی شبکهٔ TON — دقیقاً همین‌ها را بفرست:\n"
-                    "مبلغ: 0.1 TON بفرست؛ اگر کارمزد از مبلغ کم شد، همان مبلغ واقعی رسیده شارژ می‌شود.\n"
+                    f"مبلغ: {amount_text} TON بفرست؛ اگر کارمزد از مبلغ کم شد، همان مبلغ واقعی رسیده شارژ می‌شود.\n"
                     f"به آدرس:\n{intent['destination']}\n"
                     f"از ولت فرستنده:\n{sender}\n"
                     f"کامنت دقیق (کپی کن):\n{intent['correlation_id']}\n"
@@ -336,7 +338,7 @@ class PaymentBotService:
                     "شارژ نمی‌شود.\n"
                     "بعد از ارسال، واچرها دو منبع شبکه را چک می‌کنند؛ "
                     "فقط بعد از قطعی‌شدن و تطابق ولت/کامنت، پیام «واریز "
-                    "قطعی شد» می‌آید و مبلغ واقعی رسیده (مثلاً 0.0999) "
+                    "قطعی شد» می‌آید و مبلغ واقعی رسیده "
                     "به موجودی تست اضافه می‌شود. برداشت واقعی در این "
                     "مرحله خاموش است.")
         if len(parts) != 2:
@@ -359,7 +361,7 @@ class PaymentBotService:
     def _withdraw_text(self, parts, now):
         if self.real_deposit:
             return ("⛔ برداشت واقعی در این مرحله خاموش است؛ فقط واریز "
-                    "0.1 TON تست می‌شود. هیچ امضای واقعی انجام نمی‌شود.")
+                    "از 0.01 تا 100 TON تست می‌شود. هیچ امضای واقعی انجام نمی‌شود.")
         if len(parts) != 2:
             return "🧪 قالب درست: /withdraw 0.1"
         amount = parse_amount_nano(parts[1])
