@@ -238,7 +238,7 @@ def test_ledger_sum_equals_balances_after_mixed_flow(ad):
 
 
 # ---------- house prize (wheel) ----------
-def test_prize_credit_idempotent_and_stop_blocked(ad):
+def test_prize_credit_idempotent_and_stop_safe(ad):
     funded(ad)
     ad.credit_prize(U, 5, "wheel:2026-12-30", now=T0)
     ad.credit_prize(U, 5, "wheel:2026-12-30", now=T0)  # replay: no double
@@ -246,7 +246,152 @@ def test_prize_credit_idempotent_and_stop_blocked(ad):
     with pytest.raises(LedgerError):
         ad.credit_prize(U, 3, "wheel:2026-12-30", now=T0)  # reused id
     ad.emergency_stop(True, "amir", now=T0)
-    with pytest.raises(LedgerError):
-        ad.credit_prize(U, 5, "wheel:next", now=T0)
+    # Stop blocks NEW spins (casino checks before spinning), but a prize
+    # already decided must still credit — blocking it loses the prize.
+    ad.credit_prize(U, 5, "wheel:next", now=T0)
+    assert ad.get_balance_cents(U) == 110
+    assert ad.verify() == []
+
+
+def house_cents(ad):
+    """House balance straight from ledger entries (test-only check, no
+    report feature): positive = house profit, negative = paid out."""
+    nano = ad.ledger.conn.execute(
+        "SELECT COALESCE(SUM(delta),0) FROM ledger_entries "
+        "WHERE account='house'").fetchone()[0]
+    assert nano % CENT_NANO == 0
+    return nano // CENT_NANO
+
+
+def conservation_ok(ad):
+    conn = ad.ledger.conn
+    users = conn.execute(
+        "SELECT COALESCE(SUM(available+held_for_game+held_for_withdrawal),0) "
+        "FROM balances").fetchone()[0]
+    house = conn.execute(
+        "SELECT COALESCE(SUM(delta),0) FROM ledger_entries "
+        "WHERE account='house'").fetchone()[0]
+    dep = conn.execute(
+        "SELECT COALESCE(SUM(amount_nano),0) FROM deposit_intents "
+        "WHERE status='confirmed'").fetchone()[0]
+    wd = conn.execute(
+        "SELECT COALESCE(SUM(amount_nano),0) FROM withdrawals "
+        "WHERE status='confirmed'").fetchone()[0]
+    return users + house == dep - wd
+
+
+# ---------- trade binary 10c vs bot: exact amounts (Amir phone report) ----------
+def test_trade_binary_10c_vs_bot_exact_win_loss_draw(ad):
+    funded(ad)  # 100
+    # Win: hold 10 at entry, pot 20 back, net +10. Never +15.
+    ad.hold_bet(U, 10, "trade:trW:tg:42", now=T0)
+    assert ad.get_balance_cents(U) == 90
+    ad.settle_bet("trade:trW:tg:42", 20, now=T0)
+    assert ad.get_balance_cents(U) == 110
+    assert house_cents(ad) == -10  # house paid the profit
+    # Loss: hold 10, payout 0.
+    ad.hold_bet(U, 10, "trade:trL:tg:42", now=T0)
+    assert ad.get_balance_cents(U) == 100
+    ad.settle_bet("trade:trL:tg:42", 0, now=T0)
+    assert ad.get_balance_cents(U) == 100
+    assert house_cents(ad) == 0
+    # Draw/void: stake refunded whole.
+    ad.hold_bet(U, 10, "trade:trD:tg:42", now=T0)
+    ad.refund_bet("trade:trD:tg:42", now=T0)
+    assert ad.get_balance_cents(U) == 100
+    assert conservation_ok(ad) is True
+    assert ad.verify() == []
+
+
+# ---------- house income across a mixed vs-bot sequence ----------
+def test_house_income_mixed_sequence_conservation(ad):
+    funded(ad)  # 100 deposit, house 0
+    steps = []
+    def snap(label):
+        steps.append((label, ad.get_balance_cents(U), house_cents(ad)))
+        assert conservation_ok(ad) is True, label
+        assert ad.verify() == [], label
+    snap("deposit")
+    ad.hold_bet(U, 10, "trade:1", now=T0); ad.settle_bet("trade:1", 20, now=T0)
+    snap("trade win +10 net")          # user 110, house -10
+    ad.hold_bet(U, 10, "penalty:1", now=T0); ad.settle_bet("penalty:1", 0, now=T0)
+    snap("penalty loss -10")           # user 100, house 0
+    ad.credit_prize(U, 5, "wheel:d1", now=T0)
+    snap("wheel prize +5")             # user 105, house -5
+    ad.hold_bet(U, 10, "crash:1", now=T0); ad.settle_bet("crash:1", 25, now=T0)
+    snap("crash cashout x2.5")         # user 120, house -20
+    ad.hold_bet(U, 50, "poker:1", now=T0); ad.settle_bet("poker:1", 47, now=T0)
+    snap("poker stack back -3 rake")   # user 117, house -17
+    assert steps == [
+        ("deposit", 100, 0),
+        ("trade win +10 net", 110, -10),
+        ("penalty loss -10", 100, 0),
+        ("wheel prize +5", 105, -5),
+        ("crash cashout x2.5", 120, -20),
+        ("poker stack back -3 rake", 117, -17),
+    ]
+
+
+# ---------- audit fixes: boot reconciliation + prize under stop ----------
+def test_refund_all_held_unlocks_dead_match_stakes(ad):
+    funded(ad)  # 100
+    ad.hold_bet(U, 10, "trade:dead1", now=T0)
+    ad.hold_bet(U, 25, "nardi:dead2", now=T0)
+    assert ad.get_balance_cents(U) == 65
+    refunded = ad.refund_all_held(now=T0)
+    assert sorted(refunded) == ["nardi:dead2", "trade:dead1"]
+    assert ad.get_balance_cents(U) == 100
+    assert ad.refund_all_held(now=T0) == []  # idempotent
+    assert ad.verify() == []
+
+
+def test_prize_credit_not_blocked_by_stop_after_spin_decided(ad):
+    funded(ad)
+    ad.emergency_stop(True, "test")
+    # Spin was decided before stop toggled: prize must still credit.
+    ad.credit_prize(U, 5, "wheel:stopday", now=T0)
     assert ad.get_balance_cents(U) == 105
+    ad.credit_prize(U, 5, "wheel:stopday", now=T0)  # replay no double
+    assert ad.get_balance_cents(U) == 105
+    assert ad.verify() == []
+
+
+# ---------- audit fixes: caps, pot conservation, terminal replay ----------
+def test_payout_and_prize_caps(ad):
+    funded(ad)
+    ad.hold_bet(U, 10, "crash:cap", now=T0)
+    with pytest.raises(LedgerError):
+        ad.settle_bet("crash:cap", 1001, now=T0)  # >100x stake: mint-by-bug
+    assert ad.get_balance_cents(U) == 90
+    ad.settle_bet("crash:cap", 500, now=T0)  # 50x crash cap still fine
+    assert ad.get_balance_cents(U) == 590
+    with pytest.raises(LedgerError):
+        ad.credit_prize(U, 101, "wheel:big", now=T0)
+    assert ad.verify() == []
+
+
+def test_match_pot_conservation(ad):
+    funded(ad)
+    ad.mock_bind_wallet(8, "MOCK_W_8")
+    ad.mock_deposit(8, 100, "dep8", "tx8", now=T0)
+    ad.hold_bet(U, 10, "trade:m1:" + str(U), now=T0)
+    ad.hold_bet(8, 10, "trade:m1:8", now=T0)
+    ad.settle_bet("trade:m1:" + str(U), 20, now=T0)  # winner takes pot
+    with pytest.raises(LedgerError):
+        ad.refund_bet("trade:m1:8", now=T0)  # loser refund after pot paid
+    with pytest.raises(LedgerError):
+        ad.settle_bet("trade:m1:8", 20, now=T0)  # double winner
+    ad.settle_bet("trade:m1:8", 0, now=T0)
+    assert ad.get_balance_cents(U) == 110
+    assert ad.get_balance_cents(8) == 90
+    assert ad.verify() == []
+
+
+def test_hold_replay_after_terminal_rejected(ad):
+    funded(ad)
+    ad.hold_bet(U, 10, "trade:t1", now=T0)
+    ad.settle_bet("trade:t1", 0, now=T0)
+    with pytest.raises(LedgerError):
+        ad.hold_bet(U, 10, "trade:t1", now=T0)  # would look like free bet
+    assert ad.get_balance_cents(U) == 90
     assert ad.verify() == []
