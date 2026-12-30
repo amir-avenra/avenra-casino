@@ -65,9 +65,14 @@ def build(now=None):
     return ledger, deposit, withdrawal, source_a, nonces, admin_queue
 
 
+def real_withdrawal():
+    return os.environ.get("PAYMENT_REAL_WITHDRAWAL_TEST") == "1"
+
+
 def deposit_only():
     return (os.environ.get("PAYMENT_DEPOSIT_ONLY") == "1"
-            or os.environ.get("PAYMENT_REAL_DEPOSIT_TEST") == "1")
+            or (os.environ.get("PAYMENT_REAL_DEPOSIT_TEST") == "1"
+                and not real_withdrawal()))
 
 def run_once(now=None):
     now = int(time.time()) if now is None else now
@@ -82,6 +87,12 @@ def run_once(now=None):
                 else "deposit_only"}
     events = {"deposit": deposit.poll_once(now=now),
               "withdrawal": withdrawal.poll_once(now=now)}
+    if real_withdrawal():
+        # Real manual-signing stage: observe + settle only. No solvency
+        # reconcile against test liabilities (mock seed balance is not
+        # backed 1:1 on-chain) and no signing path exists here.
+        events["mode"] = "real_deposit_withdrawal_manual_sign"
+        return events
     try:
         events["reconciliation"] = reconcile(
             ledger, source_a.account_balance_nano(), now=now)
