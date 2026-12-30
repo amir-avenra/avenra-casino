@@ -77,17 +77,20 @@ def test_deposit_watcher_pending_then_final():
     assert ledger.balances(7)["available"] == AMOUNT
 
 
-def test_deposit_watcher_amount_and_wallet_mismatch_never_credit():
+def test_deposit_watcher_actual_amount_credits_wallet_mismatch_never():
     ledger = make_ledger()
     intent = deposit_intent(ledger)
     cid = intent["correlation_id"]
-    w, a, b = watcher(ledger, {cid: view(intent, amount=AMOUNT - 1)})
-    w.poll_once(now=NOW)
-    assert ledger.balances(7)["available"] == 0
-    a.deposits[cid] = b.deposits[cid] = view(intent, frm="0:" + "cd" * 32)
+    # Wallet mismatch first: never credit.
+    w, a, b = watcher(ledger, {cid: view(intent, frm="0:" + "cd" * 32)})
     w.poll_once(now=NOW)
     assert ledger.balances(7)["available"] == 0
     assert ledger._intent(cid)["status"] == "awaiting_network"
+    # Fee-deducted actual amount (AMOUNT-1 nano) credits exactly that.
+    a.deposits[cid] = b.deposits[cid] = view(intent, amount=AMOUNT - 1)
+    w.poll_once(now=NOW)
+    assert ledger.balances(7)["available"] == AMOUNT - 1
+    assert ledger._intent(cid)["status"] == "confirmed"
 
 
 def test_deposit_watcher_rpc_disagreement_latches_no_credit():
@@ -148,9 +151,11 @@ def test_deposit_watcher_expired_intent_and_late_arrival():
     intent = deposit_intent(ledger)
     cid = intent["correlation_id"]
     w, _, _ = watcher(ledger, {cid: view(intent)}, seen=NOW + 901)
-    w.poll_once(now=NOW + 901)  # sweeper expires first; never auto-credit
-    assert ledger._intent(cid)["status"] == "expired"
-    assert ledger.balances(7)["available"] == 0
+    w.poll_once(now=NOW + 901)  # late arrival credits actual once
+    assert ledger._intent(cid)["status"] == "confirmed"
+    assert ledger.balances(7)["available"] == AMOUNT
+    w.poll_once(now=NOW + 902)
+    assert ledger.balances(7)["available"] == AMOUNT
 
 
 def test_deposit_watcher_stop_deposits_credits_once_after_reopen():
