@@ -19,6 +19,7 @@ Routes (POST JSON unless noted):
     GET  /balance?user_id=42
     POST /wallet/bind        {user_id, wallet_address}        (mock)
     POST /deposit/mock       {user_id, amount_cents, client_request_id, tx_hash}
+    POST /history            {user_id, filter?, cursor?, limit?}  (read-only)
     POST /bet/hold           {user_id, stake_cents, bet_id}
     POST /bet/settle         {bet_id, payout_cents}
     POST /bet/refund         {bet_id}
@@ -39,6 +40,7 @@ from urllib.parse import urlparse, parse_qs
 
 from unified.core import NANO, LedgerError, UnifiedLedger, caps_from_env
 from .adapter import CasinoLedgerAdapter
+from .price import cache as price_cache
 
 ENABLED = os.environ.get("CASINO_LEDGER_TEST") == "1"
 REQUIRE_INITDATA = os.environ.get(
@@ -97,6 +99,15 @@ class Handler(BaseHTTPRequestHandler):
                     max_age=int(os.environ.get("INITDATA_MAX_AGE", "3600")))
                 if "user_id" in data and data["user_id"] != user["id"]:
                     return self._reply(403, {"error": "initdata_user_mismatch"})
+            if (method, url.path) == ("POST", "/history"):
+                with _lock:
+                    out = adapter().history(
+                        data["user_id"], data.get("filter", "all"),
+                        data.get("cursor"), data.get("limit", 10))
+                # Price lookup may wait on the network: never under the
+                # ledger lock.
+                out["price"] = price_cache.get()
+                return self._reply(200, out)
             with _lock:
                 return self._dispatch(method, url, data)
         except LedgerError as exc:
