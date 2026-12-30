@@ -79,7 +79,7 @@ if __name__ == "__main__":
                   "test_payment_completion",
                   "test_payment_gaps",
                   "test_payment_bot_service", "test_real_deposit",
-                  "test_real_withdrawal"):
+                  "test_real_withdrawal", "test_per_user_wallet"):
         p, f = run(load(suite))
         print(f"{suite}: {p} passed, {f} failed")
         total_p += p
