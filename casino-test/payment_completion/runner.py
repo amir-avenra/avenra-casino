@@ -20,7 +20,7 @@ import time
 from unified.core import NANO, UnifiedLedger
 
 from .deposit_watcher import DepositWatcher
-from .providers import TonApiSource, ToncenterSource
+from .providers import TonApiSource, ToncenterSource, hot_wallet_from_env
 from .rpc import MockRpcSource
 from .tonconnect import NonceStore
 from .state import WatcherState
@@ -31,7 +31,11 @@ from .withdrawal_watcher import (AdminApprovalQueue, WithdrawalWatcher,
 def build(now=None):
     now = int(time.time()) if now is None else now
     db = os.environ.get("CASINO_LEDGER_TEST_DB", ":memory:")
-    ledger = UnifiedLedger(db, hot_wallet_balance_nano=100 * NANO)
+    # Test hot/receiving wallet: env only, no code default. Unset keeps
+    # the mock treasury; an invalid configured address fails closed.
+    treasury = hot_wallet_from_env() or "MOCK_TREASURY"
+    ledger = UnifiedLedger(db, treasury=treasury,
+                           hot_wallet_balance_nano=100 * NANO)
     # Watchers share the test DB with the ledger service: WAL + busy
     # timeout so concurrent polls never fail on a locked database.
     ledger.conn.execute("PRAGMA journal_mode=WAL")
