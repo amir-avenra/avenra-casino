@@ -72,7 +72,10 @@ ADMIN_HELP_TEXT = (
     "/approved — ✅ برداشت‌های تأییدشده و در حال ارسال\n"
     "/history — 🧾 تاریخچهٔ همهٔ برداشت‌ها\n"
     "/status — وضعیت دفتر و توقف‌ها\n"
+    "/backup — 🔐 گرفتن فایل بکاپ رمزنگاری‌شدهٔ دفتر همین حالا\n"
     "/manifest — لینک مانیفست TON Connect\n"
+    "بکاپ رمزنگاری‌شده به‌صورت خودکار هم دوره‌ای برایت ارسال می‌شود "
+    "(پیش‌فرض روزانه؛ BACKUP_SEND_HOURS).\n"
     "تأیید برداشت دومرحله‌ای است: اول بازبینی، بعد تأیید نهایی."
 )
 STATUS_FA = {
@@ -192,7 +195,10 @@ class PaymentBotService:
 
     def __init__(self, ledger, transport, admin_id=DEFAULT_ADMIN_ID,
                  env=None, clock=None, bot_db_path=":memory:",
-                 queue_state_path=None, mock_settle=True):
+                 queue_state_path=None, mock_settle=True,
+                 backup_periodic=False, backup_create=None,
+                 backup_dir=None, backup_db_path=None,
+                 backup_password_file=None, backup_state_path=None):
         self.ledger = ledger
         self.transport = transport
         self.admin_id = int(admin_id)
@@ -206,6 +212,24 @@ class PaymentBotService:
         self.queue = AdminApprovalQueue(ledger, self.admin_id, clock=clock,
                                         state_path=queue_state_path)
         self._offset = None
+        # --- encrypted backup delivery to the admin (Amir 2026-12-30) ---
+        # Periodic send is opt-in from build_service_from_env so unit
+        # tests / mock runs never touch real files. /backup works anyway.
+        self.backup_periodic = backup_periodic
+        self._backup_create = backup_create  # injectable for tests
+        db_path = backup_db_path or self.env.get(
+            "CASINO_LEDGER_TEST_DB", "runtime/ledger.db")
+        runtime_dir = os.path.dirname(os.path.abspath(db_path))
+        self.backup_db_path = db_path
+        self.backup_dir = backup_dir or os.path.join(runtime_dir, "backups")
+        self.backup_password_file = backup_password_file or os.path.join(
+            runtime_dir, ".backup-password")
+        state_dir = (os.path.dirname(os.path.abspath(bot_db_path))
+                     if bot_db_path and bot_db_path != ":memory:"
+                     else os.path.join(runtime_dir, "payment-bot-state"))
+        self.backup_state_path = backup_state_path or os.path.join(
+            state_dir, "backup-send.json")
+        self._backup_next_try = 0
 
     @property
     def real_deposit(self):
@@ -281,7 +305,7 @@ class PaymentBotService:
             self._send(chat_id, reply)
             return {"command": command, "admin": is_admin}
         admin_only = {"/status", "/queue", "/approved", "/history",
-                      "/manifest", "/approvewallet"}
+                      "/manifest", "/approvewallet", "/backup"}
         if command in admin_only and not is_admin:
             self._send(chat_id, "⛔ این بخش فقط برای مدیر است.")
             return {"command": command, "admin": False, "moved": False}
@@ -299,6 +323,8 @@ class PaymentBotService:
                 reply = self._history_text(None, "🧾 تاریخچهٔ برداشت‌ها")
             elif command == "/manifest":
                 reply = self._manifest_text()
+            elif command == "/backup":
+                return self._send_backup(chat_id, now, manual=True)
             elif command == "/wallet":
                 reply = self._wallet_text(user_id, now)
             elif command == "/setwallet":
@@ -474,6 +500,118 @@ class PaymentBotService:
         if not rows:
             return title + "\nموردی نیست."
         return "\n\n".join([title] + [self._withdrawal_line(r) for r in rows])
+
+    # ---------- encrypted backup delivery (admin only) ----------
+    def _backup_send_hours(self):
+        raw = (self.env.get("BACKUP_SEND_HOURS") or "24").strip()
+        try:
+            return float(raw)
+        except ValueError:
+            return 24.0
+
+    def _fresh_backup(self, now):
+        if self._backup_create is not None:
+            return self._backup_create(now)
+        import backup_ledger
+        return backup_ledger.create(
+            now=now, db_path=self.backup_db_path,
+            backup_dir=self.backup_dir,
+            password_file=self.backup_password_file)
+
+    def _latest_backup(self):
+        import backup_ledger
+        return backup_ledger.latest_backup(self.backup_dir)
+
+    def _deliver_backup_file(self, chat_id, path, now, note=""):
+        import backup_ledger
+        if not path or not backup_ledger.is_encrypted_backup(path):
+            raise LedgerError("backup_not_encrypted")
+        size = os.path.getsize(path)
+        caption = ("🔐 بکاپ رمزنگاری‌شدهٔ دفتر کازینو\n"
+                   f"تاریخ: {format_time_tehran(now)} (تهران)\n"
+                   f"حجم: {size / 1024:.1f} KB\n"
+                   + (note + "\n" if note else "")
+                   + "این فایل بدون رمز بکاپ باز نمی‌شود؛ رمز را جدا و "
+                     "امن نگه دار و فایل را روی گوشی‌ات ذخیره کن.")
+        send_document = getattr(self.transport, "send_document", None)
+        if send_document is None:
+            raise LedgerError("backup_send_unsupported")
+        message_id = send_document(chat_id, path, caption=caption)
+        return {"sent": True, "file": os.path.basename(path),
+                "bytes": size, "message_id": message_id}
+
+    def _send_backup(self, chat_id, now, manual=False):
+        """تازه‌ترین بکاپ رمزنگاری‌شده را برای مدیر بفرست؛ اول تازه بساز."""
+        note = ""
+        try:
+            path = self._fresh_backup(now)
+        except Exception as exc:
+            path = self._latest_backup()
+            if not path:
+                self._send(chat_id,
+                           "⚠️ بکاپ ساخته نشد و بکاپ قبلی هم نیست.\n"
+                           "اول روی سرور رمز بکاپ را تنظیم کن:\n"
+                           "bash setup-backup.sh\n"
+                           f"(خطا: {exc})")
+                return {"command": "/backup", "admin": True, "sent": False}
+            note = "⚠️ بکاپ تازه ساخته نشد؛ آخرین بکاپ قبلی ارسال شد."
+        try:
+            out = self._deliver_backup_file(chat_id, path, now, note=note)
+        except Exception as exc:
+            self._send(chat_id, f"⚠️ ارسال بکاپ انجام نشد: {exc}")
+            return {"command": "/backup", "admin": True, "sent": False}
+        self._record_backup_sent(now, out["file"])
+        return {"command": "/backup", "admin": True, **out}
+
+    def _record_backup_sent(self, now, filename):
+        try:
+            os.makedirs(os.path.dirname(self.backup_state_path),
+                        exist_ok=True)
+            tmp = self.backup_state_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump({"last_sent_at": int(now), "last_file": filename},
+                          fh)
+            os.replace(tmp, self.backup_state_path)
+        except Exception as exc:  # state failure must not break the bot
+            print(f"WARN: backup send state not saved ({exc})", flush=True)
+
+    def _last_backup_sent_at(self):
+        try:
+            with open(self.backup_state_path, encoding="utf-8") as fh:
+                return int(json.load(fh).get("last_sent_at") or 0)
+        except Exception:
+            return 0
+
+    def maybe_send_periodic_backup(self, now=None):
+        """ارسال دوره‌ای بکاپ رمزنگاری‌شده به مدیر (پیش‌فرض روزانه).
+
+        BACKUP_SEND_HOURS=0 یعنی خاموش. اولین اجرا بعد از روشن‌شدن
+        سرویس یک بکاپ می‌فرستد تا امیر همان لحظه مطمئن شود کار می‌کند؛
+        بعد فقط وقتی فاصلهٔ تنظیم‌شده از آخرین ارسال گذشته باشد.
+        خطا ربات را نمی‌خواباند و تلاش بعدی با فاصله انجام می‌شود.
+        """
+        if not self.backup_periodic:
+            return None
+        now = self.clock() if now is None else now
+        hours = self._backup_send_hours()
+        if hours <= 0 or now < self._backup_next_try:
+            return None
+        last = self._last_backup_sent_at()
+        if last and now - last < hours * 3600:
+            return None
+        try:
+            path = self._fresh_backup(now)
+            out = self._deliver_backup_file(self.admin_id, path, now)
+        except Exception as exc:
+            self._backup_next_try = now + 3600
+            print(f"WARN: periodic backup send failed ({exc}); "
+                  "retry in 1h. Check setup-backup.sh on the server.",
+                  flush=True)
+            return {"sent": False, "error": str(exc)}
+        self._record_backup_sent(now, out["file"])
+        print(f"periodic encrypted backup sent to admin: {out['file']} "
+              f"({out['bytes']} bytes)", flush=True)
+        return out
 
     def _manifest_text(self):
         base = public_base_url(self.env)
@@ -731,6 +869,7 @@ class PaymentBotService:
             self._offset = update["update_id"] + 1
             handled.append(self.handle_update(update, now=now))
         self.dispatch(now=now)
+        self.maybe_send_periodic_backup(now=now)
         return handled
 
     def run_forever(self, poll_timeout=25, sleep=time.sleep,
@@ -797,7 +936,8 @@ def build_service_from_env(env=None):
         admin_id=admin_id,
         env=env, bot_db_path=os.path.join(state_dir, "payment-bot.db"),
         queue_state_path=os.path.join(state_dir, "admin-queue.json"),
-        mock_settle=env.get("PAYMENT_MOCK_SETTLE", "1") != "0")
+        mock_settle=env.get("PAYMENT_MOCK_SETTLE", "1") != "0",
+        backup_periodic=True)
 
 
 def preflight(transport, expected_username=None):
