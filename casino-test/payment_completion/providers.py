@@ -36,25 +36,77 @@ import urllib.request
 from .rpc import RpcUnavailable
 
 
-def canonical_address(address):
-    """'wc:hex' canonical form for raw or friendly addresses, else None."""
+def _crc16_xmodem(data):
+    crc = 0
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 \
+                else (crc << 1) & 0xFFFF
+    return crc
+
+
+def validate_ton_address(address):
+    """Offline format+checksum validation; dict or None. No network.
+
+    Friendly form: 48-char base64url, 36 bytes = tag (0x11 bounceable /
+    0x51 non-bounceable, +0x80 testnet) + workchain + 32-byte hash +
+    CRC16-XMODEM. Raw form: 'wc:64hex'. A bad checksum/tag is rejected,
+    never silently canonicalised.
+    """
     if not isinstance(address, str) or not address:
         return None
     try:
         if ":" in address:
-            wc, hexpart = address.split(":", 1)
+            wc_s, hexpart = address.split(":", 1)
+            wc = int(wc_s)
             raw = bytes.fromhex(hexpart)
-            if len(raw) != 32:
+            if len(raw) != 32 or wc not in (-1, 0):
                 return None
-            return f"{int(wc)}:{raw.hex()}"
-        padded = address + "=" * (-len(address) % 4)
-        raw = base64.urlsafe_b64decode(padded)
+            return {"form": "raw", "workchain": wc, "bounceable": None,
+                    "testnet": None, "canonical": f"{wc}:{raw.hex()}"}
+        if len(address) != 48:
+            return None
+        raw = base64.urlsafe_b64decode(address + "=" * (-len(address) % 4))
         if len(raw) != 36:
             return None
-        workchain = struct.unpack(">b", raw[1:2])[0]
-        return f"{workchain}:{raw[2:34].hex()}"
+        tag = raw[0]
+        if tag & 0x7F not in (0x11, 0x51):
+            return None
+        if _crc16_xmodem(raw[:34]) != struct.unpack(">H", raw[34:36])[0]:
+            return None
+        wc = struct.unpack(">b", raw[1:2])[0]
+        return {"form": "friendly", "workchain": wc,
+                "bounceable": (tag & 0x7F) == 0x11,
+                "testnet": bool(tag & 0x80),
+                "canonical": f"{wc}:{raw[2:34].hex()}"}
     except Exception:
         return None
+
+
+def canonical_address(address):
+    """'wc:hex' canonical form for raw or friendly addresses, else None.
+
+    Friendly addresses must pass checksum validation (validate_ton_address).
+    """
+    info = validate_ton_address(address)
+    return info["canonical"] if info else None
+
+
+def hot_wallet_from_env(env=None):
+    """PAYMENT_HOT_WALLET value (validated) or None when unset.
+
+    The address value lives only in the server .env.test / private notes,
+    never as a code default. An invalid configured value raises
+    RpcUnavailable so callers fail closed instead of using a wrong wallet.
+    """
+    env = os.environ if env is None else env
+    value = (env.get("PAYMENT_HOT_WALLET") or "").strip()
+    if not value:
+        return None
+    if validate_ton_address(value) is None:
+        raise RpcUnavailable("payment_hot_wallet_invalid")
+    return value
 
 
 def _nano(value):
@@ -193,7 +245,7 @@ class _ProviderSource:
         prefix = f"PAYMENT_RPC_{name.upper()}"
         self.url = env.get(f"{prefix}_URL", "")
         self.key = env.get(f"{prefix}_KEY", "")
-        self.hot_wallet = env.get("PAYMENT_HOT_WALLET", "")
+        self.hot_wallet = (env.get("PAYMENT_HOT_WALLET") or "").strip()
         self._fetcher = fetcher
 
     def _get(self, path):
@@ -219,6 +271,8 @@ class _ProviderSource:
     def _require_hot(self):
         if not self.hot_wallet:
             raise RpcUnavailable(f"{self.name}_not_configured")
+        if validate_ton_address(self.hot_wallet) is None:
+            raise RpcUnavailable("payment_hot_wallet_invalid")
         return self.hot_wallet
 
 
