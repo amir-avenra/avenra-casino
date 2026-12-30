@@ -3580,6 +3580,26 @@ body{background:var(--om-bg)!important}
             <div class="amt"><span id="walletBalance">۱٬۰۰۰</span></div>
             <div class="lbl">برداشت جایزه از همین بخش انجام می‌شود</div>
           </div>
+          <div class="method" id="ownWalletBox" style="padding:14px">
+            <b>💳 ولت خودت</b>
+            <div id="ownWalletStatus" style="margin:8px 0;line-height:1.9;word-break:break-all">در حال دریافت…</div>
+            <input id="ownWalletInput" dir="ltr" inputmode="text" autocomplete="off" placeholder="آدرس عمومی ولت GRAM" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;margin:6px 0">
+            <button type="button" class="btn gold" id="ownWalletSet" style="width:100%">ثبت ولت من</button>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button type="button" class="btn" id="ownWalletConfirm" style="flex:1;display:none">تأیید تغییر ولت</button>
+              <button type="button" class="btn" id="ownWalletCancel" style="flex:1;display:none">لغو تغییر</button>
+            </div>
+            <small style="display:block;margin-top:8px;line-height:1.8">فقط آدرس عمومی؛ سید یا کلید خصوصی را هرگز وارد نکن. واریز فقط از همین ولت و برداشت فقط به همین ولت است.</small>
+          </div>
+          <div class="method" style="padding:14px">
+            <b>واریز و برداشت GRAM</b>
+            <input id="payAmount" dir="ltr" inputmode="decimal" placeholder="0.05" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;margin:10px 0">
+            <div style="display:flex;gap:8px">
+              <button type="button" class="btn gold" id="payDeposit" style="flex:1">واریز</button>
+              <button type="button" class="btn" id="payWithdraw" style="flex:1">برداشت</button>
+            </div>
+            <div id="payResult" style="margin-top:10px;line-height:2;word-break:break-all"></div>
+          </div>
 
           <h2 class="sec-title">واریز</h2>
           <div class="method" data-method>
@@ -14358,6 +14378,10 @@ function shellOnMsg(ev) {
   if (!m || typeof m !== 'object') return;
   if (m.type === 'feed') shellRenderFeed(m.feed);
   else if (m.type === 'stats') { SHELL.stats = m.stats; shellRenderStats(); }
+  else if (m.type === 'wallet_status') { renderOwnWallet(m.wallet); }
+  else if (m.type === 'deposit_created') { var i=m.intent||{}, r=document.getElementById('payResult'); if(r)r.innerHTML='⚠️ از ولت ثبت‌شده‌ات دقیقاً '+(i.amount_nano/1000000000)+' GRAM بفرست.<br>به آدرس:<br><span dir="ltr">'+i.destination+'</span><br>کامنت دقیق:<br><span dir="ltr">'+i.correlation_id+'</span><br>مهلت ۶۰ دقیقه؛ بعد از قطعی‌شدن موجودی شارژ می‌شود.'; }
+  else if (m.type === 'withdrawal_created') { var w=m.withdrawal||{}, r2=document.getElementById('payResult'); if(r2)r2.innerHTML='⏳ درخواست برداشت ثبت شد و در انتظار تأیید مدیر است.<br>مبلغ: '+(w.amount_nano/1000000000)+' GRAM<br>مقصد: <span dir="ltr">'+maskOwnWallet(w.destination)+'</span><br>شناسه: <span dir="ltr">'+w.withdrawal_id+'</span>'; }
+  else if (m.type === 'wallet_error') { var r3=document.getElementById('payResult'); if(r3)r3.textContent='انجام نشد: '+m.error; }
 }
 
 // Balance pill "bump" whenever the amount changes.
@@ -14395,6 +14419,32 @@ window.addEventListener('focus', requestBalanceRefresh);
 // displayed balance periodically (server reads the shared ledger fresh).
 setInterval(function(){ if (!document.hidden) requestBalanceRefresh(); }, 10000);
 window.addEventListener('online', function () { if (typeof pkConnect === 'function') { try { pkConnect(); } catch (e) {} } });
+
+
+function ownWalletSend(obj){ try{ if(typeof PKO!=='undefined'&&PKO.ws&&PKO.ws.readyState===1){PKO.ws.send(JSON.stringify(obj));return true;} }catch(e){} var r=document.getElementById('payResult'); if(r)r.textContent='اتصال برقرار نیست؛ مینی‌اپ را ببند و دوباره باز کن.'; return false; }
+function maskOwnWallet(a){ return a&&a.length>14?a.slice(0,6)+'…'+a.slice(-4):(a||'ثبت نشده'); }
+function renderOwnWallet(w){
+  var el=document.getElementById('ownWalletStatus'); if(!el)return;
+  var cf=document.getElementById('ownWalletConfirm'), cx=document.getElementById('ownWalletCancel');
+  if(!w||!w.wallet_address){ el.textContent='ولت خودت هنوز ثبت نشده است.'; }
+  else el.innerHTML='ولت ثبت‌شده: <span dir="ltr">'+maskOwnWallet(w.wallet_address)+'</span><br>'+(w.verified?'✅ با واریز قطعی ثابت شده':'ثبت شده؛ با اولین واریز قطعی ثابت می‌شود')+(w.pending_wallet_address?'<br>⏳ تغییر ولت در انتظار: <span dir="ltr">'+maskOwnWallet(w.pending_wallet_address)+'</span>'+(w.pending_confirmed?' (دورهٔ انتظار ۲۴ ساعته)':' — تأییدش کن'):'');
+  if(cf)cf.style.display=(w&&w.pending_wallet_address&&!w.pending_confirmed)?'':'none';
+  if(cx)cx.style.display=(w&&w.pending_wallet_address)?'':'none';
+}
+function payAmountNano(){
+  var v=(document.getElementById('payAmount').value||'').trim().replace(',','.');
+  if(!/^\d+(\.\d{1,9})?$/.test(v))return null;
+  var p=v.split('.'), n=Number(p[0])*1000000000+Number(((p[1]||'')+'000000000').slice(0,9));
+  return Number.isSafeInteger(n)&&n>=10000000&&n<=100000000000?n:null;
+}
+(function(){
+  var set=document.getElementById('ownWalletSet'); if(!set)return;
+  set.addEventListener('click',function(){ var a=document.getElementById('ownWalletInput').value.trim(); if(a)ownWalletSend({type:'wallet_set',wallet:a}); });
+  document.getElementById('ownWalletConfirm').addEventListener('click',function(){ownWalletSend({type:'wallet_confirm'});});
+  document.getElementById('ownWalletCancel').addEventListener('click',function(){ownWalletSend({type:'wallet_cancel'});});
+  document.getElementById('payDeposit').addEventListener('click',function(){ var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'deposit_create',amountNano:n}); });
+  document.getElementById('payWithdraw').addEventListener('click',function(){ var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'withdrawal_request',amountNano:n}); });
+})();
 
 shellRenderFeed([]);
 </script>
