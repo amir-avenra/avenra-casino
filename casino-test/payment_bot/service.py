@@ -1,0 +1,460 @@
+# -*- coding: utf-8 -*-
+"""سرویس ربات پرداخت جدا (@Botsaz_yeah_bot) — فقط تست، بدون پول واقعی.
+
+سیم‌کشی ۲۰۲۶-۱۲-۳۰ شب بعد از اینکه امیر روی سرور .env.test را کامل کرد
+(ولت تست، نام ربات پرداخت، توکن روی سرور، آدرس موقت تونل) و دستور
+آپدیت را زد. این سرویس:
+
+- فقط پشت فلگ تست روشن می‌شود: PAYMENT_BOT_TEST=1 و توکن فقط از
+  PAYMENT_BOT_TOKEN محیط خوانده می‌شود؛ بدون فلگ یا توکن fail-closed
+  است و هیچ تماسی با تلگرام نمی‌گیرد. توکن هرگز لاگ/چاپ نمی‌شود.
+- polling است (getUpdates)، نه webhook؛ پس به آدرس عمومی/تونل برای
+  دریافت آپدیت نیاز ندارد و ری‌استارتش لینک تونل را عوض نمی‌کند.
+- فرمان‌های مدیر (فقط PAYMENT_ADMIN_ID، پیش‌فرض شناسهٔ امیر):
+  /start /status /queue /manifest /deposit <مبلغ> /withdraw <مبلغ>
+  کاربر غیرمدیر فقط متن راهنمای تستی می‌گیرد؛ هیچ فرمان پولی ندارد.
+- تأیید برداشت دومرحله‌ای با همان AdminApprovalQueue موجود: دکمهٔ
+  اول فقط بازبینی است (کاربر/مبلغ/مقصد/شناسه دیده می‌شود) و دکمهٔ
+  دوم با nonce یک‌بارمصرف وابسته به نسخهٔ وضعیت اجرا می‌کند. دکمهٔ
+  کهنه/تکراری/جعلی یا غیرمدیر هیچ پولی جابه‌جا نمی‌کند.
+- /deposit فقط intent واریز تستی می‌سازد و لینک مانیفست TON Connect
+  روی آدرس موقت تونل + payload تراکنش را نشان می‌دهد؛ هیچ تراکنش
+  واقعی TON ساخته/امضا/ارسال نمی‌شود و موجودی شارژ نمی‌شود مگر با
+  مشاهدهٔ واچرها (که در تست mock است).
+- بعد از تأیید برداشت، تسویه فقط mock است (MockSigner) و فقط وقتی
+  PAYMENT_MOCK_SETTLE خاموش نشده باشد؛ برچسب «تستی» روی همهٔ متن‌هاست.
+
+اجرا روی سرور (توکن از .env.test؛ تونل دست نمی‌خورد):
+    bash start-payment-bot.sh
+تست‌ها transport تلگرام را mock می‌کنند؛ توکن واقعی اینجا استفاده نمی‌شود.
+"""
+import json
+import os
+import time
+import urllib.request
+import uuid
+
+from unified.core import NANO, LedgerError, MockSigner, UnifiedLedger
+
+from payment_completion.tonconnect import (build_manifest, connect_payload,
+                                           deposit_tx_payload, manifest_url,
+                                           public_base_url)
+from payment_completion.withdrawal_watcher import AdminApprovalQueue
+
+from .flow import PaymentBotFlow
+from .sender import BotApiTransport, BotTransientError
+from .texts import ADMIN_APPROVAL_REQUEST, format_amount
+
+DEFAULT_ADMIN_ID = 704758220  # Amir; override with PAYMENT_ADMIN_ID
+STALE_TOAST = "این درخواست دیگر فعال نیست"
+NOT_ADMIN_TOAST = "فقط مدیر می‌تواند این درخواست را تعیین تکلیف کند"
+REVIEW_TOAST = "بازبینی شد؛ برای اجرا دکمهٔ تأیید نهایی را بزن"
+DONE_TOAST = "انجام شد"
+
+HELP_TEXT = (
+    "🧪 ربات پرداخت تستی @Botsaz_yeah_bot\n"
+    "اینجا وضعیت واریز و برداشت تستی را می‌بینی؛ پول واقعی در کار نیست.\n"
+    "شروع بازی از ربات بازی و مینی‌اپ است."
+)
+ADMIN_HELP_TEXT = (
+    "🧪 ربات پرداخت تستی — فرمان‌های مدیر:\n"
+    "/status — وضعیت دفتر و توقف‌ها\n"
+    "/queue — صف برداشت‌های در انتظار تأیید\n"
+    "/manifest — بررسی لینک مانیفست TON Connect روی تونل موقت\n"
+    "/deposit 0.1 — ساخت intent واریز تستی (بدون تراکنش واقعی)\n"
+    "/withdraw 0.1 — درخواست برداشت تستی به ولت متصل خودت\n"
+    "تأیید برداشت دومرحله‌ای است: اول بازبینی، بعد تأیید نهایی."
+)
+
+
+def parse_amount_nano(text):
+    """'0.1' / '1' / '0,5' -> nano صحیح. float هرگز وارد پول نمی‌شود."""
+    raw = str(text).strip().replace(",", ".")
+    if not raw or raw.count(".") > 1:
+        raise LedgerError("bad_amount")
+    whole, dot, frac = raw.partition(".")
+    if not whole.isdigit() or (dot and not frac.isdigit()) or len(frac) > 9:
+        raise LedgerError("bad_amount")
+    amount = int(whole) * NANO + int((frac + "000000000")[:9] or 0)
+    if amount <= 0:
+        raise LedgerError("bad_amount")
+    return amount
+
+
+class TelegramApiClient(BotApiTransport):
+    """BotApiTransport + getUpdates/answerCallbackQuery/getMe (polling)."""
+
+    def call_result(self, method, params):
+        request = urllib.request.Request(
+            f"{self._base}/{method}",
+            data=json.dumps(params).encode("utf-8"),
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout_s) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:  # بدون نشت توکن در متن خطا
+            raise BotTransientError(f"bot_api_{method}_failed",
+                                    status_code=getattr(exc, "code", None)) from None
+        if not body.get("ok"):
+            raise BotTransientError(body.get("description", "bot_api_error"),
+                                    status_code=body.get("error_code"),
+                                    retry_after=(body.get("parameters") or {})
+                                    .get("retry_after"))
+        return body["result"]
+
+    def get_me(self):
+        return self.call_result("getMe", {})
+
+    def get_updates(self, offset=None, timeout=25):
+        params = {"timeout": timeout,
+                  "allowed_updates": ["message", "callback_query"]}
+        if offset is not None:
+            params["offset"] = offset
+        return self.call_result("getUpdates", params)
+
+    def answer_callback_query(self, callback_id, text=None):
+        params = {"callback_query_id": callback_id}
+        if text:
+            params["text"] = text
+        return self.call_result("answerCallbackQuery", params)
+
+
+class PaymentBotService:
+    """ledger + transport + AdminApprovalQueue. transport در تست mock است
+    و باید send_message/edit_message_text و (برای polling)
+    get_updates/answer_callback_query داشته باشد."""
+
+    def __init__(self, ledger, transport, admin_id=DEFAULT_ADMIN_ID,
+                 env=None, clock=None, bot_db_path=":memory:",
+                 queue_state_path=None, mock_settle=True):
+        self.ledger = ledger
+        self.transport = transport
+        self.admin_id = int(admin_id)
+        self.env = dict(os.environ if env is None else env)
+        self.clock = clock or (lambda: int(time.time()))
+        self.mock_settle = mock_settle
+        self.flow = PaymentBotFlow(ledger, transport, admin_id=self.admin_id,
+                                   bot_db_path=bot_db_path, clock=clock)
+        # Approval buttons go through the two-step queue, not one-tap flow.
+        self.flow.sender.approval_hook = self._review_message
+        self.queue = AdminApprovalQueue(ledger, self.admin_id, clock=clock,
+                                        state_path=queue_state_path)
+        self._offset = None
+
+    # ---------- helpers ----------
+    def _send(self, chat_id, text, buttons=None):
+        if buttons:
+            return self.transport.send_message(chat_id, text, buttons=buttons)
+        return self.transport.send_message(chat_id, text)
+
+    def _toast(self, callback_id, text):
+        answer = getattr(self.transport, "answer_callback_query", None)
+        if answer is not None and callback_id:
+            try:
+                answer(callback_id, text)
+            except Exception:
+                pass  # toast failure must not undo a ledger decision
+
+    def dispatch(self, now=None):
+        return self.flow.dispatch(now=now)
+
+    # ---------- step 1: review buttons on the admin approval message ----------
+    def _review_message(self, payload):
+        row = self.ledger.conn.execute(
+            "SELECT * FROM withdrawals WHERE correlation_id=?",
+            (payload["correlation_id"],)).fetchone()
+        if row is None:
+            return ADMIN_APPROVAL_REQUEST.format(
+                amount=format_amount(payload["amount_nano"]),
+                user_id=payload.get("user_id"), destination="?",
+                withdrawal_id=payload.get("correlation_id")), None
+        wd = dict(row)
+        text = ADMIN_APPROVAL_REQUEST.format(
+            amount=format_amount(payload["amount_nano"]),
+            user_id=wd["user_id"], destination=wd["destination"],
+            withdrawal_id=wd["withdrawal_id"]) + \
+            "\nمرحلهٔ ۱ از ۲: بازبینی؛ هنوز پولی جابه‌جا نشده."
+        buttons = [[
+            {"text": "👁 بازبینی تأیید",
+             "callback_data": f"rv:approve:{wd['withdrawal_id']}"},
+            {"text": "👁 بازبینی رد",
+             "callback_data": f"rv:reject:{wd['withdrawal_id']}"},
+        ]]
+        return text, buttons
+
+    # ---------- updates ----------
+    def handle_update(self, update, now=None):
+        now = self.clock() if now is None else now
+        if "callback_query" in update:
+            return self.handle_callback(update["callback_query"], now=now)
+        message = update.get("message") or {}
+        text = (message.get("text") or "").strip()
+        chat_id = (message.get("chat") or {}).get("id")
+        user_id = (message.get("from") or {}).get("id")
+        if chat_id is None or user_id is None or not text.startswith("/"):
+            return None
+        return self.handle_command(text, user_id, chat_id, now=now)
+
+    def handle_command(self, text, user_id, chat_id, now=None):
+        now = self.clock() if now is None else now
+        parts = text.split()
+        command = parts[0].split("@")[0].lower()
+        is_admin = user_id == self.admin_id
+        if command == "/start":
+            self.flow.sender.handle_start(user_id)
+            reply = ADMIN_HELP_TEXT if is_admin else HELP_TEXT
+            self._send(chat_id, reply)
+            return {"command": command, "admin": is_admin}
+        if not is_admin:
+            self._send(chat_id, HELP_TEXT)
+            return {"command": command, "admin": False, "moved": False}
+        try:
+            if command in ("/help", "/status"):
+                reply = self._status_text() if command == "/status" \
+                    else ADMIN_HELP_TEXT
+            elif command == "/queue":
+                reply = self._queue_text()
+            elif command == "/manifest":
+                reply = self._manifest_text()
+            elif command == "/deposit":
+                reply = self._deposit_text(parts, now)
+            elif command == "/withdraw":
+                reply = self._withdraw_text(parts, now)
+            else:
+                reply = ADMIN_HELP_TEXT
+        except LedgerError as exc:
+            reply = f"🧪 انجام نشد: {exc}"
+        self._send(chat_id, reply)
+        self.dispatch(now=now)
+        return {"command": command, "admin": True}
+
+    def _status_text(self):
+        stops = self.ledger.stops()
+        on = [name for name, value in stops.items() if value]
+        pending = len(self.queue.pending_queue())
+        base = public_base_url(self.env)
+        return ("🧪 وضعیت ربات پرداخت تستی\n"
+                f"ربات: {self.env.get('PAYMENT_BOT_USERNAME', '@Botsaz_yeah_bot')}\n"
+                f"صف تأیید برداشت: {pending}\n"
+                f"توقف‌های روشن: {', '.join(on) if on else 'هیچ‌کدام'}\n"
+                f"آدرس عمومی (تونل موقت): {base or 'تنظیم نشده'}\n"
+                "پول واقعی وصل نیست؛ تسویه فقط mock است.")
+
+    def _queue_text(self):
+        rows = self.queue.pending_queue()
+        if not rows:
+            return "🧪 صف تأیید برداشت خالی است."
+        lines = ["🧪 برداشت‌های در انتظار تأیید مدیر:"]
+        for row in rows:
+            lines.append(
+                f"- {format_amount(row['amount_nano'])} | کاربر {row['user_id']}"
+                f" | مقصد {row['destination']} | شناسه {row['withdrawal_id']}")
+        lines.append("تأیید از دکمه‌های پیام درخواست انجام می‌شود (دومرحله‌ای).")
+        return "\n".join(lines)
+
+    def _manifest_text(self):
+        base = public_base_url(self.env)
+        if not base:
+            return ("🧪 آدرس عمومی تنظیم نشده است.\n"
+                    "CASINO_PUBLIC_BASE_URL را در .env.test با آدرس فعلی "
+                    "تونل پر کن و استک تست را ری‌استارت کن.")
+        manifest = build_manifest(self.env)
+        return ("🧪 مانیفست TON Connect روی تونل موقت آماده است:\n"
+                f"{manifest_url(self.env)}\n"
+                f"نام: {manifest['name']}\n"
+                f"آدرس برنامه: {manifest['url']}\n"
+                "اگر تونل عوض شد، CASINO_PUBLIC_BASE_URL و دکمهٔ منوی "
+                "BotFather را با آدرس تازه یکی کن.")
+
+    def _deposit_text(self, parts, now):
+        if len(parts) != 2:
+            return "🧪 قالب درست: /deposit 0.1"
+        amount = parse_amount_nano(parts[1])
+        intent = self.ledger.create_deposit_intent(
+            self.admin_id, amount, "bot-dep-" + uuid.uuid4().hex, now=now)
+        payload = deposit_tx_payload(intent, valid_until=now + 600)
+        connect = connect_payload("nonce-preview-only")
+        return ("🧪 intent واریز تستی ساخته شد؛ هیچ تراکنش واقعی ارسال نشد.\n"
+                f"مبلغ: {format_amount(amount)}\n"
+                f"شناسهٔ واریز (comment): {intent['correlation_id']}\n"
+                f"مقصد (ولت تست): {intent['destination']}\n"
+                f"مانیفست: {manifest_url(self.env) if public_base_url(self.env) else 'تنظیم نشده'}\n"
+                "payload اتصال و تراکنش آماده است "
+                f"({len(connect['items'])} آیتم اتصال، "
+                f"{len(payload['messages'])} پیام تراکنش)؛ "
+                "شارژ موجودی فقط بعد از مشاهدهٔ واچر انجام می‌شود.")
+
+    def _withdraw_text(self, parts, now):
+        if len(parts) != 2:
+            return "🧪 قالب درست: /withdraw 0.1"
+        amount = parse_amount_nano(parts[1])
+        wallet = self.ledger.conn.execute(
+            "SELECT wallet_address FROM users WHERE user_id=?",
+            (self.admin_id,)).fetchone()
+        destination = wallet[0] if wallet else None
+        if not destination:
+            return ("🧪 ولت متصل برای حساب مدیر ثبت نشده است؛ "
+                    "اول اتصال ولت را در مینی‌اپ تست انجام بده.")
+        wd = self.ledger.request_withdrawal(
+            self.admin_id, amount, destination,
+            "bot-wd-" + uuid.uuid4().hex, now=now)
+        return ("🧪 درخواست برداشت تستی ثبت شد و مبلغ قفل ماند.\n"
+                f"مبلغ: {format_amount(amount)}\n"
+                f"شناسه: {wd['withdrawal_id']}\n"
+                "پیام بازبینی مدیر با دکمه‌های دومرحله‌ای ارسال می‌شود.")
+
+    # ---------- callbacks: two-step approval ----------
+    def handle_callback(self, callback, now=None):
+        now = self.clock() if now is None else now
+        callback_id = callback.get("id")
+        data = str(callback.get("data") or "")
+        from_id = (callback.get("from") or {}).get("id")
+        message = callback.get("message") or {}
+        chat_id = (message.get("chat") or {}).get("id")
+        message_id = message.get("message_id")
+        parts = data.split(":", 2)
+        if len(parts) != 3 or parts[0] not in ("rv", "cf", "cx"):
+            self._toast(callback_id, STALE_TOAST)
+            return {"toast": STALE_TOAST, "moved": False}
+        if from_id != self.admin_id:
+            self._toast(callback_id, NOT_ADMIN_TOAST)
+            return {"toast": NOT_ADMIN_TOAST, "moved": False}
+        kind, action, ref = parts
+        try:
+            if kind == "rv":
+                return self._review_step(action, ref, chat_id, callback_id, now)
+            if kind == "cx":
+                # Cancel step 2: burn the nonce so the confirm button dies.
+                try:
+                    self.queue._pending.pop(ref, None)
+                    self.queue._save()
+                except Exception:
+                    pass
+                self._strip(chat_id, message_id, "🧪 بازبینی لغو شد؛ پولی جابه‌جا نشد.")
+                self._toast(callback_id, DONE_TOAST)
+                return {"toast": DONE_TOAST, "moved": False}
+            return self._confirm_step(ref, chat_id, message_id, callback_id, now)
+        except LedgerError:
+            self._strip(chat_id, message_id,
+                        "🧪 این درخواست دیگر فعال نیست؛ پولی جابه‌جا نشد.")
+            self._toast(callback_id, STALE_TOAST)
+            return {"toast": STALE_TOAST, "moved": False}
+
+    def _review_step(self, action, withdrawal_id, chat_id, callback_id, now):
+        review = self.queue.review(withdrawal_id, action, self.admin_id, now=now)
+        verb = "تأیید" if action == "approve" else "رد"
+        text = ("🧪 مرحلهٔ ۲ از ۲: تأیید نهایی\n"
+                f"عمل: {verb} برداشت تستی\n"
+                f"مبلغ: {format_amount(review['amount_nano'])}\n"
+                f"کاربر: {review['user_id']}\n"
+                f"مقصد: {review['destination']}\n"
+                f"شناسه: {review['withdrawal_id']}\n"
+                "هنوز پولی جابه‌جا نشده؛ فقط با دکمهٔ زیر اجرا می‌شود.")
+        buttons = [[
+            {"text": f"✅ {verb} نهایی",
+             "callback_data": f"cf:{action}:{review['nonce']}"},
+            {"text": "↩️ لغو",
+             "callback_data": f"cx:{action}:{review['nonce']}"},
+        ]]
+        self._send(chat_id, text, buttons=buttons)
+        self._toast(callback_id, REVIEW_TOAST)
+        return {"toast": REVIEW_TOAST, "moved": False,
+                "withdrawal_id": withdrawal_id, "action": action}
+
+    def _confirm_step(self, nonce, chat_id, message_id, callback_id, now):
+        result = self.queue.confirm(nonce, self.admin_id, now=now)
+        self.dispatch(now=now)
+        outcome = result["status"]
+        if outcome == "approved" and self.mock_settle:
+            # TEST ONLY: mock signer + mock settle, no real TON transfer.
+            self.ledger.sign_withdrawal(result["withdrawal_id"],
+                                        MockSigner(), now=now)
+            self.dispatch(now=now)
+            result = self.ledger.settle_withdrawal(
+                result["withdrawal_id"], "confirmed", now=now)
+            self.dispatch(now=now)
+            outcome = result["status"]
+        text = ("✅ برداشت تستی تأیید و تسویهٔ mock انجام شد"
+                if outcome == "confirmed" else
+                "❌ برداشت تستی رد شد؛ مبلغ برگشت"
+                if outcome == "rejected" else
+                f"🧪 برداشت تستی: {outcome}")
+        self._strip(chat_id, message_id, text)
+        self._toast(callback_id, DONE_TOAST)
+        return {"toast": DONE_TOAST, "moved": True,
+                "withdrawal_id": result["withdrawal_id"], "status": outcome}
+
+    def _strip(self, chat_id, message_id, text):
+        if chat_id is None or message_id is None:
+            return
+        try:
+            self.transport.edit_message_text(chat_id, message_id, text,
+                                             buttons=[])
+        except Exception:
+            pass
+
+    # ---------- polling ----------
+    def poll_once(self, timeout=0, now=None):
+        updates = self.transport.get_updates(offset=self._offset,
+                                             timeout=timeout)
+        handled = []
+        for update in updates:
+            self._offset = update["update_id"] + 1
+            handled.append(self.handle_update(update, now=now))
+        self.dispatch(now=now)
+        return handled
+
+    def run_forever(self, poll_timeout=25, sleep=time.sleep):
+        while True:
+            try:
+                self.poll_once(timeout=poll_timeout)
+            except BotTransientError:
+                sleep(3)  # شبکه/تلگرام موقت؛ توکن لاگ نمی‌شود
+
+
+def build_service_from_env(env=None):
+    """Fail-closed factory: test flag + token from env only."""
+    env = dict(os.environ if env is None else env)
+    if env.get("PAYMENT_BOT_TEST") != "1":
+        raise LedgerError("payment_bot_test_disabled")
+    token = (env.get("PAYMENT_BOT_TOKEN") or "").strip()
+    if not token:
+        raise LedgerError("payment_bot_token_not_configured")
+    from payment_completion.providers import hot_wallet_from_env
+    from payment_completion.rpc import RpcUnavailable
+    try:
+        treasury = hot_wallet_from_env(env) or "MOCK_TREASURY"
+    except RpcUnavailable as exc:
+        raise LedgerError(str(exc)) from exc
+    db = env.get("CASINO_LEDGER_TEST_DB", "runtime/ledger.db")
+    state_dir = env.get("PAYMENT_BOT_STATE_DIR", "runtime/payment-bot-state")
+    os.makedirs(state_dir, exist_ok=True)
+    ledger = UnifiedLedger(db, treasury=treasury,
+                           hot_wallet_balance_nano=100 * NANO)
+    # Shared DB with the ledger service: WAL + busy timeout, one writer
+    # at a time per process; money moves stay inside ledger transactions.
+    ledger.conn.execute("PRAGMA journal_mode=WAL")
+    ledger.conn.execute("PRAGMA busy_timeout=5000")
+    return PaymentBotService(
+        ledger, TelegramApiClient(token),
+        admin_id=int(env.get("PAYMENT_ADMIN_ID", DEFAULT_ADMIN_ID)),
+        env=env, bot_db_path=os.path.join(state_dir, "payment-bot.db"),
+        queue_state_path=os.path.join(state_dir, "admin-queue.json"),
+        mock_settle=env.get("PAYMENT_MOCK_SETTLE", "1") != "0")
+
+
+def main():
+    try:
+        service = build_service_from_env()
+    except LedgerError as exc:
+        print(f"payment bot test service not started: {exc}")
+        return 2
+    me = service.transport.get_me()
+    print("payment bot TEST service polling as "
+          f"@{me.get('username')} (mock settle, no real money)")
+    service.run_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
