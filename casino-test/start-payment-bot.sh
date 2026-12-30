@@ -44,6 +44,7 @@ PAYMENT_BOT_TEST=1 \
   PAYMENT_HOT_WALLET="${PAYMENT_HOT_WALLET:-}" \
   PAYMENT_REAL_DEPOSIT_TEST="${PAYMENT_REAL_DEPOSIT_TEST:-0}" \
   PAYMENT_REAL_WITHDRAWAL_TEST="${PAYMENT_REAL_WITHDRAWAL_TEST:-0}" \
+  BACKUP_SEND_HOURS="${BACKUP_SEND_HOURS:-24}" \
   nohup python3 -m payment_bot.service > runtime/logs/payment-bot.log 2>&1 &
 echo $! > runtime/payment-bot.pid
 # Preflight (getMe + getWebhookInfo) can fail closed, e.g. a webhook
