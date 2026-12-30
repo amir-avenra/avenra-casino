@@ -240,3 +240,85 @@ def test_factory_fail_closed_without_flag_or_token():
         build_service_from_env({"PAYMENT_BOT_TEST": "1"})
     with pytest.raises(LedgerError):
         build_service_from_env({"PAYMENT_BOT_TOKEN": "mock-token"})
+
+
+# --- 2026-12-30: bot not answering (old bot-builder webhook / silent 409) ---
+from payment_bot.sender import BotTransientError
+from payment_bot.service import TelegramApiClient, preflight
+
+
+class _PreflightTransport:
+    def __init__(self, username="Botsaz_yeah_bot", webhook_url=""):
+        self.username = username
+        self.webhook_url = webhook_url
+
+    def get_me(self):
+        return {"username": self.username}
+
+    def get_webhook_info(self):
+        return {"url": self.webhook_url, "pending_update_count": 3}
+
+
+def test_preflight_ok_without_webhook():
+    me = preflight(_PreflightTransport(), "@Botsaz_yeah_bot")
+    assert me["username"] == "Botsaz_yeah_bot"
+
+
+def test_preflight_webhook_active_fails_closed_without_url_leak():
+    transport = _PreflightTransport(
+        webhook_url="https://builder.example/secret-path")
+    try:
+        preflight(transport, "@Botsaz_yeah_bot")
+        raise AssertionError("expected LedgerError")
+    except LedgerError as exc:
+        assert "payment_bot_webhook_active" in str(exc)
+        assert "secret-path" not in str(exc)
+
+
+def test_preflight_username_mismatch_fails_closed():
+    try:
+        preflight(_PreflightTransport(username="black_membergir_bot"),
+                  "@Botsaz_yeah_bot")
+        raise AssertionError("expected LedgerError")
+    except LedgerError as exc:
+        assert "payment_bot_username_mismatch" in str(exc)
+
+
+def test_poll_409_is_logged_not_silent(env):
+    _ledger, telegram, service = env
+
+    def conflict(offset=None, timeout=0):
+        raise BotTransientError("bot_api_getUpdates_failed", status_code=409)
+
+    telegram.get_updates = conflict
+    sleeps = []
+    import contextlib, io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        service.run_forever(sleep=sleeps.append, iterations=2)
+    out = buf.getvalue()
+    assert "409" in out and "webhook" in out
+    assert sleeps == [3, 6]  # backoff, not a tight silent loop
+
+
+def test_get_updates_http_timeout_outlives_long_poll():
+    client = TelegramApiClient("mock-token")
+    seen = {}
+
+    def fake_call(method, params, timeout_s=None):
+        seen.update(method=method, timeout_s=timeout_s)
+        return []
+
+    client.call_result = fake_call
+    client.get_updates(timeout=25)
+    assert seen == {"method": "getUpdates", "timeout_s": 35}
+
+
+def test_factory_empty_admin_id_defaults_to_amir(tmp_path):
+    service = build_service_from_env({
+        "PAYMENT_BOT_TEST": "1", "PAYMENT_BOT_TOKEN": "mock-token",
+        "PAYMENT_ADMIN_ID": "", "PAYMENT_BOT_USERNAME": "",
+        "CASINO_LEDGER_TEST_DB": str(tmp_path / "ledger.db"),
+        "PAYMENT_BOT_STATE_DIR": str(tmp_path / "state")})
+    assert service.admin_id == ADMIN
+    assert service.env["PAYMENT_BOT_USERNAME"] == "@Botsaz_yeah_bot"
