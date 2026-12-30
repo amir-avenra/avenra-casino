@@ -9,7 +9,7 @@ ROOT="$PWD"
 LEDGER_PORT=18791
 CASINO_PORT=13101
 ADMIN_TG_ID=704758220
-mkdir -p runtime/logs runtime/casino-data
+mkdir -p runtime/logs runtime/casino-data runtime/watcher-state
 
 alive() { [ -f "runtime/$1.pid" ] && kill -0 "$(cat "runtime/$1.pid")" 2>/dev/null; }
 port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && { exec 3>&-; return 0; } || return 1; }
@@ -65,6 +65,17 @@ PORT=$CASINO_PORT DATA_DIR="$ROOT/runtime/casino-data" \
 echo $! > "$ROOT/runtime/casino.pid"
 cd "$ROOT"
 wait_url "http://127.0.0.1:$CASINO_PORT/health" "casino" || exit 1
+
+# Optional deposit/withdrawal watchers (mock/provider mapping, fail closed
+# without env). Only with PAYMENT_WATCHERS=1; default off, tunnel untouched.
+if [ "${PAYMENT_WATCHERS:-0}" = "1" ] && ! alive watcher; then
+  echo "Starting payment watchers (test flag on) ..."
+  CASINO_LEDGER_TEST_DB="$ROOT/runtime/ledger.db" \
+    PAYMENT_WATCHER_STATE_DIR="$ROOT/runtime/watcher-state" \
+    nohup python3 -m payment_completion.runner --loop \
+    > runtime/logs/watcher.log 2>&1 &
+  echo $! > runtime/watcher.pid
+fi
 
 echo
 echo "TEST STACK IS UP (mock only, no real money):"
