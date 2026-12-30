@@ -5,7 +5,12 @@ every route answers 404 {"error":"ledger_test_disabled"} and the ledger DB
 is not even opened. When enabled it binds 127.0.0.1 only. This is the seam
 the Node casino would call (see ../node/casino-ledger-client.js); it is NOT
 wired into the live casino and must not be exposed publicly — there is no
-auth here because real auth (Telegram initData / admin) is a later step.
+auth here by default; set CASINO_LEDGER_TEST_REQUIRE_INITDATA=1 (plus the
+test bot token in CASINO_TEST_BOT_TOKEN or TELEGRAM_BOT_TOKEN env) to
+require a verified Telegram initData header on every route except
+/health, with body user_id bound to the verified Telegram user. Default
+off keeps the current phone-test flow unchanged; enabling it without a
+token fails closed (503).
 
 Run (test only):
     CASINO_LEDGER_TEST=1 python3 -m casino_test.service
@@ -36,6 +41,8 @@ from unified.core import NANO, LedgerError, UnifiedLedger
 from .adapter import CasinoLedgerAdapter
 
 ENABLED = os.environ.get("CASINO_LEDGER_TEST") == "1"
+REQUIRE_INITDATA = os.environ.get(
+    "CASINO_LEDGER_TEST_REQUIRE_INITDATA") == "1"
 _adapter = None
 _lock = threading.Lock()  # one ledger writer at a time
 
@@ -68,6 +75,18 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST":
                 data = json.loads(self.rfile.read(
                     int(self.headers.get("Content-Length", 0))) or b"{}")
+            if REQUIRE_INITDATA and url.path != "/health":
+                from payment_completion.telegram_auth import verify_init_data
+                token = (os.environ.get("CASINO_TEST_BOT_TOKEN")
+                         or os.environ.get("TELEGRAM_BOT_TOKEN", ""))
+                if not token:
+                    return self._reply(
+                        503, {"error": "initdata_not_configured"})
+                user = verify_init_data(
+                    self.headers.get("X-Telegram-Init-Data", ""), token,
+                    max_age=int(os.environ.get("INITDATA_MAX_AGE", "3600")))
+                if "user_id" in data and data["user_id"] != user["id"]:
+                    return self._reply(403, {"error": "initdata_user_mismatch"})
             with _lock:
                 return self._dispatch(method, url, data)
         except LedgerError as exc:
