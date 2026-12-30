@@ -1578,6 +1578,19 @@ wss.on('connection', (ws, req) => {
           return send(ws, { type: 'coins', coins: await coinsOf(me.userId, true) });
         } catch (e) { return send(ws, { type: 'wallet_error', error: e.message }); }
       }
+      case 'history_get': {
+        // Read-only history. user_id comes from the authenticated socket
+        // (initData-verified at auth), never from the client message.
+        const reqId = Number.isSafeInteger(msg.reqId) ? msg.reqId : 0;
+        if (!ledger.enabled || guest) return send(ws, { type: 'history_error', reqId, error: 'اول از مینی‌اپ تلگرام وارد شو.' });
+        const filter = ['all', 'deposit', 'withdraw', 'game'].includes(msg.filter) ? msg.filter : 'all';
+        const cursor = typeof msg.cursor === 'string' && msg.cursor.length <= 220 ? msg.cursor : null;
+        const limit = Number.isSafeInteger(msg.limit) ? Math.max(1, Math.min(50, msg.limit)) : 10;
+        try {
+          const out = await ledger.history(me.userId, filter, cursor, limit);
+          return send(ws, { type: 'history', reqId, items: out.items || [], next: out.next || null, price: out.price || { usd: null, stale: false } });
+        } catch (e) { return send(ws, { type: 'history_error', reqId, error: e.message }); }
+      }
       case 'balance_refresh':
         // External credit (payment bot/watcher, same ledger DB + same
         // Telegram user id) must show in the Mini App without a game
