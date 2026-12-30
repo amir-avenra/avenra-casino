@@ -48,7 +48,8 @@ TEXTS = {
 
 # متن‌های ثابت ربات پرداخت (شروع ربات / خطای دائمی ۴۰۳ در تاریخچهٔ مینی‌اپ)
 BOT_NOT_STARTED_HISTORY = "برای دریافت پیام‌های پرداخت، اول ربات پرداخت را شروع کن."
-ADMIN_APPROVAL_REQUEST = "درخواست برداشت تستی در انتظار تأیید مدیر است.\nمبلغ: {amount}"
+ADMIN_APPROVAL_REQUEST = ("درخواست برداشت تستی در انتظار تأیید مدیر است.\nمبلغ: {amount}"
+                          "\nکاربر: {user_id}\nمقصد: {destination}\nشناسه: {withdrawal_id}")
 
 
 def format_amount(amount_nano: int) -> str:
