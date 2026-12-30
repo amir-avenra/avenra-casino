@@ -1591,6 +1591,13 @@ wss.on('connection', (ws, req) => {
           return send(ws, { type: 'history', reqId, items: out.items || [], next: out.next || null, price: out.price || { usd: null, stale: false } });
         } catch (e) { return send(ws, { type: 'history_error', reqId, error: e.message }); }
       }
+      case 'price_get': {
+        // Display-only GRAM/USD price from the ledger service (server-side
+        // fetch, cached there); browser never calls a price API directly.
+        if (!ledger.enabled) return send(ws, { type: 'gram_price', price: { usd: null, stale: false } });
+        try { return send(ws, { type: 'gram_price', price: await ledger.price() }); }
+        catch (e) { return send(ws, { type: 'gram_price', price: { usd: null, stale: true } }); }
+      }
       case 'balance_refresh':
         // External credit (payment bot/watcher, same ledger DB + same
         // Telegram user id) must show in the Mini App without a game
