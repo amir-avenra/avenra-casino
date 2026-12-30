@@ -25,10 +25,10 @@ PASSWORD_FILE = os.path.join(ROOT, "runtime", ".backup-password")
 KEEP = 14
 
 
-def _password():
-    if not os.path.exists(PASSWORD_FILE):
+def _password(password_file=PASSWORD_FILE):
+    if not os.path.exists(password_file):
         raise BackupError("backup_password_not_set")
-    with open(PASSWORD_FILE, encoding="utf-8") as fh:
+    with open(password_file, encoding="utf-8") as fh:
         pw = fh.read().strip()
     if not pw:
         raise BackupError("backup_password_not_set")
@@ -66,23 +66,42 @@ def drill(backup_path, password=None):
     return {**info, "liabilities_nano": liabilities, "drill": "ok"}
 
 
-def create(now=None):
+def latest_backup(backup_dir=BACKUP_DIR):
+    files = sorted(glob.glob(os.path.join(backup_dir, "ledger-backup-*.json")))
+    return files[-1] if files else None
+
+
+def is_encrypted_backup(path):
+    """فقط فایل بکاپ رمزنگاری‌شدهٔ خودمان برای ارسال مجاز است."""
+    try:
+        import json as _json
+        with open(path, encoding="utf-8") as fh:
+            doc = _json.load(fh)
+    except Exception:
+        return False
+    return (doc.get("format") == "avenra-ledger-backup"
+            and bool(doc.get("ciphertext")) and bool(doc.get("salt"))
+            and "balances" not in doc and "password" not in doc)
+
+
+def create(now=None, db_path=DB, backup_dir=BACKUP_DIR,
+           password_file=PASSWORD_FILE, keep=KEEP):
     now = int(time.time()) if now is None else int(now)
-    if not os.path.exists(DB):
+    if not os.path.exists(db_path):
         raise BackupError("ledger_db_missing")
-    os.makedirs(BACKUP_DIR, exist_ok=True)
+    os.makedirs(backup_dir, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(now))
-    out = os.path.join(BACKUP_DIR, f"ledger-backup-{stamp}.json")
-    ledger = UnifiedLedger(DB)
+    out = os.path.join(backup_dir, f"ledger-backup-{stamp}.json")
+    ledger = UnifiedLedger(db_path)
     try:
         ledger.conn.execute("PRAGMA journal_mode=WAL")
-        info = export_backup(ledger, _password(), out, now=now)
+        info = export_backup(ledger, _password(password_file), out, now=now)
     finally:
         ledger.conn.close()
-    checked = drill(out)
+    checked = drill(out, password=_password(password_file))
     # Retention: keep newest KEEP encrypted backups on the server.
-    files = sorted(glob.glob(os.path.join(BACKUP_DIR, "ledger-backup-*.json")))
-    for old in files[:-KEEP]:
+    files = sorted(glob.glob(os.path.join(backup_dir, "ledger-backup-*.json")))
+    for old in files[:-keep] if keep > 0 else []:
         os.remove(old)
     print(f"✅ بکاپ ساخته و تمرین بازیابی اوکی شد: {out} ({info['bytes']} بایت)")
     print(f"تعهد دفتر هنگام بکاپ: {checked['liabilities_nano']} نانو")
