@@ -54,6 +54,13 @@ def run(mod):
     fixtures = {n: getattr(mod, n) for n in dir(mod)
                 if getattr(getattr(mod, n), "_is_fixture", False)}
     fixtures["tmp_path"] = lambda: pathlib.Path(tempfile.mkdtemp())
+    class _MP:
+        def __init__(self): self._undo=[]
+        def setattr(self,obj,name,val):
+            self._undo.append((obj,name,getattr(obj,name))); setattr(obj,name,val)
+        def undo(self):
+            for obj,name,val in reversed(self._undo): setattr(obj,name,val)
+    fixtures["monkeypatch"] = _MP
     passed = failed = 0
     for name in sorted(dir(mod)):
         if not name.startswith("test_"):
@@ -81,7 +88,7 @@ if __name__ == "__main__":
                   "test_payment_bot_service", "test_real_deposit",
                   "test_real_withdrawal", "test_per_user_wallet",
                   "test_tonkeeper_links", "test_backup_and_caps",
-                  "test_backup_send"):
+                  "test_backup_send", "test_history"):
         p, f = run(load(suite))
         print(f"{suite}: {p} passed, {f} failed")
         total_p += p
