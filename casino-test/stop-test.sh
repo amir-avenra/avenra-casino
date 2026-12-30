@@ -4,7 +4,7 @@
 # never touches live casino (3001) or exchange (3000).
 set -u
 cd "$(dirname "$0")"
-for name in tunnel casino ledger; do
+for name in tunnel watcher casino ledger; do
   pidfile="runtime/$name.pid"
   if [ -f "$pidfile" ]; then
     pid="$(cat "$pidfile")"
