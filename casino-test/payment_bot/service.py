@@ -67,6 +67,29 @@ ADMIN_HELP_TEXT = (
 )
 
 
+ERROR_TEXTS_FA = {
+    "user_daily_cap": "سقف روزانهٔ تو پر شده است (حداکثر ۳ واحد تست در ۲۴ ساعت). "
+                      "موجودی اولیهٔ تستی جزو این سقف حساب نمی‌شود؛ "
+                      "فردا دوباره تلاش کن یا مبلغ کمتر بزن.",
+    "global_daily_cap": "سقف روزانهٔ کل سیستم پر شده است (حداکثر ۱۰ واحد تست "
+                        "در ۲۴ ساعت)؛ فردا دوباره تلاش کن.",
+    "per_tx_cap": "مبلغ هر تراکنش حداکثر ۱ واحد تست است؛ مبلغ کمتر بزن، "
+                  "مثلاً /deposit 0.1",
+    "below_minimum": "حداقل مبلغ ۰٫۱ واحد تست است؛ مثلاً /deposit 0.1",
+    "bad_amount": "مبلغ را درست بنویس، مثلاً /deposit 0.1",
+    "wallet_not_connected": "ولت متصل برای حسابت ثبت نشده است؛ اول اتصال "
+                            "ولت را در مینی‌اپ تست انجام بده.",
+    "deposits_stopped": "واریز فعلاً متوقف است (کلید توقف روشن است).",
+    "withdrawals_stopped": "برداشت فعلاً متوقف است (کلید توقف روشن است).",
+    "insufficient_balance": "موجودی تست کافی نیست.",
+}
+
+
+def error_text_fa(exc):
+    code = str(exc)
+    return ERROR_TEXTS_FA.get(code, f"خطا: {code}")
+
+
 def parse_amount_nano(text):
     """'0.1' / '1' / '0,5' -> nano صحیح. float هرگز وارد پول نمی‌شود."""
     raw = str(text).strip().replace(",", ".")
@@ -230,7 +253,7 @@ class PaymentBotService:
             else:
                 reply = ADMIN_HELP_TEXT
         except LedgerError as exc:
-            reply = f"🧪 انجام نشد: {exc}"
+            reply = f"🧪 انجام نشد: {error_text_fa(exc)}"
         self._send(chat_id, reply)
         self.dispatch(now=now)
         return {"command": command, "admin": True}
