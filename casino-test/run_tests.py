@@ -75,7 +75,8 @@ def run(mod):
 if __name__ == "__main__":
     total_p = total_f = 0
     for suite in ("test_unified", "test_casino_adapter",
-                  "test_payment_bot_flow", "test_ledger_backup"):
+                  "test_payment_bot_flow", "test_ledger_backup",
+                  "test_payment_completion"):
         p, f = run(load(suite))
         print(f"{suite}: {p} passed, {f} failed")
         total_p += p
