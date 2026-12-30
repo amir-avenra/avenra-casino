@@ -37,7 +37,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
 from urllib.parse import urlparse, parse_qs
 
-from unified.core import NANO, LedgerError, UnifiedLedger
+from unified.core import NANO, LedgerError, UnifiedLedger, caps_from_env
 from .adapter import CasinoLedgerAdapter
 
 ENABLED = os.environ.get("CASINO_LEDGER_TEST") == "1"
@@ -62,7 +62,7 @@ def adapter():
             raise LedgerError(str(exc)) from exc
         _adapter = CasinoLedgerAdapter(
             UnifiedLedger(db, treasury=treasury,
-                          hot_wallet_balance_nano=100 * NANO),
+                          hot_wallet_balance_nano=100 * NANO, caps=caps_from_env()),
             enabled=ENABLED)
     return _adapter
 
@@ -119,6 +119,21 @@ class Handler(BaseHTTPRequestHandler):
             elif route == ("POST", "/wallet/bind"):
                 a.mock_bind_wallet(data["user_id"], data["wallet_address"])
                 out = {"ok": True}
+            elif route == ("POST", "/wallet/status"):
+                out = a.wallet_status(data["user_id"])
+            elif route == ("POST", "/wallet/set"):
+                out = a.set_wallet(data["user_id"], data["wallet_address"])
+            elif route == ("POST", "/wallet/confirm"):
+                out = a.confirm_wallet(data["user_id"])
+            elif route == ("POST", "/wallet/cancel"):
+                out = a.cancel_wallet(data["user_id"])
+            elif route == ("POST", "/deposit/create"):
+                out = a.create_deposit(data["user_id"], data["amount_nano"],
+                                       data["client_request_id"])
+            elif route == ("POST", "/withdrawal/request-nano"):
+                out = a.request_withdrawal_nano(
+                    data["user_id"], data["amount_nano"],
+                    data["client_request_id"])
             elif route == ("POST", "/deposit/mock"):
                 out = a.mock_deposit(data["user_id"], data["amount_cents"],
                                      data["client_request_id"], data["tx_hash"])
