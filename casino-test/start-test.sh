@@ -80,6 +80,13 @@ if [ "${PAYMENT_WATCHERS:-0}" = "1" ] && ! alive watcher; then
   echo $! > runtime/watcher.pid
 fi
 
+# Optional payment bot (@Botsaz_yeah_bot, polling, mock settle). Only
+# with PAYMENT_BOT=1 and a token in .env.test; default off. Polling
+# needs no tunnel change.
+if [ "${PAYMENT_BOT:-0}" = "1" ] && ! alive payment-bot; then
+  bash start-payment-bot.sh || echo "NOTE: payment bot did not start (see above)."
+fi
+
 echo
 echo "TEST STACK IS UP (mock only, no real money):"
 echo "  casino test copy : http://127.0.0.1:$CASINO_PORT/health"
