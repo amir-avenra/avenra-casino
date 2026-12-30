@@ -127,6 +127,9 @@ CREATE TABLE IF NOT EXISTS outbox(
     CHECK(state IN ('pending','delivered','failed_permanent')),
   attempts INTEGER NOT NULL DEFAULT 0, next_retry_at INTEGER NOT NULL DEFAULT 0,
   sent_at INTEGER, delivered_at INTEGER, created_at INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS emergency_state(
+  id INTEGER PRIMARY KEY CHECK(id=1), is_on INTEGER NOT NULL CHECK(is_on IN (0,1))) STRICT;
+INSERT OR IGNORE INTO emergency_state VALUES (1,0);
 CREATE TABLE IF NOT EXISTS audit_log(
   audit_id INTEGER PRIMARY KEY, action TEXT NOT NULL, actor TEXT NOT NULL,
   detail TEXT NOT NULL, created_at INTEGER NOT NULL) STRICT;
@@ -184,6 +187,12 @@ class UnifiedLedger:
             raise LedgerError("schema_unknown_migrate_on_copy")
         if version not in (0, SCHEMA_VERSION):
             raise LedgerError("schema_unknown")
+        if version == SCHEMA_VERSION:
+            expected = {"users", "balances", "ledger_tx", "ledger_entries",
+                        "switches", "deposit_intents", "withdrawals",
+                        "outbox", "audit_log"}
+            if not expected.issubset(tables):
+                raise LedgerError("schema_tables_missing")
         integrity = [r[0] for r in self.conn.execute("PRAGMA integrity_check")]
         if integrity != ["ok"]:
             raise LedgerError("integrity_check_failed")
@@ -202,7 +211,7 @@ class UnifiedLedger:
             "INSERT INTO audit_log(action,actor,detail,created_at) VALUES(?,?,?,?)",
             (action, str(actor), json.dumps(detail, ensure_ascii=False), now))
 
-    def _emit(self, topic, correlation_id, status, amount_nano, user_id, now, **extra):
+    def _emit(self, topic, correlation_id, status, amount_nano, user_id, now, dedup_suffix=None, **extra):
         """One outbox row per correlation_id+status; amount always present.
         audience: alerts/switches are admin-only, never sent to the user or
         shown in the user's mini-app history (Daniel, msg 813)."""
@@ -213,17 +222,34 @@ class UnifiedLedger:
         self.conn.execute(
             "INSERT OR IGNORE INTO outbox(dedup_key,topic,correlation_id,user_id,"
             "status,payload,created_at) VALUES(?,?,?,?,?,?,?)",
-            (f"{correlation_id}:{status}", topic, correlation_id, user_id, status,
+            (f"{correlation_id}:{status}" + (f":{dedup_suffix}" if dedup_suffix else ""),
+             topic, correlation_id, user_id, status,
              json.dumps(payload, ensure_ascii=False), now))
 
+    def _emergency(self):
+        try:
+            row = self.conn.execute(
+                "SELECT is_on FROM emergency_state WHERE id=1").fetchone()
+        except Exception:
+            return False
+        return bool(row and row[0])
+
     def _switch(self, name):
-        return bool(self.conn.execute(
+        raw = bool(self.conn.execute(
             "SELECT is_on FROM switches WHERE name=?", (name,)).fetchone()[0])
+        # Emergency is its own flag OR'd over the three stops: turning
+        # emergency off must not clear an individually-set stop.
+        if name in STOPS and self._emergency():
+            return True
+        return raw
 
     def _set_switch(self, name, on, actor, now):
         self.conn.execute("UPDATE switches SET is_on=? WHERE name=?", (int(on), name))
         self._audit("switch", actor, {"name": name, "on": bool(on)}, now)
-        self._emit("switch", name, "on" if on else "off", 0, None, now)
+        # Unique dedup per event: a second emergency cycle must notify
+        # again, not be swallowed by the first cycle's outbox row.
+        self._emit("switch", name, "on" if on else "off", 0, None, now,
+                   dedup_suffix=uuid.uuid4().hex)
 
     def _ensure_user(self, user_id):
         self.conn.execute("INSERT OR IGNORE INTO users(user_id) VALUES(?)", (user_id,))
@@ -274,6 +300,13 @@ class UnifiedLedger:
         now = self._now(now)
         with self._tx():
             self._ensure_user(user_id)
+            # One wallet = one user: a shared binding lets user2 observe
+            # and claim user1's deposit (identity is wallet+amount).
+            other = self.conn.execute(
+                "SELECT user_id FROM users WHERE wallet_address=? AND user_id<>?",
+                (wallet_address, user_id)).fetchone()
+            if other and wallet_address:
+                raise LedgerError("wallet_already_bound")
             self.conn.execute("UPDATE users SET wallet_address=? WHERE user_id=?",
                               (wallet_address, user_id))
             self._audit("bind_wallet", user_id, {"wallet": wallet_address}, now)
@@ -304,12 +337,22 @@ class UnifiedLedger:
         """From either side: closes deposits, withdrawals and games together."""
         now = self._now(now)
         with self._tx():
-            for name in STOPS:
-                self._set_switch(name, on, actor, now)
+            self.conn.execute(
+                "INSERT OR IGNORE INTO emergency_state VALUES (1,0)")
+            self.conn.execute("UPDATE emergency_state SET is_on=? WHERE id=1",
+                              (int(bool(on)),))
+            self._audit("emergency_stop", actor, {"on": bool(on)}, now)
+            self._emit("switch", "emergency", "on" if on else "off", 0,
+                       None, now, dedup_suffix=uuid.uuid4().hex)
 
     def stops(self):
-        return {r["name"]: bool(r["is_on"]) for r in
-                self.conn.execute("SELECT name,is_on FROM switches")}
+        out = {r["name"]: bool(r["is_on"]) for r in
+               self.conn.execute("SELECT name,is_on FROM switches")}
+        if self._emergency():
+            for name in STOPS:
+                out[name] = True
+        out["emergency"] = self._emergency()
+        return out
 
     # ---------- deposits ----------
     def create_deposit_intent(self, user_id, amount_nano, client_request_id, now=None):
@@ -333,6 +376,13 @@ class UnifiedLedger:
                 raise LedgerError("wallet_not_connected")
             if amount_nano < MIN_DEPOSIT:
                 raise LedgerError("below_minimum")
+            # Lazy-expire stale intents so they stop counting toward caps
+            # even if no sweep job ever runs.
+            for stale in self.conn.execute(
+                    "SELECT * FROM deposit_intents WHERE status IN "
+                    "('created','awaiting_network') AND expires_at<?",
+                    (now,)).fetchall():
+                self._move_intent(stale, "expired", now, "ttl")
             self._check_caps("deposit_intents", user_id, amount_nano, now,
                              ("failed", "expired"))
             cid = "dep_" + uuid.uuid4().hex
@@ -432,6 +482,10 @@ class UnifiedLedger:
                 if intent["status"] in ("created", "awaiting_network"):
                     self._move_intent(intent, "pending", now, tx_hash=view["tx_hash"])
                 return dict(self._intent(correlation_id))
+            if self._switch("stop_deposits"):
+                # Emergency/stop: do not credit; intent stays pending and
+                # a later observe (after reopen) credits exactly once.
+                return dict(intent)
             # Final + exact + agreed + unique tx_hash: credit once.
             self._post("deposit_credit", f"credit:{view['tx_hash']}", correlation_id,
                        [(None, "external", -intent["amount_nano"]),
@@ -513,6 +567,13 @@ class UnifiedLedger:
                 return dict(wd)  # approve replay: idempotent
             if wd["status"] != "requested":
                 raise LedgerError("illegal_transition")
+            if self._switch("stop_withdrawals"):
+                raise LedgerError("withdrawals_stopped")
+            wallet = self.conn.execute(
+                "SELECT wallet_address FROM users WHERE user_id=?",
+                (wd["user_id"],)).fetchone()[0]
+            if wallet != wd["destination"]:
+                raise LedgerError("wallet_mismatch")
             self.conn.execute(
                 "UPDATE withdrawals SET approved_by=? WHERE withdrawal_id=?",
                 (str(admin), withdrawal_id))
@@ -567,8 +628,13 @@ class UnifiedLedger:
                 return dict(wd)
             if wd["status"] != "approved":
                 raise LedgerError("illegal_transition")
-            if self._switch("stop_withdrawals"):
+            if self._switch("stop_withdrawals") or self._switch("halt_solvency"):
                 raise LedgerError("withdrawals_stopped")
+            wallet = self.conn.execute(
+                "SELECT wallet_address FROM users WHERE user_id=?",
+                (wd["user_id"],)).fetchone()[0]
+            if wallet != wd["destination"]:
+                raise LedgerError("wallet_mismatch")
             signature = signer.sign(withdrawal_id, wd["amount_nano"], wd["destination"])
             self.conn.execute(
                 "UPDATE withdrawals SET signature=? WHERE withdrawal_id=?",
