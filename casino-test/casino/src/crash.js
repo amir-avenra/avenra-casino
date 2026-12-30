@@ -53,6 +53,7 @@ class CrashEngine {
     this.history = []; // { roundId, crashPoint, seed, commitment }
     this.watchers = new Set();
     this.pendingSettles = []; // { bet, payout } retry queue (ledger hiccup)
+    this.pendingRefunds = []; // bets whose cancel-refund failed
     this.timer = null;
     this._newRound();
   }
@@ -115,13 +116,28 @@ class CrashEngine {
       userId, name, stake, roundId, seq,
       betId: `crash:${roundId}:${userId}:${seq}`,
       autoCashAt: auto >= 1.01 && auto <= 50 ? Math.floor(auto * 100) / 100 : null,
-      status: 'held', // held | cashed | crashed | cancelled
+      status: 'holding', // holding | held | cashed | crashed | cancelled
       cashMult: null, payout: null,
     };
-    // Ledger hold first (blocks on emergency stop / insufficient funds);
-    // only a successful hold becomes a bet.
-    await this.hooks.hold(userId, stake, bet.betId);
+    // Reserve the slot synchronously BEFORE the await: two concurrent
+    // bets must not both hold (the loser's hold would be orphaned).
     target.set(userId, bet);
+    try {
+      await this.hooks.hold(userId, stake, bet.betId);
+    } catch (e) {
+      if (target.get(userId) === bet) target.delete(userId);
+      throw e;
+    }
+    // Round moved while holding (waiting->running, or next-round map
+    // swapped): joining now would risk nothing / orphan the hold.
+    const stillValid = target.get(userId) === bet &&
+      (target === this.nextBets || (this.round.phase === 'waiting' && this.round.id === roundId));
+    if (!stillValid) {
+      if (target.get(userId) === bet) target.delete(userId);
+      await this.hooks.refund(bet.betId).catch((e) => console.error('[crash] late-bet refund failed:', e.message));
+      return { error: 'round_moved' };
+    }
+    bet.status = 'held';
     this.hooks.onState();
     return { ok: true, bet: this._betView(bet) };
   }
@@ -131,9 +147,17 @@ class CrashEngine {
     const inCurrent = this.round.phase === 'waiting' && this.round.bets.get(userId);
     const bet = inCurrent || this.nextBets.get(userId);
     if (!bet || bet.status !== 'held') return { error: 'no_bet' };
+    bet.status = 'cancelling';
+    try {
+      await this.hooks.refund(bet.betId);
+    } catch (e) {
+      // Keep the bet tracked and retry the refund; deleting first would
+      // orphan the held stake forever.
+      this.pendingRefunds.push(bet);
+      console.error('[crash] cancel refund failed, queued:', e.message);
+    }
     bet.status = 'cancelled';
     (inCurrent ? this.round.bets : this.nextBets).delete(userId);
-    await this.hooks.refund(bet.betId);
     this.hooks.onState();
     return { ok: true, refunded: bet.stake };
   }
@@ -160,12 +184,19 @@ class CrashEngine {
   }
 
   async _settle(bet, payout) {
+    if (bet._settling) return; // one in-flight settle per bet
+    bet._settling = true;
     try {
       await this.hooks.settle(bet.betId, payout);
-      if (this.hooks.onSettled) this.hooks.onSettled(bet.userId, bet.stake, payout);
+      if (!bet._settledNotified) {
+        bet._settledNotified = true;
+        if (this.hooks.onSettled) this.hooks.onSettled(bet.userId, bet.stake, payout);
+      }
     } catch (e) {
       console.error('[crash] settle failed, queued for retry:', e.message);
       this.pendingSettles.push({ bet, payout });
+    } finally {
+      bet._settling = false;
     }
   }
 
@@ -175,6 +206,12 @@ class CrashEngine {
     if (this.pendingSettles.length) {
       const retry = this.pendingSettles.splice(0);
       for (const { bet, payout } of retry) this._settle(bet, payout);
+    }
+    if (this.pendingRefunds.length) {
+      const retry = this.pendingRefunds.splice(0);
+      for (const bet of retry) {
+        this.hooks.refund(bet.betId).catch(() => this.pendingRefunds.push(bet));
+      }
     }
     const r = this.round;
     if (r.phase === 'waiting' && now >= r.phaseEndsAt) {
