@@ -117,6 +117,17 @@ def _nano(value):
     raise RpcUnavailable("provider_bad_amount")
 
 
+def _tx_hash(value):
+    raw = str(value or "").strip()
+    if len(raw) == 64:
+        try: bytes.fromhex(raw); return raw.lower()
+        except ValueError: pass
+    try:
+        decoded = base64.b64decode(raw + "=" * (-len(raw) % 4), validate=False)
+        if len(decoded) == 32: return decoded.hex()
+    except Exception: pass
+    return raw.lower()
+
 def _comment(msg):
     if not isinstance(msg, dict):
         return None
@@ -131,6 +142,14 @@ def _comment(msg):
     body = msg.get("decoded_body") or {}
     if isinstance(body, dict) and body.get("text") is not None:
         return body["text"]
+    # Raw BoC body fallback (some indexer shapes): decode text comment.
+    raw_body = content.get("body") or msg.get("body")
+    if isinstance(raw_body, str) and raw_body:
+        try:
+            from .ton_cell import decode_comment_boc
+            return decode_comment_boc(base64.b64decode(raw_body))
+        except Exception:
+            return None
     return None
 
 
@@ -151,7 +170,7 @@ def toncenter_deposit_view(payload, correlation_id, hot_wallet):
             continue
         if _addr(msg.get("destination")) != hot:
             continue
-        return {"tx_hash": str(tx.get("hash", "")).lower(),
+        return {"tx_hash": _tx_hash(tx.get("hash")),
                 "amount_nano": _nano(msg.get("value")),
                 "from_wallet": _addr(msg.get("source")),
                 "to_wallet": hot,
@@ -166,7 +185,7 @@ def toncenter_withdrawal_view(payload, withdrawal_id, hot_wallet):
                 continue
             aborted = bool(tx.get("aborted", False))
             final = bool(tx.get("lt"))
-            return {"tx_hash": str(tx.get("hash", "")).lower(),
+            return {"tx_hash": _tx_hash(tx.get("hash")),
                     "amount_nano": _nano(msg.get("value")),
                     "destination": _addr(msg.get("destination")),
                     "status": "failed" if aborted else
@@ -195,7 +214,7 @@ def tonapi_deposit_view(payload, correlation_id, hot_wallet):
             continue
         if _addr(msg.get("destination")) != hot:
             continue
-        return {"tx_hash": str(tx.get("hash", "")).lower(),
+        return {"tx_hash": _tx_hash(tx.get("hash")),
                 "amount_nano": _nano(msg.get("value")),
                 "from_wallet": _addr(msg.get("source")),
                 "to_wallet": hot,
@@ -210,7 +229,7 @@ def tonapi_withdrawal_view(payload, withdrawal_id, hot_wallet):
                 continue
             success = tx.get("success")
             final = bool(tx.get("lt")) and success is not None
-            return {"tx_hash": str(tx.get("hash", "")).lower(),
+            return {"tx_hash": _tx_hash(tx.get("hash")),
                     "amount_nano": _nano(msg.get("value")),
                     "destination": _addr(msg.get("destination")),
                     "status": "failed" if success is False else
@@ -243,7 +262,11 @@ class _ProviderSource:
         self.timeout = timeout
         self.clock = clock or (lambda: int(time.time()))
         prefix = f"PAYMENT_RPC_{name.upper()}"
-        self.url = env.get(f"{prefix}_URL", "")
+        self.url = (env.get(f"{prefix}_URL") or "").strip()
+        if not self.url and env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1":
+            # Public read-only endpoints; API keys remain optional env only.
+            self.url = {"toncenter": "https://toncenter.com",
+                        "tonapi": "https://tonapi.io"}.get(self.kind, "")
         self.key = env.get(f"{prefix}_KEY", "")
         self.hot_wallet = (env.get("PAYMENT_HOT_WALLET") or "").strip()
         self._fetcher = fetcher
@@ -260,8 +283,10 @@ class _ProviderSource:
             raise RpcUnavailable(f"{self.name}_not_configured")
         req = urllib.request.Request(self.url.rstrip("/") + path)
         if self.key:
-            req.add_header("Authorization", f"Bearer {self.key}")
-            req.add_header("X-API-Key", self.key)
+            if self.kind == "tonapi":
+                req.add_header("Authorization", f"Bearer {self.key}")
+            else:
+                req.add_header("X-API-Key", self.key)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
