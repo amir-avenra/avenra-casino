@@ -103,6 +103,16 @@ class DepositWatcher:
                 continue  # retry next poll; cursor does not skip it
             if view_a is None and view_b is None:
                 continue  # not seen yet on either source: normal waiting
+            if (view_a is None) != (view_b is None):
+                # Indexers lag each other by seconds on mainnet. One-sided
+                # visibility is waiting, NOT an RPC dispute: never latch.
+                events.append({"kind": "waiting_second_source",
+                               "correlation_id": cid, "at": now})
+                continue
+            if bool(view_a.get("final")) != bool(view_b.get("final")):
+                events.append({"kind": "waiting_finality",
+                               "correlation_id": cid, "at": now})
+                continue
             view_a = self._canonical(view_a, intent)
             view_b = self._canonical(view_b, intent)
             result = self.ledger.observe_deposit(cid, view_a, view_b, now=now)
