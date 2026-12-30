@@ -67,7 +67,7 @@ class Table {
   eligible() {
     return this.seats
       .map((s, i) => ({ s, i }))
-      .filter(({ s }) => s && s.stack >= BB && !s.sittingOut)
+      .filter(({ s }) => s && s.stack >= BB && !s.sittingOut && !s.disconnected)
       .map(({ i }) => i);
   }
 
@@ -437,6 +437,15 @@ class Table {
     seat.folded = true;
     seat.acted = true;
     seat.lastAction = { type: 'fold' };
+    // Even a non-turn leave can end the hand: if one player remains they
+    // take the pot now (never let them bet alone, never vanish the pot).
+    const alive = this.seats.map((s, j) => ({ s, j })).filter(({ s }) => s && s.inHand && !s.folded);
+    if ((this.stage !== 'idle' && this.stage !== 'showdown') && alive.length === 1) {
+      this.clearTurnTimer();
+      this.emit();
+      this.endByFold(alive[0].j);
+      return;
+    }
     if (this.turn === i) {
       this.clearTurnTimer();
       this.emit();
@@ -565,6 +574,15 @@ class Table {
       prev = level;
       if (tier <= 0) continue;
       const eligible = scored.filter(({ i }) => this.handContrib[i] >= level);
+      if (!eligible.length) {
+        // Nobody alive contributed at this tier (all left): refund the
+        // tier to contributors still seated instead of vanishing it.
+        this.handPlayers.forEach((i) => {
+          const back = Math.min(this.handContrib[i], level) - Math.min(this.handContrib[i], levels[levels.indexOf(level) - 1] || 0);
+          if (back > 0 && this.seats[i]) payouts.set(i, (payouts.get(i) || 0) + back);
+        });
+        continue;
+      }
       let best = eligible[0];
       eligible.forEach((e) => { if (cmpScore(e.ev.score, best.ev.score) > 0) best = e; });
       const winners = eligible.filter((e) => cmpScore(e.ev.score, best.ev.score) === 0);
