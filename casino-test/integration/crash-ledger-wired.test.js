@@ -142,7 +142,7 @@ async function main() {
     const commitment1 = st1.crash.commitment;
     A.send({ type: 'crash_bet', stake: 50 });
     const betOk = await A.waitFor((m) => m.type === 'crash_bet_ok', 'A bet ok');
-    assert(betOk.bet.betId === `crash:1:${A.auth.userId}`, 'bet_id crash:1:<user>');
+    assert(new RegExp(`^crash:1:${A.auth.userId}:\\d+$`).test(betOk.bet.betId), 'bet_id crash:1:<user>:<attempt>');
     assert(betOk.coins === 50, 'A displayed 50 after hold');
     B.send({ type: 'crash_bet', stake: 25, autoCashAt: 2 });
     await B.waitFor((m) => m.type === 'crash_bet_ok', 'B bet ok');
@@ -164,7 +164,7 @@ async function main() {
     assert((await bal(B)).balance_cents === 125, 'B auto cash-out x2.00: 100-25+50=125');
     assert((await bal(A)).balance_cents === 50 + cash.payout, 'A ledger balance after win');
     assert((await bal(A)).balances_nano.held_for_game === 0 && (await bal(B)).balances_nano.held_for_game === 0, 'nothing left held after round 1');
-    await api('POST', '/bet/settle', { bet_id: `crash:1:${A.auth.userId}`, payout_cents: cash.payout });
+    await api('POST', '/bet/settle', { bet_id: betOk.bet.betId, payout_cents: cash.payout });
     assert((await bal(A)).balance_cents === 50 + cash.payout, 'duplicate settle does not double-pay');
     await verifyClean('crash round 1');
 
@@ -196,12 +196,24 @@ async function main() {
     await A.waitFor((m) => m.type === 'crash_state' && m.crash.phase === 'waiting', 'waiting for cancel test', 15000);
     const aCancelBefore = (await bal(A)).balance_cents;
     A.send({ type: 'crash_bet', stake: 25 });
-    await A.waitFor((m) => m.type === 'crash_bet_ok', 'cancel-test bet ok');
+    const cancelBet = await A.waitFor((m) => m.type === 'crash_bet_ok', 'cancel-test bet ok');
     A.send({ type: 'crash_cancel' });
     const cancelOk = await A.waitFor((m) => m.type === 'crash_cancel_ok', 'cancel ok');
     assert(cancelOk.refunded === 25 && cancelOk.coins === aCancelBefore, 'cancel refunds stake in full');
     assert((await bal(A)).balances_nano.held_for_game === 0, 'nothing held after cancel');
-    await verifyClean('crash cancel');
+    // Regression (Amir phone test): re-bet after cancel in the same round
+    // must hold again under a fresh bet_id, not replay the refunded hold.
+    A.msgs.length = 0;
+    A.send({ type: 'crash_bet', stake: 25 });
+    const reBet = await A.waitFor((m) => m.type === 'crash_bet_ok', 're-bet after cancel ok');
+    assert(reBet.bet.betId !== cancelBet.bet.betId, 're-bet after cancel gets fresh bet_id');
+    assert(reBet.coins === aCancelBefore - 25, 're-bet after cancel deducts balance again');
+    assert((await bal(A)).balances_nano.held_for_game > 0, 're-bet stake held_for_game');
+    const reCrashed = await A.waitFor((m) => m.type === 'crash_state' && m.crash.roundId === reBet.bet.roundId && m.crash.phase === 'crashed', 're-bet round crashed', 20000);
+    await sleep(300);
+    assert((await bal(A)).balance_cents === aCancelBefore - 25, 're-bet settles at crash: stake to house, no free bet');
+    assert((await bal(A)).balances_nano.held_for_game === 0, 'nothing held after re-bet settlement');
+    await verifyClean('crash cancel + re-bet');
     A.close(); B.close();
 
     // ---------- flag off: engine absent, client demo untouched ----------
