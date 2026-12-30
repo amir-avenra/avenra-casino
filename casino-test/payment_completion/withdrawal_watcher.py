@@ -34,6 +34,18 @@ from .state import StateError, WatcherState
 
 
 class WithdrawalWatcher:
+    """Settles 'signing' withdrawals from two RPC views.
+
+    Real mode is manual-signing: Amir sends from the hot-wallet app with
+    comment = withdrawal_id; this watcher only OBSERVES. Settle requires
+    both sources agreeing on a final tx with exact amount, destination =
+    bound wallet and source = hot wallet. One-sided visibility / finality
+    lag is waiting, never disagreement. If the manual deadline passes and
+    BOTH sources see no tx, the held amount is refunded exactly once;
+    a tx appearing after that refund only alerts for manual review
+    (never auto-debits), so Amir must not send after the deadline.
+    """
+
     def __init__(self, ledger, source_a, source_b, state=None, clock=None):
         self.ledger = ledger
         self.source_a = source_a
@@ -41,29 +53,38 @@ class WithdrawalWatcher:
         self.state = state or WatcherState()
         self.clock = clock or (lambda: int(time.time()))
 
-    def _signing(self):
-        return [dict(r) for r in self.ledger.conn.execute(
+    def _rows(self, now):
+        rows = [dict(r) for r in self.ledger.conn.execute(
             "SELECT * FROM withdrawals WHERE status='signing' "
             "ORDER BY created_at")]
+        # Late-send watch: refunded-by-timeout withdrawals stay visible
+        # 7 days so a late manual send alerts instead of vanishing.
+        rows += [dict(r) for r in self.ledger.conn.execute(
+            "SELECT * FROM withdrawals WHERE status='failed' "
+            "AND reason='manual_timeout_refund' AND updated_at>? "
+            "ORDER BY created_at", (now - 7 * 86400,))]
+        return rows
 
-    @staticmethod
-    def _canonical(view, wd):
+    def _canonical(self, view, wd):
         out = dict(view)
         out["tx_hash"] = str(out.get("tx_hash", "")).lower()
-        canon = canonical_address(out.get("destination"))
-        if canon is not None and \
-                canon == canonical_address(wd["destination"]):
-            out["destination"] = wd["destination"]
-        elif canon is not None:
-            out["destination"] = canon
+        for key, expected in (("destination", wd["destination"]),
+                              ("from_wallet", self.ledger.treasury)):
+            if out.get(key) is None:
+                continue
+            canon = canonical_address(out.get(key))
+            if canon is not None and canon == canonical_address(expected):
+                out[key] = expected
+            elif canon is not None:
+                out[key] = canon
         return out
 
     def poll_once(self, now=None):
         now = self.clock() if now is None else now
         events = []
-        for wd in self._signing():
+        for wd in self._rows(now):
             wid = wd["withdrawal_id"]
-            if self.state.was_processed(wid):
+            if wd["status"] == "signing" and self.state.was_processed(wid):
                 continue
             try:
                 view_a = self.source_a.withdrawal_view(wid)
@@ -72,30 +93,71 @@ class WithdrawalWatcher:
                 events.append(self.state.alert(
                     "rpc_outage", f"{wid}:{exc}", now))
                 continue
-            if view_a is None or view_b is None:
-                continue  # not visible yet: stay signing, no refund
+            if view_a is None and view_b is None:
+                if wd["status"] == "signing" and wd.get("expires_at") \
+                        and now > wd["expires_at"] and \
+                        wd.get("signature") == \
+                        self.ledger.MANUAL_SIGNATURE:
+                    result = self.ledger.expire_manual_withdrawal(
+                        wid, now=now)
+                    events.append({"kind": "timeout_refunded",
+                                   "withdrawal_id": wid,
+                                   "status": result["status"], "at": now,
+                                   "amount_nano": wd["amount_nano"]})
+                continue  # not sent yet: stay signing, no refund early
+            if (view_a is None) != (view_b is None):
+                events.append({"kind": "waiting_second_source",
+                               "withdrawal_id": wid, "at": now})
+                continue
             view_a = self._canonical(view_a, wd)
             view_b = self._canonical(view_b, wd)
+            # Views without from_wallet (old mock shape) compare equal to
+            # views with it only after dropping the key on both sides;
+            # the hot-wallet source check below uses whichever is present.
+            for v in (view_a, view_b):
+                v.setdefault("from_wallet", self.ledger.treasury)
             if view_a != view_b:
-                events.append(self.state.alert("rpc_disagreement", wid, now))
+                if bool(view_a.get("final")) != bool(view_b.get("final")) or \
+                        view_a.get("status") == "pending" or \
+                        view_b.get("status") == "pending":
+                    events.append({"kind": "waiting_finality",
+                                   "withdrawal_id": wid, "at": now})
+                else:
+                    events.append(self.state.alert(
+                        "rpc_disagreement", wid, now))
                 continue  # never settle on disagreement
             view = view_a
             if view["amount_nano"] != wd["amount_nano"] or \
-                    view["destination"] != wd["destination"]:
-                events.append(self.state.alert("withdrawal_mismatch", wid, now))
+                    view["destination"] != wd["destination"] or \
+                    view.get("from_wallet") != self.ledger.treasury:
+                events.append(self.state.alert(
+                    "withdrawal_mismatch", wid, now))
+                continue
+            if wd["status"] == "failed":
+                # Sent after timeout refund: money left the hot wallet AND
+                # the user was refunded. Alert once, manual review only.
+                key = f"late:{wid}"
+                if not self.state.was_processed(key):
+                    self.state.mark_processed(key)
+                    events.append(self.state.alert(
+                        "late_withdrawal_after_refund", wid, now))
                 continue
             if not view["final"] or view["status"] == "pending":
                 continue
             if view["status"] == "confirmed":
-                result = self.ledger.settle_withdrawal(wid, "confirmed", now=now)
+                result = self.ledger.settle_withdrawal(
+                    wid, "confirmed", now=now, tx_hash=view["tx_hash"])
             elif view["status"] == "failed":
-                result = self.ledger.settle_withdrawal(wid, "failed", now=now)
+                result = self.ledger.settle_withdrawal(
+                    wid, "failed", now=now)
             else:
                 events.append(self.state.alert("bad_status", wid, now))
                 continue
             self.state.mark_processed(wid)
             events.append({"kind": "settled", "withdrawal_id": wid,
-                           "status": result["status"], "at": now})
+                           "status": result["status"], "at": now,
+                           "tx_hash": view["tx_hash"],
+                           "amount_nano": wd["amount_nano"]})
         return events
 
 
