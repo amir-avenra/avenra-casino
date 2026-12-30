@@ -3,10 +3,10 @@ transaction payload and server-side ton_proof verification + bind_wallet.
 
 No real domain, wallet or key lives here: domain/app values come from the
 environment (TONCONNECT_DOMAIN / _APP_NAME / _ICON_URL / _TERMS_URL /
-_PRIVACY_URL) and tests use mock keys only. Ed25519 verification is a small
-pure-Python RFC 8032 implementation so no extra dependency is needed; it
-must be swapped for an audited library before any real-money use (open gap
-for external review).
+_PRIVACY_URL) and tests use mock keys only. Ed25519 verification prefers an
+audited library when one is installed (cryptography, then PyNaCl) and
+otherwise falls back to the pure-Python RFC 8032 implementation below,
+which the test suite verifies against the official RFC 8032 test vectors.
 
 ton_proof message (TON Connect spec):
   message = "ton-proof-item-v2/" || workchain:int32le || address_hash:32
@@ -18,10 +18,14 @@ timestamp window and nonce single-use, then binds via ledger.bind_wallet
 """
 import base64
 import hashlib
+import json
 import os
 import secrets
 import struct
 import time
+
+from .state import StateError
+from .ton_cell import comment_payload_b64
 
 from unified.core import LedgerError
 
@@ -90,10 +94,39 @@ def _hint(data):
     return int.from_bytes(hashlib.sha512(data).digest(), "little")
 
 
-def ed25519_verify(public_key, message, signature):
+def _audited_verify(public_key, message, signature):
+    """True/False via an audited library, or None if none is installed."""
     try:
-        if len(public_key) != 32 or len(signature) != 64:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import \
+            Ed25519PublicKey
+        from cryptography.exceptions import InvalidSignature
+        try:
+            Ed25519PublicKey.from_public_bytes(public_key).verify(
+                signature, message)
+            return True
+        except InvalidSignature:
             return False
+    except ImportError:
+        pass
+    try:
+        import nacl.signing
+        import nacl.exceptions
+        try:
+            nacl.signing.VerifyKey(public_key).verify(message, signature)
+            return True
+        except nacl.exceptions.BadSignatureError:
+            return False
+    except ImportError:
+        return None
+
+
+def ed25519_verify(public_key, message, signature):
+    if len(public_key) != 32 or len(signature) != 64:
+        return False
+    audited = _audited_verify(public_key, message, signature)
+    if audited is not None:
+        return audited
+    try:
         R = _decode_point(signature[:32])
         A = _decode_point(public_key)
         S = int.from_bytes(signature[32:], "little")
@@ -165,23 +198,43 @@ def build_manifest(env=None):
 
 
 class NonceStore:
-    """One-time ton_proof nonces with expiry (in-memory; persist before
-    real use — open gap)."""
+    """One-time ton_proof nonces with expiry. With `path` set, issued
+    nonces persist on disk (atomic JSON) so a restart cannot resurrect a
+    consumed nonce or forget an issued one; a corrupt file fails closed
+    with StateError. Without a path it stays in-memory (tests)."""
 
-    def __init__(self, ttl=600, clock=None):
+    def __init__(self, ttl=600, clock=None, path=None):
         self.ttl = ttl
         self.clock = clock or (lambda: int(time.time()))
+        self.path = path
         self._issued = {}
+        if path and os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    loaded = json.load(fh)
+                self._issued = {k: (v[0], v[1]) for k, v in loaded.items()}
+            except Exception as exc:
+                raise StateError("nonce_store_corrupt") from exc
+
+    def _save(self):
+        if not self.path:
+            return
+        tmp = self.path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(self._issued, fh, sort_keys=True)
+        os.replace(tmp, self.path)
 
     def issue(self, user_id, now=None):
         now = self.clock() if now is None else now
         nonce = secrets.token_urlsafe(24)
         self._issued[nonce] = (user_id, now + self.ttl)
+        self._save()
         return nonce
 
     def consume(self, nonce, user_id, now=None):
         now = self.clock() if now is None else now
         entry = self._issued.pop(nonce, None)  # single use, win or lose
+        self._save()
         if entry is None:
             raise LedgerError("ton_proof_nonce_unknown_or_reused")
         owner, expires = entry
@@ -199,14 +252,17 @@ def connect_payload(nonce):
 
 def deposit_tx_payload(intent, valid_until):
     """TON Connect sendTransaction request for a deposit intent. Amount is
-    integer nano as string; comment = correlation_id. NOTE: the comment
-    must be encoded as a TON cell (0x00000000 prefix) by the client SDK —
-    producing that cell server-side is an open gap for review."""
+    integer nano as string; the comment (= correlation_id) is encoded as a
+    TON cell (0x00000000 prefix, snake-chained) serialized to a base64 BoC
+    in "payload", exactly what the wallet expects; "comment" is kept for
+    display/debugging only."""
     if type(intent["amount_nano"]) is not int:
         raise LedgerError("amount_must_be_positive_int_nano")
     return {"validUntil": int(valid_until),
             "messages": [{"address": intent["destination"],
                           "amount": str(intent["amount_nano"]),
+                          "payload": comment_payload_b64(
+                              intent["correlation_id"]),
                           "comment": intent["correlation_id"]}]}
 
 
