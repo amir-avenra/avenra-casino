@@ -76,6 +76,18 @@ def render(payload: dict) -> dict | None:
     except KeyError:
         raise ValueError(f"unknown topic/status: {topic}/{status}") from None
     amount = format_amount(payload["amount_nano"])  # مبلغ در همهٔ وضعیت‌ها الزامی است
-    return {"delivery": delivery, "history_label": label,
-            "text": template.format(amount=amount,
-                                    correlation_id=payload.get("correlation_id", "-"))}
+    text = template.format(amount=amount,
+                           correlation_id=payload.get("correlation_id", "-"))
+    if topic == "deposit" and status == "confirmed" and \
+            payload.get("received_amount_nano") is not None:
+        # Actual-amount credit: show requested vs received vs credited so a
+        # fee-deducted 0.0999 (for a 0.1 request) is never confusing.
+        text = ("✅ واریز قطعی شد\n"
+                f"مبلغ درخواستی: {format_amount(payload['requested_amount_nano'])}\n"
+                f"مبلغ رسیده: {format_amount(payload['received_amount_nano'])}\n"
+                f"مبلغ شارژشده: {format_amount(payload['credited_amount_nano'])}\n"
+                "موجودی به اندازهٔ مبلغ واقعی رسیده شارژ شد.")
+        if payload.get("excess_amount_nano"):
+            text += (f"\nمبلغ اضافهٔ {format_amount(payload['excess_amount_nano'])} "
+                     "بالای سقف است و برای بررسی دستی ثبت شد.")
+    return {"delivery": delivery, "history_label": label, "text": text}
