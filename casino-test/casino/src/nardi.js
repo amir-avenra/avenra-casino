@@ -46,7 +46,8 @@ class NardiMatch {
     this.pending = null;             // { by: colour } while a double awaits an answer
     this.doubleMs = opts.doubleMs || NARDI_DOUBLE_MS;
     this.canAfford = opts.canAfford || (() => true);        // (userId, cents) -> bool
-    this.charge = opts.charge || (() => ({ ok: true }));    // (cents each) -> { ok } | { ok:false, failed:userId }
+    this.charge = opts.charge || (() => ({ ok: true }));    // (cents each) -> { ok } | { ok:false, failed:userId, error }
+    this.refundCharge = opts.refundCharge || null;          // (cents each) -> refund a cube extra charged as match ended
     this.priv = !!opts.priv;      // friend match: unranked, not shown in the public feed
     this.rollMs = opts.rollMs || NARDI_ROLL_MS;
     this.moveMs = opts.moveMs || NARDI_MOVE_MS;
@@ -250,10 +251,23 @@ class NardiMatch {
     this.players[idx].idle = 0;
     if (!accept) { this.finish(doublerIdx, 'drop'); return { ok: true }; }
     const extra = this.stake * this.cube.value;
+    // Claim the response synchronously BEFORE any await: a second accept
+    // (or a timeout-drop) must not charge/inflate the cube twice.
+    this.pending = null; this.phase = 'charging'; this.clearTimer();
     const r = await this.charge(extra);
+    if (this.phase === 'finished') {
+      // Match ended (resign/disconnect) while charging: the extra stake
+      // was not part of the settled pot, so refund it whole.
+      if (r.ok && this.refundCharge) await this.refundCharge(extra);
+      return { ok: false, error: 'بازی تمام شده' };
+    }
     if (!r.ok) {
+      if (r.error === 'games_stopped') {                          // stop voids the double, nobody drops
+        this.phase = 'roll'; this.arm(this.rollMs); this.emit();
+        return { ok: false, error: 'بازی موقتاً متوقف است؛ دوبل لغو شد' };
+      }
       if (r.failed === this.players[doublerIdx].userId) {         // the doubler can no longer pay: the offer is void
-        this.pending = null; this.phase = 'roll'; this.arm(this.rollMs); this.emit();
+        this.phase = 'roll'; this.arm(this.rollMs); this.emit();
         return { ok: false, error: 'موجودی دوبل‌کننده کافی نیست؛ دوبل لغو شد' };
       }
       this.finish(doublerIdx, 'drop');                            // the taker cannot pay: counts as a drop
@@ -261,7 +275,7 @@ class NardiMatch {
     }
     this.cube.value *= 2; this.cube.owner = this.colorOf(idx);
     this.paid = this.stake * this.cube.value;
-    this.pending = null; this.phase = 'roll'; this.arm(this.rollMs); this.emit();
+    this.phase = 'roll'; this.arm(this.rollMs); this.emit();
     return { ok: true };
   }
 
@@ -282,6 +296,7 @@ class NardiMatch {
   forfeitIdx(idx, how) { this.finish(1 - idx, how); }
 
   finish(winnerIdx, how) {
+    if (this.phase === 'finished') return; // onEnd (payout) exactly once
     this.clearTimer();
     this.phase = 'finished';
     this.winner = winnerIdx;
