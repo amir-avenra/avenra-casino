@@ -94,4 +94,23 @@ def render(payload: dict) -> dict | None:
         if payload.get("excess_amount_nano"):
             text += (f"\nمبلغ اضافهٔ {format_amount(payload['excess_amount_nano'])} "
                      "بالای سقف است و برای بررسی دستی ثبت شد.")
+    if topic == "withdrawal" and payload.get("manual"):
+        # Real manual-signing withdrawal: never label it mock/test.
+        if status == "confirmed":
+            text = ("✅ برداشت انجام شد\n"
+                    f"مبلغ: {amount}\n"
+                    "تراکنش روی شبکه قطعی شد و مبلغ قفل‌شده تسویه شد.")
+            label = "برداشت انجام شد"
+        elif status == "failed" and payload.get("reason") == \
+                "manual_timeout_refund":
+            text = ("⌛ مهلت ارسال برداشت تمام شد و تراکنشی روی شبکه "
+                    "دیده نشد.\n"
+                    f"مبلغ: {amount}\n"
+                    "مبلغ قفل‌شده به موجودی‌ات برگشت؛ دیگر روی این "
+                    "درخواست پول نفرست.")
+            label = "برداشت منقضی شد؛ مبلغ برگشت"
+        elif status == "signing":
+            text = ("⚠️ برداشت تأیید شد و منتظر ارسال دستی خودت از "
+                    f"اپ ولت کازینو است\nمبلغ: {amount}")
+            label = "منتظر ارسال دستی برداشت"
     return {"delivery": delivery, "history_label": label, "text": text}
