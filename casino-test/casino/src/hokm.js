@@ -289,6 +289,7 @@ class HokmMatch {
   }
 
   _finish(team, how) {
+    if (this.phase === 'finished') return; // onEnd (payout) exactly once
     this._clear();
     for (const s of this.seats) if (s && s.dcTimer) { clearTimeout(s.dcTimer); s.dcTimer = null; }
     this.phase = 'finished';
