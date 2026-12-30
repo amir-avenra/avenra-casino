@@ -77,7 +77,8 @@ if __name__ == "__main__":
     for suite in ("test_unified", "test_casino_adapter",
                   "test_payment_bot_flow", "test_ledger_backup",
                   "test_payment_completion",
-                  "test_payment_gaps"):
+                  "test_payment_gaps",
+                  "test_payment_bot_service"):
         p, f = run(load(suite))
         print(f"{suite}: {p} passed, {f} failed")
         total_p += p
