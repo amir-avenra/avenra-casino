@@ -84,13 +84,14 @@ def parse_amount_nano(text):
 class TelegramApiClient(BotApiTransport):
     """BotApiTransport + getUpdates/answerCallbackQuery/getMe (polling)."""
 
-    def call_result(self, method, params):
+    def call_result(self, method, params, timeout_s=None):
         request = urllib.request.Request(
             f"{self._base}/{method}",
             data=json.dumps(params).encode("utf-8"),
             headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as resp:
+            with urllib.request.urlopen(
+                    request, timeout=timeout_s or self.timeout_s) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
         except Exception as exc:  # بدون نشت توکن در متن خطا
             raise BotTransientError(f"bot_api_{method}_failed",
@@ -105,12 +106,18 @@ class TelegramApiClient(BotApiTransport):
     def get_me(self):
         return self.call_result("getMe", {})
 
+    def get_webhook_info(self):
+        return self.call_result("getWebhookInfo", {})
+
     def get_updates(self, offset=None, timeout=25):
         params = {"timeout": timeout,
                   "allowed_updates": ["message", "callback_query"]}
         if offset is not None:
             params["offset"] = offset
-        return self.call_result("getUpdates", params)
+        # Long-poll: HTTP timeout must outlive the Telegram timeout,
+        # otherwise every quiet poll dies at 15s as a fake failure.
+        return self.call_result("getUpdates", params,
+                                timeout_s=timeout + 10)
 
     def answer_callback_query(self, callback_id, text=None):
         params = {"callback_query_id": callback_id}
@@ -404,12 +411,32 @@ class PaymentBotService:
         self.dispatch(now=now)
         return handled
 
-    def run_forever(self, poll_timeout=25, sleep=time.sleep):
-        while True:
+    def run_forever(self, poll_timeout=25, sleep=time.sleep,
+                    iterations=None):
+        failures = 0
+        done = 0
+        while iterations is None or done < iterations:
+            done += 1
             try:
                 self.poll_once(timeout=poll_timeout)
-            except BotTransientError:
-                sleep(3)  # شبکه/تلگرام موقت؛ توکن لاگ نمی‌شود
+                failures = 0
+            except BotTransientError as exc:
+                failures += 1
+                # NEVER silent: a webhook left by an old bot-builder makes
+                # getUpdates fail 409 forever while the process looks
+                # "up" and the bot never answers (2026-12-30 screenshot).
+                if getattr(exc, "status_code", None) == 409:
+                    print("ERROR: Telegram 409 on getUpdates — a webhook "
+                          "is active on this bot (old bot-builder?) or "
+                          "another poller is running. Polling cannot "
+                          "receive updates until the webhook is deleted "
+                          "(deleteWebhook, Amir approval) or the other "
+                          "poller stops.", flush=True)
+                else:
+                    print(f"ERROR: payment bot poll failed "
+                          f"({exc}, status={getattr(exc, 'status_code', None)}"
+                          f"); retrying with backoff.", flush=True)
+                sleep(min(30, 3 * failures))
 
 
 def build_service_from_env(env=None):
@@ -435,23 +462,69 @@ def build_service_from_env(env=None):
     # at a time per process; money moves stay inside ledger transactions.
     ledger.conn.execute("PRAGMA journal_mode=WAL")
     ledger.conn.execute("PRAGMA busy_timeout=5000")
+    if not (env.get("PAYMENT_BOT_USERNAME") or "").strip():
+        env["PAYMENT_BOT_USERNAME"] = "@Botsaz_yeah_bot"
+    raw_admin = (env.get("PAYMENT_ADMIN_ID") or "").strip()
+    try:
+        admin_id = int(raw_admin) if raw_admin else DEFAULT_ADMIN_ID
+    except ValueError:
+        raise LedgerError("payment_admin_id_invalid") from None
     return PaymentBotService(
         ledger, TelegramApiClient(token),
-        admin_id=int(env.get("PAYMENT_ADMIN_ID", DEFAULT_ADMIN_ID)),
+        admin_id=admin_id,
         env=env, bot_db_path=os.path.join(state_dir, "payment-bot.db"),
         queue_state_path=os.path.join(state_dir, "admin-queue.json"),
         mock_settle=env.get("PAYMENT_MOCK_SETTLE", "1") != "0")
 
 
+def preflight(transport, expected_username=None):
+    """Fail closed BEFORE polling, with a readable reason in the log.
+
+    - Token belongs to a different bot than PAYMENT_BOT_USERNAME ->
+      the bot Amir messages will never answer.
+    - A webhook is active (typical for an old bot-builder bot such as
+      @Botsaz_yeah_bot) -> getUpdates is 409 forever; polling receives
+      nothing. We do NOT delete the webhook ourselves: that changes
+      the bot's existing setup and needs Amir's explicit approval.
+    The webhook URL is never printed (it may carry a secret path).
+    """
+    me = transport.get_me()
+    actual = (me.get("username") or "").lstrip("@")
+    expected = (expected_username or "").strip().lstrip("@")
+    if expected and actual.lower() != expected.lower():
+        raise LedgerError(
+            f"payment_bot_username_mismatch: token is for @{actual}, "
+            f"expected @{expected}")
+    info = transport.get_webhook_info()
+    if (info.get("url") or "").strip():
+        raise LedgerError(
+            "payment_bot_webhook_active: a webhook is set on this bot "
+            "(old bot-builder?), so polling getUpdates gets 409 and "
+            "/start is never received. Delete the webhook "
+            "(deleteWebhook) with Amir approval, then start again. "
+            f"pending_update_count={info.get('pending_update_count')}")
+    return me
+
+
 def main():
     try:
         service = build_service_from_env()
+        me = preflight(service.transport,
+                       service.env.get("PAYMENT_BOT_USERNAME"))
     except LedgerError as exc:
-        print(f"payment bot test service not started: {exc}")
+        print(f"ERROR: payment bot test service not started: {exc}",
+              flush=True)
         return 2
-    me = service.transport.get_me()
+    except BotTransientError as exc:
+        print("ERROR: payment bot test service not started: Telegram "
+              f"check failed ({exc}, "
+              f"status={getattr(exc, 'status_code', None)}). "
+              "Check PAYMENT_BOT_TOKEN in .env.test on this server.",
+              flush=True)
+        return 2
     print("payment bot TEST service polling as "
-          f"@{me.get('username')} (mock settle, no real money)")
+          f"@{me.get('username')} (mock settle, no real money)",
+          flush=True)
     service.run_forever()
     return 0
 
