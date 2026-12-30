@@ -36,6 +36,7 @@ the ledger core. Nothing here talks to TON, a wallet, Telegram or HTTP
 except the separate test service module.
 """
 from unified.core import NANO, LedgerError, MockSigner
+from unified.history import user_history
 
 CENT_NANO = NANO // 100
 START_COINS = 200  # mirrors src/store.js START_COINS (2.00 GRAM)
@@ -95,6 +96,13 @@ class CasinoLedgerAdapter:
         if not self.enabled:
             raise LedgerError("ledger_test_disabled")
         return self.ledger.balances(user_id)
+
+    # ---------- history (read-only, real ledger only) ----------
+    def history(self, user_id, filter="all", cursor=None, limit=10, now=None):
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        return user_history(self.ledger, user_id, filter=filter,
+                            cursor=cursor, limit=limit, now=now)
 
     # ---------- game bets ----------
     def _bet(self, bet_id):
