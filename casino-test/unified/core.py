@@ -277,20 +277,28 @@ class UnifiedLedger:
                     (delta, user_id))
         return tx_id
 
+    # Mock seed funding (tools/fund_test_user.py: three 1-unit mock
+    # deposits = $3 test balance) is NOT a user deposit and must not
+    # consume the daily deposit caps — otherwise the seeded admin hits
+    # user_daily_cap on the very first real /deposit 0.1 test.
+    SEED_REQUEST_PREFIX = "phone-test-fund-"
+
     def _check_caps(self, table, user_id, amount, now, dead_statuses):
         if amount > PER_TX:
             raise LedgerError("per_tx_cap")
         dead = ",".join("?" * len(dead_statuses))
+        seed = " AND client_request_id NOT LIKE ?"
+        seed_arg = self.SEED_REQUEST_PREFIX + "%"
         mine = self.conn.execute(
             f"SELECT COALESCE(SUM(amount_nano),0) FROM {table} WHERE user_id=? "
-            f"AND created_at>? AND status NOT IN ({dead})",
-            (user_id, now - DAY, *dead_statuses)).fetchone()[0]
+            f"AND created_at>? AND status NOT IN ({dead}){seed}",
+            (user_id, now - DAY, *dead_statuses, seed_arg)).fetchone()[0]
         if mine + amount > USER_DAILY:
             raise LedgerError("user_daily_cap")
         total = self.conn.execute(
             f"SELECT COALESCE(SUM(amount_nano),0) FROM {table} WHERE created_at>? "
-            f"AND status NOT IN ({dead})",
-            (now - DAY, *dead_statuses)).fetchone()[0]
+            f"AND status NOT IN ({dead}){seed}",
+            (now - DAY, *dead_statuses, seed_arg)).fetchone()[0]
         if total + amount > GLOBAL_DAILY:
             raise LedgerError("global_daily_cap")
 
