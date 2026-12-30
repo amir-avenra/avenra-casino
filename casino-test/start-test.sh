@@ -46,6 +46,7 @@ fi
 echo "Starting ledger test service on 127.0.0.1:$LEDGER_PORT ..."
 CASINO_LEDGER_TEST=1 CASINO_LEDGER_TEST_PORT=$LEDGER_PORT \
   CASINO_LEDGER_TEST_DB="$ROOT/runtime/ledger.db" \
+  PAYMENT_HOT_WALLET="${PAYMENT_HOT_WALLET:-}" \
   nohup python3 -m casino_test.service > runtime/logs/ledger.log 2>&1 &
 echo $! > runtime/ledger.pid
 wait_url "http://127.0.0.1:$LEDGER_PORT/health" "ledger" || exit 1
@@ -61,6 +62,7 @@ PORT=$CASINO_PORT DATA_DIR="$ROOT/runtime/casino-data" \
   TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}" \
   TELEGRAM_BOT_USERNAME="${TELEGRAM_BOT_USERNAME:-}" \
   TELEGRAM_MINI_APP_URL="${TELEGRAM_MINI_APP_URL:-}" \
+  CASINO_PUBLIC_BASE_URL="${CASINO_PUBLIC_BASE_URL:-}" \
   nohup node server.js > "$ROOT/runtime/logs/casino.log" 2>&1 &
 echo $! > "$ROOT/runtime/casino.pid"
 cd "$ROOT"
@@ -71,6 +73,7 @@ wait_url "http://127.0.0.1:$CASINO_PORT/health" "casino" || exit 1
 if [ "${PAYMENT_WATCHERS:-0}" = "1" ] && ! alive watcher; then
   echo "Starting payment watchers (test flag on) ..."
   CASINO_LEDGER_TEST_DB="$ROOT/runtime/ledger.db" \
+    PAYMENT_HOT_WALLET="${PAYMENT_HOT_WALLET:-}" \
     PAYMENT_WATCHER_STATE_DIR="$ROOT/runtime/watcher-state" \
     nohup python3 -m payment_completion.runner --loop \
     > runtime/logs/watcher.log 2>&1 &
