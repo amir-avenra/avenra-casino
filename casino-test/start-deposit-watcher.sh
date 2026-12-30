@@ -4,7 +4,9 @@
 # Public Toncenter + TonAPI endpoints are defaults in code when
 # PAYMENT_REAL_DEPOSIT_TEST=1; API keys optional via .env.test:
 #   PAYMENT_RPC_A_KEY=...  PAYMENT_RPC_B_KEY=...
-# Optional overrides: PAYMENT_RPC_A_URL / PAYMENT_RPC_B_URL.
+# Optional overrides: PAYMENT_RPC_A_URL / PAYMENT_RPC_B_URL and
+# PAYMENT_RPC_A_FALLBACK_URL / PAYMENT_RPC_B_FALLBACK_URL. Head failure
+# no longer blocks credit; log detail shows provider+HTTP status.
 set -u
 cd "$(dirname "$0")"
 ROOT="$PWD"
@@ -34,6 +36,8 @@ PAYMENT_REAL_DEPOSIT_TEST=1 PAYMENT_DEPOSIT_ONLY=1 \
   PAYMENT_RPC_B_URL="${PAYMENT_RPC_B_URL:-https://tonapi.io}" \
   PAYMENT_RPC_A_KEY="${PAYMENT_RPC_A_KEY:-}" \
   PAYMENT_RPC_B_KEY="${PAYMENT_RPC_B_KEY:-}" \
+  PAYMENT_RPC_A_FALLBACK_URL="${PAYMENT_RPC_A_FALLBACK_URL:-}" \
+  PAYMENT_RPC_B_FALLBACK_URL="${PAYMENT_RPC_B_FALLBACK_URL:-}" \
   PAYMENT_WATCHER_STATE_DIR="$ROOT/runtime/watcher-state" \
   PAYMENT_WATCHER_INTERVAL="${PAYMENT_WATCHER_INTERVAL:-10}" \
   nohup python3 -m payment_completion.runner --loop \
