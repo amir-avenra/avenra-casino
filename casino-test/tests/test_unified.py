@@ -96,16 +96,17 @@ def test_wallet_mismatch_blocked_both_sides(led):
         led.request_withdrawal(U, NANO // 2, "OTHER_WALLET", "w1", now=T0)
 
 
-def test_amount_mismatch_and_replay_no_double_credit(led):
+def test_actual_amount_credits_and_replay_no_double_credit(led):
     intent = led.create_deposit_intent(U, NANO, "d1", now=T0)
     view = {"tx_hash": "tx1", "amount_nano": NANO // 2, "from_wallet": WALLET,
             "to_wallet": led.treasury, "final": True}
-    assert led.observe_deposit(intent["correlation_id"], view, dict(view),
-                               now=T0)["status"] != "confirmed"
+    out = led.observe_deposit(intent["correlation_id"], view, dict(view), now=T0)
+    assert out["status"] == "confirmed"  # actual 0.5 credited, not requested 1
+    assert out["credited_amount_nano"] == NANO // 2
     assert deposit(led, req="d2", tx="tx2")["status"] == "confirmed"
     again = deposit(led, req="d2", tx="tx2")  # same intent replay
     assert again["status"] == "confirmed"
-    assert led.balances(U)["available"] == NANO
+    assert led.balances(U)["available"] == NANO // 2 + NANO
     assert led.verify() == []
 
 
@@ -167,8 +168,8 @@ def test_expired_intent(led):
     view = {"tx_hash": "tx1", "amount_nano": NANO, "from_wallet": WALLET,
             "to_wallet": led.treasury, "final": True}
     out = led.observe_deposit(intent["correlation_id"], view, dict(view), now=T0 + 902)
-    assert out["status"] == "expired"
-    assert led.balances(U)["available"] == 0
+    assert out["status"] == "confirmed" and out["late"] is True
+    assert led.balances(U)["available"] == NANO  # late actual, once
 
 
 def test_outbox_dedup_amount_and_single_requested_message(led):
