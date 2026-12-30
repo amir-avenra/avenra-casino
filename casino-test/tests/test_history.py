@@ -124,9 +124,11 @@ def test_http_route_and_price(monkeypatch):
         req = Request(f"http://127.0.0.1:{srv.server_port}/history",
                       data=json.dumps({"user_id": U}).encode(), method="POST")
         out = json.load(urlopen(req))
+        price = json.load(urlopen(f"http://127.0.0.1:{srv.server_port}/price"))
     finally:
         srv.shutdown()
     assert out["price"] == {"usd": 1.6, "stale": False}
+    assert price == {"usd": 1.6, "stale": False}
     assert out["items"][0]["amount_nano"] == 2 * NANO
 
 
@@ -153,3 +155,68 @@ def test_price_cache_keeps_last_value():
     assert parse(b'{"rates":{"GRAM":{"prices":{"USD":2}}}}') == 2.0
     with pytest.raises(Exception):
         parse(b'{"rates":{}}')
+
+
+def _states(item):
+    return [(s["key"], s["state"]) for s in item["detail"]["steps"]]
+
+
+def test_detail_fields_and_withdrawal_steps():
+    led, a = make()
+    wd = lambda: a.history(U, filter="withdraw")["items"][0]
+    w = a.mock_withdrawal_request(U, 30, W, "w1", now=NOW + 1)
+    wid = w["withdrawal_id"]
+    d = wd()["detail"]
+    assert set(d) == {"ref", "to_wallet", "steps"}           # no comment/source
+    assert (d["ref"], d["to_wallet"]) == (wid, W)
+    assert [s["state"] for s in d["steps"]] == ["done", "current", "todo", "todo"]
+    led.approve_withdrawal(wid, "admin-7", now=NOW + 2)
+    assert [s["state"] for s in wd()["detail"]["steps"]] == [
+        "done", "done", "current", "todo"]
+    led.begin_manual_withdrawal(wid, "admin-7", now=NOW + 3)
+    d = wd()["detail"]
+    assert d["comment"] == wid
+    assert [s.get("ts") for s in d["steps"]] == [NOW + 1, NOW + 2, NOW + 3, None]
+    before = dump(led)
+    assert "admin-7" not in json.dumps(wd()) and "manual:" not in json.dumps(wd())
+    assert dump(led) == before
+    led.settle_withdrawal(wid, "confirmed", now=NOW + 4)
+    assert [s["state"] for s in wd()["detail"]["steps"]] == ["done"] * 4
+
+
+def test_detail_failed_steps_and_deposits():
+    led, a = make()
+    top = lambda f, now=None: a.history(U, filter=f, now=now)["items"][0]
+    w = a.mock_withdrawal_request(U, 30, W, "w1", now=NOW + 1)
+    a.admin_reject_withdrawal(w["withdrawal_id"], "admin", now=NOW + 2)
+    assert _states(top("withdraw"))[1] == ("admin", "failed")
+    w = a.mock_withdrawal_request(U, 30, W, "w2", now=NOW + 3)
+    a.admin_approve_withdrawal(w["withdrawal_id"], "admin", now=NOW + 4)
+    a.mock_sign_and_settle_withdrawal(w["withdrawal_id"], now=NOW + 5,
+                                      outcome="failed")
+    assert _states(top("withdraw"))[2] == ("network", "failed")
+
+    done = top("deposit")                                    # no admin step
+    assert _states(done) == [("created", "done"), ("network", "done"),
+                             ("final", "done")]
+    d = done["detail"]
+    assert d["comment"] == d["ref"] and d["from_wallet"] == W and d["to_wallet"]
+    assert "ts" not in d["steps"][1]              # never seen as 'pending'
+    i = led.create_deposit_intent(U, NANO // 2, "d2", now=NOW + 6)
+    cid = i["correlation_id"]
+    led.mark_submitted(U, cid, now=NOW + 6)
+    assert _states(top("deposit", NOW + 7))[1] == ("network", "current")
+    assert _states(top("deposit", NOW + 5000))[1] == ("network", "failed")
+    view = {"tx_hash": "d" * 64, "amount_nano": NANO // 2, "final": False,
+            "from_wallet": i["wallet_address"], "to_wallet": i["destination"]}
+    led.observe_deposit(cid, view, dict(view), now=NOW + 8)
+    assert _states(top("deposit", NOW + 9))[1:] == [("network", "done"),
+                                                    ("final", "current")]
+
+
+def test_game_detail_has_only_an_id():
+    _, a = make()
+    a.hold_bet(U, 10, "penalty:m1:222", now=NOW + 1)
+    a.settle_bet("penalty:m1:222", 20, now=NOW + 2)
+    g = a.history(U, filter="game")["items"][0]
+    assert g["detail"] == {"ref": "bet:penalty:m1:222"}
