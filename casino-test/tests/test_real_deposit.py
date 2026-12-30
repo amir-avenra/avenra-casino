@@ -268,3 +268,48 @@ def test_toncenter_head_v2_fallback_and_tx_cache():
     assert src.head()["seq"]==77
     src.deposit_view("dep_x"); src.deposit_view("dep_y")
     assert sum("transactions" in p for p in paths)==1  # cached within poll
+
+def test_amount_format_exact_trimmed_decimal_never_rounds():
+    from payment_bot.texts import format_amount, render
+    cases={
+        100_000_000:"0.1 واحد تست",
+        99_900_000:"0.0999 واحد تست",
+        99_999_999:"0.099999999 واحد تست",
+        100_000_001:"0.100000001 واحد تست",
+        1:"0.000000001 واحد تست",
+        1_234_567_890:"1.23456789 واحد تست",
+        0:"0 واحد تست",
+    }
+    for nano,expected in cases.items():
+        assert format_amount(nano)==expected
+    for bad in (True,False,0.1,"100000000",None,-1):
+        with pytest.raises(ValueError):
+            format_amount(bad)
+    payload={"topic":"deposit","status":"confirmed","audience":"user",
+             "amount_nano":99_900_000,"requested_amount_nano":100_000_000,
+             "received_amount_nano":99_900_000,
+             "credited_amount_nano":99_900_000}
+    text=render(payload)["text"]
+    assert "مبلغ درخواستی: 0.1 واحد تست" in text
+    assert "مبلغ رسیده: 0.0999 واحد تست" in text
+    assert "مبلغ شارژشده: 0.0999 واحد تست" in text
+    assert "مبلغ رسیده: 0.1" not in text
+
+def test_provider_amount_parsing_exact_int_nano_no_rounding():
+    from payment_completion.providers import tonapi_deposit_view, toncenter_deposit_view
+    from payment_completion.rpc import RpcUnavailable
+    # Toncenter sends nano as a decimal string; TonAPI as an int. Both must
+    # preserve every nano (99_900_000), never round up to 100_000_000.
+    tc={"transactions":[{"hash":"aa"*32,"lt":1,"aborted":False,
+        "in_msg":{"source":SENDER_F,"destination":HOT_F,"value":"99900000",
+                  "message_content":{"decoded":{"comment":"dep_exact"}}}}]}
+    ta={"transactions":[{"hash":"aa"*32,"lt":1,"success":True,
+        "in_msg":{"source":{"address":SENDER_F},
+                  "destination":{"address":HOT_F},"value":99_900_000,
+                  "decoded_body":{"text":"dep_exact"}}}]}
+    assert toncenter_deposit_view(tc,"dep_exact",HOT_F)["amount_nano"]==99_900_000
+    assert tonapi_deposit_view(ta,"dep_exact",HOT_F)["amount_nano"]==99_900_000
+    for bad in (99_900_000.0,True,"99.9","-1",None):
+        ta["transactions"][0]["in_msg"]["value"]=bad
+        with pytest.raises(RpcUnavailable):
+            tonapi_deposit_view(ta,"dep_exact",HOT_F)
