@@ -1519,7 +1519,7 @@ wss.on('connection', (ws, req) => {
         userId: me.userId,
         name: me.name,
         guest,
-        coins: ledger.enabled ? await coinsOf(me.userId) : store.getCoins(me.userId),
+        coins: ledger.enabled ? await coinsOf(me.userId, true) : store.getCoins(me.userId),
         ledgerTest: ledger.enabled,
         isAdmin: !!me.isAdmin,
         banned: store.isBanned(me.userId),
@@ -1547,6 +1547,11 @@ wss.on('connection', (ws, req) => {
     const table = msg.tableId ? tableById(msg.tableId) : (client.tableId ? tableById(client.tableId) : null);
 
     switch (msg.type) {
+      case 'balance_refresh':
+        // External credit (payment bot/watcher, same ledger DB + same
+        // Telegram user id) must show in the Mini App without a game
+        // action: always read fresh, never the 250ms cache.
+        return send(ws, { type: 'coins', coins: ledger.enabled ? await coinsOf(me.userId, true) : store.getCoins(me.userId) });
       case 'list_tables':
         return send(ws, { type: 'lobby', tables: tables.map((t) => t.lobbyInfo()) });
       case 'join': {
