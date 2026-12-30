@@ -74,6 +74,17 @@ def caps_from_env(env=None):
         "min_withdrawal": NANO // 100 if real else 0,
         "withdrawal_ttl": max(3600, val("PAYMENT_WITHDRAWAL_TTL_SECONDS", 3600))
                           if real else INTENT_TTL,
+        # Withdrawal caps are separate and tighter than deposit caps
+        # (Amir 2026-12-30): real defaults 10 GRAM per withdrawal,
+        # 20 GRAM per user per rolling 24h, 50 GRAM whole system.
+        # Manual admin approval stays mandatory regardless of amount.
+        "withdrawal_per_tx_cap": val("PAYMENT_WITHDRAWAL_PER_TX_CAP_NANO", 10*NANO if real else PER_TX),
+        "withdrawal_user_daily_cap": val("PAYMENT_WITHDRAWAL_USER_DAILY_CAP_NANO", 20*NANO if real else USER_DAILY),
+        "withdrawal_global_daily_cap": val("PAYMENT_WITHDRAWAL_GLOBAL_DAILY_CAP_NANO", 50*NANO if real else GLOBAL_DAILY),
+        # Large-amount / large-balance admin alert thresholds (real):
+        # withdrawal >= 5 GRAM or user total balance >= 20 GRAM alerts.
+        "withdrawal_alert_amount": val("PAYMENT_WITHDRAWAL_ALERT_AMOUNT_NANO", 5*NANO if real else PER_TX),
+        "balance_alert_amount": val("PAYMENT_BALANCE_ALERT_AMOUNT_NANO", 20*NANO if real else 10*NANO),
     }
 
 BUCKETS = ("available", "held_for_game", "held_for_withdrawal")
@@ -265,6 +276,11 @@ class UnifiedLedger:
         self.intent_ttl = caps.get("intent_ttl", INTENT_TTL)
         self.min_withdrawal = caps.get("min_withdrawal", 0)
         self.withdrawal_ttl = caps.get("withdrawal_ttl", INTENT_TTL)
+        self.withdrawal_per_tx_cap = caps.get("withdrawal_per_tx_cap", self.per_tx_cap)
+        self.withdrawal_user_daily_cap = caps.get("withdrawal_user_daily_cap", self.user_daily_cap)
+        self.withdrawal_global_daily_cap = caps.get("withdrawal_global_daily_cap", self.global_daily_cap)
+        self.withdrawal_alert_amount = caps.get("withdrawal_alert_amount", 5*NANO)
+        self.balance_alert_amount = caps.get("balance_alert_amount", 20*NANO)
 
     def _startup_gate(self):
         """Fail-closed before any money path opens (Thersa, msg 809):
@@ -429,8 +445,10 @@ class UnifiedLedger:
     # user_daily_cap on the very first real /deposit 0.1 test.
     SEED_REQUEST_PREFIX = "phone-test-fund-"
 
-    def _check_caps(self, table, user_id, amount, now, dead_statuses):
-        if amount > self.per_tx_cap:
+    def _check_caps(self, table, user_id, amount, now, dead_statuses, caps=None):
+        per_tx, user_daily, global_daily = caps or (
+            self.per_tx_cap, self.user_daily_cap, self.global_daily_cap)
+        if amount > per_tx:
             raise LedgerError("per_tx_cap")
         dead = ",".join("?" * len(dead_statuses))
         seed = " AND client_request_id NOT LIKE ?"
@@ -439,13 +457,13 @@ class UnifiedLedger:
             f"SELECT COALESCE(SUM(amount_nano),0) FROM {table} WHERE user_id=? "
             f"AND created_at>? AND status NOT IN ({dead}){seed}",
             (user_id, now - DAY, *dead_statuses, seed_arg)).fetchone()[0]
-        if mine + amount > self.user_daily_cap:
+        if mine + amount > user_daily:
             raise LedgerError("user_daily_cap")
         total = self.conn.execute(
             f"SELECT COALESCE(SUM(amount_nano),0) FROM {table} WHERE created_at>? "
             f"AND status NOT IN ({dead}){seed}",
             (now - DAY, *dead_statuses, seed_arg)).fetchone()[0]
-        if total + amount > self.global_daily_cap:
+        if total + amount > global_daily:
             raise LedgerError("global_daily_cap")
 
     # ---------- users / wallet ----------
@@ -966,7 +984,10 @@ class UnifiedLedger:
             if amount_nano < self.min_withdrawal:
                 raise LedgerError("below_minimum_withdrawal")
             self._check_caps("withdrawals", user_id, amount_nano, now,
-                             ("rejected", "failed"))
+                             ("rejected", "failed"),
+                             caps=(self.withdrawal_per_tx_cap,
+                                   self.withdrawal_user_daily_cap,
+                                   self.withdrawal_global_daily_cap))
             bal = self.balances(user_id)
             if bal["available"] < amount_nano:
                 raise LedgerError("insufficient_available")
@@ -985,7 +1006,16 @@ class UnifiedLedger:
                        user_id, now)
             # "requested" is the admin queue; exactly one message.
             self._emit("withdrawal", cid, "requested", amount_nano, user_id, now)
-            return dict(self._withdrawal(wid))
+            out = dict(self._withdrawal(wid))
+            total_balance = sum(self.balances(user_id).values())
+            out["large_alert"] = bool(
+                amount_nano >= self.withdrawal_alert_amount
+                or total_balance >= self.balance_alert_amount)
+            out["user_total_balance_nano"] = total_balance
+            if out["large_alert"]:
+                self._emit("alert", cid, "large_withdrawal", amount_nano,
+                           user_id, now, user_total_balance_nano=total_balance)
+            return out
 
     def _withdrawal(self, wid):
         return self.conn.execute(
