@@ -89,8 +89,8 @@ async function chargeStakes(game, matchId, players, stake, suffix) {
 async function refundStake(game, matchId, userId, stake, suffix) {
   if (stake <= 0) return;
   if (ledger.enabled) {
-    try { await ledger.refundBet(ledger.betIdFor(game, matchId, userId, suffix)); }
-    catch (e) { console.error('[ledger-test] refund failed:', e.message); }
+    await settleRetry('refund ' + game + ' ' + matchId,
+      () => ledger.refundBet(ledger.betIdFor(game, matchId, userId, suffix)));
   } else store.addCoins(userId, stake);
 }
 // Balance display push that follows the flag (ledger balance in test mode).
@@ -117,6 +117,18 @@ async function dropBroke(q, stake, dequeuedType) {
 // holds with total payout = stack returned (first hold carries the whole
 // payout, the rest settle at 0; house nets the difference vs the bot/other
 // players exactly like play coins). Flag off: untouched play-coin path.
+// Settlement retry: bet_id idempotency makes replay safe, so a transient
+// ledger failure must never lock stakes — retry with backoff in background.
+function settleRetry(label, fn) {
+  let attempt = 0;
+  const run = () => fn().catch((e) => {
+    attempt++;
+    if (attempt > 60) { console.error('[ledger] ' + label + ' gave up:', e.message); return; }
+    const t = setTimeout(run, Math.min(30000, 1000 * attempt));
+    if (t.unref) t.unref();
+  });
+  return run();
+}
 const pokerOpenBets = new Map(); // tableId:userId -> [betId]
 let pokerBetSeq = 0;
 async function pokerHold(tableId, userId, amount) {
@@ -129,11 +141,17 @@ async function pokerHold(tableId, userId, amount) {
 }
 async function pokerSettle(tableId, userId, back) {
   const key = tableId + ':' + userId;
-  const bets = pokerOpenBets.get(key) || [];
-  pokerOpenBets.delete(key);
-  for (let i = 0; i < bets.length; i++) {
-    await ledger.settleBet(bets[i], i === 0 ? back : 0);
-  }
+  const bets = (pokerOpenBets.get(key) || []).slice();
+  // Remove each bet only after it settles; a mid-loop failure keeps the
+  // rest tracked and the whole settle retries (replay is idempotent).
+  await settleRetry('poker settle ' + key, async () => {
+    for (let i = 0; i < bets.length; i++) {
+      await ledger.settleBet(bets[i], i === 0 ? back : 0);
+      const cur = pokerOpenBets.get(key) || [];
+      pokerOpenBets.set(key, cur.filter((x) => x !== bets[i]));
+    }
+    if (!(pokerOpenBets.get(key) || []).length) pokerOpenBets.delete(key);
+  });
   return bets;
 }
 const wheel = createWheel(store, DATA_DIR, { manualCredit: ledger.enabled });
@@ -398,13 +416,20 @@ async function startNardiMatch(stake, a, b, priv, cube) {
     charge: async (cents) => {
       const suffix = 'cube' + m.cube.value;
       const charged = await chargeStakes('nardi', m.id, m.players, cents, suffix);
-      if (!charged.ok) return { ok: false, failed: charged.fail };
+      if (!charged.ok) return { ok: false, failed: charged.fail, error: charged.error };
       if (ledger.enabled) {
         m._ledgerExtraBets = m._ledgerExtraBets || [];
         for (const pl of m.players) m._ledgerExtraBets.push({ userId: pl.userId, suffix });
       }
       for (const pl of m.players) await sendCoinsOf(pl.userId);
       return { ok: true };
+    },
+    // Cube extra charged while the match finished: refund both extras.
+    refundCharge: async (cents) => {
+      const suffix = 'cube' + m.cube.value;
+      for (const pl of m.players) await refundStake('nardi', m.id, pl.userId, cents, suffix);
+      if (m._ledgerExtraBets) m._ledgerExtraBets = m._ledgerExtraBets.filter((x) => x.suffix !== suffix);
+      for (const pl of m.players) await sendCoinsOf(pl.userId);
     },
   });
   const charged = await chargeStakes('nardi', m.id, [a, b], stake);
@@ -623,14 +648,14 @@ async function settleHokmMatch(mm) {
     for (const uid of st.winners) {
       store.addCoins(uid, st.payoutEach);
       mm.result.payouts[uid] = st.stake;
-      if (record) {
+      if (record && !mm._recorded) {
         store.recordMatch(uid, 'win', st.stake);
         store.pushFeed({ game: 'حکم', name: nameOf(uid), stake: st.stake, payout: st.payoutEach, vsBot: false });
       }
     }
     for (const uid of st.losers) {
       mm.result.payouts[uid] = -st.stake;
-      if (record) store.recordMatch(uid, 'loss', -st.stake);
+      if (record && !mm._recorded) store.recordMatch(uid, 'loss', -st.stake);
     }
   } else if (st.kind === 'void') {
     for (const uid of st.refund) { store.addCoins(uid, mm.stake); mm.result.payouts[uid] = 0; }
@@ -648,7 +673,10 @@ async function settleHokmMatch(mm) {
 // Winners who did not leave settle at payoutEach (2x stake), losers at 0,
 // void refunds every stake. A forfeited winner's stake stays with the
 // house, exactly like the play-coin path. Replay never double-pays.
-async function settleHokmLedger(mm) {
+function settleHokmLedger(mm) {
+  return settleRetry('settle hokm ' + mm.id, () => settleHokmLedgerOnce(mm));
+}
+async function settleHokmLedgerOnce(mm) {
   const st = mm.settlement();
   const record = !mm.priv && mm.stake > 0;
   const nameOf = (uid) => { const i = mm.seatOf(uid); return i >= 0 ? String(mm.seats[i].name).split(' ')[0] : ''; };
@@ -672,6 +700,7 @@ async function settleHokmLedger(mm) {
       mm.result.payouts[uid] = 0;
     }
   }
+  mm._recorded = true;
   mm.result.settled = true;
   for (const s of mm.humans()) {
     await sendCoinsOf(s.userId);
@@ -743,6 +772,28 @@ const tradeRooms = new TradeRooms();
 const tradeWatchers = new Set(); // userIds with the trade view open (price ticks)
 const btcFeed = new BtcFeed({ onTick: () => broadcastTradePrice() });
 btcFeed.start();
+// TEST ONLY deterministic trade feed (CASINO_LEDGER_TEST=1 + TRADE_TEST_FEED=1,
+// wired test copy only): a steadily rising fresh price so integration tests
+// can force binary win (enter 'up') / loss (enter 'down') in milliseconds
+// instead of waiting on real BTC. Never active in the live casino: the
+// ledger flag itself is test-only and this needs its own env opt-in.
+const TRADE_TEST_FEED = ledger.enabled && process.env.TRADE_TEST_FEED === '1';
+const tradeFeed = TRADE_TEST_FEED ? (() => {
+  const t0 = Date.now();
+  const step = Number(process.env.TRADE_TEST_PRICE_STEP || 10); // $/s, rising
+  const price = () => 100000 + ((Date.now() - t0) / 1000) * step;
+  return {
+    getPrice: price,
+    isFresh: () => true,
+    candles: () => [],
+    priceTs: () => Date.now(),
+    snapshot: () => ({ price: price(), ts: Date.now(), fresh: true, candles: [], candles5: [] }),
+  };
+})() : btcFeed;
+const tradeTestOpts = TRADE_TEST_FEED ? {
+  expiryMs: Number(process.env.TRADE_TEST_EXPIRY_MS || 300),
+  targetPoints: Number(process.env.TRADE_TEST_TARGET_POINTS || 1),
+} : {};
 
 function tradeLobbyInfo() {
   const out = [];
@@ -805,8 +856,8 @@ function sendTradeSnapshot(userId) {
 async function startTradeMatch(stake, a, b, priv, kind) {
   kind = tradeKind(kind);
   const m = kind === 'normal'
-    ? new TradeNormalMatch(stake, { priv: !!priv, feed: btcFeed })
-    : new TradeMatch(stake, { priv: !!priv, feed: btcFeed });
+    ? new TradeNormalMatch(stake, { priv: !!priv, feed: tradeFeed })
+    : new TradeMatch(stake, { priv: !!priv, feed: tradeFeed, ...tradeTestOpts });
   const charged = await chargeStakes('trade', m.id, [a, b], stake);
   if (!charged.ok) {
     const stopped = charged.error === 'games_stopped';
@@ -854,8 +905,8 @@ async function startTradeBotMatch(user, stake, difficulty, kind) {
   const diff = normalizeDifficulty(difficulty);
   const botId = 'trade-bot:' + (++tradeBotSeq) + ':' + Date.now().toString(36);
   const m = kind === 'normal'
-    ? new TradeNormalMatch(stake, { priv: stake === 0, vsBot: true, difficulty: diff, feed: btcFeed })
-    : new TradeMatch(stake, { priv: stake === 0, vsBot: true, difficulty: diff, feed: btcFeed });
+    ? new TradeNormalMatch(stake, { priv: stake === 0, vsBot: true, difficulty: diff, feed: tradeFeed })
+    : new TradeMatch(stake, { priv: stake === 0, vsBot: true, difficulty: diff, feed: tradeFeed, ...tradeTestOpts });
   const charged = await chargeStakes('trade', m.id, [user], stake);
   if (!charged.ok) {
     const c = clients.get(user.userId);
@@ -970,7 +1021,10 @@ async function settleMatch(game, gameFa, mm) {
 // in mm._ledgerExtraBets) settle at 0 for both sides, so the winner still
 // nets exactly the pot and the house nets zero on a human-vs-human match.
 // Replaying the same bet_id never double-pays (adapter idempotency).
-async function settleLedgerMatch(game, gameFa, mm) {
+function settleLedgerMatch(game, gameFa, mm) {
+  return settleRetry('settle ' + game + ' ' + mm.id, () => settleLedgerMatchOnce(game, gameFa, mm));
+}
+async function settleLedgerMatchOnce(game, gameFa, mm) {
   const humans = mm.players.filter((p) => !p.isBot);
   const vsBot = mm.players.some((p) => p.isBot);
   const record = game === 'trade' ? mm.stake > 0 : !mm.priv;
@@ -980,20 +1034,22 @@ async function settleLedgerMatch(game, gameFa, mm) {
     if (mm.winner === -2) {
       for (const p of humans) {
         await ledger.refundBet(ledger.betIdFor(game, mm.id, p.userId));
-        if (record) store.recordMatch(p.userId, 'draw', 0);
+        if (record && !mm._recorded) store.recordMatch(p.userId, 'draw', 0);
       }
+      mm._recorded = true;
       for (const x of extras) await ledger.refundBet(ledger.betIdFor(game, mm.id, x.userId, x.suffix));
     } else {
       const w = mm.players[mm.winner];
       for (const p of humans) {
         await ledger.settleBet(ledger.betIdFor(game, mm.id, p.userId), p === w ? mm.pot : 0);
         if (p === w) {
-          if (record) {
+          if (record && !mm._recorded) {
             store.recordMatch(p.userId, 'win', mm.pot - each);
             store.pushFeed({ game: gameFa, name: String(p.name).split(' ')[0], stake: each, payout: mm.pot, vsBot });
           }
-        } else if (record) store.recordMatch(p.userId, 'loss', -each);
+        } else if (record && !mm._recorded) store.recordMatch(p.userId, 'loss', -each);
       }
+      mm._recorded = true;
       for (const x of extras) await ledger.settleBet(ledger.betIdFor(game, mm.id, x.userId, x.suffix), 0);
     }
   }
@@ -1133,6 +1189,7 @@ function removeFromQueuesAndMatches(userId) {
   { const hr = hokmRooms.leave(userId); if (hr && !hr.removed) sendHokmRoomToAll(hr.room); }
   const hm = hokmClientMatch(userId); if (hm) hm.leave(userId, 'ban');
   tradeRooms.cancel(userId);
+  nardiRooms.cancel(userId);
   tradeWatchers.delete(userId);
   const pm = penaltyClientMatch(userId); if (pm) pm.playerDisconnected(userId);
   const rm = raceClientMatch(userId); if (rm) rm.playerDisconnected(userId);
@@ -1359,6 +1416,7 @@ else console.log('[casino] house bot NOT seated:', _houseBot.error);
 
 function tableById(id) { return tables.find((t) => t.id === id); }
 
+const userChains = new Map(); // userId -> promise chain serializing WS handlers
 wss.on('connection', (ws, req) => {
   let me = null; // { userId, name }
   let guest = false;
@@ -1385,7 +1443,18 @@ wss.on('connection', (ws, req) => {
     try { msg = JSON.parse(raw.toString()); } catch { return; }
     // JSON.parse('null') / numbers / arrays used to crash the server here.
     if (!msg || typeof msg !== 'object' || Array.isArray(msg) || typeof msg.type !== 'string') return;
-    handle(msg).catch((e) => console.error('[ws] handler error:', e && e.stack || e));
+    // Serialize handlers per user: join handlers check state, await a
+    // balance read, then mutate — two rapid joins must not both pass
+    // (double queue entry / double match / double hold).
+    if (me) {
+      const uid = me.userId;
+      const prev = userChains.get(uid) || Promise.resolve();
+      const run = prev.then(() => handle(msg)).catch((e) => console.error('[ws] handler error:', e && e.stack || e));
+      userChains.set(uid, run);
+      run.finally(() => { if (userChains.get(uid) === run) userChains.delete(uid); });
+    } else {
+      handle(msg).catch((e) => console.error('[ws] handler error:', e && e.stack || e));
+    }
   });
 
   async function handle(msg) {
@@ -1433,6 +1502,7 @@ wss.on('connection', (ws, req) => {
         name: me.name,
         guest,
         coins: ledger.enabled ? await coinsOf(me.userId) : store.getCoins(me.userId),
+        ledgerTest: ledger.enabled,
         isAdmin: !!me.isAdmin,
         banned: store.isBanned(me.userId),
       });
@@ -1483,7 +1553,16 @@ wss.on('connection', (ws, req) => {
           try { betId = await pokerHold(table.id, me.userId, buyin); }
           catch (e) { return send(ws, { type: 'error', error: e.message === 'games_stopped' ? 'بازی موقتاً متوقف است' : 'دلار کافی نداری' }); }
           const r = table.sit(me.userId, me.name, seatNo, buyin, buyin);
-          if (!r.ok) { await pokerSettle(table.id, me.userId, buyin); return send(ws, { type: 'error', error: r.error }); }
+          if (!r.ok) {
+            // Roll back ONLY this buy-in hold (like top-up): settling the
+            // whole session here would pay out the existing stack's holds
+            // while the stack stays at the table.
+            const key = table.id + ':' + me.userId;
+            const bets = pokerOpenBets.get(key) || [];
+            pokerOpenBets.set(key, bets.filter((x) => x !== betId));
+            await ledger.refundBet(betId);
+            return send(ws, { type: 'error', error: r.error });
+          }
           return send(ws, { type: 'coins', coins: await coinsOf(me.userId), ledgerBetId: betId });
         }
         const coins = store.getCoins(me.userId);
@@ -1986,11 +2065,7 @@ wss.on('connection', (ws, req) => {
     const client = { tableId: null };
     // Find the table the player was on and mark them disconnected.
     for (const t of tables) {
-      if (t.seatOf(me.userId) >= 0) {
-        t.playerDisconnected(me.userId);
-        // If they were only spectating, nothing to return.
-        break;
-      }
+      if (t.seatOf(me.userId) >= 0) t.playerDisconnected(me.userId);
     }
     // Leave a penalty queue, or forfeit a live penalty match.
     for (const q of penaltyQueues.values()) {
@@ -2048,6 +2123,14 @@ wss.on('connection', (ws, req) => {
   });
 });
 
+// TEST ONLY startup reconciliation: match state is in-memory, so any bet
+// still held at boot belongs to a dead match — refund it rather than
+// locking the stake forever.
+if (ledger.enabled) {
+  ledger.refundHeld()
+    .then((r) => { if (r.refunded && r.refunded.length) console.log('[ledger-test] refunded held bets at boot:', r.refunded.join(',')); })
+    .catch((e) => console.error('[ledger-test] boot refund-held failed:', e.message));
+}
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[casino] listening on http://0.0.0.0:${PORT} (guest mode: ${ALLOW_GUEST ? 'ON — test only' : 'off'})`);
   console.log(`[casino] tables: ${tables.map((t) => t.name).join(', ')} — Holdem $0.01/$0.02, 6-max`);
