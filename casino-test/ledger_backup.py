@@ -157,10 +157,16 @@ def export_backup(ledger, password, out_path, now=None):
         "tag": base64.b64encode(tag).decode("ascii"),
         "plaintext_sha256": hashlib.sha256(plaintext).hexdigest(),
     }
+    # Never silently overwrite an existing backup: it may be the only
+    # copy. Caller picks a fresh filename (e.g. with date).
+    if os.path.exists(out_path):
+        raise BackupError("backup_exists")
     tmp_path = f"{out_path}.tmp"
     with open(tmp_path, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)
         fh.write("\n")
+        fh.flush()
+        os.fsync(fh.fileno())
     os.replace(tmp_path, out_path)
     return {"path": out_path, "created_at": created_at,
             "bytes": os.path.getsize(out_path)}
@@ -172,29 +178,42 @@ def restore_backup(backup_path, password, dest_db_path):
     tampered file leaves no partial database behind."""
     if os.path.exists(dest_db_path) and os.path.getsize(dest_db_path) > 0:
         raise BackupError("destination_exists")
-    with open(backup_path, encoding="utf-8") as fh:
-        doc = json.load(fh)
+    try:
+        with open(backup_path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (ValueError, UnicodeDecodeError):
+        raise BackupError("malformed_backup") from None
+    if not isinstance(doc, dict):
+        raise BackupError("malformed_backup")
     if doc.get("format") != FORMAT or doc.get("version") != VERSION:
         raise BackupError("unknown_backup_format")
     if doc.get("cipher") != "AES-256-GCM" or \
             doc.get("kdf") != "PBKDF2-HMAC-SHA256":
         raise BackupError("unknown_backup_crypto")
-    iterations = int(doc["iterations"])
+    try:
+        iterations = int(doc["iterations"])
+        created_at = int(doc["created_at"])
+        salt = base64.b64decode(doc["salt"], validate=True)
+        nonce = base64.b64decode(doc["nonce"], validate=True)
+        ciphertext = base64.b64decode(doc["ciphertext"], validate=True)
+        tag = base64.b64decode(doc["tag"], validate=True)
+    except (KeyError, TypeError, ValueError):
+        raise BackupError("malformed_backup") from None
     if iterations < 100_000:
         raise BackupError("kdf_iterations_too_low")
-    salt = base64.b64decode(doc["salt"])
-    nonce = base64.b64decode(doc["nonce"])
-    ciphertext = base64.b64decode(doc["ciphertext"])
-    tag = base64.b64decode(doc["tag"])
+    if iterations > 5_000_000:  # crafted backup must not hang restore
+        raise BackupError("kdf_iterations_too_high")
     key = _derive_key(password, salt, iterations)
     plaintext, _ = _evp_gcm(False, key, nonce, ciphertext,
-                            _aad(int(doc["created_at"])), tag=tag)
+                            _aad(created_at), tag=tag)
     if hashlib.sha256(plaintext).hexdigest() != doc["plaintext_sha256"]:
         raise BackupError("plaintext_hash_mismatch")
     tmp_path = f"{dest_db_path}.restore-tmp"
     try:
         with open(tmp_path, "wb") as fh:
             fh.write(plaintext)
+            fh.flush()
+            os.fsync(fh.fileno())
         # Startup gate (schema/integrity/FK) + full ledger verification.
         ledger = UnifiedLedger(tmp_path)
         try:
@@ -209,7 +228,7 @@ def restore_backup(backup_path, password, dest_db_path):
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
         raise
-    return {"path": dest_db_path, "created_at": int(doc["created_at"]),
+    return {"path": dest_db_path, "created_at": created_at,
             "schema_version": doc.get("schema_version")}
 
 
