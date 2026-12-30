@@ -11,8 +11,9 @@ routes to an in-memory play-coin emulation with the same semantics as
 store.js (start 200 cents, addCoins returns None on invalid/negative), and
 the ledger is never touched.
 
-Units (test mapping): casino amounts are integer cents; 1 test unit =
-100 cents = NANO nano, so 1 cent = NANO//100 = 10_000_000 nano exactly.
+Units: casino balance is GRAM; amounts are integer cents of GRAM
+(0.01 GRAM); 1 GRAM = 100 cents = NANO nano, so a 0.05 GRAM deposit
+credits exactly 5 cents / 50_000_000 nano. No USD conversion.
 No float ever touches money.
 
 Game flow per bet (bet_id is the idempotency key, e.g. match_id+user_id):
@@ -37,7 +38,7 @@ except the separate test service module.
 from unified.core import NANO, LedgerError, MockSigner
 
 CENT_NANO = NANO // 100
-START_COINS = 200  # mirrors src/store.js START_COINS ($2.00 play coins)
+START_COINS = 200  # mirrors src/store.js START_COINS (2.00 GRAM)
 
 _BETS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS casino_bets(
