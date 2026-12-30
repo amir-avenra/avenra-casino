@@ -2700,7 +2700,7 @@ html, body, .phone{ overflow-x:clip; }
 .profile-chip .avatar{ box-shadow:none !important; filter:drop-shadow(0 0 7px rgba(215,172,94,.55)); }
 .net-dot{ inset-inline-start:30px; }
 .balance{ background:#120b09; border:1px solid var(--ring); }
-.balance b{ font-size:16px; font-weight:600; color:var(--text); }
+.balance b{ font-size:14px; font-weight:600; color:var(--text); white-space:nowrap; direction:ltr; }
 .coin-ic{ background:var(--grad); color:#0f0908; box-shadow:0 0 12px rgba(215,172,94,.5); }
 .balance .plus{ background:var(--grad); color:#0f0908; }
 
@@ -2899,7 +2899,7 @@ html, body, .phone{ overflow-x:clip; }
 .pen-result-title, .race-res-title{ font-family:var(--font-d); font-weight:800; font-size:26px !important; }
 .pen-result-card.win .pen-result-title, .race-res-card:not(.lose):not(.draw) .race-res-title{ color:var(--neon) !important; text-shadow:0 0 20px rgba(53,209,138,.5); }
 .pen-result-card.lose .pen-result-title, .race-res-card.lose .race-res-title{ color:#ff8a8a !important; }
-/* A loss line ("$0.10 از دست رفت") in neon green read as a win: neutral. */
+/* A loss line ("0.10 GRAM از دست رفت") in neon green read as a win: neutral. */
 .race-res-card.lose .race-res-sub{ color:#cfc9e0 !important; }
 .pen-result-score, .pen-result-money, .race-res-sub, .race-res-stats b{ font-family:var(--font-n); }
 .pen-result-money, .race-res-sub{ color:var(--neon-hi) !important; }
@@ -3445,8 +3445,8 @@ body{background:var(--om-bg)!important}
           </div>
         </div>
         <div class="spacer"></div>
-        <div class="balance" title="موجودی $">
-          <div class="coin-ic">$</div>
+        <div class="balance" title="موجودی GRAM">
+          <div class="coin-ic">G</div>
           <b id="balanceVal">۱٬۰۰۰</b>
           <button class="plus" id="btnPlus" type="button" aria-label="شارژ حساب">+</button>
         </div>
@@ -3460,14 +3460,14 @@ body{background:var(--om-bg)!important}
           <section class="om-hero" aria-label="OMERTA"><div class="om-hero-in"><div class="om-greet">Good evening,</div><h2 id="omName">DON</h2><p>The penthouse is open.<br>Your table awaits.</p><a class="om-enter" href="#tilesGrid">ENTER LOBBY&nbsp;&nbsp;→</a></div><div class="om-level">PENTHOUSE LEVEL<br><b id="omLevel">1</b></div></section>
 
           <section class="hero8" aria-label="بازی‌های ویژه"><div class="h8in"><div class="slides"><article class="slide on"><span class="poster p-penalty"></span><div class="cap"><span class="chip8 live">آنلاین · ۱ به ۱</span><h2>دوئل پنالتی</h2><p>۵ ضربه، یک حریف. هر ضربه می‌تواند همه‌چیز را عوض کند.</p><button class="cta" type="button" data-goto="penalty">همین حالا بازی کن</button></div></article><article class="slide"><span class="poster p-race"></span><div class="cap"><span class="chip8 live">آنلاین · ۱ به ۱</span><h2>مسابقه ماشین</h2><p>گاز بده. اولین نفری که ۳ دور را تمام کند، کل پات را می‌برد.</p><button class="cta" type="button" data-goto="race">همین حالا بازی کن</button></div></article><article class="slide"><span class="poster p-poker"></span><div class="cap"><span class="chip8 live">میز زنده</span><h2>پوکر هولدم</h2><p>بلوف بزن، حریف را بخوان و پشت یک میز واقعی بنشین.</p><button class="cta" type="button" data-goto="poker">همین حالا بازی کن</button></div></article></div><div class="dots"><button type="button" class="on" aria-label="اسلاید 1"></button><button type="button" class="" aria-label="اسلاید 2"></button><button type="button" class="" aria-label="اسلاید 3"></button></div></div></section>
-          <section class="ledger" aria-label="موجودی"><div class="l"><div class="lbl">موجودی شما</div><div class="amt"><i>$</i><b id="homeBalance">0.00</b></div></div>
+          <section class="ledger" aria-label="موجودی"><div class="l"><div class="lbl">موجودی شما</div><div class="amt"><b id="homeBalance">0.00 GRAM</b></div></div>
             <div class="acts"><button type="button" class="pri" data-goto="wallet">واریز</button><button type="button" class="sec" data-goto="bonus">جایزه روزانه</button></div></section>
           <div hidden aria-hidden="true"><div class="hero">
             <div class="hero-top">
               <div class="tx">
                 <div class="kick">پلتفرم بازی</div>
                 <h2>بدون محدودیت بازی کن؛ بهترین را انتخاب کن</h2>
-                <p>پوکر، پنالتی و مسابقه‌ی ماشین آنلاین با حریف واقعی — با دلار بازی، بدون پول واقعی.</p>
+                <p>پوکر، پنالتی و مسابقه‌ی ماشین آنلاین با حریف واقعی — با موجودی GRAM.</p>
               </div>
               <svg class="hero-logo" viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="لوگوی بلک‌بت — B نئون سبز">
               <defs>
@@ -3539,7 +3539,7 @@ body{background:var(--om-bg)!important}
           <h2 class="sec-title" id="gamesAnchor">بازی‌ها</h2>
           </div>
           <h2 class="sec-title">GAMES</h2>
-          <div class="tiles" id="tilesGrid"><button class="tile" type="button" data-goto="poker" data-cat="card" data-name="پوکر هولدم poker"><span class="poster p-poker"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پوکر هولدم</h3><span class="prov">میز زنده با بازیکن واقعی</span></span></button><button class="tile" type="button" data-goto="penalty" data-cat="original popular" data-name="پنالتی penalty شوت دروازه"><span class="poster p-penalty"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>پنالتی</h3><span class="prov">دوئل ۵ ضربه‌ای</span></span></button><button class="tile" type="button" data-goto="race" data-cat="original popular" data-name="مسابقه ماشین race سرعت"><span class="poster p-race"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ماشین</h3><span class="prov">۳ دور، یک برنده</span></span></button><button class="tile" type="button" data-goto="hokm" data-cat="card popular" data-name="حکم hokm کارت تیمی آنلاین"><span class="poster p-hokm"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>حکم</h3><span class="prov">آنلاین تیمی · میز شرطی و اتاق دوستانه</span></span></button><button class="tile is-exp" type="button" data-goto="crash" data-cat="original popular" data-name="کرش crash انفجار ضریب"><span class="poster p-crash"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>کرش</h3><span class="prov">قبل از انفجار برداشت کن</span></span></button><button class="tile is-exp" type="button" data-goto="nardi" data-cat="original" data-name="تخته نرد نرد backgammon تاس"><span class="poster p-nardi"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>تخته‌نرد</h3><span class="prov">با کامپیوتر</span></span></button><button class="tile" type="button" data-goto="trade" data-cat="original popular" data-name="مسابقه ترید باینری آپشن بیت کوین trade binary btc"><span class="poster p-trade"></span><span class="top"><span class="stake">$0.10</span></span><span class="tbody"><h3>مسابقه ترید</h3><span class="prov">باینری آپشن · اولین ۳ امتیاز</span></span></button><button class="tile" type="button" data-goto="bonus" data-cat="original" data-name="چرخ شانس wheel"><span class="poster p-wheel"></span><span class="tbody"><h3>چرخ شانس</h3><span class="prov">روزی یک چرخش</span></span></button></div>
+          <div class="tiles" id="tilesGrid"><button class="tile" type="button" data-goto="poker" data-cat="card" data-name="پوکر هولدم poker"><span class="poster p-poker"></span><span class="top"><span class="stake">0.10 GRAM</span></span><span class="tbody"><h3>پوکر هولدم</h3><span class="prov">میز زنده با بازیکن واقعی</span></span></button><button class="tile" type="button" data-goto="penalty" data-cat="original popular" data-name="پنالتی penalty شوت دروازه"><span class="poster p-penalty"></span><span class="top"><span class="stake">0.10 GRAM</span></span><span class="tbody"><h3>پنالتی</h3><span class="prov">دوئل ۵ ضربه‌ای</span></span></button><button class="tile" type="button" data-goto="race" data-cat="original popular" data-name="مسابقه ماشین race سرعت"><span class="poster p-race"></span><span class="top"><span class="stake">0.10 GRAM</span></span><span class="tbody"><h3>مسابقه ماشین</h3><span class="prov">۳ دور، یک برنده</span></span></button><button class="tile" type="button" data-goto="hokm" data-cat="card popular" data-name="حکم hokm کارت تیمی آنلاین"><span class="poster p-hokm"></span><span class="top"><span class="stake">0.10 GRAM</span></span><span class="tbody"><h3>حکم</h3><span class="prov">آنلاین تیمی · میز شرطی و اتاق دوستانه</span></span></button><button class="tile is-exp" type="button" data-goto="crash" data-cat="original popular" data-name="کرش crash انفجار ضریب"><span class="poster p-crash"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>کرش</h3><span class="prov">قبل از انفجار برداشت کن</span></span></button><button class="tile is-exp" type="button" data-goto="nardi" data-cat="original" data-name="تخته نرد نرد backgammon تاس"><span class="poster p-nardi"></span><span class="top"><span class="chip8 exp">آزمایشی</span></span><span class="tbody"><h3>تخته‌نرد</h3><span class="prov">با کامپیوتر</span></span></button><button class="tile" type="button" data-goto="trade" data-cat="original popular" data-name="مسابقه ترید باینری آپشن بیت کوین trade binary btc"><span class="poster p-trade"></span><span class="top"><span class="stake">0.10 GRAM</span></span><span class="tbody"><h3>مسابقه ترید</h3><span class="prov">باینری آپشن · اولین ۳ امتیاز</span></span></button><button class="tile" type="button" data-goto="bonus" data-cat="original" data-name="چرخ شانس wheel"><span class="poster p-wheel"></span><span class="tbody"><h3>چرخ شانس</h3><span class="prov">روزی یک چرخش</span></span></button></div>
           <button class="om-signature" type="button" data-goto="bonus" aria-label="چرخ شانس"><span class="om-signature-in"><b>SIGNATURE TABLE</b><span>The Omertà Collection — چرخ شانس خانواده</span><span class="om-explore">EXPLORE</span></span></button>
           
           <p class="note8">پوکر، پنالتی، مسابقه ماشین و حکم آنلاین با بازیکن واقعی‌اند و نتیجه میزهای شرطی روی موجودی ثبت می‌شود. اتاق دوستانه رایگان حکم با ربات‌ها سکه جابه‌جا نمی‌کند؛ کرش و نرد هنوز آزمایشی‌اند.</p>
@@ -3593,7 +3593,7 @@ body{background:var(--om-bg)!important}
           <div class="method" data-method>
             <button type="button" data-method-toggle>
               <span class="m-ic">₮</span>
-              <span style="flex:1"><b>تتر (USDT)</b><small>واریز به آدرس کیف پول، روی شبکه TRC20 یا TON</small></span>
+              <span style="flex:1"><b>گرم (GRAM)</b><small>واریز GRAM به آدرس کیف پول</small></span>
               <span class="status-pill">به‌زودی</span>
             </button>
             <div class="detail" data-payinfo-box="usdt"></div>
@@ -3611,7 +3611,7 @@ body{background:var(--om-bg)!important}
           <div class="method" data-method>
             <button type="button" data-method-toggle>
               <span class="m-ic"><svg class="mi" aria-hidden="true"><use href="#mi-back"/></svg></span>
-              <span style="flex:1"><b>برداشت جایزه</b><small>تسویه به تتر یا استارز، بعد از بررسی درخواست</small></span>
+              <span style="flex:1"><b>برداشت جایزه</b><small>تسویه به GRAM، بعد از بررسی درخواست</small></span>
               <span class="status-pill">به‌زودی</span>
             </button>
             <div class="detail" data-payinfo-box="withdraw"></div>
@@ -3629,7 +3629,7 @@ body{background:var(--om-bg)!important}
               <div class="wheel" id="wheel"></div>
             </div>
             <button class="btn gold big" type="button" id="spinBtn">بچرخان</button>
-            <p class="empty-note" id="spinNote" style="margin:0">یک چرخش رایگان؛ جایزه‌ات دلار است و مستقیم به موجودی اضافه می‌شود.</p>
+            <p class="empty-note" id="spinNote" style="margin:0">یک چرخش رایگان؛ جایزه‌ات GRAM است و مستقیم به موجودی اضافه می‌شود.</p>
           </div>
         </section>
 
@@ -3647,12 +3647,12 @@ body{background:var(--om-bg)!important}
           <div class="set8"><div class="row"><div><b>صدای برنامه</b><small>صدای دکمه‌ها، واریز و ورود به بازی</small></div><button class="sw" id="swSound" type="button" role="switch" aria-checked="true" aria-label="صدای برنامه"></button></div><div class="row"><div><b>ورود سینمایی</b><small>انیمیشن کوتاه هنگام باز کردن بازی</small></div><button class="sw" id="swIntro" type="button" role="switch" aria-checked="true" aria-label="ورود سینمایی"></button></div><div class="row"><div><b>لرزش</b><small>لرزش ملایم برای برد، باخت، نوبت و کلیک‌های مهم</small></div><button class="sw" id="swHaptic" type="button" role="switch" aria-checked="true" aria-label="لرزش"></button></div><div class="row"><div><b>جلوه‌های حرکت و نور</b><small>ورود نرم صفحه‌ها، نور لمس و درخشش نتیجه</small></div><button class="sw" id="swFx" type="button" role="switch" aria-checked="true" aria-label="جلوه‌های حرکت و نور"></button></div></div>
           <button class="btn gold hidden" type="button" id="adminEntryBtn" style="width:100%; margin-top:12px;"><svg class="mi" aria-hidden="true"><use href="#mi-tool"/></svg> پنل مدیریت</button>
           <div class="stats-grid">
-            <div class="stat-box wide"><div class="v" id="stBalance">0</div><div class="k">موجودی ($)</div></div>
+            <div class="stat-box wide"><div class="v" id="stBalance">0</div><div class="k">موجودی (GRAM)</div></div>
             <div class="stat-box"><div class="v" id="stHands">0</div><div class="k">بازی‌های انجام‌شده</div></div>
             <div class="stat-box"><div class="v" id="stWins">0</div><div class="k">بردها</div></div>
             <div class="stat-box"><div class="v" id="stRate">—</div><div class="k">درصد برد</div></div>
-            <div class="stat-box"><div class="v" id="stBest">$0.00</div><div class="k">بزرگ‌ترین برد</div></div>
-            <div class="stat-box wide"><div class="v" id="stNeg">$0.00</div><div class="k">سود / زیان خالص (پنالتی و مسابقه ماشین)</div></div>
+            <div class="stat-box"><div class="v" id="stBest">0.00 GRAM</div><div class="k">بزرگ‌ترین برد</div></div>
+            <div class="stat-box wide"><div class="v" id="stNeg">0.00 GRAM</div><div class="k">سود / زیان خالص (پنالتی و مسابقه ماشین)</div></div>
           </div>
           <h2 class="sec-title">نشان‌ها</h2><div class="badges" id="badgeGrid"></div>
           <p class="stat-note">موجودی و آمار بازی‌های آنلاین روی سرور ذخیره می‌شود و با بستن برنامه پاک نمی‌شود. میزهای شرطی حکم آنلاین روی موجودی اثر می‌گذارند؛ اتاق دوستانه رایگان حکم با ربات‌ها سکه جابه‌جا نمی‌کند و کرش و تخته‌نرد فعلاً آزمایشی‌اند.</p>
@@ -3680,8 +3680,8 @@ body{background:var(--om-bg)!important}
               <h3>حکم</h3>
               <p>مسابقه ۷ دستی تیمی ۲ به ۲؛ حاکم دست اول با پخش کارت تا اولین آس مشخص می‌شود و خال حکم را انتخاب می‌کند. تو + آرش در برابر رامین + سامان.</p>
               <div class="hk-lobby-pills">
-                <span class="hk-pill" id="hkLobbyBalance">موجودی $0.00</span>
-                <span class="hk-pill">شرط $0.25 تا $1.00</span>
+                <span class="hk-pill" id="hkLobbyBalance">موجودی 0.00 GRAM</span>
+                <span class="hk-pill">شرط 0.25 GRAM تا 1.00 GRAM</span>
               </div>
               <div class="hk-lobby-pills">
                 <span class="hk-pill">۳ ربات سر میز ۱</span>
@@ -3692,14 +3692,14 @@ body{background:var(--om-bg)!important}
               <div class="hk-table-card" id="hkTable1Card">
                 <div class="hk-tc-head"><b>میز ۱ • حکم</b><div class="hk-mini-table" id="hkMiniTable1" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
                 <div class="hk-tc-pills">
-                  <span class="hk-pill" id="hkTable1Bet">$0.50</span>
+                  <span class="hk-pill" id="hkTable1Bet">0.50 GRAM</span>
                   <span class="hk-pill">۳ ربات + تو</span>
                 </div>
                 <div class="bet-row hk-stake-row" id="hkBetRow">
                   <span class="lbl">شرط مسابقه:</span>
-                  <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
-                  <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
-                  <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
+                  <button class="chip-btn c50" type="button" data-hk-bet="25">0.25 GRAM</button>
+                  <button class="chip-btn c100 sel" type="button" data-hk-bet="50">0.50 GRAM</button>
+                  <button class="chip-btn c250" type="button" data-hk-bet="100">1.00 GRAM</button>
                 </div>
                 <div class="hk-tc-seats" id="hkTable1Seats">۳ از ۴ نفر</div>
                 <button class="btn gold hk-tc-enter hk-sit-btn" type="button">ورود به میز</button>
@@ -3921,9 +3921,9 @@ body{background:var(--om-bg)!important}
 
           <div class="bet-row" id="crashBetRow">
             <span class="lbl">شرط این دور:</span>
-            <button class="chip-btn c50" type="button" data-crash-bet="10">$0.10</button>
-            <button class="chip-btn c100 sel" type="button" data-crash-bet="25">$0.25</button>
-            <button class="chip-btn c250" type="button" data-crash-bet="50">$0.50</button>
+            <button class="chip-btn c50" type="button" data-crash-bet="10">0.10 GRAM</button>
+            <button class="chip-btn c100 sel" type="button" data-crash-bet="25">0.25 GRAM</button>
+            <button class="chip-btn c250" type="button" data-crash-bet="50">0.50 GRAM</button>
           </div>
           <div class="auto-row">
             <label for="crashAuto">برداشت خودکار روی ضریب:</label>
@@ -3948,7 +3948,7 @@ body{background:var(--om-bg)!important}
             <h2>پوکر هولدم</h2>
             <span class="tag dim">بلایند ۱۰ / ۲۰</span>
             <div class="spacer"></div>
-            <span class="tag dim">$: <b id="pokerCoinsShow">۰</b></span>
+            <span class="tag dim">GRAM: <b id="pokerCoinsShow">۰</b></span>
           </div>
 
           <div id="pokerLobby">
@@ -3957,8 +3957,8 @@ body{background:var(--om-bg)!important}
               <h3>پوکر تگزاس هولدم</h3>
               <p>۲ کارت می‌گیری؛ دست نهایی بهترین ۵ کارت از دستت + زمین است. بازی آنلاین با بازیکن‌های واقعی.</p>
               <div class="hero-row">
-                <span class="plo-chip-pill green">موجودی <b id="pokerHeroBalance">$0.00</b></span>
-                <span class="plo-chip-pill gold">ورود $0.10 تا $2.00</span>
+                <span class="plo-chip-pill green">موجودی <b id="pokerHeroBalance">0.00 GRAM</b></span>
+                <span class="plo-chip-pill gold">ورود 0.10 GRAM تا 2.00 GRAM</span>
                 <span class="plo-chip-pill" id="pokerOnlineCount">—</span>
               </div>
             </div>
@@ -3979,7 +3979,7 @@ body{background:var(--om-bg)!important}
             <div class="pk-stage">
               <div class="pk-hud">
                 <button class="hud-btn" type="button" id="pokerBackLobbyBtn" aria-label="بازگشت به لابی">‹ لابی</button>
-                <div class="hud-title"><b id="hudTable">میز</b><span id="pokerStakesLabel">Hold'em · $0.01/$0.02 · 6MAX</span></div>
+                <div class="hud-title"><b id="hudTable">میز</b><span id="pokerStakesLabel">Hold'em · 0.01 GRAM/0.02 GRAM · 6MAX</span></div>
                 <span class="hud-btn" id="pokerConn" title="اتصال" style="min-width:30px;padding:0"><i class="conn-dot" id="pokerConnDot"></i></span>
                 <button class="hud-btn" type="button" id="pokerSoundBtn" aria-label="روشن یا خاموش کردن صدا"><svg class="mi" aria-hidden="true"><use href="#mi-snd"/></svg></button>
                 <button class="hud-btn" type="button" id="pokerSettingsBtn" aria-label="تنظیمات"><svg class="mi" aria-hidden="true"><use href="#mi-gear"/></svg></button>
@@ -3989,7 +3989,7 @@ body{background:var(--om-bg)!important}
                 <div class="plo-watermark">BLACK BET</div>
                 <div class="plo-center">
                   <div class="plo-potrow">
-                    <div class="plo-pot"><span class="plo-potchips" id="pokerPotChips"></span>پات <b id="pokerPot">$0.00</b></div>
+                    <div class="plo-pot"><span class="plo-potchips" id="pokerPotChips"></span>پات <b id="pokerPot">0.00 GRAM</b></div>
                     <div class="plo-deck" id="ploDeck"><i></i><i></i><i></i></div>
                   </div>
                   <div class="board-row" id="pokerBoard"></div>
@@ -4004,7 +4004,7 @@ body{background:var(--om-bg)!important}
             <div class="pk-bottom-bar" id="pokerBottomBar">
               <div class="pk-under">
                 <span class="status-line" id="pokerStatus">در حال اتصال به سرور…</span>
-                <span class="balance-pill">موجودی: <b id="pokerBalanceShow">$0.00</b></span>
+                <span class="balance-pill">موجودی: <b id="pokerBalanceShow">0.00 GRAM</b></span>
               </div>
               <div class="plo-broke hidden" id="pokerBroke">
                 <span><svg class="mi" aria-hidden="true"><use href="#mi-warn"/></svg> موجودیت تموم شد! شارژ کن تا ادامه بدی، وگرنه از میز خارج می‌شی.</span>
@@ -4032,7 +4032,7 @@ body{background:var(--om-bg)!important}
               <div class="action-row hidden" id="pokerActions">
                 <button class="btn danger" type="button" id="pkFold">فولد</button>
                 <button class="btn" type="button" id="pkCall">چک</button>
-                <button class="btn gold" type="button" id="pkRaiseBtn">شرط $0.02</button>
+                <button class="btn gold" type="button" id="pkRaiseBtn">شرط 0.02 GRAM</button>
               </div>
               <div class="pk-hotkeys">F فولد · C چک/کال · R شرط · ↑↓ مبلغ · A آل‌این</div>
               <p class="stack-line" id="pokerResult"></p>
@@ -4042,11 +4042,11 @@ body{background:var(--om-bg)!important}
           <div class="plo-modal hidden" id="pokerBuyModal">
             <div class="plo-modal-card">
               <h3>مبلغ ورود</h3>
-              <p class="stack-line">با چقدر وارد می‌شوی؟ ($0.10 تا $2.00)</p>
+              <p class="stack-line">با چقدر وارد می‌شوی؟ (0.10 GRAM تا 2.00 GRAM)</p>
               <div class="plo-buybar">
-                <button class="btn gold" type="button" id="pokerBuy10">$0.10</button>
-                <button class="btn gold" type="button" id="pokerBuy50">$0.50</button>
-                <button class="btn gold" type="button" id="pokerBuy200">$2.00</button>
+                <button class="btn gold" type="button" id="pokerBuy10">0.10 GRAM</button>
+                <button class="btn gold" type="button" id="pokerBuy50">0.50 GRAM</button>
+                <button class="btn gold" type="button" id="pokerBuy200">2.00 GRAM</button>
               </div>
               <button class="btn" type="button" id="pokerBuyCancel">انصراف</button>
             </div>
@@ -4114,7 +4114,7 @@ body{background:var(--om-bg)!important}
           <div class="adm-stats">
             <div class="adm-card"><div class="v" id="admStatUsers">۰</div><div class="k">کاربران</div></div>
             <div class="adm-card"><div class="v" id="admStatOnline">۰</div><div class="k">آنلاین</div></div>
-            <div class="adm-card"><div class="v" id="admStatCoins">۰</div><div class="k">دلار در گردش</div></div>
+            <div class="adm-card"><div class="v" id="admStatCoins">۰</div><div class="k">GRAM در گردش</div></div>
             <div class="adm-card"><div class="v" id="admStatBanned" style="color:#ff9d9d">۰</div><div class="k">بن‌شده</div></div>
           </div>
 
@@ -4126,14 +4126,14 @@ body{background:var(--om-bg)!important}
             </div>
             <div id="admUserCard" class="adm-user hidden">
               <div><span class="k">آیدی:</span> <b id="admUId">—</b></div>
-              <div><span class="k">موجودی:</span> <b id="admUCoins">—</b> $</div>
+              <div><span class="k">موجودی:</span> <b id="admUCoins">—</b> GRAM</div>
               <div><span class="k">وضعیت:</span> <b id="admUStatus">—</b></div>
               <div><span class="k">سر میز:</span> <b id="admUSeat">—</b></div>
             </div>
             <div class="bet-row">
-              <input id="admAmount" type="number" placeholder="مبلغ (دلار)" style="width:130px" />
-              <button class="btn gold" type="button" id="admAddBtn">افزودن دلار +</button>
-              <button class="btn" type="button" id="admSubBtn">کم‌کردن دلار −</button>
+              <input id="admAmount" type="number" placeholder="مبلغ (GRAM)" style="width:130px" />
+              <button class="btn gold" type="button" id="admAddBtn">افزودن GRAM +</button>
+              <button class="btn" type="button" id="admSubBtn">کم‌کردن GRAM −</button>
             </div>
             <div class="bet-row">
               <input id="admReason" type="text" placeholder="دلیل بن (اختیاری)" style="flex:1; min-width:160px" />
@@ -4162,7 +4162,7 @@ body{background:var(--om-bg)!important}
         </div>
         <div class="pen-mid">
           <span class="pen-round" id="penRound">دور ۱ از ۵</span>
-          <span class="pen-pot" id="penPot">پات $0.00</span>
+          <span class="pen-pot" id="penPot">پات 0.00 GRAM</span>
         </div>
         <div class="pen-p" id="penP1">
           <span class="pen-pname">—</span>
@@ -4170,7 +4170,7 @@ body{background:var(--om-bg)!important}
           <span class="pen-pgoals">۰</span>
         </div>
       </div>
-      <div class="pen-coins" id="penCoins">$0.00</div>
+      <div class="pen-coins" id="penCoins">0.00 GRAM</div>
       <button class="btn ghost pen-snd" type="button" id="penSoundBtn" aria-label="صدا"><svg class="mi" aria-hidden="true"><use href="#mi-snd"/></svg></button>
     </div>
 
@@ -4214,9 +4214,9 @@ body{background:var(--om-bg)!important}
       <h2>پنالتی — دوئل ۱ به ۱</h2>
       <p>هر نفر ۵ پنالتی می‌زند و ۵ بار دروازه‌بان می‌شود. شوت‌زن و دروازه‌بان <b>همزمان</b> انتخاب می‌کنند؛ اگر دروازه‌بان همان ناحیه را حدس بزند توپ گرفته می‌شود، وگرنه گل است. برنده کل پات را می‌برد.</p>
       <div class="pen-stakes" id="penStakes">
-        <button class="pen-stake" type="button" data-stake="10"><b>$0.10</b><span>پات $0.20</span></button>
-        <button class="pen-stake" type="button" data-stake="25"><b>$0.25</b><span>پات $0.50</span></button>
-        <button class="pen-stake" type="button" data-stake="50"><b>$0.50</b><span>پات $1.00</span></button>
+        <button class="pen-stake" type="button" data-stake="10"><b>0.10 GRAM</b><span>پات 0.20 GRAM</span></button>
+        <button class="pen-stake" type="button" data-stake="25"><b>0.25 GRAM</b><span>پات 0.50 GRAM</span></button>
+        <button class="pen-stake" type="button" data-stake="50"><b>0.50 GRAM</b><span>پات 1.00 GRAM</span></button>
       </div>
       <div class="pen-queue hidden" id="penQueue">
         <span class="pen-spin"></span>
@@ -4233,7 +4233,7 @@ body{background:var(--om-bg)!important}
     <div class="race-top">
       <button class="btn ghost" type="button" id="raceBackBtn">‹ لابی</button>
       <div class="race-title"><svg class="mi" aria-hidden="true"><use href="#mi-wheel"/></svg> مسابقه ماشین</div>
-      <div class="race-coins" id="raceCoins">$0.00</div>
+      <div class="race-coins" id="raceCoins">0.00 GRAM</div>
       <button class="btn ghost race-snd" type="button" id="raceSoundBtn" aria-label="صدا"><svg class="mi" aria-hidden="true"><use href="#mi-snd"/></svg></button>
     </div>
 
@@ -4244,9 +4244,9 @@ body{background:var(--om-bg)!important}
         <p>۳ دور، هم‌زمان با یک حریف. اولی که برسد <b>کل پات</b> را می‌برد.</p>
       </div>
       <div class="race-stakes" id="raceStakes">
-        <button class="race-stake" type="button" data-stake="10"><span class="rs-amt">$0.10</span><span class="rs-win">برنده $0.20</span><span class="rs-live" data-live="10">—</span></button>
-        <button class="race-stake" type="button" data-stake="25"><span class="rs-amt">$0.25</span><span class="rs-win">برنده $0.50</span><span class="rs-live" data-live="25">—</span></button>
-        <button class="race-stake" type="button" data-stake="50"><span class="rs-amt">$0.50</span><span class="rs-win">برنده $1.00</span><span class="rs-live" data-live="50">—</span></button>
+        <button class="race-stake" type="button" data-stake="10"><span class="rs-amt">0.10 GRAM</span><span class="rs-win">برنده 0.20 GRAM</span><span class="rs-live" data-live="10">—</span></button>
+        <button class="race-stake" type="button" data-stake="25"><span class="rs-amt">0.25 GRAM</span><span class="rs-win">برنده 0.50 GRAM</span><span class="rs-live" data-live="25">—</span></button>
+        <button class="race-stake" type="button" data-stake="50"><span class="rs-amt">0.50 GRAM</span><span class="rs-win">برنده 1.00 GRAM</span><span class="rs-live" data-live="50">—</span></button>
       </div>
       <div class="race-queue hidden" id="raceQueueBox">
         <div class="race-spin"></div>
@@ -4349,9 +4349,9 @@ body{background:var(--om-bg)!important}
             <p class="bg-sub" id="bgSub">با تمام قوانین رسمی: ضربه‌زدن، بار، جمع‌کردن مهره‌ها، گمون و بک‌گمن و مکعب دوبل. تو مهره‌های سفیدی و از خانهٔ ۲۴ به سمت ۱ می‌روی.</p>
             <div class="bg-row"><span class="lbl">شرط:</span>
               <div class="bg-seg" id="bgBets">
-                <button type="button" data-bet="10">$0.10</button>
-                <button type="button" data-bet="25" class="sel">$0.25</button>
-                <button type="button" data-bet="50">$0.50</button>
+                <button type="button" data-bet="10">0.10 GRAM</button>
+                <button type="button" data-bet="25" class="sel">0.25 GRAM</button>
+                <button type="button" data-bet="50">0.50 GRAM</button>
               </div>
             </div>
             <div class="bg-row bg-local"><span class="lbl">حریف:</span>
@@ -4378,7 +4378,7 @@ body{background:var(--om-bg)!important}
                 <div class="bg-join"><input id="bgJoinCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="کد اتاق" dir="ltr" spellcheck="false"><button class="bg-btn pri" id="bgJoinBtn" type="button">ورود</button></div>
               </div>
               <div class="bg-room" id="bgRoom" hidden>
-                <div class="bg-room-h">اتاق آمادهٔ توست — شرط <b id="bgRoomStake">$0.25</b> <span id="bgRoomCube"></span></div>
+                <div class="bg-room-h">اتاق آمادهٔ توست — شرط <b id="bgRoomStake">0.25 GRAM</b> <span id="bgRoomCube"></span></div>
                 <div class="bg-room-code" id="bgRoomCode" dir="ltr">------</div>
                 <div class="bg-room-actions">
                   <button class="bg-btn pri" id="bgRoomShare" type="button"><svg class="mi" aria-hidden="true"><use href="#mi-send"/></svg> ارسال به دوست</button>
@@ -4389,7 +4389,7 @@ body{background:var(--om-bg)!important}
                 <div class="bg-onl-rules" id="bgRoomHint">لینک فقط برای یک نفر و تا ده دقیقه معتبر است. این صفحه را باز نگه دار؛ همین که دوستت وارد شود بازی شروع می‌شود.</div>
               </div>
             </div>
-            <div class="bg-balance">موجودی تو: <b id="bgBal">$0.00</b></div>
+            <div class="bg-balance">موجودی تو: <b id="bgBal">0.00 GRAM</b></div>
             <div class="bg-row bg-pub" style="margin-top:12px"><button class="bg-btn pri block" id="bgStartBtn" type="button">شروع بازی</button></div>
             <div class="bg-sess" id="bgSess"></div>
           </div>
@@ -4490,11 +4490,11 @@ body{background:var(--om-bg)!important}
               <div class="tr-lbl">شرط هر نفر</div>
               <div class="tr-seg tr-stakes" id="trBets" role="group" aria-label="مبلغ شرط">
                 <button type="button" data-bet="0" id="trBetFree" hidden>رایگان</button>
-                <button type="button" data-bet="10">$0.10</button>
-                <button type="button" data-bet="25" class="sel">$0.25</button>
-                <button type="button" data-bet="50">$0.50</button>
+                <button type="button" data-bet="10">0.10 GRAM</button>
+                <button type="button" data-bet="25" class="sel">0.25 GRAM</button>
+                <button type="button" data-bet="50">0.50 GRAM</button>
               </div>
-              <div class="tr-payline" id="trPayLine">برنده <b>$0.50</b> را می‌برد</div>
+              <div class="tr-payline" id="trPayLine">برنده <b>0.50 GRAM</b> را می‌برد</div>
             </div>
 
             <div class="tr-onl" id="trOnlInfo">
@@ -4520,7 +4520,7 @@ body{background:var(--om-bg)!important}
                 <div class="tr-join"><input id="trJoinCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="کد اتاق" dir="ltr" spellcheck="false" aria-label="کد اتاق"><button class="tr-btn pri" id="trJoinBtn" type="button">ورود</button></div>
               </div>
               <div class="tr-room" id="trRoom" hidden>
-                <div class="tr-room-h">اتاق آمادهٔ توست — شرط هر نفر <b id="trRoomStake">$0.25</b></div>
+                <div class="tr-room-h">اتاق آمادهٔ توست — شرط هر نفر <b id="trRoomStake">0.25 GRAM</b></div>
                 <div class="tr-room-code" id="trRoomCode" dir="ltr">------</div>
                 <div class="tr-room-actions">
                   <button class="tr-btn pri" id="trRoomShare" type="button"><svg class="mi" aria-hidden="true"><use href="#mi-send"/></svg> ارسال به دوست</button>
@@ -4532,18 +4532,18 @@ body{background:var(--om-bg)!important}
               </div>
             </div>
 
-            <div class="tr-balance">موجودی تو <b id="trBal">$0.00</b></div>
+            <div class="tr-balance">موجودی تو <b id="trBal">0.00 GRAM</b></div>
             <div class="tr-pub"><button class="tr-btn pri block big" id="trStartBtn" type="button">پیدا کردن حریف</button></div>
 
             <details class="tr-rules">
               <summary>قوانین کامل بازی</summary>
               <ul id="trRulesNormal" hidden>
-                <li>هر نفر با موجودی مجازی <b>۱۰۰ دلار</b> شروع می‌کند؛ اولین نفری که موجودی‌اش به <b>۱۱۰ دلار</b> برسد، کل پات را می‌برد.</li>
+                <li>هر نفر با موجودی مجازی <b>100 GRAM</b> شروع می‌کند؛ اولین نفری که موجودی‌اش به <b>110 GRAM</b> برسد، کل پات را می‌برد.</li>
                 <li>فقط <b>BTC</b>، اهرم <b>۱ تا ۱۰۰</b>، لانگ و شورت، بدون کارمزد. هر لحظه یک پوزیشن باز؛ هر وقت خواستی ببند و دوباره باز کن.</li>
                 <li>برای هر پوزیشن می‌توانی <b>حد سود و حد ضرر</b> بگذاری.</li>
                 <li>اگر موجودی‌ات به صفر برسد <b>لیکویید</b> می‌شوی و مسابقه را می‌بازی.</li>
                 <li>سقف مسابقه <b>۲ ساعت</b> است؛ بعدش هرکس موجودی بیشتری دارد برنده است، تساوی یعنی برگشت شرط‌ها.</li>
-                <li>شرط هر نفر <b>۱، ۳ یا ۵ دلار</b> است (تمرین رایگان با ربات هم هست)؛ برنده کل پات را می‌برد.</li>
+                <li>شرط هر نفر <b>1، 3 یا 5 GRAM</b> است (تمرین رایگان با ربات هم هست)؛ برنده کل پات را می‌برد.</li>
                 <li>پوزیشن حریف را نمی‌بینی؛ فقط موجودی و پیشرفت او تا تارگت دیده می‌شود.</li>
                 <li>قیمت ورود و خروج را سرور از بایننس می‌گیرد. قطع اینترنت = ۲ دقیقه فرصت برگشتن.</li>
               </ul>
@@ -4564,16 +4564,16 @@ body{background:var(--om-bg)!important}
               <div class="tr-side me">
                 <div class="tr-av me" id="trMeAv" aria-hidden="true">تو</div>
                 <div class="tr-who"><b id="trMeName">تو</b><small id="trMeStatus">در حال تحلیل…</small></div>
-                <div class="tr-pips me" id="trMePips" aria-label="امتیاز تو"></div><div class="tr-prog me" id="trMeProg" hidden><div class="tr-prog-fill" id="trMeProgFill"></div><span id="trMeEquity" dir="ltr">$100.00</span></div>
+                <div class="tr-pips me" id="trMePips" aria-label="امتیاز تو"></div><div class="tr-prog me" id="trMeProg" hidden><div class="tr-prog-fill" id="trMeProgFill"></div><span id="trMeEquity" dir="ltr">100.00 GRAM</span></div>
               </div>
               <div class="tr-mid">
-                <div class="tr-pot"><small>پات</small><b id="trPot" dir="ltr">$0.50</b></div>
+                <div class="tr-pot"><small>پات</small><b id="trPot" dir="ltr">0.50 GRAM</b></div>
                 <div class="tr-target" id="trStakeTxt">اولین ۳ امتیاز</div>
               </div>
               <div class="tr-side opp">
                 <div class="tr-av opp" id="trOppAv" aria-hidden="true">؟</div>
                 <div class="tr-who"><b id="trOppName">حریف</b><small id="trOppStatus">در حال تحلیل…</small></div>
-                <div class="tr-pips opp" id="trOppPips" aria-label="امتیاز حریف"></div><div class="tr-prog opp" id="trOppProg" hidden><div class="tr-prog-fill" id="trOppProgFill"></div><span id="trOppEquity" dir="ltr">$100.00</span></div>
+                <div class="tr-pips opp" id="trOppPips" aria-label="امتیاز حریف"></div><div class="tr-prog opp" id="trOppProg" hidden><div class="tr-prog-fill" id="trOppProgFill"></div><span id="trOppEquity" dir="ltr">100.00 GRAM</span></div>
               </div>
             </div>
 
@@ -4642,8 +4642,8 @@ body{background:var(--om-bg)!important}
 
             <div class="tr-normal" id="trNormalDock" hidden>
               <div class="tr-nstats">
-                <span>موجودی <b id="trNBalance" dir="ltr">$100.00</b></span>
-                <span>تارگت <b dir="ltr" id="trNTarget">$110</b></span>
+                <span>موجودی <b id="trNBalance" dir="ltr">100.00 GRAM</b></span>
+                <span>تارگت <b dir="ltr" id="trNTarget">110 GRAM</b></span>
                 <span>زمان <b id="trNClock" dir="ltr">2:00:00</b></span>
               </div>
               <div id="trNOpen">
@@ -4668,9 +4668,9 @@ body{background:var(--om-bg)!important}
                   </div>
                 </div>
                 <div class="tr-nbox">
-                  <div class="tr-nhead"><span>مارجین (دلار)</span><small id="trMarginMax" dir="ltr">حداکثر $100</small></div>
+                  <div class="tr-nhead"><span>مارجین (GRAM)</span><small id="trMarginMax" dir="ltr">حداکثر 100 GRAM</small></div>
                   <div class="tr-nmrow">
-                    <input id="trMargin" type="number" min="1" step="1" value="25" dir="ltr" inputmode="decimal" aria-label="مارجین دلار">
+                    <input id="trMargin" type="number" min="1" step="1" value="25" dir="ltr" inputmode="decimal" aria-label="مارجین GRAM">
                     <div class="tr-chips" id="trMarginPct" role="group" aria-label="درصد مارجین">
                       <button type="button" data-pct="10">۱۰٪</button><button type="button" data-pct="25">۲۵٪</button><button type="button" data-pct="50">۵۰٪</button><button type="button" data-pct="100">همه</button>
                     </div>
@@ -4712,7 +4712,7 @@ body{background:var(--om-bg)!important}
                 <div class="tr-ncard" id="trNCard">
                   <div class="tr-ncard-top">
                     <span class="tr-ndir" id="trNDir">لانگ ▲ 10x</span>
-                    <b id="trNPnl" dir="ltr">+$0.00</b>
+                    <b id="trNPnl" dir="ltr">+0.00 GRAM</b>
                     <span class="tr-nroe" id="trNRoe" dir="ltr">+0.0%</span>
                   </div>
                   <div class="tr-nmeta" id="trNPosInfo">—</div>
@@ -4740,7 +4740,7 @@ body{background:var(--om-bg)!important}
                 <details class="tr-ntp" id="trNAdd">
                   <summary><span>اضافه کردن به پوزیشن</span><small id="trNAddSum" dir="ltr">—</small></summary>
                   <div class="tr-nbody">
-                    <div class="tr-nhead"><span>مارجین اضافه</span><b id="trAddVal" dir="ltr">$0</b></div>
+                    <div class="tr-nhead"><span>مارجین اضافه</span><b id="trAddVal" dir="ltr">0 GRAM</b></div>
                     <input id="trAddRange" type="range" min="0" max="100" step="1" value="0" dir="ltr" aria-label="مارجین اضافه">
                     <div class="tr-chips" id="trAddChips" role="group" aria-label="درصد موجودی آزاد" dir="ltr">
                       <button type="button" data-ap="25">25%</button><button type="button" data-ap="50">50%</button><button type="button" data-ap="75">75%</button><button type="button" data-ap="100">Max</button>
@@ -4779,7 +4779,7 @@ body{background:var(--om-bg)!important}
                 <div class="tr-intro-vs">VS</div>
                 <div class="tr-intro-p opp"><div class="tr-av opp big" id="trIntroOppAv">؟</div><b id="trIntroOpp">حریف</b></div>
               </div>
-              <div class="tr-intro-pot" id="trIntroPot">پات $0.50</div>
+              <div class="tr-intro-pot" id="trIntroPot">پات 0.50 GRAM</div>
               <div class="tr-intro-count" id="trIntroCount" aria-live="polite"></div>
             </div>
 
@@ -4788,7 +4788,7 @@ body{background:var(--om-bg)!important}
               <div class="tr-result-card" id="trResultCard">
                 <div class="tr-result-badge" id="trResultBadge" aria-hidden="true"><svg class="mi" aria-hidden="true"><use href="#mi-trophy"/></svg></div>
                 <div class="tr-result-title" id="trResultTitle">بردی!</div>
-                <div class="tr-result-amt" id="trResultAmt" dir="ltr">+$0.25</div>
+                <div class="tr-result-amt" id="trResultAmt" dir="ltr">+0.25 GRAM</div>
                 <div class="tr-result-why" id="trResultWhy"></div>
                 <div class="tr-result-score" id="trResultScore"></div>
                 <div class="tr-result-rounds" id="trResultRounds"></div>
@@ -4826,7 +4826,7 @@ body{background:var(--om-bg)!important}
                 <li><i>۴</i><div><b>به ۳ امتیاز برس</b><span>هر حدس درست یک امتیاز. برابر بودن دقیق قیمت، معامله را باطل می‌کند. حریف جهت تو را نمی‌بیند.</span></div></li>
               </ol>
               <ol class="tr-help-list" id="trHelpNormal" hidden>
-                <li><i>۱</i><div><b>با ۱۰۰ دلار شروع کن</b><span>اولین نفری که موجودی‌اش به ۱۱۰ دلار برسد کل پات را می‌برد؛ لیکویید شدن یعنی باخت.</span></div></li>
+                <li><i>۱</i><div><b>با 100 GRAM شروع کن</b><span>اولین نفری که موجودی‌اش به 110 GRAM برسد کل پات را می‌برد؛ لیکویید شدن یعنی باخت.</span></div></li>
                 <li><i>۲</i><div><b>لانگ یا شورت با اهرم</b><span>اهرم ۱ تا ۱۰۰ و مارجین را انتخاب کن. حد سود و حد ضرر اختیاری است و بعداً هم قابل تغییر است.</span></div></li>
                 <li><i>۳</i><div><b>تحلیل با تایم‌فریم و زوم</b><span>تایم‌فریم‌های ۵ ثانیه تا ۱ ساعت و زوم آزاد روی نمودار داری؛ بدون اندیکاتور، فقط تحلیل خودت.</span></div></li>
                 <li><i>۴</i><div><b>سقف ۲ ساعت</b><span>اگر کسی به تارگت نرسد، موجودی بیشتر برنده است. پوزیشن حریف مخفی است، فقط موجودی‌اش را می‌بینی.</span></div></li>
@@ -4873,9 +4873,11 @@ body{background:var(--om-bg)!important}
         var t = $("toast"); t.textContent = msg; t.classList.add("show");
         clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
       }
-      // Money is stored in cents; display it as dollars ("$2.00").
-      if (typeof window.fmtUsd !== 'function') {
-        window.fmtUsd = function(c){ return '$' + (Number(c) / 100).toFixed(2); };
+      // Balance is GRAM: stored in cents (0.01 GRAM), 100 cents = 1 GRAM,
+      // so a 0.05 GRAM deposit adds exactly 0.05 to the displayed balance.
+      if (typeof window.fmtGram !== 'function') {
+        window.fmtGram = function(c){ return (Number(c) / 100).toFixed(2) + ' GRAM'; };
+        window.fmtUsd = window.fmtGram; // legacy alias, same GRAM display
       }
       var balance = 200;
       // Name + photo from Telegram (Mini App): the header and the profile
@@ -5027,8 +5029,8 @@ body{background:var(--om-bg)!important}
 
       /* ---------- wallet method details ---------- */
       var PAY_INFO = {
-        stars: "<p>مسیر پیشنهادی برای شروع، چون کاربر بدون خروج از تلگرام پرداخت می‌کند:</p><ul><li>ساخت بات با BotFather و اتصال مینی‌اپ به بات</li><li>تعریف بسته‌های دلار (مثلاً ۵۰۰ دلار = ۵۰ استارز) در بک‌اند</li><li>ارسال فاکتور پرداخت Stars از طرف بات و تأیید تراکنش در بک‌اند</li><li>شارژ موجودی کاربر بلافاصله بعد از پرداخت موفق</li></ul><p>نیازمندی: یک بک‌اند همیشه‌روشن و دیتابیس برای موجودی کاربران.</p>",
-        usdt: "<p>برای کاربرانی که کریپتو دارند:</p><ul><li>نمایش آدرس واریز (شبکه TRC20 کم‌کارمزدتر است) — ثابت یا یکتا برای هر کاربر</li><li>کاربر هش تراکنش (TXID) را ثبت می‌کند یا بک‌اند آدرس را خودکار رصد می‌کند</li><li>بعد از تأیید شبکه، موجودی به نرخ ثابت دلار شارژ می‌شود</li><li>حداقل واریز و نرخ تبدیل در پنل مدیریت تنظیم می‌شود</li></ul><p>نیازمندی: بک‌اند + رصد بلاکچین یا سرویس واسط پرداخت کریپتویی.</p>",
+        stars: "<p>مسیر پیشنهادی برای شروع، چون کاربر بدون خروج از تلگرام پرداخت می‌کند:</p><ul><li>ساخت بات با BotFather و اتصال مینی‌اپ به بات</li><li>تعریف بسته‌های GRAM (مثلاً 500 GRAM = ۵۰ استارز) در بک‌اند</li><li>ارسال فاکتور پرداخت Stars از طرف بات و تأیید تراکنش در بک‌اند</li><li>شارژ موجودی کاربر بلافاصله بعد از پرداخت موفق</li></ul><p>نیازمندی: یک بک‌اند همیشه‌روشن و دیتابیس برای موجودی کاربران.</p>",
+        usdt: "<p>برای کاربرانی که کریپتو دارند:</p><ul><li>نمایش آدرس واریز (شبکه TRC20 کم‌کارمزدتر است) — ثابت یا یکتا برای هر کاربر</li><li>کاربر هش تراکنش (TXID) را ثبت می‌کند یا بک‌اند آدرس را خودکار رصد می‌کند</li><li>بعد از تأیید شبکه، موجودی به همان مقدار GRAM شارژ می‌شود</li><li>حداقل واریز و نرخ تبدیل در پنل مدیریت تنظیم می‌شود</li></ul><p>نیازمندی: بک‌اند + رصد بلاکچین یا سرویس واسط پرداخت کریپتویی.</p>",
         card: "<p>ساده‌ترین مسیر برای شروع با کاربر ایرانی:</p><ul><li>شماره کارت مقصد در همین بخش نمایش داده می‌شود (از پنل مدیریت قابل تغییر)</li><li>کاربر مبلغ را کارت‌به‌کارت می‌کند و چهار رقم آخر کارت خودش و ساعت واریز را ثبت می‌کند</li><li>رسید در پنل مدیریت بررسی می‌شود و موجودی به‌صورت دستی یا نیمه‌خودکار شارژ می‌شود</li><li>برای هر واریز یک کد پیگیری یکتا صادر می‌شود تا اختلاف‌ها قابل ردیابی باشد</li></ul><p>نیازمندی: بک‌اند سبک برای ثبت رسیدها + پنل تأیید؛ بدون درگاه پرداخت هم می‌شود شروع کرد.</p>",
         withdraw: "<p>برداشت حساس‌ترین بخش است و بهتر است از اول با کنترل طراحی شود:</p><ul><li>کاربر مبلغ و آدرس کیف پول تتر (یا آیدی تلگرام برای استارز) را ثبت می‌کند</li><li>موجودی همان لحظه قفل می‌شود تا دوبار برداشت نشود</li><li>درخواست در پنل مدیریت بررسی و تأیید/رد می‌شود؛ در شروع کار تسویه دستی امن‌تر است</li><li>سقف برداشت روزانه و کارمزد در بک‌اند قابل تنظیم است</li></ul><p>نیازمندی: بک‌اند، دیتابیس تراکنش‌ها و پنل مدیریت.</p>"
       };
@@ -5041,8 +5043,8 @@ body{background:var(--om-bg)!important}
         });
       });
 
-      /* ---------- spin wheel (server-side: 1 spin/day, 10% win $0.03/$0.05, else empty) ---------- */
-      var WHEEL_LABELS = ["پوچ", "$0.03", "پوچ", "$0.05", "پوچ", "پوچ", "$0.03", "پوچ"];
+      /* ---------- spin wheel (server-side: 1 spin/day, 10% win 0.03 GRAM/0.05 GRAM, else empty) ---------- */
+      var WHEEL_LABELS = ["پوچ", "0.03 GRAM", "پوچ", "0.05 GRAM", "پوچ", "پوچ", "0.03 GRAM", "پوچ"];
       var WHEEL_PRIZES = [0, 3, 0, 5, 0, 0, 3, 0];
       var WHEEL_COLORS = ["#7a0f22", "#8a6420", "#1a0c0d", "#7a0f22", "#8a6420", "#1a0c0d", "#7a0f22", "#1a0c0d"];
       var wheelRot = 0, wheelSpunToday = false, wheelSpinning = false;
@@ -5097,7 +5099,7 @@ body{background:var(--om-bg)!important}
                 ? "چرخش امروز را انجام داده‌ای؛ جایزه‌ات " + fmtUsd(j.prize) + " بود. فردا دوباره بیا."
                 : "چرخش امروز را انجام داده‌ای؛ این بار پوچ بود. فردا دوباره بیا.";
             } else {
-              $("spinNote").textContent = "یک چرخش در روز؛ معمولاً پوچ است، گاهی $0.03 یا $0.05 می‌بری.";
+              $("spinNote").textContent = "یک چرخش در روز؛ معمولاً پوچ است، گاهی 0.03 GRAM یا 0.05 GRAM می‌بری.";
             }
           })
           .catch(function(){ $("spinNote").textContent = "گردونه فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن."; });
@@ -8041,10 +8043,10 @@ body{background:var(--om-bg)!important}
          This client only renders what the server sends — it never sees
          another player's hole cards. Identity comes from the Telegram Mini
          App (window.Telegram.WebApp.initData). Money is stored in cents. */
-      // Dollars for display: 200 cents -> "$2.00". Shared with the rest of
-      // the page (header, wheel, admin) — defined once, guarded.
-      if (typeof window.fmtUsd !== 'function') {
-        window.fmtUsd = function(c){ return '$' + (Number(c) / 100).toFixed(2); };
+      // GRAM for display: 200 cents -> "2.00 GRAM". Shared, guarded.
+      if (typeof window.fmtGram !== 'function') {
+        window.fmtGram = function(c){ return (Number(c) / 100).toFixed(2) + ' GRAM'; };
+        window.fmtUsd = window.fmtGram;
       }
       var PKO = {
         ws: null, authed: false, userId: null, name: null, coins: 0,
@@ -8061,7 +8063,7 @@ body{background:var(--om-bg)!important}
       // hint + avatar + name/stack + action pill, ~190px) extends ~95px
       // below its centre, and at 85% the stack text and the action pill
       // slid under the bottom action bar on phones (Amir's screenshot
-      // 2026-12-10: "$0.45" sliced, action pill hidden). At 79% the
+      // 2026-12-10: "0.45 GRAM" sliced, action pill hidden). At 79% the
       // whole seat stays inside the stage, with the bet pill (58%)
       // still clear above the cards. The LOWER side seats (disp 1 and 5) sit at 89%/11% and 72% —
       // stuck to the rim and lower than the old 86%/14% at 67%: with the old
@@ -8317,7 +8319,7 @@ body{background:var(--om-bg)!important}
           { transform: 'none', opacity: 1 },
         ], { duration: 420, delay: delay || 0, easing: 'cubic-bezier(.25,.8,.35,1.1)', fill: 'backwards' });
       }
-      // Floating action label over a seat ("CALL $0.04").
+      // Floating action label over a seat ("CALL 0.04 GRAM").
       function pkPop(disp, text, cls){
         var fx = $("ploFx"), pos = PLO_SEAT_POS[disp]; if (!fx || !pos) return;
         var p = pkTablePx(pos), el = document.createElement('div');
@@ -8379,7 +8381,7 @@ body{background:var(--om-bg)!important}
           var disp = pkDisp(w.seat, mySeat), pos = PLO_SEAT_POS[disp];
           if (!pos) return;
           var f = document.createElement('div');
-          f.className = 'plo-win-amount'; f.textContent = '+$0.00';
+          f.className = 'plo-win-amount'; f.textContent = '+0.00 GRAM';
           f.style.left = pos.left; f.style.top = pos.top;
           seats.appendChild(f);
           pkCountUp(f, 0, w.amount, 1800, '+');
@@ -8908,7 +8910,7 @@ body{background:var(--om-bg)!important}
                   PLO_SND.ensure(); PLO_SND.click();
                   PKO.pendingSeat = seat.seat;
                   pkShowBuyModal();
-                  pkStatus('صندلی ' + faNum(seat.seat + 1) + ' را انتخاب کردی — حالا مبلغ ورود را بزن ($0.10 تا $2.00).');
+                  pkStatus('صندلی ' + faNum(seat.seat + 1) + ' را انتخاب کردی — حالا مبلغ ورود را بزن (0.10 GRAM تا 2.00 GRAM).');
                   toast('مبلغ ورود را انتخاب کن');
                 });
                 el.appendChild(sit);
@@ -9178,13 +9180,13 @@ body{background:var(--om-bg)!important}
         PLO_SND.ensure(); PLO_SND.click();
         if (PKO.topupOpen) pkShowBuyModal();
         else { var bar = $("pokerBuyModal"); if (bar) bar.classList.add('hidden'); }
-        if (PKO.topupOpen) pkStatus('مبلغ شارژ را انتخاب کن ($0.10 تا $2.00).');
+        if (PKO.topupOpen) pkStatus('مبلغ شارژ را انتخاب کن (0.10 GRAM تا 2.00 GRAM).');
       });
       $("pokerBrokeTopupBtn").addEventListener('click', function(){
         PKO.topupOpen = true;
         PLO_SND.ensure(); PLO_SND.click();
         pkShowBuyModal();
-        pkStatus('مبلغ شارژ را انتخاب کن ($0.10 تا $2.00).');
+        pkStatus('مبلغ شارژ را انتخاب کن (0.10 GRAM تا 2.00 GRAM).');
       });
       function pkExitToLobby(leaveSeat){
         PLO_SND.ensure(); PLO_SND.click(); PLO_SND.ambientStop(); PLO_SND.musicStop();
@@ -9474,7 +9476,7 @@ body{background:var(--om-bg)!important}
           $('admStatBanned').textContent = faNum(r.json.bannedCount);
         });
       }
-      var ADM_ACT_FA = { add_coins: 'افزودن دلار', subtract_coins: 'کم‌کردن دلار', ban: 'بن', unban: 'رفع بن' };
+      var ADM_ACT_FA = { add_coins: 'افزودن GRAM', subtract_coins: 'کم‌کردن GRAM', ban: 'بن', unban: 'رفع بن' };
       function admLoadLog(){
         admApi('/api/admin/log', 'GET').then(function(r){
           var list = $('admLogList');
@@ -14114,7 +14116,7 @@ function raceSoundLabel() { var b = raceEl('raceSoundBtn'); if (b) b.innerHTML =
         mEl.className = "m " + (CR.phase === "crashed" ? "boom" : "run");
         var hint = $("crashCashHint");
         if (CR.phase === "running" && CR.myBet > 0 && !CR.myCashed){
-          hint.textContent = "= " + faNum(Math.floor(CR.myBet * CR.mult)) + " $";
+          hint.textContent = "= " + faNum(Math.floor(CR.myBet * CR.mult)) + " GRAM";
         } else hint.textContent = "";
       }
       function crUpdateButtons(){
@@ -14193,7 +14195,7 @@ function raceSoundLabel() { var b = raceEl('raceSoundBtn'); if (b) b.innerHTML =
         if (CR.myBet > 0 && CR.phase === "waiting"){
           changeBalance(CR.myBet, "کرش: لغو شرط");
           CR.myBet = 0;
-          crStatus("شرط لغو شد و دلار برگشت. اگر می‌خواهی، دوباره شرط ببند.");
+          crStatus("شرط لغو شد و GRAM برگشت. اگر می‌خواهی، دوباره شرط ببند.");
           crUpdateButtons();
           return;
         }
@@ -14401,7 +14403,7 @@ shellRenderFeed([]);
 (function(){
   var $ = function(id){ return document.getElementById(id); };
   var src = $("balanceVal"), dst = $("homeBalance");
-  function sync(){ if (src && dst) dst.textContent = (src.textContent || "").replace(/^\s*\$\s*/, ""); }
+  function sync(){ if (src && dst) dst.textContent = src.textContent || ""; }
   if (src && dst && window.MutationObserver) new MutationObserver(sync).observe(src, {childList:true, characterData:true, subtree:true});
   sync();
   var avs = function(){ return document.querySelectorAll(".profile-chip .avatar, #view-profile .profile-card .avatar"); };
@@ -14632,11 +14634,11 @@ shellRenderFeed([]);
     })(t0);
   }
   function countUp(el){
-    var m = /\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)/.exec(el.textContent || ""); if (!m) return;
+    var m = /([0-9][0-9,]*(?:\.[0-9]+)?)\s*GRAM/.exec(el.textContent || ""); if (!m) return;
     var end = parseFloat(m[1].replace(/,/g, "")), txt = el.textContent, t0 = performance.now(), D = 950;
     (function f(now){
       var k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = txt.replace(m[0], "$" + (end * e).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+      el.textContent = txt.replace(m[0], (end * e).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " GRAM");
       if (k < 1) requestAnimationFrame(f); else { el.textContent = txt; SND.coin(); }
     })(t0);
   }
@@ -14669,8 +14671,9 @@ shellRenderFeed([]);
   var $ = function(id){ return document.getElementById(id); };
   function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
-  /* money with thousands separators: $1,234.50 */
-  window.fmtUsd = function(c){ var n = Number(c) / 100; if (!isFinite(n)) n = 0; return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  /* GRAM with thousands separators: 1,234.50 GRAM (100 cents = 1 GRAM) */
+  window.fmtGram = function(c){ var n = Number(c) / 100; if (!isFinite(n)) n = 0; return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " GRAM"; };
+  window.fmtUsd = window.fmtGram;
 
   /* skeleton shimmer until the server answers (or 7 s) */
   var done = false;
@@ -14695,7 +14698,7 @@ shellRenderFeed([]);
     { id: "g50",       t: "۵۰ بازی",    d: "۵۰ بازی انجام بده",           ic: "chips", ok: function(s){ return s.played >= 50; } },
     { id: "w10",       t: "۱۰ برد",     d: "۱۰ بازی را ببر",              ic: "crown", ok: function(s){ return s.wins >= 10; } },
     { id: "profit",    t: "سودآور",     d: "با حداقل ۵ بازی، سود خالص مثبت داشته باش", ic: "up", ok: function(s){ return s.played >= 5 && s.net > 0; } },
-    { id: "big",       t: "برد بزرگ",   d: "در شرط ۰٫۵۰$ یک بازی را ببر", ic: "gem",   ok: function(s){ return s.best >= 50; } }
+    { id: "big",       t: "برد بزرگ",   d: "در شرط 0.50 GRAM یک بازی را ببر", ic: "gem",   ok: function(s){ return s.best >= 50; } }
   ];
   function calc(s){
     // A negative point costs 50 XP — about two and a half wins. It can drop
@@ -14772,7 +14775,7 @@ shellRenderFeed([]);
      plot (Amir 2026-12-15: stray red lines inside the chart). */
   var TR_UP = "#35d18a", TR_DN = "#ff2b4a";
   function fa(n) { return (typeof faNum === "function") ? faNum(n) : String(n); }
-  function usd(c) { return (typeof fmtUsd === "function") ? fmtUsd(c) : ("$" + (c / 100).toFixed(2)); }
+  function usd(c) { return (typeof fmtGram === "function") ? fmtGram(c) : ((c / 100).toFixed(2) + " GRAM"); }
   function bal() { return (typeof balance === "number") ? balance : 0; }
   function tToast(t) { if (typeof toast === "function") toast(t); }
   function tSend(o) { return (typeof pkSend === "function") ? pkSend(o) : false; }
@@ -14878,12 +14881,12 @@ shellRenderFeed([]);
   })();
 
   /* ---------- formatting ---------- */
-  function ltr(t) { return "\u2066" + t + "\u2069"; }   // keeps "$0.50" from flipping inside RTL text
+  function ltr(t) { return "\u2066" + t + "\u2069"; }   // keeps "0.50 GRAM" from flipping inside RTL text
   function fmtPrice(p) {
     if (!p || !isFinite(p)) return "—";
-    return "$" + p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return p.toLocaleString + " GRAM"("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
-  function fmtMoney(d) { return (d >= 0 ? "+" : "−") + "$" + Math.abs(d).toFixed(2); }
+  function fmtMoney(d) { return (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(2) + " GRAM"; }
   function axisFmt(span) {
     var dec = span < 30 ? 2 : span < 300 ? 1 : 0;
     return function (p) { return p.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }); };
@@ -15025,12 +15028,12 @@ shellRenderFeed([]);
       b.disabled = lock;
     });
     $q("trKindTag").textContent = normal ? "ترید نرمال · BTC" : "باینری آپشن · BTC";
-    $q("trHeroTitle").textContent = normal ? "از ۱۰۰ دلار به ۱۱۰ دلار برس" : "دوئل ۶۰ ثانیه‌ای بیت‌کوین";
+    $q("trHeroTitle").textContent = normal ? "از 100 GRAM به 110 GRAM برس" : "دوئل ۶۰ ثانیه‌ای بیت‌کوین";
     $q("trHeroText").textContent = normal
-      ? "با موجودی مجازی ۱۰۰ دلار و اهرم تا ۱۰۰ روی بیت‌کوین ترید کن؛ اولین نفری که به ۱۱۰ دلار برسد کل پات را می‌برد، لیکویید شدن یعنی باخت. سقف مسابقه ۲ ساعت است."
+      ? "با موجودی مجازی 100 GRAM و اهرم تا ۱۰۰ روی بیت‌کوین ترید کن؛ اولین نفری که به 110 GRAM برسد کل پات را می‌برد، لیکویید شدن یعنی باخت. سقف مسابقه ۲ ساعت است."
       : "بالا می‌رود یا پایین؟ جهت را حدس بزن؛ اولین نفری که ۳ حدس درست داشته باشد، کل پات را می‌برد.";
     $q("trSteps").innerHTML = normal
-      ? "<li><i>۱</i><span>نمودار را تحلیل کن</span></li><li><i>۲</i><span>لانگ یا شورت با اهرم</span></li><li><i>۳</i><span>زودتر به ۱۱۰ دلار برس</span></li>"
+      ? "<li><i>۱</i><span>نمودار را تحلیل کن</span></li><li><i>۲</i><span>لانگ یا شورت با اهرم</span></li><li><i>۳</i><span>زودتر به 110 GRAM برس</span></li>"
       : "<li><i>۱</i><span>نمودار را بخوان</span></li><li><i>۲</i><span>بالا یا پایین را بزن</span></li><li><i>۳</i><span>۶۰ ثانیه صبر کن</span></li>";
     $q("trRulesNormal").hidden = !normal;
     $q("trRulesBinary").hidden = normal;
@@ -15206,8 +15209,8 @@ shellRenderFeed([]);
       var tb = m.targetBalance || 110;
       $q("trMeProgFill").style.transform = "scaleX(" + Math.max(0, Math.min(1, ((me ? me.equity : 100) - 100) / (tb - 100))).toFixed(3) + ")";
       $q("trOppProgFill").style.transform = "scaleX(" + Math.max(0, Math.min(1, ((opp ? opp.equity : 100) - 100) / (tb - 100))).toFixed(3) + ")";
-      $q("trMeEquity").textContent = "$" + (me ? me.equity : 100).toFixed(2);
-      $q("trOppEquity").textContent = "$" + (opp ? opp.equity : 100).toFixed(2);
+      $q("trMeEquity").textContent = (me ? me.equity : 100).toFixed(2) + " GRAM";
+      $q("trOppEquity").textContent = (opp ? opp.equity : 100).toFixed(2) + " GRAM";
     } else {
       var mp = me ? me.points || 0 : 0, op = opp ? opp.points || 0 : 0;
       pips($q("trOppPips"), op, target, PREV.oppPoints);
@@ -15216,7 +15219,7 @@ shellRenderFeed([]);
     }
     $q("trPot").textContent = usd(m.pot != null ? m.pot : m.stake * 2);
     $q("trStakeTxt").textContent = normal
-      ? ((m.stake ? "" : "تمرینی · ") + "تارگت $" + fa(m.targetBalance || 110))
+      ? ((m.stake ? "" : "تمرینی · ") + "تارگت " + fa(m.targetBalance || 110))
       : (m.stake ? ("اولین " + fa(target) + " امتیاز") : ("تمرینی · " + fa(target) + " امتیاز"));
     paintNormal();
     paintStatuses(sn);
@@ -15281,7 +15284,7 @@ shellRenderFeed([]);
   // The order/position panel is in normal flow below the chart, so it can
   // never cover candles; the page scrolls instead. Nothing to fit.
   function fitChart() {}
-  // Price at which equity hits the game target ($110): mirrors the server.
+  // Price at which equity hits the game target (110 GRAM): mirrors the server.
   function gameTargetPrice(entry, dir, margin, lev, balance, targetBal) {
     if (!entry || !margin || !lev) return null;
     var f = 1 + sideSign(dir) * ((targetBal - balance) / (margin * lev));
@@ -15301,9 +15304,9 @@ shellRenderFeed([]);
     var P = S.price || CH.disp || 0, balN = me.balance, v = nVals();
     $q("trLevVal").textContent = v.lev + "x";
     [].forEach.call($q("trLevChips").children, function (b) { b.classList.toggle("on", +b.getAttribute("data-lev") === v.lev); });
-    $q("trMarginMax").textContent = "حداکثر $" + balN.toFixed(2);
+    $q("trMarginMax").textContent = "حداکثر " + balN.toFixed(2);
     var okMargin = isFinite(v.margin) && v.margin >= 1 && v.margin <= balN + 1e-9;
-    $q("trNSumTxt").textContent = (limitOn() && limitPrice() != null ? "سفارش در " + "\u2066" + fmtLevel(limitPrice()) + "\u2069 · " : "") + "اهرم \u2066" + v.lev + "x\u2069 · مارجین $" + (isFinite(v.margin) ? v.margin : 0) + (okMargin ? " · ارزش $" + (v.margin * v.lev).toFixed(0) : "") +
+    $q("trNSumTxt").textContent = (limitOn() && limitPrice() != null ? "سفارش در " + "\u2066" + fmtLevel(limitPrice()) + "\u2069 · " : "") + "اهرم \u2066" + v.lev + "x\u2069 · مارجین " + (isFinite(v.margin) ? v.margin : 0) + (okMargin ? " · ارزش " + (v.margin * v.lev).toFixed(0) : "") +
       (v.tp != null || v.sl != null ? " · TP/SL" : "");
     var lim = limitOn(), lp = lim ? limitPrice() : null, ref = lim && lp != null && !limitErr(lp, P) ? lp : P;
     [].forEach.call($q("trEntryMode").children, function (b) { b.classList.toggle("on", (b.getAttribute("data-em") === "limit") === lim); });
@@ -15329,15 +15332,15 @@ shellRenderFeed([]);
       var N = v.margin * v.lev, a = balN / N * 100, need = Math.max(0, (m.targetBalance || 110) - me.equity), b = need / N * 100;
       var cls = a < 0.5 ? "bad" : a < 1.5 ? "hot" : "";
       var goalP = gameTargetPrice(ref, side, v.margin, v.lev, me.balance, m.targetBalance || 110);
-      pv.innerHTML = "ارزش پوزیشن <b>" + bdi("$" + N.toFixed(N < 100 ? 2 : 0)) + "</b> · لیکویید با حرکت <b class=\"" + cls + "\">" + bdi(a.toFixed(a < 1 ? 2 : 1) + "%") + "</b> خلاف جهت" +
+      pv.innerHTML = "ارزش پوزیشن <b>" + bdi(N.toFixed + " GRAM"(N < 100 ? 2 : 0)) + "</b> · لیکویید با حرکت <b class=\"" + cls + "\">" + bdi(a.toFixed(a < 1 ? 2 : 1) + "%") + "</b> خلاف جهت" +
         "<br>تارگت بازی $" + (m.targetBalance || 110) + " با " + (side === "long" ? "لانگ" : "شورت") + " در قیمت " + bdi(fmtLevel(goalP)) +
         " (حرکت ≈ " + bdi(b.toFixed(b < 1 ? 2 : 1) + "%") + " به نفع تو)";
     }
     // warnings / button state
     var w = "", info = false;
     if (!isFinite(v.margin) || v.margin <= 0) w = "مارجین را وارد کن";
-    else if (v.margin < 1) w = "حداقل مارجین ۱ دلار است";
-    else if (v.margin > balN + 1e-9) w = "مارجین از موجودی‌ات ($" + balN.toFixed(2) + ") بیشتر است";
+    else if (v.margin < 1) w = "حداقل مارجین 1 GRAM است";
+    else if (v.margin > balN + 1e-9) w = "مارجین از موجودی‌ات (" + balN.toFixed(2) + ") بیشتر است";
     else if (dd === "conflict") w = "حد سود و حد ضرر با هم جور نیستند: برای لانگ سود بالاتر و ضرر پایین‌تر از قیمت فعلی است (شورت برعکس).";
     else if (lim && limitErr(lp, P)) w = limitErr(lp, P);
     else if (dd === "long" || dd === "short") { w = "حد سود/ضرر فعلی مخصوص " + (dd === "long" ? "لانگ" : "شورت") + " است."; info = true; }
@@ -15353,8 +15356,8 @@ shellRenderFeed([]);
   function paintNormal() {
     if (!isNormalMatch()) return;
     var m = S.match, me = myP(), sn = nowS();
-    $q("trNBalance").textContent = "$" + (me ? me.equity : 100).toFixed(2);
-    $q("trNTarget").textContent = "$" + (m.targetBalance || 110);
+    $q("trNBalance").textContent = (me ? me.equity : 100).toFixed(2) + " GRAM";
+    $q("trNTarget").textContent = (m.targetBalance || 110) + " GRAM";
     $q("trNClock").textContent = fmtClock((m.endsAt || sn) - sn);
     var pos = me && me.position, playing = m.phase === "playing";
     if (!!pos !== !!S.hadPos) { S.hadPos = !!pos; if (pos) $q("trClosePct").value = 100; setTimeout(fitChart, 80); }
@@ -15373,14 +15376,14 @@ shellRenderFeed([]);
     dirEl.textContent = (pos.dir === "long" ? "لانگ ▲ " : "شورت ▼ ") + "\u2066" + pos.leverage + "x\u2069";
     dirEl.className = "tr-ndir " + pos.dir;
     var pe = $q("trNPnl");
-    pe.textContent = (pnl >= 0 ? "+" : "−") + "$" + Math.abs(pnl).toFixed(2);
+    pe.textContent = (pnl >= 0 ? "+" : "−") + Math.abs + " GRAM"(pnl).toFixed(2);
     pe.className = pnl >= 0 ? "pos" : "neg";
     var re = $q("trNRoe");
     re.textContent = (roe >= 0 ? "+" : "−") + Math.abs(roe).toFixed(1) + "%";
     re.className = "tr-nroe " + (roe >= 0 ? "pos" : "neg");
     $q("trNCard").className = "tr-ncard " + (pnl > 0.004 ? "win" : pnl < -0.004 ? "lose" : "");
-    $q("trNPosInfo").innerHTML = "ورود " + bdi(fmtLevel(pos.entryPrice)) + " · الان " + bdi(fmtLevel(P)) + " · مارجین " + bdi("$" + pos.margin.toFixed(2)) +
-      " · ارزش " + bdi("$" + (pos.margin * pos.leverage).toFixed(0));
+    $q("trNPosInfo").innerHTML = "ورود " + bdi(fmtLevel(pos.entryPrice)) + " · الان " + bdi(fmtLevel(P)) + " · مارجین " + bdi(pos.margin.toFixed + " GRAM"(2)) +
+      " · ارزش " + bdi((pos.margin * pos.leverage).toFixed(0) + " GRAM");
     // gauge: entry in the middle; left = how far to the stop (SL, else liquidation), right = to the target
     var liq = pos.liquidationPrice, lossB = pos.sl != null ? pos.sl : liq;
     var lossD = lossB != null ? Math.abs(pos.entryPrice - lossB) : pos.entryPrice * 0.01;
@@ -15396,7 +15399,7 @@ shellRenderFeed([]);
     var dl = liq ? Math.abs(P - liq) / P * 100 : 0;
     var dt = goalP2 ? s * (goalP2 - P) / P * 100 : 0;
     $q("trNTargetPrice").innerHTML = goalP2
-      ? "تارگت بازی $" + (m.targetBalance || 110) + " در قیمت " + bdi(fmtLevel(goalP2)) +
+      ? "تارگت بازی " + (m.targetBalance || 110) + " در قیمت " + bdi(fmtLevel(goalP2)) +
         (dt > 0.0001 ? " (" + bdi(dt.toFixed(dt < 1 ? 2 : 1) + "%") + " حرکت به نفع تو)" : " (رسیدی!)")
       : "تارگت بازی: —";
     $q("trNLiq").innerHTML = "لیکویید " + bdi(fmtLevel(liq)) + " (" + bdi(dl.toFixed(dl < 1 ? 2 : 1) + "%") + " فاصله)" + (pos.sl == null ? " · بدون حد ضرر" : "");
@@ -15499,7 +15502,7 @@ shellRenderFeed([]);
     var pct = entry ? diff / entry * 100 : 0;
     var winning = me.open.dir === "up" ? diff > 0 : diff < 0;
     var flat = diff === 0;
-    el.textContent = (diff >= 0 ? "+" : "−") + "$" + Math.abs(diff).toFixed(2) + "  (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(3) + "%)";
+    el.textContent = (diff >= 0 ? "+" : "−") + Math.abs + " GRAM"(diff).toFixed(2) + "  (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(3) + "%)";
     el.className = "tr-diff" + (flat ? "" : winning ? " win" : " lose");
     wrap.classList.toggle("winning", !flat && winning);
     wrap.classList.toggle("losing", !flat && !winning);
@@ -15508,7 +15511,7 @@ shellRenderFeed([]);
     arena.classList.toggle("lose", !flat && !winning);
   }
   function chipText(h) {
-    if (h.pnl != null) return (h.dir === "long" ? "▲" : "▼") + " " + (h.pnl >= 0 ? "+" : "−") + "$" + Math.abs(h.pnl).toFixed(2);
+    if (h.pnl != null) return (h.dir === "long" ? "▲" : "▼") + " " + (h.pnl >= 0 ? "+" : "−") + Math.abs + " GRAM"(h.pnl).toFixed(2);
     var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
     return (h.dir === "up" ? "▲" : "▼") + " " + (kind === "win" ? "✓" : kind === "lose" ? "✗" : "—");
   }
@@ -15627,9 +15630,9 @@ shellRenderFeed([]);
   }
   function rpWho(i) { return i === RP.my ? "تو" : (RP.names[i] || "حریف"); }
   function rpEventText(e) {
-    var d = e.dir === "long" ? "لانگ" : "شورت", who = rpWho(e.i), sg = function (n) { return (n >= 0 ? "+" : "−") + "$" + Math.abs(n).toFixed(2); };
+    var d = e.dir === "long" ? "لانگ" : "شورت", who = rpWho(e.i), sg = function (n) { return (n >= 0 ? "+" : "−") + Math.abs + " GRAM"(n).toFixed(2); };
     if (e.type === "open") return who + ": " + d + " " + "\u2066" + e.leverage + "x\u2069" + " در " + bdi(fmtLevel(e.price)) + (e.via === "limit" ? " (از سفارش)" : "");
-    if (e.type === "add") return who + ": به پوزیشن " + bdi("$" + e.margin.toFixed(2)) + " اضافه کرد";
+    if (e.type === "add") return who + ": به پوزیشن " + bdi(e.margin.toFixed + " GRAM"(2)) + " اضافه کرد";
     if (e.type === "order") return who + ": سفارش " + d + " در " + bdi(fmtLevel(e.price)) + " گذاشت";
     if (e.type === "cancel") return who + ": سفارش لغو شد";
     var why = e.reason === "tp" ? "حد سود" : e.reason === "sl" ? "حد ضرر" : e.reason === "liquidation" ? "لیکوئید" : e.reason === "target" ? "رسید به تارگت" : e.partial ? "بستن بخشی" : "بستن";
@@ -15709,13 +15712,13 @@ shellRenderFeed([]);
     g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 1; g.setLineDash([3, 4]);
     [100, 110].forEach(function (lv) { g.beginPath(); g.moveTo(x0, EY(lv)); g.lineTo(x1, EY(lv)); g.stroke(); });
     g.setLineDash([]); g.fillStyle = "#6f7b86"; g.font = "700 10px system-ui, sans-serif"; g.textAlign = "left";
-    g.fillText("$110", x1 + 5, EY(110) + 3.5); g.fillText("$100", x1 + 5, EY(100) + 3.5);
+    g.fillText("110 GRAM", x1 + 5, EY(110) + 3.5); g.fillText("100 GRAM", x1 + 5, EY(100) + 3.5);
     [[2, RP.my === 0 ? "#35d18a" : "#d9ae55"], [3, RP.my === 1 ? "#35d18a" : "#d9ae55"]].forEach(function (cfg) {
       g.strokeStyle = cfg[1]; g.lineWidth = 2; g.beginPath();
       var started = false, last = null;
       for (i = 0; i < tr.length; i++) { if (tr[i][0] > t) break; var qx = X(tr[i][0]), qy = EY(tr[i][cfg[0]]); if (!started) { g.moveTo(qx, qy); started = true; } else g.lineTo(qx, qy); last = [qx, qy]; }
       g.stroke();
-      if (last) { g.fillStyle = cfg[1]; g.beginPath(); g.arc(last[0], last[1], 3.5, 0, 6.283); g.fill(); g.fillText("$" + rpAt(t)[cfg[0]].toFixed(2), x1 + 5, Math.max(eT + 8, Math.min(eB, last[1])) + 3.5); }
+      if (last) { g.fillStyle = cfg[1]; g.beginPath(); g.arc(last[0], last[1], 3.5, 0, 6.283); g.fill(); g.fillText(rpAt + " GRAM"(t)[cfg[0]].toFixed(2), x1 + 5, Math.max(eT + 8, Math.min(eB, last[1])) + 3.5); }
     });
     g.fillStyle = "#6f7b86"; g.textAlign = "left"; g.fillText("موجودی", x0, eT - 4);
     g.textAlign = "left"; g.fillText("0:00", x0, H - 5); g.textAlign = "right"; g.fillText(rpTime(dur), x1, H - 5);
@@ -15875,7 +15878,7 @@ shellRenderFeed([]);
     var key = isNormalMatch() ? "tr_coach_normal" : "tr_coach";
     if (lsGet(key) === "1" || !S.match || S.match.phase !== "playing") { c.hidden = true; return; }
     c.querySelector("span").textContent = isNormalMatch()
-      ? "با ۱۰۰ دلار شروع می‌کنی؛ لانگ یا شورت با اهرم بزن و زودتر از حریف به ۱۱۰ دلار برس. لیکویید شدن یعنی باخت؛ سقف مسابقه ۲ ساعت است."
+      ? "با 100 GRAM شروع می‌کنی؛ لانگ یا شورت با اهرم بزن و زودتر از حریف به 110 GRAM برس. لیکویید شدن یعنی باخت؛ سقف مسابقه ۲ ساعت است."
       : "نمودار را نگاه کن و بالا یا پایین را بزن. ۶۰ ثانیه بعد، قیمت با لحظهٔ ورود مقایسه می‌شود؛ درست = ۱ امتیاز.";
     c.hidden = false;
   }
@@ -16303,7 +16306,7 @@ shellRenderFeed([]);
         g.fillStyle = "#000"; g.font = "900 7px system-ui, sans-serif"; g.textAlign = "center";
         g.fillText(h.dir === "long" ? "▲" : "▼", x1, y1 + 2.6);
         g.font = "800 9.5px system-ui, sans-serif"; g.fillStyle = col; g.textAlign = "left";
-        g.fillText((h.pnl >= 0 ? "+" : "−") + "$" + Math.abs(h.pnl).toFixed(2), x1 + 7, y1 + (h.pnl >= 0 ? -5 : 12));
+        g.fillText((h.pnl >= 0 ? "+" : "−") + Math.abs + " GRAM"(h.pnl).toFixed(2), x1 + 7, y1 + (h.pnl >= 0 ? -5 : 12));
       });
       g.restore();
     }
@@ -16354,7 +16357,7 @@ shellRenderFeed([]);
         var xs2 = X(L.openedAt || (me0 && me0.position && me0.position.openedAt) || sn);
         if (xs2 >= geo.padL - 4 && xs2 <= geo.plotR) entryMarker(g, xs2, eY, L.dir === "long" ? "up" : "down");
         items.push({ k: "entry", y: eY, col: win ? TR_UP : TR_DN,
-          text: (L.dir === "long" ? "▲ " : "▼ ") + fmtLevel(L.entry) + "  " + (pnlNow >= 0 ? "+" : "−") + "$" + Math.abs(pnlNow).toFixed(2) });
+          text: (L.dir === "long" ? "▲ " : "▼ ") + fmtLevel(L.entry) + "  " + (pnlNow >= 0 ? "+" : "−") + Math.abs + " GRAM"(pnlNow).toFixed(2) });
         if (L.liq != null && L.liq > 0) {
           var lY = Y(L.liq);
           if (lY > clipT && lY < clipB) {
@@ -16393,7 +16396,7 @@ shellRenderFeed([]);
         g.strokeStyle = colr; g.globalAlpha = dragging ? 1 : .8; g.lineWidth = dragging ? 2 : 1.3; g.setLineDash(dragging ? [] : [8, 4]);
         g.beginPath(); g.moveTo(geo.padL, y); g.lineTo(geo.plotR, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
         var pn = lvlPnl(L, q);
-        items.push({ k: d[0], y: y, col: colr, grip: !L.pending, text: d[1] + " " + Math.round(q).toLocaleString("en-US") + " · " + (pn >= 0 ? "+" : "−") + "$" + Math.abs(pn).toFixed(2) + " (" + (pn >= 0 ? "+" : "−") + Math.abs(pn / L.margin * 100).toFixed(Math.abs(pn / L.margin * 100) < 10 ? 1 : 0) + "%)" });
+        items.push({ k: d[0], y: y, col: colr, grip: !L.pending, text: d[1] + " " + Math.round(q).toLocaleString("en-US") + " · " + (pn >= 0 ? "+" : "−") + Math.abs + " GRAM"(pn).toFixed(2) + " (" + (pn >= 0 ? "+" : "−") + Math.abs(pn / L.margin * 100).toFixed(Math.abs(pn / L.margin * 100) < 10 ? 1 : 0) + "%)" });
       });
       g.restore();
       // pills on the left, pushed apart so they never overlap
@@ -16612,7 +16615,7 @@ shellRenderFeed([]);
     if (!isNormalMatch() || S.match.phase !== "playing") return;
     if (!feedFresh()) { tToast("قیمت قطع است؛ باز کردن پوزیشن موقتاً بسته است"); return; }
     var v = nVals(), me = myP(), P = S.price || CH.disp;
-    if (!isFinite(v.margin) || v.margin < 1) { tToast("حداقل مارجین ۱ دلار است"); return; }
+    if (!isFinite(v.margin) || v.margin < 1) { tToast("حداقل مارجین 1 GRAM است"); return; }
     if (me && v.margin > me.balance + 1e-9) { tToast("مارجین از موجودی‌ات بیشتر است"); return; }
     var lim = limitOn(), lp = lim ? limitPrice() : null;
     if (lim) { var le = limitErr(lp, P); if (le) { tToast(le); return; } }
@@ -16780,7 +16783,7 @@ shellRenderFeed([]);
     var d1 = $q("trOrdDir"); d1.textContent = (o.dir === "long" ? "لانگ ▲ " : "شورت ▼ ") + "\u2066" + o.leverage + "x\u2069"; d1.className = "tr-ndir " + o.dir;
     $q("trOrdTitle").innerHTML = "منتظر " + bdi(fmtLevel(o.price));
     $q("trOrdInfo").innerHTML = "قیمت فعلی " + bdi(fmtLevel(P)) + " · " + bdi(pct.toFixed(pct < 1 ? 2 : 1) + "%") + (d < 0 ? " تا پایین‌تر آمدن" : " تا بالاتر رفتن") +
-      "<br>مارجین " + bdi("$" + o.margin.toFixed(2)) + " · ارزش " + bdi("$" + (o.margin * o.leverage).toFixed(0)) +
+      "<br>مارجین " + bdi(o.margin.toFixed + " GRAM"(2)) + " · ارزش " + bdi((o.margin * o.leverage).toFixed(0) + " GRAM") +
       (o.tp != null || o.sl != null ? "<br>" + (o.tp != null ? "TP " + bdi(fmtLevel(o.tp)) : "") + (o.tp != null && o.sl != null ? " · " : "") + (o.sl != null ? "SL " + bdi(fmtLevel(o.sl)) : "") : "") +
       "<br>تا وقتی پر نشده می‌توانی لغوش کنی؛ با پایان مسابقه خودکار لغو می‌شود.";
     $q("trOrdCancel").disabled = false;
@@ -16795,16 +16798,16 @@ shellRenderFeed([]);
     var r = $q("trAddRange"); r.disabled = !ok;
     [].forEach.call($q("trAddChips").children, function (b) { b.disabled = !ok; });
     var amt = ok ? addAmount(free) : 0, can = ok && amt >= 1;
-    $q("trAddVal").textContent = "$" + amt.toFixed(2);
+    $q("trAddVal").textContent = amt.toFixed + " GRAM"(2);
     $q("trNAddSum").textContent = free >= 1 ? "آزاد $" + free.toFixed(2) : "بدون موجودی آزاد";
     if (!can) {
-      $q("trAddNote").textContent = free < 1 ? "همهٔ موجودی‌ات مارجین است؛ چیزی برای اضافه کردن نمانده." : amt > 0 ? "حداقل اضافه کردن ۱ دلار است." : "مقدار را با اسلایدر یا چیپ‌ها انتخاب کن.";
+      $q("trAddNote").textContent = free < 1 ? "همهٔ موجودی‌ات مارجین است؛ چیزی برای اضافه کردن نمانده." : amt > 0 ? "حداقل اضافه کردن 1 GRAM است." : "مقدار را با اسلایدر یا چیپ‌ها انتخاب کن.";
       $q("trAddBtn").disabled = true; $q("trAddBtn").textContent = "اضافه کن"; return;
     }
     var s = sideSign(pos.dir), n1 = pos.margin * pos.leverage, n2 = amt * pos.leverage;
     var ne = (n1 + n2) / (n1 / pos.entryPrice + n2 / P), nm = pos.margin + amt;
     var f = 1 - s * (me.balance / (nm * pos.leverage)), liq = f > 0 ? ne * f : 0, dl = liq ? Math.abs(P - liq) / P * 100 : 0;
-    $q("trAddNote").innerHTML = "ورود میانگین " + bdi(fmtLevel(ne)) + " · مارجین " + bdi("$" + nm.toFixed(2)) + " · ارزش " + bdi("$" + (nm * pos.leverage).toFixed(0)) +
+    $q("trAddNote").innerHTML = "ورود میانگین " + bdi(fmtLevel(ne)) + " · مارجین " + bdi(nm.toFixed + " GRAM"(2)) + " · ارزش " + bdi((nm * pos.leverage).toFixed(0) + " GRAM") +
       "<br>لیکویید جدید " + bdi(fmtLevel(liq)) + " (" + bdi(dl.toFixed(dl < 1 ? 2 : 1) + "%") + " فاصله)";
     $q("trAddBtn").disabled = false; $q("trAddBtn").textContent = "اضافه کردن $" + amt.toFixed(2);
   }
@@ -16821,10 +16824,10 @@ shellRenderFeed([]);
     $q("trClosePctVal").textContent = pct + "%";
     [].forEach.call($q("trClosePctChips").children, function (b) { b.classList.toggle("on", +b.getAttribute("data-cp") === pct); });
     var part = whole ? pnl : pnl * cm / pos.margin;
-    var sg = part >= 0 ? "pos" : "neg", txt = (part >= 0 ? "+" : "−") + "$" + Math.abs(part).toFixed(2);
+    var sg = part >= 0 ? "pos" : "neg", txt = (part >= 0 ? "+" : "−") + Math.abs + " GRAM"(part).toFixed(2);
     $q("trCloseNote").innerHTML = whole
-      ? "کل پوزیشن بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود" + (pct < 100 ? " (باقی‌مانده زیر $1 بود)" : "")
-      : "$" + bdi(cm.toFixed(2)) + " مارجین بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود · $" + bdi(rest.toFixed(2)) + " باز می‌ماند";
+      ? "کل پوزیشن بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود" + (pct < 100 ? " (باقی‌مانده زیر 1 GRAM بود)" : "")
+      : bdi + " GRAM"(cm.toFixed(2)) + " مارجین بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود · $" + bdi(rest.toFixed(2)) + " باز می‌ماند";
     $q("trCloseBtn").textContent = whole ? "بستن کل پوزیشن" : "بستن " + fa(pct) + "٪ از پوزیشن";
   }
   function tryPending() {
@@ -16912,7 +16915,7 @@ shellRenderFeed([]);
         var fresh = (nowS() - (match.startedAt || 0)) < 8000;
         if (!S.inView) tToast("حریف پیدا شد! مسابقه ترید شروع شد");
         setStatus(match.mode === "normal"
-          ? "مسابقه شروع شد! با ۱۰۰ دلار شروع می‌کنی؛ لانگ یا شورت بزن و زودتر از حریف به ۱۱۰ دلار برس."
+          ? "مسابقه شروع شد! با 100 GRAM شروع می‌کنی؛ لانگ یا شورت بزن و زودتر از حریف به 110 GRAM برس."
           : "مسابقه شروع شد! نمودار را نگاه کن و هر وقت آماده بودی جهت را انتخاب کن — برای تحلیل وقت نامحدود داری.");
         if (S.inView && fresh) { sfx("start"); haptic("ok"); }
         if (fresh && S.inView && !REDUCED) runIntro(match); else { clearIntro(); showCoach(); }
@@ -16926,9 +16929,9 @@ shellRenderFeed([]);
         var why = rec.reason === "tp" ? "حد سود خورد" : rec.reason === "sl" ? "حد ضرر خورد"
           : rec.reason === "liquidation" ? "لیکویید شدی" : rec.reason === "target" ? "به تارگت رسیدی"
           : rec.partial ? fa(Math.round(rec.margin / (rec.margin + (rec.remainingMargin || 0)) * 100)) + "٪ از پوزیشن بسته شد" : "پوزیشن بسته شد";
-        if (rec.pnl >= 0) { sfx("win"); haptic("ok"); showPop("✓ " + why + " +" + "$" + rec.pnl.toFixed(2), "win"); }
-        else { sfx("lose"); haptic("bad"); showPop("✗ " + why + " −" + "$" + Math.abs(rec.pnl).toFixed(2), "lose"); }
-        setStatus(why + "؛ سود/ضرر " + fmtMoney(rec.pnl) + " و موجودی‌ات $" + rec.balanceAfter.toFixed(2) + " شد." + (rec.partial ? " باقی‌مانده با مارجین $" + rec.remainingMargin.toFixed(2) + " ادامه دارد." : ""));
+        if (rec.pnl >= 0) { sfx("win"); haptic("ok"); showPop("✓ " + why + " +" + rec.pnl.toFixed + " GRAM"(2), "win"); }
+        else { sfx("lose"); haptic("bad"); showPop("✗ " + why + " −" + Math.abs + " GRAM"(rec.pnl).toFixed(2), "lose"); }
+        setStatus(why + "؛ سود/ضرر " + fmtMoney(rec.pnl) + " و موجودی‌ات $" + rec.balanceAfter.toFixed(2) + " شد." + (rec.partial ? " باقی‌مانده با مارجین " + rec.remainingMargin.toFixed(2) + " ادامه دارد." : ""));
       }
       var openedAt = (meN && meN.position && meN.position.openedAt) || 0;
       if (openedAt && openedAt !== PREV.myOpenAt) {
@@ -16949,7 +16952,7 @@ shellRenderFeed([]);
       if (!onAt) PREV.myOrdAt = 0;
       var adds = (meN && meN.position && meN.position.adds) || 0;
       if (openedAt && adds > (PREV.myAdds || 0) && PREV.myAddsAt === openedAt) {
-        setStatus("به پوزیشن اضافه شد؛ ورود میانگین " + fmtPrice(meN.position.entryPrice) + " و مارجین $" + meN.position.margin.toFixed(2) + " شد.");
+        setStatus("به پوزیشن اضافه شد؛ ورود میانگین " + fmtPrice(meN.position.entryPrice) + " و مارجین " + meN.position.margin.toFixed(2) + " شد.");
         sfx("start"); haptic("ok");
       }
       PREV.myAdds = adds; PREV.myAddsAt = openedAt;
