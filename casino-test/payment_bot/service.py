@@ -34,7 +34,7 @@ import time
 import urllib.request
 import uuid
 
-from unified.core import NANO, LedgerError, MockSigner, UnifiedLedger
+from unified.core import NANO, LedgerError, MockSigner, UnifiedLedger, caps_from_env
 
 from payment_completion.tonconnect import (build_manifest, connect_payload,
                                            deposit_tx_payload, manifest_url,
@@ -68,13 +68,12 @@ ADMIN_HELP_TEXT = (
 
 
 ERROR_TEXTS_FA = {
-    "user_daily_cap": "سقف روزانهٔ تو پر شده است (حداکثر ۳ واحد تست در ۲۴ ساعت). "
-                      "موجودی اولیهٔ تستی جزو این سقف حساب نمی‌شود؛ "
-                      "فردا دوباره تلاش کن یا مبلغ کمتر بزن.",
-    "global_daily_cap": "سقف روزانهٔ کل سیستم پر شده است (حداکثر ۱۰ واحد تست "
-                        "در ۲۴ ساعت)؛ فردا دوباره تلاش کن.",
-    "per_tx_cap": "مبلغ هر تراکنش حداکثر ۱ واحد تست است؛ مبلغ کمتر بزن، "
-                  "مثلاً /deposit 0.1",
+    "user_daily_cap": "سقف روزانهٔ تو پر شده است. موجودی اولیهٔ تستی جزو "
+                      "این سقف حساب نمی‌شود؛ بعد از ۲۴ ساعت دوباره تلاش کن.",
+    "global_daily_cap": "سقف روزانهٔ کل سیستم پر شده است؛ بعد از ۲۴ ساعت "
+                        "دوباره تلاش کن.",
+    "per_tx_cap": "مبلغ از سقف هر تراکنش بیشتر است؛ در تست شبکهٔ واقعی "
+                  "فقط دقیقاً 0.1 TON مجاز است.",
     "below_minimum": "حداقل مبلغ ۰٫۱ واحد تست است؛ مثلاً /deposit 0.1",
     "bad_amount": "مبلغ را درست بنویس، مثلاً /deposit 0.1",
     "wallet_not_connected": "ولت متصل برای حسابت ثبت نشده است؛ اول اتصال "
@@ -171,6 +170,10 @@ class PaymentBotService:
                                         state_path=queue_state_path)
         self._offset = None
 
+    @property
+    def real_deposit(self):
+        return self.env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1"
+
     # ---------- helpers ----------
     def _send(self, chat_id, text, buttons=None):
         if buttons:
@@ -263,7 +266,9 @@ class PaymentBotService:
         on = [name for name, value in stops.items() if value]
         pending = len(self.queue.pending_queue())
         base = public_base_url(self.env)
-        return ("🧪 وضعیت ربات پرداخت تستی\n"
+        mode = ("⚠️ تست شبکهٔ واقعی: فقط واریز دقیقاً 0.1 TON؛ "
+                "برداشت واقعی خاموش است.\n" if self.real_deposit else "")
+        return ("🧪 وضعیت ربات پرداخت تستی\n" + mode +
                 f"ربات: {self.env.get('PAYMENT_BOT_USERNAME', '@Botsaz_yeah_bot')}\n"
                 f"صف تأیید برداشت: {pending}\n"
                 f"توقف‌های روشن: {', '.join(on) if on else 'هیچ‌کدام'}\n"
@@ -297,6 +302,43 @@ class PaymentBotService:
                 "BotFather را با آدرس تازه یکی کن.")
 
     def _deposit_text(self, parts, now):
+        if self.real_deposit:
+            if len(parts) != 3:
+                return ("⚠️ تست شبکهٔ واقعی — فقط واریز 0.1 TON\n"
+                        "قالب درست:\n/deposit 0.1 <آدرس-ولت-فرستنده>\n"
+                        "آدرس فرستنده همان ولتی است که از آن پول را "
+                        "می‌فرستی؛ سید/کلید خصوصی را هرگز نفرست.")
+            amount = parse_amount_nano(parts[1])
+            if amount != NANO // 10:
+                return "⚠️ در این تست فقط دقیقاً 0.1 TON مجاز است؛ مبلغ دیگری نفرست."
+            from payment_completion.providers import (canonical_address,
+                                                      validate_ton_address)
+            sender = parts[2].strip()
+            hot = (self.env.get("PAYMENT_HOT_WALLET") or "").strip()
+            if validate_ton_address(sender) is None:
+                return "⚠️ آدرس ولت فرستنده معتبر نیست؛ آدرس عمومی ولتت را دوباره چک کن."
+            if hot and canonical_address(sender) == canonical_address(hot):
+                return ("⚠️ ولت فرستنده با ولت دریافت یکی است. از یک ولت "
+                        "دیگر دقیقاً 0.1 TON به ولت تست بفرست.")
+            if self.ledger.stops().get("stop_deposits"):
+                return "⛔ واریز متوقف است (کلید توقف روشن است)؛ هیچ پولی نفرست."
+            intent = self.ledger.create_deposit_intent(
+                self.admin_id, amount, "bot-real-dep-" + uuid.uuid4().hex,
+                now=now, sender_wallet=sender)
+            intent = self.ledger.mark_submitted(
+                self.admin_id, intent["correlation_id"], now=now)
+            return ("⚠️ واریز واقعی شبکهٔ TON — دقیقاً همین‌ها را بفرست:\n"
+                    "مبلغ دقیق: 0.1 TON (نه کمتر، نه بیشتر)\n"
+                    f"به آدرس:\n{intent['destination']}\n"
+                    f"از ولت فرستنده:\n{sender}\n"
+                    f"کامنت دقیق (کپی کن):\n{intent['correlation_id']}\n"
+                    "مهلت: ۶۰ دقیقه. بدون کامنت یا با مبلغ/ولت اشتباه "
+                    "موجودی شارژ نمی‌شود. کارمزد شبکه جداست و از ولت "
+                    "فرستنده کم می‌شود.\n"
+                    "بعد از ارسال، واچرها دو منبع شبکه را چک می‌کنند؛ "
+                    "فقط بعد از قطعی‌شدن و تطابق دقیق مبلغ/ولت/کامنت، "
+                    "پیام «واریز قطعی شد» می‌آید و 0.1 به موجودی تست "
+                    "اضافه می‌شود. برداشت واقعی در این مرحله خاموش است.")
         if len(parts) != 2:
             return "🧪 قالب درست: /deposit 0.1"
         amount = parse_amount_nano(parts[1])
@@ -315,6 +357,9 @@ class PaymentBotService:
                 "شارژ موجودی فقط بعد از مشاهدهٔ واچر انجام می‌شود.")
 
     def _withdraw_text(self, parts, now):
+        if self.real_deposit:
+            return ("⛔ برداشت واقعی در این مرحله خاموش است؛ فقط واریز "
+                    "0.1 TON تست می‌شود. هیچ امضای واقعی انجام نمی‌شود.")
         if len(parts) != 2:
             return "🧪 قالب درست: /withdraw 0.1"
         amount = parse_amount_nano(parts[1])
@@ -480,7 +525,8 @@ def build_service_from_env(env=None):
     state_dir = env.get("PAYMENT_BOT_STATE_DIR", "runtime/payment-bot-state")
     os.makedirs(state_dir, exist_ok=True)
     ledger = UnifiedLedger(db, treasury=treasury,
-                           hot_wallet_balance_nano=100 * NANO)
+                           hot_wallet_balance_nano=100 * NANO,
+                           caps=caps_from_env(env))
     # Shared DB with the ledger service: WAL + busy timeout, one writer
     # at a time per process; money moves stay inside ledger transactions.
     ledger.conn.execute("PRAGMA journal_mode=WAL")
