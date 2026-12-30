@@ -120,11 +120,17 @@ class PaymentBotFlow:
         row = self.ledger.conn.execute(
             "SELECT * FROM withdrawals WHERE correlation_id=?",
             (payload["correlation_id"],)).fetchone()
-        text = ADMIN_APPROVAL_REQUEST.format(
-            amount=format_amount(payload["amount_nano"]))
         if row is None:
-            return text, None
+            return ADMIN_APPROVAL_REQUEST.format(
+                amount=format_amount(payload["amount_nano"]),
+                user_id=payload.get("user_id"), destination="?",
+                withdrawal_id=payload.get("correlation_id")), None
         wd = dict(row)
+        # Admin must see WHO and WHERE before approving, not amount only.
+        text = ADMIN_APPROVAL_REQUEST.format(
+            amount=format_amount(payload["amount_nano"]),
+            user_id=wd["user_id"], destination=wd["destination"],
+            withdrawal_id=wd["withdrawal_id"])
         buttons = []
         for action, label in (("approve", "✅ تأیید"), ("reject", "❌ رد")):
             nonce = secrets.token_urlsafe(12)
