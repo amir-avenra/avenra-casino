@@ -1,9 +1,13 @@
 """TON Connect base (TEST/MOCK ONLY): manifest, connect payload, deposit
 transaction payload and server-side ton_proof verification + bind_wallet.
 
-No real domain, wallet or key lives here: domain/app values come from the
-environment (TONCONNECT_DOMAIN / _APP_NAME / _ICON_URL / _TERMS_URL /
-_PRIVACY_URL) and tests use mock keys only. Ed25519 verification prefers an
+No stable domain yet (Amir, 2026-12-30): the manifest works on the
+temporary tunnel address. The public base URL comes from ONE config
+value — CASINO_PUBLIC_BASE_URL (fallback TELEGRAM_MINI_APP_URL, then
+TONCONNECT_DOMAIN) — so when the tunnel address changes, update that
+one .env.test value (plus the BotFather menu button) and restart the
+test stack; manifest URL, manifest "url", icon and ton_proof domain all
+derive from it. No wallet/key lives here; tests use mock keys only. Ed25519 verification prefers an
 audited library when one is installed (cryptography, then PyNaCl) and
 otherwise falls back to the pure-Python RFC 8032 implementation below,
 which the test suite verifies against the official RFC 8032 test vectors.
@@ -182,14 +186,51 @@ def parse_address(address):
 
 
 # --- manifest / payloads ---
+def public_base_url(env=None):
+    """Configured public base URL (temporary tunnel for now), or None.
+
+    Single source: CASINO_PUBLIC_BASE_URL, fallback TELEGRAM_MINI_APP_URL
+    (the same tunnel link set in BotFather), then TONCONNECT_DOMAIN.
+    Tunnel change = update that one value + BotFather menu, restart.
+    """
+    env = os.environ if env is None else env
+    base = (env.get("CASINO_PUBLIC_BASE_URL")
+            or env.get("TELEGRAM_MINI_APP_URL") or "").strip().rstrip("/")
+    if not base and env.get("TONCONNECT_DOMAIN"):
+        base = "https://" + env["TONCONNECT_DOMAIN"].strip().strip("/")
+    if not base:
+        return None
+    if not (base.startswith("https://")
+            or base.startswith("http://127.0.0.1")
+            or base.startswith("http://localhost")):
+        raise LedgerError("public_base_url_must_be_https")
+    return base
+
+
+def manifest_url(env=None):
+    base = public_base_url(env)
+    if not base:
+        raise LedgerError("tonconnect_domain_not_configured")
+    return base + "/tonconnect-manifest.json"
+
+
+def tonconnect_domain(env=None):
+    """Host part of the public base URL, for ton_proof verification."""
+    base = public_base_url(env)
+    if not base:
+        raise LedgerError("tonconnect_domain_not_configured")
+    return base.split("://", 1)[1].split("/", 1)[0]
+
+
 def build_manifest(env=None):
     env = os.environ if env is None else env
-    domain = env.get("TONCONNECT_DOMAIN", "")
-    if not domain:
+    base = public_base_url(env)
+    if not base:
         raise LedgerError("tonconnect_domain_not_configured")
-    manifest = {"url": f"https://{domain}",
+    manifest = {"url": base,
                 "name": env.get("TONCONNECT_APP_NAME", "Casino Test"),
-                "iconUrl": env.get("TONCONNECT_ICON_URL", "")}
+                "iconUrl": env.get("TONCONNECT_ICON_URL")
+                or base + "/art-omerta-v1/hero-penthouse.webp"}
     if env.get("TONCONNECT_TERMS_URL"):
         manifest["termsOfUseUrl"] = env["TONCONNECT_TERMS_URL"]
     if env.get("TONCONNECT_PRIVACY_URL"):
