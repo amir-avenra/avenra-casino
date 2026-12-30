@@ -73,4 +73,10 @@ module.exports = {
   },
   refundHeld: async () => call('POST', '/bet/refund-held', {}),
   stops: async () => (await call('GET', '/stops')).stops,
+  walletStatus: async (userId) => call('POST', '/wallet/status', { user_id: ledgerUserId(userId) }),
+  setWallet: async (userId, wallet) => call('POST', '/wallet/set', { user_id: ledgerUserId(userId), wallet_address: wallet }),
+  confirmWallet: async (userId) => call('POST', '/wallet/confirm', { user_id: ledgerUserId(userId) }),
+  cancelWallet: async (userId) => call('POST', '/wallet/cancel', { user_id: ledgerUserId(userId) }),
+  createDeposit: async (userId, amountNano, reqId) => call('POST', '/deposit/create', { user_id: ledgerUserId(userId), amount_nano: amountNano, client_request_id: reqId }),
+  requestWithdrawal: async (userId, amountNano, reqId) => { const r = await call('POST', '/withdrawal/request-nano', { user_id: ledgerUserId(userId), amount_nano: amountNano, client_request_id: reqId }); cacheGen++; cache.delete(userId); return r; },
 };
