@@ -52,7 +52,8 @@ def caps_from_env(env=None):
     60-minute intent. Explicit *_NANO env values override (int only),
     except the real-mode minimum can never shrink the range above 0.01."""
     env = os.environ if env is None else env
-    real = env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1"
+    real = (env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1"
+            or env.get("PAYMENT_REAL_WITHDRAWAL_TEST") == "1")
     def val(name, default):
         raw = (env.get(name) or "").strip()
         if not raw: return default
@@ -67,6 +68,10 @@ def caps_from_env(env=None):
         # a stray env override (e.g. 60) must not shrink it.
         "intent_ttl": max(3600, val("PAYMENT_INTENT_TTL_SECONDS", 3600)) if real
                       else val("PAYMENT_INTENT_TTL_SECONDS", INTENT_TTL),
+        # Real withdrawal: same 0.01-100 GRAM band as real deposit.
+        "min_withdrawal": NANO // 100 if real else 0,
+        "withdrawal_ttl": max(3600, val("PAYMENT_WITHDRAWAL_TTL_SECONDS", 3600))
+                          if real else INTENT_TTL,
     }
 
 BUCKETS = ("available", "held_for_game", "held_for_withdrawal")
@@ -144,6 +149,7 @@ CREATE TABLE IF NOT EXISTS withdrawals(
   status TEXT NOT NULL CHECK(status IN
     ('requested','approved','signing','confirmed','failed','rejected')),
   approved_by TEXT, signature TEXT, reason TEXT,
+  tx_hash TEXT, expires_at INTEGER,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
   UNIQUE(user_id, client_request_id)) STRICT;
 CREATE TABLE IF NOT EXISTS outbox(
@@ -181,7 +187,7 @@ def _require_nano(amount):
     return amount
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_DELIVERY_ATTEMPTS = 8
 
 
@@ -194,6 +200,7 @@ class UnifiedLedger:
         self.conn.execute("PRAGMA recursive_triggers=ON")
         self._startup_gate()
         self.conn.executescript(SCHEMA)
+        self._migrate()
         self.conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         self.conn.commit()
         self.treasury = treasury
@@ -206,6 +213,8 @@ class UnifiedLedger:
         self.min_deposit = caps.get("min_deposit", MIN_DEPOSIT)
         self.min_credit = caps.get("min_credit", MIN_CREDIT)
         self.intent_ttl = caps.get("intent_ttl", INTENT_TTL)
+        self.min_withdrawal = caps.get("min_withdrawal", 0)
+        self.withdrawal_ttl = caps.get("withdrawal_ttl", INTENT_TTL)
 
     def _startup_gate(self):
         """Fail-closed before any money path opens (Thersa, msg 809):
@@ -219,9 +228,9 @@ class UnifiedLedger:
             raise LedgerError("schema_newer_than_code")
         if version == 0 and tables:
             raise LedgerError("schema_unknown_migrate_on_copy")
-        if version not in (0, SCHEMA_VERSION):
+        if version not in (0, 1, SCHEMA_VERSION):
             raise LedgerError("schema_unknown")
-        if version == SCHEMA_VERSION:
+        if version in (1, SCHEMA_VERSION):
             expected = {"users", "balances", "ledger_tx", "ledger_entries",
                         "switches", "deposit_intents", "withdrawals",
                         "outbox", "audit_log"}
@@ -232,6 +241,23 @@ class UnifiedLedger:
             raise LedgerError("integrity_check_failed")
         if self.conn.execute("PRAGMA foreign_key_check").fetchall():
             raise LedgerError("foreign_key_check_failed")
+
+    def _migrate(self):
+        """v1 -> v2: withdrawals gain tx_hash + expires_at (manual-signing
+        deadline). Additive only; existing rows keep NULL deadline and are
+        never auto-expired. Runs on the live DB inside one transaction
+        after the startup integrity gate has passed."""
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(withdrawals)")}
+        with self._tx():
+            if "tx_hash" not in cols:
+                self.conn.execute(
+                    "ALTER TABLE withdrawals ADD COLUMN tx_hash TEXT")
+            if "expires_at" not in cols:
+                self.conn.execute(
+                    "ALTER TABLE withdrawals ADD COLUMN expires_at INTEGER")
+            self.conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS withdrawals_tx_hash_uq "
+                "ON withdrawals(tx_hash) WHERE tx_hash IS NOT NULL")
 
     # ---------- internals ----------
     def _now(self, now):
@@ -352,6 +378,35 @@ class UnifiedLedger:
             self.conn.execute("UPDATE users SET wallet_address=? WHERE user_id=?",
                               (wallet_address, user_id))
             self._audit("bind_wallet", user_id, {"wallet": wallet_address}, now)
+
+    def bound_wallet(self, user_id):
+        self._ensure_user(user_id)
+        if not self.conn.in_transaction:
+            self.conn.commit()
+        return self.conn.execute(
+            "SELECT wallet_address FROM users WHERE user_id=?",
+            (user_id,)).fetchone()[0]
+
+    def bind_wallet_from_confirmed_deposit(self, user_id, now=None):
+        """Withdrawal destination = the wallet the user proved by sending
+        a confirmed deposit (comment + sender match on-chain). Only fills
+        an empty/mock binding (TESTWALLET*/MOCK* seed); a real bound
+        wallet is never silently replaced. Returns the bound wallet."""
+        now = self._now(now)
+        current = self.bound_wallet(user_id)
+        if current and not current.startswith(("TESTWALLET", "MOCK")):
+            return current
+        row = self.conn.execute(
+            "SELECT wallet_address FROM deposit_intents WHERE user_id=? "
+            "AND status='confirmed' ORDER BY created_at DESC LIMIT 1",
+            (user_id,)).fetchone()
+        if row is None or not row[0] or len(row[0]) != 48:
+            return current
+        try:
+            self.bind_wallet(user_id, row[0], now=now)
+        except LedgerError:
+            return current
+        return row[0]
 
     def balances(self, user_id):
         self._ensure_user(user_id)
@@ -627,6 +682,8 @@ class UnifiedLedger:
                 (user_id,)).fetchone()[0]
             if not wallet or destination != wallet:
                 raise LedgerError("wallet_mismatch")
+            if amount_nano < self.min_withdrawal:
+                raise LedgerError("below_minimum_withdrawal")
             self._check_caps("withdrawals", user_id, amount_nano, now,
                              ("rejected", "failed"))
             bal = self.balances(user_id)
@@ -635,7 +692,9 @@ class UnifiedLedger:
             wid = "wd_" + uuid.uuid4().hex
             cid = "wdc_" + uuid.uuid4().hex
             self.conn.execute(
-                "INSERT INTO withdrawals VALUES(?,?,?,?,?,?,'requested',NULL,NULL,NULL,?,?)",
+                "INSERT INTO withdrawals(withdrawal_id,correlation_id,user_id,"
+                "client_request_id,amount_nano,destination,status,created_at,"
+                "updated_at) VALUES(?,?,?,?,?,?,'requested',?,?)",
                 (wid, cid, user_id, client_request_id, amount_nano, destination,
                  now, now))
             # Pending withdrawal lives inside held_for_withdrawal (not double).
@@ -656,7 +715,9 @@ class UnifiedLedger:
             "UPDATE withdrawals SET status=?,reason=?,updated_at=? WHERE withdrawal_id=?",
             (status, reason, now, wd["withdrawal_id"]))
         self._emit("withdrawal", wd["correlation_id"], status,
-                   wd["amount_nano"], wd["user_id"], now, reason=reason)
+                   wd["amount_nano"], wd["user_id"], now, reason=reason,
+                   manual=wd["signature"] == self.MANUAL_SIGNATURE
+                   if "signature" in wd.keys() else False)
 
     def _return_held(self, wd, now, actor, kind):
         self._post(kind, f"{kind}:{wd['withdrawal_id']}", wd["correlation_id"],
@@ -748,7 +809,67 @@ class UnifiedLedger:
             self._move_withdrawal(wd, "signing", now)
             return dict(self._withdrawal(withdrawal_id))
 
-    def settle_withdrawal(self, withdrawal_id, outcome, now=None):
+    MANUAL_SIGNATURE = "manual:awaiting_owner_signature"
+
+    def begin_manual_withdrawal(self, withdrawal_id, admin, now=None):
+        """Approved -> signing WITHOUT any key on the server: Amir himself
+        sends from the hot-wallet app with comment = withdrawal_id.
+        The watcher settles only when both RPC sources see that exact
+        outgoing tx final. Deadline = withdrawal_ttl (60 min real mode);
+        after it, the watcher refunds only if both sources see no tx."""
+        now = self._now(now)
+        if not self.check_solvency(now):
+            raise LedgerError("insolvent")
+        with self._tx():
+            wd = self._withdrawal(withdrawal_id)
+            if wd is None:
+                raise LedgerError("withdrawal_not_found")
+            if wd["status"] == "signing" and \
+                    wd["signature"] == self.MANUAL_SIGNATURE:
+                return dict(wd)  # idempotent: same instructions again
+            if wd["status"] != "approved":
+                raise LedgerError("illegal_transition")
+            if self._switch("stop_withdrawals") or self._switch("halt_solvency"):
+                raise LedgerError("withdrawals_stopped")
+            wallet = self.conn.execute(
+                "SELECT wallet_address FROM users WHERE user_id=?",
+                (wd["user_id"],)).fetchone()[0]
+            if wallet != wd["destination"]:
+                raise LedgerError("wallet_mismatch")
+            self.conn.execute(
+                "UPDATE withdrawals SET signature=?,expires_at=? "
+                "WHERE withdrawal_id=?",
+                (self.MANUAL_SIGNATURE, now + self.withdrawal_ttl,
+                 withdrawal_id))
+            self._move_withdrawal(wd, "signing", now)
+            self._audit("manual_signing_started", admin,
+                        {"withdrawal": withdrawal_id,
+                         "expires_at": now + self.withdrawal_ttl}, now)
+            return dict(self._withdrawal(withdrawal_id))
+
+    def expire_manual_withdrawal(self, withdrawal_id, now=None):
+        """Timeout refund. Caller (watcher) must first confirm BOTH RPC
+        sources see no matching tx; this only flips state + returns the
+        held amount exactly once."""
+        now = self._now(now)
+        with self._tx():
+            wd = self._withdrawal(withdrawal_id)
+            if wd is None:
+                raise LedgerError("withdrawal_not_found")
+            if wd["status"] != "signing" or \
+                    wd["signature"] != self.MANUAL_SIGNATURE:
+                raise LedgerError("illegal_transition")
+            if not wd["expires_at"] or now <= wd["expires_at"]:
+                raise LedgerError("not_expired")
+            self._return_held(wd, now, "system",
+                              "withdrawal_timeout_return")
+            self._move_withdrawal(wd, "failed", now, "manual_timeout_refund")
+            self._audit("manual_withdrawal_timeout_refund", "system",
+                        {"withdrawal": withdrawal_id}, now)
+            return dict(self._withdrawal(withdrawal_id))
+
+    def settle_withdrawal(self, withdrawal_id, outcome, now=None,
+                          tx_hash=None):
         """outcome: 'confirmed' | 'failed' (chain definitively will not run)
         | 'unknown' (stay in signing, no refund)."""
         now = self._now(now)
@@ -763,6 +884,11 @@ class UnifiedLedger:
             if outcome == "unknown":
                 return dict(wd)
             if outcome == "confirmed":
+                if tx_hash:
+                    self.conn.execute(
+                        "UPDATE withdrawals SET tx_hash=? "
+                        "WHERE withdrawal_id=?",
+                        (str(tx_hash).lower(), withdrawal_id))
                 self._post("withdrawal_payout", f"payout:{withdrawal_id}",
                            wd["correlation_id"],
                            [(wd["user_id"], "held_for_withdrawal", -wd["amount_nano"]),
