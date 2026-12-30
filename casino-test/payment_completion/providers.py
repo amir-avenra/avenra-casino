@@ -28,8 +28,10 @@ Identification rules (locked with the signer design):
 import base64
 import json
 import os
+import random
 import struct
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -195,8 +197,12 @@ def toncenter_withdrawal_view(payload, withdrawal_id, hot_wallet):
 
 
 def toncenter_head(payload, seen_at):
-    # v3 masterchainInfo: {'last': {'seqno': N, ...}}
-    last = (payload or {}).get("last") or {}
+    # v3 masterchainInfo: {'last': {'seqno': N}}; v2 getMasterchainInfo
+    # wraps it: {'ok': True, 'result': {'last': {'seqno': N}}}.
+    body = (payload or {}).get("result") or payload or {}
+    last = body.get("last") or {}
+    if last.get("seqno") is None:
+        raise RpcUnavailable("toncenter_head_bad_shape")
     return {"seq": int(last["seqno"]), "seen_at": int(seen_at)}
 
 
@@ -240,7 +246,10 @@ def tonapi_withdrawal_view(payload, withdrawal_id, hot_wallet):
 
 def tonapi_head(payload, seen_at):
     # /v2/blockchain/masterchain-head: {'seqno': N, ...}
-    return {"seq": int((payload or {})["seqno"]), "seen_at": int(seen_at)}
+    body = (payload or {}).get("result") or payload or {}
+    if body.get("seqno") is None:
+        raise RpcUnavailable("tonapi_head_bad_shape")
+    return {"seq": int(body["seqno"]), "seen_at": int(seen_at)}
 
 
 def tonapi_balance(payload):
@@ -252,24 +261,61 @@ def tonapi_balance(payload):
 class _ProviderSource:
     """Common plumbing. fetcher(path) -> parsed JSON; default is HTTPS GET
     against the env base URL with the env API key header. Tests inject a
-    fixture fetcher, so no network is touched."""
+    fixture fetcher, so no network is touched.
+
+    Robustness (2026-12-30 rpc_outage head incident): a real User-Agent
+    (anonymous python-urllib is throttled/blocked by public indexers),
+    bounded retry with backoff honouring Retry-After on 429/5xx/timeout,
+    an optional fallback base URL (PAYMENT_RPC_<NAME>_FALLBACK_URL), a
+    short transaction-list cache so several open intents in one poll do
+    not hammer the anonymous rate limit, and error details that carry
+    provider + path category + HTTP status only — never the key/URL.
+    """
 
     kind = "provider"
+    user_agent = "AVENRA-CasinoTest/1.0 deposit-watcher"
 
-    def __init__(self, name, fetcher=None, env=None, clock=None, timeout=10):
+    def __init__(self, name, fetcher=None, env=None, clock=None, timeout=10,
+                 sleeper=None):
         env = os.environ if env is None else env
         self.name = name
         self.timeout = timeout
         self.clock = clock or (lambda: int(time.time()))
+        self.sleeper = sleeper or time.sleep
         prefix = f"PAYMENT_RPC_{name.upper()}"
-        self.url = (env.get(f"{prefix}_URL") or "").strip()
+        clean = lambda v: (v or "").strip().strip("\"'<>")
+        self.url = clean(env.get(f"{prefix}_URL"))
+        self.fallback_url = clean(env.get(f"{prefix}_FALLBACK_URL"))
         if not self.url and env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1":
             # Public read-only endpoints; API keys remain optional env only.
             self.url = {"toncenter": "https://toncenter.com",
                         "tonapi": "https://tonapi.io"}.get(self.kind, "")
-        self.key = env.get(f"{prefix}_KEY", "")
-        self.hot_wallet = (env.get("PAYMENT_HOT_WALLET") or "").strip()
+        self.key = clean(env.get(f"{prefix}_KEY"))
+        self.hot_wallet = clean(env.get("PAYMENT_HOT_WALLET"))
         self._fetcher = fetcher
+        try:
+            self.retries = max(1, min(5, int(
+                env.get("PAYMENT_RPC_RETRIES") or 3)))
+        except ValueError:
+            self.retries = 3
+        self._tx_cache = (0, None)  # (fetched_at, payload)
+
+    def _detail(self, path, status):
+        cat = ("head" if "masterchain" in path else
+               "transactions" if "transactions" in path else "rpc")
+        return f"{self.kind}_{cat}_{status}"
+
+    def _request(self, base, path):
+        req = urllib.request.Request(base.rstrip("/") + path)
+        req.add_header("User-Agent", self.user_agent)
+        req.add_header("Accept", "application/json")
+        if self.key:
+            if self.kind == "tonapi":
+                req.add_header("Authorization", f"Bearer {self.key}")
+            else:
+                req.add_header("X-API-Key", self.key)
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
 
     def _get(self, path):
         if self._fetcher is not None:
@@ -278,24 +324,49 @@ class _ProviderSource:
             except RpcUnavailable:
                 raise
             except Exception as exc:
-                raise RpcUnavailable(f"{self.name}_unavailable") from exc
+                raise RpcUnavailable(
+                    self._detail(path, type(exc).__name__)) from exc
         if not self.url or not self.hot_wallet:
-            raise RpcUnavailable(f"{self.name}_not_configured")
-        req = urllib.request.Request(self.url.rstrip("/") + path)
-        if self.key:
-            if self.kind == "tonapi":
-                req.add_header("Authorization", f"Bearer {self.key}")
-            else:
-                req.add_header("X-API-Key", self.key)
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except Exception as exc:
-            raise RpcUnavailable(f"{self.name}_unavailable") from exc
+            raise RpcUnavailable(f"{self.kind}_not_configured")
+        bases = [self.url] + ([self.fallback_url]
+                              if self.fallback_url else [])
+        last = "unavailable"
+        for base in bases:
+            for attempt in range(self.retries):
+                try:
+                    return self._request(base, path)
+                except urllib.error.HTTPError as exc:
+                    last = f"http_{exc.code}"
+                    if exc.code not in (408, 429, 500, 502, 503, 504):
+                        break  # auth/shape errors: retrying cannot help
+                    wait = None
+                    try:
+                        wait = float(exc.headers.get("Retry-After"))
+                    except (TypeError, ValueError, AttributeError):
+                        pass
+                    if attempt + 1 < self.retries:
+                        self.sleeper(min(wait if wait is not None else
+                                         2 ** attempt, 10)
+                                     + random.uniform(0, 0.5))
+                except Exception as exc:  # timeout/DNS/bad JSON: retryable
+                    last = type(exc).__name__
+                    if attempt + 1 < self.retries:
+                        self.sleeper(min(2 ** attempt, 10)
+                                     + random.uniform(0, 0.5))
+        raise RpcUnavailable(self._detail(path, last))
+
+    def _txs_cached(self, fetch):
+        now = self.clock()
+        fetched_at, payload = self._tx_cache
+        if payload is not None and now - fetched_at < 8:
+            return payload
+        payload = fetch()
+        self._tx_cache = (now, payload)
+        return payload
 
     def _require_hot(self):
         if not self.hot_wallet:
-            raise RpcUnavailable(f"{self.name}_not_configured")
+            raise RpcUnavailable(f"{self.kind}_not_configured")
         if validate_ton_address(self.hot_wallet) is None:
             raise RpcUnavailable("payment_hot_wallet_invalid")
         return self.hot_wallet
@@ -306,8 +377,8 @@ class ToncenterSource(_ProviderSource):
 
     def _txs(self):
         hot = urllib.parse.quote(self._require_hot(), safe="")
-        return self._get(f"/api/v3/transactions?account={hot}&limit=100"
-                         "&sort=desc")
+        return self._txs_cached(lambda: self._get(
+            f"/api/v3/transactions?account={hot}&limit=100&sort=desc"))
 
     def deposit_view(self, correlation_id):
         return toncenter_deposit_view(self._txs(), correlation_id,
@@ -318,8 +389,13 @@ class ToncenterSource(_ProviderSource):
                                          self.hot_wallet)
 
     def head(self):
-        return toncenter_head(self._get("/api/v3/masterchainInfo"),
-                              self.clock())
+        try:
+            return toncenter_head(self._get("/api/v3/masterchainInfo"),
+                                  self.clock())
+        except RpcUnavailable:
+            # v2 fallback on the same host (result-wrapped shape).
+            return toncenter_head(self._get("/api/v2/getMasterchainInfo"),
+                                  self.clock())
 
     def account_balance_nano(self):
         hot = urllib.parse.quote(self._require_hot(), safe="")
@@ -332,8 +408,8 @@ class TonApiSource(_ProviderSource):
 
     def _txs(self):
         hot = urllib.parse.quote(self._require_hot(), safe="")
-        return self._get(f"/v2/blockchain/accounts/{hot}/transactions"
-                         "?limit=100")
+        return self._txs_cached(lambda: self._get(
+            f"/v2/blockchain/accounts/{hot}/transactions?limit=100"))
 
     def deposit_view(self, correlation_id):
         return tonapi_deposit_view(self._txs(), correlation_id,
