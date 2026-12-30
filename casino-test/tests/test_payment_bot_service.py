@@ -92,22 +92,23 @@ def test_start_status_manifest_admin_persian(env):
     service.handle_update(_msg("/status", update_id=2), now=NOW)
     service.handle_update(_msg("/manifest", update_id=3), now=NOW)
     texts = [s[1] for s in telegram.to(ADMIN)]
-    assert any("فرمان‌های مدیر" in t for t in texts)
-    assert any("صف تأیید برداشت: 0" in t for t in texts)
+    assert any("فرمان‌های تو" in t for t in texts)
+    assert any("در انتظار تأیید: 0" in t for t in texts)
     assert any("https://temp-tunnel.trycloudflare.com"
                "/tonconnect-manifest.json" in t for t in texts)
 
 
-def test_non_admin_gets_no_money_commands(env):
+def test_non_admin_cannot_touch_admin_or_queue(env):
     ledger, telegram, service = env
     _fund(ledger, service)
     before = ledger.balances(ADMIN)
     result = service.handle_update(
         _msg("/withdraw 0.5", user_id=USER), now=NOW)
-    assert result["moved"] is False
+    assert result["moved"] is False  # no wallet/balance of his own yet
     assert ledger.balances(ADMIN) == before
     assert service.queue.pending_queue() == []
-    assert any("پول واقعی در کار نیست" in s[1] for s in telegram.to(USER))
+    service.handle_update(_msg("/queue", user_id=USER), now=NOW)
+    assert any("فقط برای مدیر" in s[1] for s in telegram.to(USER))
 
 
 def test_deposit_command_creates_intent_no_credit(env):
