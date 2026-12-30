@@ -13,7 +13,9 @@ from payment_completion import (AdminApprovalQueue, DepositWatcher,
                                 MockRpcSource, TonApiSource, ToncenterSource,
                                 WithdrawalWatcher, canonical_address,
                                 comment_payload_b64, decode_comment_boc,
-                                verify_init_data)
+                                hot_wallet_from_env, manifest_url,
+                                public_base_url, tonconnect_domain,
+                                validate_ton_address, verify_init_data)
 from payment_completion.providers import (tonapi_deposit_view,
                                           tonapi_withdrawal_view,
                                           toncenter_deposit_view,
@@ -249,3 +251,65 @@ def test_canonical_address_forms():
     assert canonical_address(friendly(USER_RAW, bounceable=False)) == USER_RAW
     assert canonical_address("MOCK_TREASURY") is None
     assert canonical_address("") is None
+
+
+def test_validate_ton_address_checksum_and_env_wiring(tmp_path):
+    # Generated mock address only; no real wallet value in code/tests.
+    addr = friendly(HOT_RAW, bounceable=False)
+    info = validate_ton_address(addr)
+    assert info["form"] == "friendly" and info["workchain"] == 0
+    assert info["bounceable"] is False and info["testnet"] is False
+    assert info["canonical"] == HOT_RAW
+    assert validate_ton_address(HOT_RAW)["canonical"] == HOT_RAW
+    # One flipped character breaks the CRC16 checksum: rejected.
+    bad = addr[:-1] + ("A" if addr[-1] != "A" else "B")
+    assert validate_ton_address(bad) is None
+    assert canonical_address(bad) is None
+    assert validate_ton_address(addr[:-2]) is None
+    # Env wiring: unset -> None (mock treasury), valid -> value,
+    # invalid configured value -> fail closed.
+    assert hot_wallet_from_env({}) is None
+    assert hot_wallet_from_env({"PAYMENT_HOT_WALLET": addr}) == addr
+    with pytest.raises(RpcUnavailable):
+        hot_wallet_from_env({"PAYMENT_HOT_WALLET": bad})
+    # Runner builds the ledger treasury from the env address.
+    from payment_completion import runner
+    saved = {k: os.environ.get(k) for k in
+             ("PAYMENT_MOCK_RPC", "PAYMENT_HOT_WALLET",
+              "CASINO_LEDGER_TEST_DB", "PAYMENT_WATCHER_STATE_DIR")}
+    try:
+        os.environ.update(PAYMENT_MOCK_RPC="1", PAYMENT_HOT_WALLET=addr,
+                          CASINO_LEDGER_TEST_DB=":memory:",
+                          PAYMENT_WATCHER_STATE_DIR=str(tmp_path))
+        ledger, *_ = runner.build(now=NOW)
+        assert ledger.treasury == addr
+        os.environ["PAYMENT_HOT_WALLET"] = bad
+        with pytest.raises(RpcUnavailable):
+            runner.build(now=NOW)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def test_manifest_from_temporary_tunnel_base_url():
+    from payment_completion import build_manifest
+    tunnel = "https://example-tunnel.trycloudflare.com"
+    env = {"CASINO_PUBLIC_BASE_URL": tunnel + "/"}
+    assert public_base_url(env) == tunnel
+    assert manifest_url(env) == tunnel + "/tonconnect-manifest.json"
+    assert tonconnect_domain(env) == "example-tunnel.trycloudflare.com"
+    manifest = build_manifest(env)
+    assert manifest["url"] == tunnel
+    assert manifest["iconUrl"].startswith(tunnel + "/")
+    # Fallback: the BotFather mini-app URL is the same tunnel link.
+    assert public_base_url({"TELEGRAM_MINI_APP_URL": tunnel}) == tunnel
+    # Tunnel change = one config value; everything derives from it.
+    env2 = {"CASINO_PUBLIC_BASE_URL": "https://new-name.trycloudflare.com"}
+    assert manifest_url(env2).startswith("https://new-name.")
+    assert build_manifest(env2)["url"] == "https://new-name.trycloudflare.com"
+    with pytest.raises(LedgerError):
+        public_base_url({"CASINO_PUBLIC_BASE_URL": "http://evil.example"})
+    assert public_base_url({}) is None
