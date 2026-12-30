@@ -17,7 +17,7 @@ import json
 import os
 import time
 
-from unified.core import NANO, UnifiedLedger
+from unified.core import NANO, UnifiedLedger, caps_from_env
 
 from .deposit_watcher import DepositWatcher
 from .providers import TonApiSource, ToncenterSource, hot_wallet_from_env
@@ -35,7 +35,8 @@ def build(now=None):
     # the mock treasury; an invalid configured address fails closed.
     treasury = hot_wallet_from_env() or "MOCK_TREASURY"
     ledger = UnifiedLedger(db, treasury=treasury,
-                           hot_wallet_balance_nano=100 * NANO)
+                           hot_wallet_balance_nano=100 * NANO,
+                           caps=caps_from_env())
     # Watchers share the test DB with the ledger service: WAL + busy
     # timeout so concurrent polls never fail on a locked database.
     ledger.conn.execute("PRAGMA journal_mode=WAL")
@@ -64,9 +65,21 @@ def build(now=None):
     return ledger, deposit, withdrawal, source_a, nonces, admin_queue
 
 
+def deposit_only():
+    return (os.environ.get("PAYMENT_DEPOSIT_ONLY") == "1"
+            or os.environ.get("PAYMENT_REAL_DEPOSIT_TEST") == "1")
+
 def run_once(now=None):
     now = int(time.time()) if now is None else now
     ledger, deposit, withdrawal, source_a, _n, _q = build(now=now)
+    if deposit_only():
+        # Real-network smallest test: deposits only. No withdrawal
+        # watcher, no solvency reconcile against mock liabilities,
+        # no signing path is even polled.
+        return {"deposit": deposit.poll_once(now=now),
+                "mode": "real_deposit_only"
+                if os.environ.get("PAYMENT_REAL_DEPOSIT_TEST") == "1"
+                else "deposit_only"}
     events = {"deposit": deposit.poll_once(now=now),
               "withdrawal": withdrawal.poll_once(now=now)}
     try:
