@@ -3601,6 +3601,20 @@ body{background:var(--om-bg)!important}
             <div id="payResult" style="margin-top:10px;line-height:2;word-break:break-all"></div>
           </div>
 
+          <!-- ======= HISTORY (real ledger only) ======= -->
+          <section id="histBox" aria-labelledby="histTitle">
+            <div class="h-head"><h2 id="histTitle">تاریخچه</h2><span id="histRate" class="h-rate">قیمت GRAM: —</span></div>
+            <div class="h-filters" role="group" aria-label="فیلتر تاریخچه">
+              <button type="button" data-hf="all" aria-pressed="true">همه</button>
+              <button type="button" data-hf="deposit" aria-pressed="false">واریز</button>
+              <button type="button" data-hf="withdraw" aria-pressed="false">برداشت</button>
+              <button type="button" data-hf="game" aria-pressed="false">بازی</button>
+            </div>
+            <div id="histMsg" class="h-msg" role="status">در حال دریافت…</div>
+            <div id="histList"></div>
+            <button type="button" id="histMore" class="h-more" hidden>موارد قدیمی‌تر</button>
+          </section>
+
           <h2 class="sec-title">واریز</h2>
           <div class="method" data-method>
             <button type="button" data-method-toggle>
@@ -17923,5 +17937,158 @@ shellRenderFeed([]);
 .phone .hk-table-card .hk-tc-enter{flex:none;width:100%;min-height:46px}
 @media (max-width:340px){.phone .hk-stake-row{min-height:46px;gap:6px}.phone .hk-stake-row .lbl{font-size:12px}.phone .hk-table-card .hk-stake-row .chip-btn{width:46px;min-width:46px;height:46px}}
 </style>
+<style>
+/* ===== history list (OMERTÀ: black / neon red / a little gold) ===== */
+#histBox{ margin:18px 0; min-width:0; --h-red:#ff2a47; --h-gold:#d9ae55; }
+#histBox *{ box-sizing:border-box; }
+#histBox .h-head{ display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 10px; margin-bottom:10px; }
+#histBox h2{ margin:0; font-size:17px; color:var(--h-gold); }
+#histBox .h-rate{ font-size:11px; color:#a89c94; }
+#histBox .h-filters{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+#histBox .h-filters button{ min-width:0; min-height:40px; padding:4px 2px; border-radius:10px; border:1px solid #33161b; background:#050303; color:#d9cfc8; font:700 13px var(--font-d,inherit); cursor:pointer; }
+#histBox .h-filters button[aria-pressed="true"]{ border-color:var(--h-red); color:#fff; background:#1b0509; box-shadow:0 0 10px rgba(255,42,71,.45); }
+#histBox .h-msg{ margin:12px 0 0; text-align:center; font-size:12.5px; line-height:2; color:#a89c94; }
+#histBox .h-msg:empty{ display:none; }
+#histBox .h-day{ display:flex; align-items:center; gap:8px; margin:14px 0 6px; font-size:12px; font-weight:800; color:var(--h-gold); }
+#histBox .h-day::after{ content:""; flex:1; height:1px; background:linear-gradient(to left,rgba(255,42,71,.45),transparent); }
+#histBox .h-row{ display:flex; justify-content:space-between; gap:10px; padding:10px 11px; margin-bottom:6px; border-radius:12px; background:#070404; border:1px solid #241114; }
+#histBox .h-info{ flex:1 1 0; min-width:0; }
+#histBox .h-title{ font-size:13.5px; font-weight:800; color:#fcf8ef; line-height:1.7; }
+#histBox .h-time,#histBox .h-note{ font-size:11px; color:#a89c94; line-height:1.7; overflow-wrap:anywhere; }
+#histBox .h-money{ display:flex; flex-direction:column; align-items:flex-end; gap:2px; flex:0 1 auto; min-width:0; max-width:62%; }
+#histBox .h-amt,#histBox .h-usd{ direction:ltr; unicode-bidi:isolate; font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; white-space:nowrap; }
+#histBox .h-amt{ font-size:14px; font-weight:800; color:#fcf8ef; }
+#histBox .h-amt.pos{ color:#5ee6a0; }
+#histBox .h-amt.neg{ color:#ff5a6f; }
+#histBox .h-amt.off{ color:#80756f; }
+#histBox .h-usd{ font-size:11px; color:#a89c94; }
+#histBox .h-chip{ margin-top:3px; padding:1px 8px; border-radius:999px; border:1px solid currentColor; font-size:10.5px; font-weight:800; line-height:1.8; white-space:nowrap; }
+#histBox .s-done{ color:#5ee6a0; background:#04140c; }
+#histBox .s-waiting{ color:#f0c566; background:#161003; }
+#histBox .s-review{ color:#6fc3ff; background:#04101a; }
+#histBox .s-rejected{ color:#ff4d63; background:#1a0408; }
+#histBox .s-expired{ color:#a89c94; background:#111; }
+#histBox .h-more{ display:block; width:100%; min-height:42px; margin-top:8px; border-radius:12px; border:1px solid var(--h-red); background:#050303; color:#fff; font:700 13px var(--font-d,inherit); cursor:pointer; }
+#histBox .h-more[hidden]{ display:none; }
+</style>
+<script>
+/* history list. Protocol over the game socket (server takes the user from the
+   authenticated socket, never from this message):
+     -> {type:'history_get', reqId, filter, cursor, limit}
+     <- {type:'history', reqId, items, next, price:{usd,stale}}
+     <- {type:'history_error', reqId, error}                                */
+(function(){
+  var box=document.getElementById('histBox'); if(!box) return;
+  var list=document.getElementById('histList'), msg=document.getElementById('histMsg'),
+      more=document.getElementById('histMore'), rate=document.getElementById('histRate'),
+      view=document.getElementById('view-wallet');
+  var CHIP={done:'انجام شد',waiting:'در انتظار تأیید',review:'در حال بررسی',rejected:'رد شد',expired:'منقضی شد'};
+  var PAGE=10, MAX=50;
+  var st={filter:'all',items:[],next:null,price:null,stale:false,req:0,pending:null,timer:0,loaded:false,sock:null};
+
+  var TZ='Asia/Tehran';
+  var fDay=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'});
+  var fDate=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:TZ,weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  var fTime=new Intl.DateTimeFormat('fa-IR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  function dayLabel(d){
+    var k=fDay.format(d), now=Date.now();
+    if(k===fDay.format(new Date(now))) return 'امروز';
+    if(k===fDay.format(new Date(now-86400000))) return 'دیروز';
+    var q={}; fDate.formatToParts(d).forEach(function(x){ q[x.type]=x.value; });
+    return q.weekday+' '+q.day+' '+q.month+' '+q.year;
+  }
+  /* integer nano -> exact decimal text, at least two decimals */
+  function gram(n){
+    var a=Math.abs(n), w=Math.floor(a/1e9), f=('000000000'+(a%1e9)).slice(-9).replace(/0+$/,'');
+    while(f.length<2) f+='0';
+    return w+'.'+f;
+  }
+  function usd(n){
+    if(!st.price) return '≈ —';
+    if(n===0) return '≈ $0.00';
+    var v=Math.abs(n)/1e9*st.price;
+    return v<0.01 ? '< $0.01' : '≈ $'+v.toFixed(2);
+  }
+  function el(tag,cls,text){ var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e; }
+  function row(it){
+    var d=new Date(it.ts*1000), r=el('div','h-row'), info=el('div','h-info'), money=el('div','h-money');
+    info.appendChild(el('div','h-title',it.title));
+    info.appendChild(el('div','h-time',fTime.format(d)));
+    if(it.note) info.appendChild(el('div','h-note',it.note));
+    var n=it.amount_nano, sign=n>0?'+':n<0?'−':'';
+    money.appendChild(el('span','h-amt '+(!it.counted?'off':n>0?'pos':n<0?'neg':''),sign+gram(n)+' GRAM'));
+    money.appendChild(el('span','h-usd',usd(n)));
+    money.appendChild(el('span','h-chip s-'+(CHIP[it.status]?it.status:'review'),CHIP[it.status]||CHIP.review));
+    r.appendChild(info); r.appendChild(money);
+    return r;
+  }
+  function render(){
+    var frag=document.createDocumentFragment(), last='';
+    st.items.forEach(function(it){
+      var label=dayLabel(new Date(it.ts*1000));
+      if(label!==last){ frag.appendChild(el('div','h-day',label)); last=label; }
+      frag.appendChild(row(it));
+    });
+    list.textContent=''; list.appendChild(frag);
+    more.hidden=!st.next;
+    rate.textContent=st.price ? 'قیمت GRAM'+(st.stale?' (آخرین)':'')+': $'+st.price.toFixed(st.price<1?4:2)+' · معادل‌ها با قیمت فعلی' : 'قیمت GRAM: —';
+  }
+  function socket(){ try{ return (typeof PKO!=='undefined'&&PKO.ws&&PKO.ws.readyState===1&&PKO.authed)?PKO.ws:null; }catch(e){ return null; } }
+  function fail(text){
+    clearTimeout(st.timer); st.pending=null; more.disabled=false;
+    msg.textContent=st.loaded ? text+' فهرست ممکن است قدیمی باشد.' : text;
+  }
+  /* append=true: next page. Otherwise reload what is on screen. */
+  function load(append){
+    var ws=socket();
+    if(!ws){ fail('اتصال به سرور برقرار نیست.'); return; }
+    if(ws!==st.sock){ st.sock=ws; ws.addEventListener('message',onMsg); }
+    if(st.pending&&st.pending.filter===st.filter) return;
+    var id=++st.req;
+    st.pending={id:id,filter:st.filter,append:!!append};
+    more.disabled=true;
+    if(!st.loaded&&!msg.textContent) msg.textContent='در حال دریافت…';
+    clearTimeout(st.timer);
+    st.timer=setTimeout(function(){ fail('تاریخچه دریافت نشد؛ کمی بعد دوباره امتحان می‌شود.'); },6000);
+    ws.send(JSON.stringify({type:'history_get',reqId:id,filter:st.filter,
+      cursor:append?st.next:null,
+      limit:append?PAGE:Math.min(MAX,Math.max(PAGE,st.items.length))}));
+  }
+  function onMsg(ev){
+    var m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
+    if(!m) return;
+    if(m.type==='deposit_created'||m.type==='withdrawal_created'){ if(visible()){ st.pending=null; load(); } return; }
+    if((m.type!=='history'&&m.type!=='history_error')||!st.pending||m.reqId!==st.pending.id) return;
+    if(m.type==='history_error'){ fail('تاریخچه در دسترس نیست.'); return; }
+    var append=st.pending.append, items=Array.isArray(m.items)?m.items:[];
+    clearTimeout(st.timer); st.pending=null; more.disabled=false; st.loaded=true;
+    if(append){
+      var seen={}; st.items.forEach(function(i){ seen[i.id]=1; });
+      st.items=st.items.concat(items.filter(function(i){ return !seen[i.id]; }));
+    } else st.items=items;
+    st.next=m.next||null;
+    var p=m.price||{};
+    if(typeof p.usd==='number'&&p.usd>0){ st.price=p.usd; st.stale=!!p.stale; }
+    else st.stale=!!st.price;
+    msg.textContent=st.items.length?'':'هنوز تراکنشی ثبت نشده است.';
+    render();
+  }
+  function visible(){ return !document.hidden&&view.classList.contains('on'); }
+  box.querySelectorAll('[data-hf]').forEach(function(b){
+    b.addEventListener('click',function(){
+      st.filter=b.getAttribute('data-hf');
+      box.querySelectorAll('[data-hf]').forEach(function(x){ x.setAttribute('aria-pressed',x===b?'true':'false'); });
+      st.items=[]; st.next=null; st.loaded=false; st.pending=null;
+      msg.textContent='در حال دریافت…'; render(); load();
+    });
+  });
+  more.addEventListener('click',function(){ load(true); });
+  var was=false;
+  new MutationObserver(function(){ var on=visible(); if(on&&!was) load(); was=on; }).observe(view,{attributes:true,attributeFilter:['class']});
+  /* wait for the socket, then refresh every 15 s while the tab is open */
+  var tick=0;
+  setInterval(function(){ tick++; if(visible()&&(tick%15===0||(!st.loaded&&tick%2===0))) load(); },1000);
+})();
+</script>
 </body>
 </html>
