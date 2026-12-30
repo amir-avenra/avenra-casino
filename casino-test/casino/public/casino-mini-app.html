@@ -3690,34 +3690,31 @@ body{background:var(--om-bg)!important}
             <!-- tables, like the poker lobby: mini table, stakes + status, seats, enter button -->
             <div class="hk-tables">
               <div class="hk-table-card" id="hkTable1Card">
-                <div class="hk-mini-table" id="hkMiniTable1" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-                <div class="hk-tc-info">
-                  <div class="hk-tc-head"><b>میز ۱ • حکم</b></div>
-                  <div class="hk-tc-pills">
-                    <span class="hk-pill" id="hkTable1Bet">$0.50</span>
-                    <span class="hk-pill">۳ ربات + تو</span>
-                  </div>
-              <div class="bet-row" id="hkBetRow">
-                <span class="lbl">شرط مسابقه:</span>
-                <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
-                <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
-                <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
-              </div>
-                  <div class="hk-tc-seats" id="hkTable1Seats">۳ از ۴ نفر</div>
+                <div class="hk-tc-head"><b>میز ۱ • حکم</b><div class="hk-mini-table" id="hkMiniTable1" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+                <div class="hk-tc-pills">
+                  <span class="hk-pill" id="hkTable1Bet">$0.50</span>
+                  <span class="hk-pill">۳ ربات + تو</span>
                 </div>
+                <div class="bet-row hk-stake-row" id="hkBetRow">
+                  <span class="lbl">شرط مسابقه:</span>
+                  <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
+                  <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
+                  <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
+                </div>
+                <div class="hk-tc-seats" id="hkTable1Seats">۳ از ۴ نفر</div>
                 <button class="btn gold hk-tc-enter hk-sit-btn" type="button">ورود به میز</button>
               </div>
               <div class="hk-table-card" id="hkOnCard">
-                <div class="hk-mini-table" id="hkMiniTable2" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-                <div class="hk-tc-info">
-                  <div class="hk-tc-head"><b>میز ۲ • آنلاین</b></div>
-                  <div class="hk-tc-pills">
-                    <span class="hk-pill">بازیکن واقعی</span>
-                    <span class="hk-pill">بدون ربات</span>
-                  </div>
-                  <div class="hk-on-stakes" id="hkOnStakes"></div>
-                  <div class="hk-tc-seats" id="hkTable2Seats">۰ از ۴ نفر</div>
+                <div class="hk-tc-head"><b>میز ۲ • آنلاین</b><div class="hk-mini-table" id="hkMiniTable2" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+                <div class="hk-tc-pills">
+                  <span class="hk-pill">بازیکن واقعی</span>
+                  <span class="hk-pill">بدون ربات</span>
                 </div>
+                <div class="bet-row hk-stake-row">
+                  <span class="lbl">شرط مسابقه:</span>
+                  <span class="hk-on-stakes" id="hkOnStakes"></span>
+                </div>
+                <div class="hk-tc-seats" id="hkTable2Seats">۰ از ۴ نفر</div>
                 <button class="btn gold hk-tc-enter" type="button" id="hkOnJoin">پیدا کردن میز</button>
               </div>
             </div>
@@ -17844,6 +17841,22 @@ shellRenderFeed([]);
 <style>
 /* crash header: scene art fills the whole card, readable title */
 .phone #view-crash .game-head{min-height:170px!important;align-items:flex-end!important;background-image:linear-gradient(270deg,rgba(10,6,5,.88) 22%,rgba(10,6,5,.45) 52%,rgba(10,6,5,.05) 85%),url("art-omerta-v1/cover-crash.webp")!important;background-size:cover!important;background-position:center 30%!important}
+</style>
+<style>
+/* hokm table cards: one identical layout for table 1 and table 2 (Amir 2026-12-30) */
+.phone .hk-table-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px}
+.phone .hk-tc-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px}
+.phone .hk-tc-head b{font-size:15px}
+.phone .hk-table-card .hk-mini-table{flex:0 0 auto;width:64px;height:46px;margin:0}
+.phone .hk-tc-pills{display:flex;flex-wrap:wrap;gap:6px;min-height:26px;align-items:center}
+.phone .hk-table-card .hk-pill{font-size:11.5px;padding:5px 10px}
+.phone .hk-stake-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin:0;min-height:58px}
+.phone .hk-stake-row .lbl{white-space:nowrap;color:var(--muted);font-size:13px}
+.phone .hk-stake-row .hk-on-stakes{display:contents}
+.phone .hk-table-card .hk-stake-row .chip-btn{flex:0 0 auto!important;width:58px;min-width:58px;height:58px}
+.phone .hk-tc-seats{font-size:11px;color:var(--muted);font-weight:700;min-height:16px}
+.phone .hk-table-card .hk-tc-enter{flex:none;width:100%;min-height:46px}
+@media (max-width:340px){.phone .hk-stake-row{min-height:46px;gap:6px}.phone .hk-stake-row .lbl{font-size:12px}.phone .hk-table-card .hk-stake-row .chip-btn{width:46px;min-width:46px;height:46px}}
 </style>
 </body>
 </html>
