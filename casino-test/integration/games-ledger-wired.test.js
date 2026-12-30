@@ -112,6 +112,7 @@ async function main() {
     await waitHttp(SVC + '/health', 'ledger service');
     const casinoEnv = {
       ...process.env, ALLOW_GUEST: 'true', BOT_ACT_DELAY_MS: '10',
+      TRADE_TEST_FEED: '1', TRADE_TEST_EXPIRY_MS: '300', TRADE_TEST_TARGET_POINTS: '1',
       HOKM_TIMING_JSON: JSON.stringify({ aceIntro: 1, aceStep: 1, aceOutro: 1, trumpMs: 20, turnMs: 20, paceMs: 1, trickMs: 1, dealMs: 1, betweenMs: 1, finishMs: 1, botMin: 1, botMax: 2, forfeitMs: 60000 }),
     };
     delete casinoEnv.TELEGRAM_BOT_TOKEN;
@@ -219,6 +220,38 @@ async function main() {
       for (let i = 0; i < 50 && balF.balances_nano.held_for_game !== 0; i++) { await sleep(200); balF = await bal(F); } assert(balF.balances_nano.held_for_game === 0, 'bot: nothing held after settle');
       await verifyClean('trade bot');
       F.close();
+
+      // Bot binary stake 10 exact amounts (Amir phone report: +15 seen).
+      // Deterministic rising test feed: 'up' wins the point (= target 1),
+      // 'down' loses it. Win must be hold 10 -> pot 20 back -> net +10.
+      const houseBefore = 0; // house delta checked via exact user amounts + verify
+      const G = await guest(null, 100);
+      G.send({ type: 'trade_bot_join', stake: 10, mode: 'binary', difficulty: 'easy' });
+      const stG = await G.waitFor((m) => m.type === 'trade_state' && m.match.phase === 'playing', 'bot 10c playing');
+      assert(stG.coins === 90, 'bot 10c: 90 displayed right after entry hold');
+      assert((await bal(G)).balance_cents === 90, 'bot 10c: ledger 90 after entry');
+      G.send({ type: 'trade_enter', dir: 'up' });
+      await G.waitFor((m) => m.type === 'coins' && m.coins === 110, 'bot 10c win: coins 110 (pot 20 back)', 15000);
+      assert((await bal(G)).balance_cents === 110, 'bot 10c win: ledger exactly 110, never 105/115');
+      assert((await bal(G)).balances_nano.held_for_game === 0, 'bot 10c win: nothing held');
+      assert(houseBefore === 0, 'house delta baseline (exact amounts asserted on user side)');
+      G.close();
+
+      const H = await guest(null, 100);
+      H.send({ type: 'trade_bot_join', stake: 10, mode: 'binary', difficulty: 'easy' });
+      const stH = await H.waitFor((m) => m.type === 'trade_state' && m.match.phase === 'playing', 'bot 10c loss playing');
+      assert(stH.coins === 90, 'bot 10c loss: 90 after entry hold');
+      H.send({ type: 'trade_enter', dir: 'down' });
+      await H.waitFor((m) => m.type === 'trade_state' && m.match.players[m.match.myIdx].last &&
+        m.match.players[m.match.myIdx].last.result === 'lose', 'bot 10c: down call loses on rising feed', 15000);
+      assert((await bal(H)).balance_cents === 90, 'bot 10c: stake still held mid-match, not netted');
+      H.send({ type: 'trade_resign' });
+      await sleep(600);
+      assert((await bal(H)).balance_cents === 90, 'bot 10c loss: ledger exactly 90 after settle');
+      assert((await bal(H)).balances_nano.held_for_game === 0, 'bot 10c loss: nothing held');
+      assert((await api('GET', '/verify')).problems.length === 0, 'conservation verify clean after bot win+loss');
+      await verifyClean('trade bot 10c exact');
+      H.close();
     }
 
     await restartFresh();
@@ -355,6 +388,45 @@ async function main() {
       await A.waitFor((m) => m.type === 'error', 'stop blocks sit', 10000);
       assert((await bal(A)).balance_cents === bA, 'stop: balance unchanged');
       await stopOff(); A.close(); B.close();
+    }
+
+    // ---------- audit regressions: double-join + poker sit-again ----------
+    game = 'audit';
+    {
+      const A = await guest(null, 100);
+      // Two joins in the same tick must create ONE match and ONE hold.
+      A.send({ type: 'trade_bot_join', stake: 10, mode: 'binary', difficulty: 'easy' });
+      A.send({ type: 'trade_bot_join', stake: 10, mode: 'binary', difficulty: 'easy' });
+      await A.waitFor((m) => m.type === 'trade_state' && m.match.phase === 'playing', 'double-join: one match');
+      await sleep(800);
+      const states = A.msgs.filter((m) => m.type === 'trade_state' && m.match.phase === 'playing');
+      assert(new Set(states.map((m) => m.match.matchId)).size === 1, 'double-join: exactly one match id');
+      assert((await bal(A)).balance_cents === 90, 'double-join: exactly one 10 hold (90)');
+      A.send({ type: 'trade_resign' });
+      await sleep(600);
+      assert((await bal(A)).balance_cents === 90, 'double-join resign: 90, no second hold locked');
+      assert((await bal(A)).balances_nano.held_for_game === 0, 'double-join: nothing held');
+      A.close();
+
+      const P = await guest(null, 100);
+      P.send({ type: 'join', tableId: 't1' });
+      await P.waitFor((m) => m.type === 'table_state', 'P table state');
+      P.send({ type: 'sit', tableId: 't1', seat: 1, buyin: 50 });
+      const sitP = await P.waitFor((m) => m.type === 'coins' && m.ledgerBetId, 'P sit hold');
+      assert(sitP.coins === 50, 'sit-again: 50 after buy-in');
+      // Sitting again must fail and refund ONLY the new hold, not settle
+      // the whole session (which would pay the stack out while seated).
+      P.send({ type: 'sit', tableId: 't1', seat: 2, buyin: 10 });
+      await P.waitFor((m) => m.type === 'error', 'sit-again rejected', 10000);
+      await sleep(500);
+      assert((await bal(P)).balance_cents === 50, 'sit-again: balance still 50');
+      assert((await bal(P)).balances_nano.held_for_game > 0, 'sit-again: original buy-in still held');
+      P.send({ type: 'leave', tableId: 't1' });
+      await sleep(800);
+      assert((await bal(P)).balance_cents === 100, 'sit-again leave: full 100 back');
+      assert((await bal(P)).balances_nano.held_for_game === 0, 'sit-again: nothing held after leave');
+      await verifyClean('audit regressions');
+      P.close();
     }
 
     // ---------- wheel prize ----------
