@@ -148,8 +148,9 @@ def test_manual_withdrawal_full_cycle_settles_once():
     assert wd["signature"] == led.MANUAL_SIGNATURE
     assert wd["expires_at"] - NOW == 3600
     text = "\n".join(t for _c, t, _b in tg.sent)
-    assert "فقط خودت ارسال کن" in text and HOT_F in text
-    assert SENDER_F in text and wd["withdrawal_id"] in text
+    urls=[b["url"] for _c,_t,btns in tg.sent for row in (btns or []) for b in row if "url" in b]
+    assert any(SENDER_F in u and "amount=50000000" in u and wd["withdrawal_id"] in u for u in urls)
+    assert "Tonkeeper" in text
     assert "0.05 GRAM" in text and "دوبار نفرست" in text
     # No mock settle: still held until the chain tx is observed.
     assert led.balances(ADMIN)["held_for_withdrawal"] == NANO // 20
