@@ -59,7 +59,10 @@ def caps_from_env(env=None):
         "user_daily_cap": val("PAYMENT_USER_DAILY_CAP_NANO", 3*NANO//10 if real else USER_DAILY),
         "global_daily_cap": val("PAYMENT_GLOBAL_DAILY_CAP_NANO", 3*NANO//10 if real else GLOBAL_DAILY),
         "min_deposit": val("PAYMENT_MIN_DEPOSIT_NANO", MIN_DEPOSIT),
-        "intent_ttl": val("PAYMENT_INTENT_TTL_SECONDS", 3600 if real else INTENT_TTL),
+        # Real-money intent deadline is 60 minutes, never 60 seconds:
+        # a stray env override (e.g. 60) must not shrink it.
+        "intent_ttl": max(3600, val("PAYMENT_INTENT_TTL_SECONDS", 3600)) if real
+                      else val("PAYMENT_INTENT_TTL_SECONDS", INTENT_TTL),
     }
 
 BUCKETS = ("available", "held_for_game", "held_for_withdrawal")
@@ -461,8 +464,19 @@ class UnifiedLedger:
             for intent in self.conn.execute(
                     "SELECT * FROM deposit_intents WHERE status IN "
                     "('created','awaiting_network') AND expires_at<?", (now,)).fetchall():
-                self._move_intent(intent, "expired", now, "ttl")
-                n += 1
+                # Atomic claim: only the sweeper that actually flips the
+                # status emits the expiry notification (exactly once,
+                # even with watcher + lazy-expire racing).
+                cur = self.conn.execute(
+                    "UPDATE deposit_intents SET status='expired',reason='ttl' "
+                    "WHERE correlation_id=? AND status IN "
+                    "('created','awaiting_network') AND expires_at<?",
+                    (intent["correlation_id"], now))
+                if cur.rowcount == 1:
+                    self._emit("deposit", intent["correlation_id"], "expired",
+                               intent["amount_nano"], intent["user_id"], now,
+                               reason="ttl")
+                    n += 1
         return n
 
     def observe_deposit(self, correlation_id, view_a, view_b, now=None):
@@ -474,8 +488,16 @@ class UnifiedLedger:
             intent = self._intent(correlation_id)
             if intent is None:
                 raise LedgerError("intent_not_found")
-            if intent["status"] in ("confirmed", "failed", "expired"):
+            if intent["status"] in ("confirmed", "failed"):
                 return dict(intent)  # replay: no double credit, ever
+            if intent["status"] == "expired":
+                # Money may still arrive after expiry (user sent late).
+                # Never auto-credit, never stay silent: one admin alert
+                # (outbox dedup) for manual review/refund decision.
+                if view_a is not None and view_a == view_b and view_a.get("final"):
+                    self._emit("alert", correlation_id, "late_arrival_review",
+                               intent["amount_nano"], intent["user_id"], now)
+                return dict(intent)
             if self._switch("rpc_dispute"):
                 return dict(intent)  # latched until an admin clears it
             if view_a != view_b:
@@ -758,9 +780,18 @@ class UnifiedLedger:
             payload["outbox_id"] = row["outbox_id"]
             payload["dedup_key"] = row["dedup_key"]
             with self._tx():
-                self.conn.execute(
-                    "UPDATE outbox SET sent_at=?,attempts=attempts+1 WHERE outbox_id=?",
-                    (now, row["outbox_id"]))
+                # Atomic claim with a lease: concurrent dispatchers
+                # (bot poll + command) cannot both send the same row.
+                # Crash mid-send retries after the lease; the sender's
+                # persistent leg-dedup prevents a visible duplicate.
+                cur = self.conn.execute(
+                    "UPDATE outbox SET sent_at=?,attempts=attempts+1,"
+                    "next_retry_at=? WHERE outbox_id=? AND state='pending' "
+                    "AND next_retry_at<=?",
+                    (now, now + 120, row["outbox_id"], now))
+                claimed = cur.rowcount == 1
+            if not claimed:
+                continue
             try:
                 send(payload)
             except Exception as exc:
