@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Smallest real-network deposit test wiring. Mock RPC/Telegram only:
-no network, no transaction, no key. Real mode = deposit only, 0.1 TON."""
+no network, no transaction, no key. Real mode = deposit only, 0.01-100 TON."""
 import base64
 import pytest
 from unified.core import NANO, LedgerError, UnifiedLedger, caps_from_env
@@ -29,9 +29,10 @@ def msg(text):
 
 def test_real_caps_tiny_and_env_override():
     caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"})
-    assert caps["per_tx_cap"]==NANO//10
-    assert caps["user_daily_cap"]==3*NANO//10
-    assert caps["global_daily_cap"]==3*NANO//10
+    assert caps["per_tx_cap"]==100*NANO
+    assert caps["min_deposit"]==NANO//100
+    assert caps["user_daily_cap"]==100*NANO
+    assert caps["global_daily_cap"]==100*NANO
     assert caps["intent_ttl"]==3600
     with pytest.raises(LedgerError):
         caps_from_env({"PAYMENT_PER_TX_CAP_NANO":"0.1"})
@@ -73,8 +74,8 @@ def test_real_bot_exact_instructions_and_withdraw_disabled():
     svc=PaymentBotService(led,tg,admin_id=ADMIN,env=env,clock=lambda:NOW)
     svc.handle_update(msg("/deposit 0.1"),now=NOW)
     assert "آدرس-ولت-فرستنده" in tg.sent[-1][1]
-    svc.handle_update(msg(f"/deposit 0.2 {SENDER_F}"),now=NOW)
-    assert "فقط دقیقاً 0.1" in tg.sent[-1][1]
+    svc.handle_update(msg(f"/deposit 100.000000001 {SENDER_F}"),now=NOW)
+    assert "از 0.01 تا 100" in tg.sent[-1][1]
     svc.handle_update(msg(f"/deposit 0.1 {SENDER_F}"),now=NOW)
     text="\n".join(x[1] for x in tg.sent)
     assert HOT_F in text and SENDER_F in text and "کامنت دقیق" in text
@@ -158,13 +159,15 @@ def _real_intent(led, ref):
 def test_over_cap_credits_up_to_cap_excess_alert():
     led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
     led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
-    cid=_real_intent(led,"over1")
-    view={"tx_hash":"dd"*32,"amount_nano":2*NANO//10,"from_wallet":SENDER_F,
+    intent=led.create_deposit_intent(ADMIN,100*NANO,"over1",now=NOW,sender_wallet=SENDER_F)
+    led.mark_submitted(ADMIN,intent["correlation_id"],now=NOW)
+    cid=intent["correlation_id"]
+    view={"tx_hash":"dd"*32,"amount_nano":200*NANO,"from_wallet":SENDER_F,
           "to_wallet":HOT_F,"final":True}
     out=led.observe_deposit(cid,view,dict(view),now=NOW+10)
-    assert out["credited_amount_nano"]==NANO//10  # per-tx cap room
-    assert out["excess_amount_nano"]==NANO//10
-    assert led.balances(ADMIN)["available"]==NANO//10
+    assert out["credited_amount_nano"]==100*NANO  # per-tx cap room
+    assert out["excess_amount_nano"]==100*NANO
+    assert led.balances(ADMIN)["available"]==100*NANO
     assert led.conn.execute("SELECT COUNT(*) FROM outbox WHERE status='deposit_excess_review'").fetchone()[0]==1
 
 def test_dust_below_min_credit_no_credit_alert():
@@ -313,3 +316,38 @@ def test_provider_amount_parsing_exact_int_nano_no_rounding():
         ta["transactions"][0]["in_msg"]["value"]=bad
         with pytest.raises(RpcUnavailable):
             tonapi_deposit_view(ta,"dep_exact",HOT_F)
+
+
+
+def test_real_deposit_range_001_to_100_and_actual_credit():
+    # Amir 2026-12-30: min 0.01 TON important, max 100 TON for now.
+    def fresh():
+        led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
+        led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
+        tg=TG(); env={"PAYMENT_REAL_DEPOSIT_TEST":"1","PAYMENT_HOT_WALLET":HOT_F,
+                      "PAYMENT_BOT_USERNAME":"@Botsaz_yeah_bot"}
+        return led,tg,PaymentBotService(led,tg,admin_id=ADMIN,env=env,clock=lambda:NOW)
+    led,tg,svc=fresh()
+    for bad in ("0.009","100.000000001"):
+        svc.handle_update(msg(f"/deposit {bad} {SENDER_F}"),now=NOW)
+        assert any("از 0.01 تا 100" in x[1] for x in tg.sent)
+    assert led.conn.execute("SELECT COUNT(*) FROM deposit_intents").fetchone()[0]==0
+    svc.handle_update(msg(f"/deposit 0.05 {SENDER_F}"),now=NOW)
+    assert any("مبلغ: 0.05 TON" in x[1] for x in tg.sent)
+    intent=dict(led.conn.execute("SELECT * FROM deposit_intents").fetchone())
+    assert intent["amount_nano"]==NANO//20
+    assert intent["status"]=="awaiting_network"
+    cid=intent["correlation_id"]
+    arrived={"tx_hash":"ab"*32,"amount_nano":49_900_000,"from_wallet":SENDER_F,
+             "to_wallet":HOT_F,"final":True}
+    out=led.observe_deposit(cid,arrived,dict(arrived),now=NOW+10)
+    assert out["status"]=="confirmed"
+    assert out["credited_amount_nano"]==49_900_000  # actual received
+    assert led.balances(ADMIN)["available"]==49_900_000
+    # Boundaries inclusive, each on a fresh daily-cap ledger.
+    for text,amount in (("0.01",NANO//100),("100",100*NANO)):
+        led2,tg2,svc2=fresh()
+        svc2.handle_update(msg(f"/deposit {text} {SENDER_F}"),now=NOW)
+        assert any(f"مبلغ: {text} TON" in x[1] for x in tg2.sent)
+        row=dict(led2.conn.execute("SELECT * FROM deposit_intents").fetchone())
+        assert row["amount_nano"]==amount
