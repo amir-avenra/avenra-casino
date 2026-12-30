@@ -14377,9 +14377,21 @@ setInterval(function () {
   } catch (e) {}
 }, 500);
 // Coming back to the app (Telegram minimised / phone woke up): reconnect now.
+function requestBalanceRefresh(){
+  try {
+    if (typeof PKO !== 'undefined' && PKO.ws && PKO.ws.readyState === 1) {
+      PKO.ws.send(JSON.stringify({ type: 'balance_refresh' })); return;
+    }
+  } catch (e) {}
+  if (typeof pkConnect === 'function') { try { pkConnect(); } catch (e) {} }
+}
 document.addEventListener('visibilitychange', function () {
-  if (!document.hidden && typeof pkConnect === 'function') { try { pkConnect(); } catch (e) {} }
+  if (!document.hidden) requestBalanceRefresh();
 });
+window.addEventListener('focus', requestBalanceRefresh);
+// External deposit credit while the Mini App stays open: refresh the
+// displayed balance periodically (server reads the shared ledger fresh).
+setInterval(function(){ if (!document.hidden) requestBalanceRefresh(); }, 10000);
 window.addEventListener('online', function () { if (typeof pkConnect === 'function') { try { pkConnect(); } catch (e) {} } });
 
 shellRenderFeed([]);
