@@ -13,8 +13,10 @@ Locked decisions (Amir / Kian, Team Core 2026-12-30):
   twice. Double click = same client_request_id = one request. The hot wallet
   must hold slightly more than total liabilities.
 - RPC disagreement stops ALL credits and alerts; it never reopens by itself,
-  only an admin clears it manually. Credit only after finality, with exact
-  amount + wallet match and a unique tx_hash.
+  only an admin clears it manually. Credit only after finality, with
+  comment + wallet match and a unique tx_hash; the ACTUAL received amount
+  is credited (network fee may make it e.g. 0.0999 for a 0.1 request),
+  bounded by min-credit and the caps, excess alerted for manual review.
 - Withdrawal only to the connected wallet, only after manual admin approval;
   the signer is a mock, separate from the game API.
 - One stop source: stop_deposits / stop_withdrawals / stop_games.
@@ -41,6 +43,7 @@ PER_TX = 1 * NANO
 USER_DAILY = 3 * NANO
 GLOBAL_DAILY = 10 * NANO
 MIN_DEPOSIT = NANO // 10
+MIN_CREDIT = NANO // 100  # 0.01: below this, dust -> manual review
 INTENT_TTL = 900
 
 def caps_from_env(env=None):
@@ -200,6 +203,7 @@ class UnifiedLedger:
         self.user_daily_cap = caps.get("user_daily_cap", USER_DAILY)
         self.global_daily_cap = caps.get("global_daily_cap", GLOBAL_DAILY)
         self.min_deposit = caps.get("min_deposit", MIN_DEPOSIT)
+        self.min_credit = caps.get("min_credit", MIN_CREDIT)
         self.intent_ttl = caps.get("intent_ttl", INTENT_TTL)
 
     def _startup_gate(self):
@@ -449,13 +453,15 @@ class UnifiedLedger:
                 self._move_intent(intent, "awaiting_network", now)
             return dict(self._intent(correlation_id))
 
-    def _move_intent(self, intent, status, now, reason=None, tx_hash=None):
+    def _move_intent(self, intent, status, now, reason=None, tx_hash=None,
+                     amount_nano=None, **extra):
         self.conn.execute(
             "UPDATE deposit_intents SET status=?,reason=?,"
             "tx_hash=COALESCE(?,tx_hash) WHERE correlation_id=?",
             (status, reason, tx_hash, intent["correlation_id"]))
         self._emit("deposit", intent["correlation_id"], status,
-                   intent["amount_nano"], intent["user_id"], now, reason=reason)
+                   intent["amount_nano"] if amount_nano is None else amount_nano,
+                   intent["user_id"], now, reason=reason, **extra)
 
     def expire_intents(self, now=None):
         now = self._now(now)
@@ -479,10 +485,33 @@ class UnifiedLedger:
                     n += 1
         return n
 
+    def _deposit_cap_room(self, intent, now):
+        """Room left under per-tx / user-daily / global-daily caps for this
+        intent, counting other live intents (not seed, not dead, not self)."""
+        seed = self.SEED_REQUEST_PREFIX + "%"
+        def used(user):
+            q = ("SELECT COALESCE(SUM(amount_nano),0) FROM deposit_intents "
+                 "WHERE created_at>? AND status NOT IN ('failed','expired') "
+                 "AND client_request_id NOT LIKE ? AND correlation_id<>?")
+            args = [now - DAY, seed, intent["correlation_id"]]
+            if user:
+                q += " AND user_id=?"; args.append(intent["user_id"])
+            return self.conn.execute(q, args).fetchone()[0]
+        return max(0, min(self.per_tx_cap,
+                          self.user_daily_cap - used(True),
+                          self.global_daily_cap - used(False)))
+
     def observe_deposit(self, correlation_id, view_a, view_b, now=None):
-        """Two mock RPC views of the same tx. Each view is None (not seen) or
-        dict(tx_hash, amount_nano, from_wallet, to_wallet, final: bool).
-        Returns the intent dict. Credits only on final, exact, agreed match."""
+        """Two RPC views of the same tx (comment = correlation_id). Each view
+        is None or dict(tx_hash, amount_nano, from_wallet, to_wallet, final).
+        Credits the ACTUAL received amount once both sources agree it is
+        final and comment/from/to match: a wallet that deducts its network
+        fee (0.1 requested -> 0.0999 received) still credits 0.0999, never
+        the requested amount when less arrived. Bounds: below min_credit
+        (0.01) is dust -> manual review, no credit; above the cap room only
+        the room is credited and the excess is alerted for manual review.
+        Late arrival after expiry credits the same way (money is already in
+        the treasury wallet; expiry is a UX deadline, not a forfeiture)."""
         now = self._now(now)
         with self._tx():
             intent = self._intent(correlation_id)
@@ -490,18 +519,9 @@ class UnifiedLedger:
                 raise LedgerError("intent_not_found")
             if intent["status"] in ("confirmed", "failed"):
                 return dict(intent)  # replay: no double credit, ever
-            if intent["status"] == "expired":
-                # Money may still arrive after expiry (user sent late).
-                # Never auto-credit, never stay silent: one admin alert
-                # (outbox dedup) for manual review/refund decision.
-                if view_a is not None and view_a == view_b and view_a.get("final"):
-                    self._emit("alert", correlation_id, "late_arrival_review",
-                               intent["amount_nano"], intent["user_id"], now)
-                return dict(intent)
             if self._switch("rpc_dispute"):
                 return dict(intent)  # latched until an admin clears it
             if view_a != view_b:
-                # Disagreement on existence / amount / wallet / finality.
                 self._set_switch("rpc_dispute", True, "system", now)
                 self._emit("alert", correlation_id, "rpc_disagreement",
                            intent["amount_nano"], intent["user_id"], now)
@@ -509,7 +529,6 @@ class UnifiedLedger:
             view = view_a
             if view is None:
                 return dict(intent)
-            # Replay of an already-credited tx_hash under another intent.
             other = self.conn.execute(
                 "SELECT correlation_id FROM deposit_intents WHERE tx_hash=?",
                 (view["tx_hash"],)).fetchone()
@@ -519,36 +538,66 @@ class UnifiedLedger:
                 return dict(intent)
             if view["from_wallet"] != intent["wallet_address"] or \
                     view["to_wallet"] != intent["destination"]:
-                # Wrong wallet does not fail the intent (comment is public);
-                # alert only, never credit.
                 self._emit("alert", correlation_id, "wallet_mismatch",
                            intent["amount_nano"], intent["user_id"], now)
                 return dict(intent)
-            if view["amount_nano"] != intent["amount_nano"]:
-                self._emit("alert", correlation_id, "amount_mismatch_review",
+            actual = view["amount_nano"]
+            if type(actual) is not int or actual <= 0:
+                self._emit("alert", correlation_id, "amount_invalid_review",
                            intent["amount_nano"], intent["user_id"], now)
                 return dict(intent)
-            if now > intent["expires_at"]:
-                self._move_intent(intent, "expired", now, "late_arrival_review",
-                                  view["tx_hash"])
-                self._emit("alert", correlation_id, "late_arrival_review",
-                           intent["amount_nano"], intent["user_id"], now)
-                return dict(self._intent(correlation_id))
             if not view["final"]:
                 if intent["status"] in ("created", "awaiting_network"):
-                    self._move_intent(intent, "pending", now, tx_hash=view["tx_hash"])
+                    self._move_intent(intent, "pending", now,
+                                      tx_hash=view["tx_hash"])
                 return dict(self._intent(correlation_id))
-            if self._switch("stop_deposits"):
-                # Emergency/stop: do not credit; intent stays pending and
-                # a later observe (after reopen) credits exactly once.
+            if actual < self.min_credit:
+                self._emit("alert", correlation_id,
+                           "amount_below_minimum_review",
+                           actual, intent["user_id"], now,
+                           requested_amount_nano=intent["amount_nano"],
+                           received_amount_nano=actual)
                 return dict(intent)
-            # Final + exact + agreed + unique tx_hash: credit once.
-            self._post("deposit_credit", f"credit:{view['tx_hash']}", correlation_id,
-                       [(None, "external", -intent["amount_nano"]),
-                        (intent["user_id"], "available", intent["amount_nano"])],
+            if self._switch("stop_deposits"):
+                return dict(intent)  # later observe credits exactly once
+            credit = min(actual, self._deposit_cap_room(intent, now))
+            if credit < self.min_credit:
+                self._emit("alert", correlation_id, "deposit_cap_review",
+                           actual, intent["user_id"], now,
+                           requested_amount_nano=intent["amount_nano"],
+                           received_amount_nano=actual)
+                return dict(intent)
+            excess = actual - credit
+            late = now > intent["expires_at"] or intent["status"] == "expired"
+            self._post("deposit_credit", f"credit:{view['tx_hash']}",
+                       correlation_id,
+                       [(None, "external", -credit),
+                        (intent["user_id"], "available", credit)],
                        "system", now)
-            self._move_intent(intent, "confirmed", now, tx_hash=view["tx_hash"])
-            return dict(self._intent(correlation_id))
+            # amount_nano becomes the credited amount so cap sums and the
+            # confirmed message reflect money actually credited.
+            self.conn.execute(
+                "UPDATE deposit_intents SET amount_nano=? "
+                "WHERE correlation_id=?", (credit, correlation_id))
+            self._move_intent(
+                intent, "confirmed", now, tx_hash=view["tx_hash"],
+                amount_nano=credit,
+                requested_amount_nano=intent["amount_nano"],
+                received_amount_nano=actual,
+                credited_amount_nano=credit,
+                excess_amount_nano=excess, late=late)
+            if excess:
+                self._emit("alert", correlation_id, "deposit_excess_review",
+                           excess, intent["user_id"], now,
+                           received_amount_nano=actual,
+                           credited_amount_nano=credit,
+                           excess_amount_nano=excess)
+            out = dict(self._intent(correlation_id))
+            out.update(requested_amount_nano=intent["amount_nano"],
+                       received_amount_nano=actual,
+                       credited_amount_nano=credit,
+                       excess_amount_nano=excess, late=late)
+            return out
 
     def resolve_rpc_dispute(self, admin, now=None):
         """Manual admin reopen only; agreement of the sources never does it."""
