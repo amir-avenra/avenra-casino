@@ -99,6 +99,8 @@ class Handler(BaseHTTPRequestHandler):
                 out = a.settle_bet(data["bet_id"], data["payout_cents"])
             elif route == ("POST", "/bet/refund"):
                 out = a.refund_bet(data["bet_id"])
+            elif route == ("POST", "/bet/refund-held"):
+                out = {"refunded": a.refund_all_held()}
             elif route == ("POST", "/prize/credit"):
                 out = a.credit_prize(data["user_id"], data["amount_cents"],
                                      data["prize_id"])
@@ -115,7 +117,9 @@ class Handler(BaseHTTPRequestHandler):
             elif route == ("POST", "/withdrawal/mock-settle"):
                 out = a.mock_sign_and_settle_withdrawal(data["withdrawal_id"])
             elif route == ("POST", "/emergency-stop"):
-                a.emergency_stop(bool(data["on"]), data["actor"])
+                if not isinstance(data["on"], bool):
+                    raise LedgerError("on_must_be_bool")
+                a.emergency_stop(data["on"], data["actor"])
                 out = {"ok": True, "stops": a.ledger.stops()}
             else:
                 return self._reply(404, {"error": "not_found"})
