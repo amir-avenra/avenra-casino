@@ -35,6 +35,7 @@ import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from casino_test.price import cache as price_cache
 from unified.core import NANO, LedgerError, MockSigner, UnifiedLedger, caps_from_env
 
 from payment_completion.tonconnect import (build_manifest, connect_payload,
@@ -43,6 +44,7 @@ from payment_completion.tonconnect import (build_manifest, connect_payload,
 from payment_completion.deeplinks import tonkeeper_buttons
 from payment_completion.withdrawal_watcher import AdminApprovalQueue
 
+from . import admin_views
 from .flow import PaymentBotFlow
 from .sender import BotApiTransport, BotTransientError
 from .texts import ADMIN_APPROVAL_REQUEST, format_amount
@@ -78,14 +80,6 @@ ADMIN_HELP_TEXT = (
     "(پیش‌فرض روزانه؛ BACKUP_SEND_HOURS).\n"
     "تأیید برداشت دومرحله‌ای است: اول بازبینی، بعد تأیید نهایی."
 )
-STATUS_FA = {
-    "requested": "⏳ در انتظار تأیید مدیر",
-    "approved": "✅ تأیید شده — هنوز ارسال نشده",
-    "signing": "📤 تأیید و در حال ارسال",
-    "confirmed": "✅ ارسال و قطعی شده",
-    "rejected": "❌ رد شده — مبلغ برگشته",
-    "failed": "⚠️ ناموفق/منقضی — مبلغ برگشته",
-}
 
 
 def mask_wallet(address):
@@ -127,6 +121,12 @@ ERROR_TEXTS_FA = {
 def error_text_fa(exc):
     code = str(exc)
     return ERROR_TEXTS_FA.get(code, f"خطا: {code}")
+
+
+def _page_arg(parts):
+    """'/history 3' -> 3؛ هر چیز دیگر -> 1."""
+    arg = parts[1] if len(parts) > 1 else ""
+    return int(arg) if arg.isdigit() and len(arg) <= 6 else 1
 
 
 def parse_amount_nano(text):
@@ -198,13 +198,16 @@ class PaymentBotService:
                  queue_state_path=None, mock_settle=True,
                  backup_periodic=False, backup_create=None,
                  backup_dir=None, backup_db_path=None,
-                 backup_password_file=None, backup_state_path=None):
+                 backup_password_file=None, backup_state_path=None,
+                 price_get=None):
         self.ledger = ledger
         self.transport = transport
         self.admin_id = int(admin_id)
         self.env = dict(os.environ if env is None else env)
         self.clock = clock or (lambda: int(time.time()))
         self.mock_settle = mock_settle
+        # Display-only USD price; None (tests) = no network, shown as "—".
+        self.price_get = price_get
         self.flow = PaymentBotFlow(ledger, transport, admin_id=self.admin_id,
                                    bot_db_path=bot_db_path, clock=clock)
         # Approval buttons go through the two-step queue, not one-tap flow.
@@ -315,12 +318,10 @@ class PaymentBotService:
             elif command == "/status":
                 reply = self._status_text()
             elif command == "/queue":
-                return self._send_queue(chat_id, now)
-            elif command == "/approved":
-                reply = self._history_text("approved",
-                                           "✅ برداشت‌های تأییدشده")
-            elif command == "/history":
-                reply = self._history_text(None, "🧾 تاریخچهٔ برداشت‌ها")
+                return self._send_queue(chat_id, now, _page_arg(parts))
+            elif command in ("/approved", "/history"):
+                reply = self._list_view("a" if command == "/approved" else "h",
+                                        _page_arg(parts), now)
             elif command == "/manifest":
                 reply = self._manifest_text()
             elif command == "/backup":
@@ -458,26 +459,29 @@ class PaymentBotService:
                  if self.real_withdrawal else
                  "پول واقعی وصل نیست؛ تسویه فقط mock است."))
 
-    def _withdrawal_line(self, row):
-        large = row['amount_nano'] >= getattr(
-            self.ledger, "withdrawal_alert_amount", 5 * NANO)
-        return ((("🚨 مبلغ بزرگ — با دقت بررسی کن\n") if large else "") +
-                f"{STATUS_FA.get(row['status'], row['status'])}\n"
-                f"مبلغ: {format_amount(row['amount_nano'])} | کاربر: {row['user_id']}\n"
-                f"مقصد: {mask_wallet(row['destination'])}\n"
-                f"زمان: {format_time_tehran(row['created_at'])} | "
-                f"شناسه: {row['withdrawal_id']}")
+    def _price(self):
+        try:
+            return self.price_get() if self.price_get else None
+        except Exception:
+            return None  # قیمت هرگز نباید صف مدیر را از کار بیندازد
 
-    def _send_queue(self, chat_id, now):
-        rows = self.ledger.withdrawal_history("pending", limit=20)
-        if not rows:
+    def _send_queue(self, chat_id, now, page=1):
+        rows, page, pages, total = admin_views.page_rows(
+            self.ledger, "q", page, admin_views.QUEUE_PAGE)
+        if not total:
             self._send(chat_id, "⏳ صف تأیید برداشت خالی است؛ "
                                 "برداشت تأییدنشده‌ای نیست.")
             return {"command": "/queue", "admin": True, "pending": 0}
-        self._send(chat_id, f"⏳ برداشت‌های در انتظار تأیید مدیر: {len(rows)}")
+        head = f"⏳ برداشت‌های در انتظار تأیید مدیر: {total}"
+        if pages > 1:
+            head += (f"\nصفحهٔ {page} از {pages} (قدیمی‌ترین اول)"
+                     + (f" — بعدی: /queue {page + 1}" if page < pages else ""))
+        self._send(chat_id, head)
+        price = self._price()
         for row in rows:
-            text = ("⏳ هنوز تأیید نشده\n" + self._withdrawal_line(row) +
-                    "\nمقصد کامل:\n" + row["destination"])
+            text = admin_views.item_text(
+                self.ledger, row, price, now, mask_wallet,
+                format_time_tehran, status="⏳ هنوز تأیید نشده")
             buttons = [[
                 {"text": "👁 بازبینی تأیید",
                  "callback_data": f"rv:approve:{row['withdrawal_id']}"},
@@ -485,21 +489,26 @@ class PaymentBotService:
                  "callback_data": f"rv:reject:{row['withdrawal_id']}"},
             ]]
             self._send(chat_id, text, buttons=buttons)
-        return {"command": "/queue", "admin": True, "pending": len(rows)}
+        return {"command": "/queue", "admin": True, "pending": total}
 
-    def _queue_text(self):
-        rows = self.ledger.withdrawal_history("pending", limit=20)
-        if not rows:
-            return "⏳ صف تأیید برداشت خالی است."
-        return "\n\n".join(
-            [f"⏳ برداشت‌های در انتظار تأیید مدیر: {len(rows)}"] +
-            [self._withdrawal_line(r) for r in rows])
+    def _list_view(self, kind, page, now):
+        return admin_views.list_view(
+            self.ledger, kind, page, self._price(), now, mask_wallet,
+            format_time_tehran)
 
-    def _history_text(self, status, title):
-        rows = self.ledger.withdrawal_history(status, limit=20)
-        if not rows:
-            return title + "\nموردی نیست."
-        return "\n\n".join([title] + [self._withdrawal_line(r) for r in rows])
+    def _page_step(self, kind, page, chat_id, message_id, callback_id, now):
+        """دکمهٔ صفحه‌بندی: فقط همان پیام را ویرایش می‌کند."""
+        if kind not in ("a", "h") or not page.isdigit() or len(page) > 6:
+            self._toast(callback_id, STALE_TOAST)
+            return {"toast": STALE_TOAST, "moved": False}
+        text, buttons = self._list_view(kind, int(page), now)
+        try:
+            self.transport.edit_message_text(chat_id, message_id, text,
+                                             buttons=buttons)
+        except Exception:
+            pass  # مثلا «message is not modified»
+        self._toast(callback_id, None)
+        return {"toast": None, "moved": False}
 
     # ---------- encrypted backup delivery (admin only) ----------
     def _backup_send_hours(self):
@@ -766,13 +775,16 @@ class PaymentBotService:
         chat_id = (message.get("chat") or {}).get("id")
         message_id = message.get("message_id")
         parts = data.split(":", 2)
-        if len(parts) != 3 or parts[0] not in ("rv", "cf", "cx"):
+        if len(parts) != 3 or parts[0] not in ("rv", "cf", "cx", "pg"):
             self._toast(callback_id, STALE_TOAST)
             return {"toast": STALE_TOAST, "moved": False}
         if from_id != self.admin_id:
             self._toast(callback_id, NOT_ADMIN_TOAST)
             return {"toast": NOT_ADMIN_TOAST, "moved": False}
         kind, action, ref = parts
+        if kind == "pg":
+            return self._page_step(action, ref, chat_id, message_id,
+                                   callback_id, now)
         try:
             if kind == "rv":
                 return self._review_step(action, ref, chat_id, callback_id, now)
@@ -937,7 +949,8 @@ def build_service_from_env(env=None):
         env=env, bot_db_path=os.path.join(state_dir, "payment-bot.db"),
         queue_state_path=os.path.join(state_dir, "admin-queue.json"),
         mock_settle=env.get("PAYMENT_MOCK_SETTLE", "1") != "0",
-        backup_periodic=True)
+        backup_periodic=True,
+        price_get=price_cache.get)
 
 
 def preflight(transport, expected_username=None):
