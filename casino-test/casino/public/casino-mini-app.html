@@ -14379,7 +14379,7 @@ function shellOnMsg(ev) {
   if (m.type === 'feed') shellRenderFeed(m.feed);
   else if (m.type === 'stats') { SHELL.stats = m.stats; shellRenderStats(); }
   else if (m.type === 'wallet_status') { renderOwnWallet(m.wallet); }
-  else if (m.type === 'deposit_created') { var i=m.intent||{}, r=document.getElementById('payResult'); if(r)r.innerHTML='⚠️ از ولت ثبت‌شده‌ات دقیقاً '+(i.amount_nano/1000000000)+' GRAM بفرست.<br>به آدرس:<br><span dir="ltr">'+i.destination+'</span><br>کامنت دقیق:<br><span dir="ltr">'+i.correlation_id+'</span><br>مهلت ۶۰ دقیقه؛ بعد از قطعی‌شدن موجودی شارژ می‌شود.'; }
+  else if (m.type === 'deposit_created') { var i=m.intent||{}, r=document.getElementById('payResult'); var q='?amount='+i.amount_nano+'&text='+encodeURIComponent(i.correlation_id); if(r)r.innerHTML='💎 واریز '+(i.amount_nano/1000000000)+' GRAM آماده است.<br><a class="btn gold" style="display:block;text-align:center;margin:8px 0" href="https://app.tonkeeper.com/transfer/'+i.destination+q+'" target="_blank" rel="noopener">واریز با Tonkeeper</a><a class="btn" style="display:block;text-align:center" href="ton://transfer/'+i.destination+q+'">باز کردن در ولت TON</a><small>مبلغ، آدرس و کامنت آماده است؛ فقط تأیید کن. مهلت ۶۰ دقیقه.</small>'; }
   else if (m.type === 'withdrawal_created') { var w=m.withdrawal||{}, r2=document.getElementById('payResult'); if(r2)r2.innerHTML='⏳ درخواست برداشت ثبت شد و در انتظار تأیید مدیر است.<br>مبلغ: '+(w.amount_nano/1000000000)+' GRAM<br>مقصد: <span dir="ltr">'+maskOwnWallet(w.destination)+'</span><br>شناسه: <span dir="ltr">'+w.withdrawal_id+'</span>'; }
   else if (m.type === 'wallet_error') { var r3=document.getElementById('payResult'); if(r3)r3.textContent='انجام نشد: '+m.error; }
 }
