@@ -39,11 +39,19 @@ class DepositWatcher:
         self.lag_seq = lag_seq
         self.clock = clock or (lambda: int(time.time()))
 
-    def _open_intents(self):
+    def _open_intents(self, now=None):
         marks = ",".join("?" * len(OPEN_STATUSES))
-        return [dict(r) for r in self.ledger.conn.execute(
+        rows = [dict(r) for r in self.ledger.conn.execute(
             f"SELECT * FROM deposit_intents WHERE status IN ({marks}) "
             "ORDER BY created_at", OPEN_STATUSES)]
+        # Late-arrival watch: expired intents stay visible to the watcher
+        # for 7 days so money sent after expiry alerts for manual review
+        # instead of vanishing silently. Never auto-credited (ledger).
+        if now is not None:
+            rows += [dict(r) for r in self.ledger.conn.execute(
+                "SELECT * FROM deposit_intents WHERE status='expired' "
+                "AND expires_at>? ORDER BY created_at", (now - 7 * 86400,))]
+        return rows
 
     def _lag_ok(self, now, events):
         try:
@@ -91,7 +99,7 @@ class DepositWatcher:
         head_seq = self._lag_ok(now, events)
         if head_seq is None:
             return events  # outage/lag: no auto-credit this round
-        for intent in self._open_intents():
+        for intent in self._open_intents(now=now):
             cid = intent["correlation_id"]
             if self.state.was_processed(cid):
                 continue
