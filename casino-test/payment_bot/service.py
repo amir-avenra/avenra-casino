@@ -75,6 +75,8 @@ ERROR_TEXTS_FA = {
     "per_tx_cap": "مبلغ از سقف هر تراکنش بیشتر است؛ در تست شبکهٔ واقعی "
                   "حداکثر 100 GRAM مجاز است.",
     "below_minimum": "حداقل مبلغ واریز واقعی 0.01 GRAM است؛ مثلاً /deposit 0.05",
+    "below_minimum_withdrawal": "حداقل مبلغ برداشت واقعی 0.01 GRAM است؛ مثلاً /withdraw 0.05",
+    "insufficient_available": "موجودی GRAM کافی نیست.",
     "bad_amount": "مبلغ را درست بنویس، مثلاً /deposit 0.1",
     "wallet_not_connected": "ولت متصل برای حسابت ثبت نشده است؛ اول اتصال "
                             "ولت را در مینی‌اپ تست انجام بده.",
@@ -174,6 +176,10 @@ class PaymentBotService:
     def real_deposit(self):
         return self.env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1"
 
+    @property
+    def real_withdrawal(self):
+        return self.env.get("PAYMENT_REAL_WITHDRAWAL_TEST") == "1"
+
     # ---------- helpers ----------
     def _send(self, chat_id, text, buttons=None):
         if buttons:
@@ -266,14 +272,23 @@ class PaymentBotService:
         on = [name for name, value in stops.items() if value]
         pending = len(self.queue.pending_queue())
         base = public_base_url(self.env)
-        mode = ("⚠️ تست شبکهٔ واقعی: واریز از 0.01 تا 100 GRAM؛ "
-                "برداشت واقعی خاموش است.\n" if self.real_deposit else "")
+        mode = ""
+        if self.real_deposit:
+            mode += "⚠️ تست شبکهٔ واقعی: واریز از 0.01 تا 100 GRAM.\n"
+        if self.real_withdrawal:
+            mode += ("⚠️ برداشت واقعی با امضای دستی خودت فعال است؛ "
+                     "سید/کلید روی سرور نیست.\n")
+        elif self.real_deposit:
+            mode += "برداشت واقعی خاموش است.\n"
         return ("🧪 وضعیت ربات پرداخت تستی\n" + mode +
                 f"ربات: {self.env.get('PAYMENT_BOT_USERNAME', '@Botsaz_yeah_bot')}\n"
                 f"صف تأیید برداشت: {pending}\n"
                 f"توقف‌های روشن: {', '.join(on) if on else 'هیچ‌کدام'}\n"
-                f"آدرس عمومی (تونل موقت): {base or 'تنظیم نشده'}\n"
-                "پول واقعی وصل نیست؛ تسویه فقط mock است.")
+                f"آدرس عمومی (تونل موقت): {base or 'تنظیم نشده'}\n" +
+                ("تسویهٔ برداشت فقط بعد از مشاهدهٔ تراکنش واقعی در هر "
+                 "دو منبع شبکه انجام می‌شود."
+                 if self.real_withdrawal else
+                 "پول واقعی وصل نیست؛ تسویه فقط mock است."))
 
     def _queue_text(self):
         rows = self.queue.pending_queue()
@@ -339,8 +354,9 @@ class PaymentBotService:
                     "بعد از ارسال، واچرها دو منبع شبکه را چک می‌کنند؛ "
                     "فقط بعد از قطعی‌شدن و تطابق ولت/کامنت، پیام «واریز "
                     "قطعی شد» می‌آید و مبلغ واقعی رسیده "
-                    "به موجودی تست اضافه می‌شود. برداشت واقعی در این "
-                    "مرحله خاموش است.")
+                    "به موجودی تست اضافه می‌شود."
+                    + ("" if self.real_withdrawal else
+                       " برداشت واقعی در این مرحله خاموش است."))
         if len(parts) != 2:
             return "🧪 قالب درست: /deposit 0.1"
         amount = parse_amount_nano(parts[1])
@@ -359,6 +375,41 @@ class PaymentBotService:
                 "شارژ موجودی فقط بعد از مشاهدهٔ واچر انجام می‌شود.")
 
     def _withdraw_text(self, parts, now):
+        if self.real_withdrawal:
+            if len(parts) != 2:
+                return ("⚠️ برداشت واقعی GRAM — قالب درست:\n"
+                        "/withdraw 0.05\n"
+                        "مقصد فقط همان ولت متصل خودت است که با آن واریز "
+                        "کرده‌ای؛ آدرس دیگری نمی‌شود داد.")
+            amount = parse_amount_nano(parts[1])
+            if not (NANO // 100 <= amount <= 100 * NANO):
+                return ("⚠️ مبلغ برداشت واقعی باید از 0.01 تا 100 GRAM "
+                        "باشد.")
+            from payment_completion.providers import (canonical_address,
+                                                      validate_ton_address)
+            destination = self.ledger.bind_wallet_from_confirmed_deposit(
+                self.admin_id, now=now)
+            if not destination or validate_ton_address(destination) is None:
+                return ("⚠️ ولت متصل واقعی برای حسابت ثبت نشده است. اول "
+                        "یک واریز واقعی از ولت خودت انجام بده تا همان "
+                        "ولت به‌عنوان مقصد برداشت ثبت شود.")
+            hot = (self.env.get("PAYMENT_HOT_WALLET") or "").strip()
+            if hot and canonical_address(destination) == \
+                    canonical_address(hot):
+                return "⚠️ مقصد برداشت با ولت کازینو یکی است؛ برداشت انجام نمی‌شود."
+            if self.ledger.stops().get("stop_withdrawals"):
+                return "⛔ برداشت متوقف است (کلید توقف روشن است)."
+            wd = self.ledger.request_withdrawal(
+                self.admin_id, amount, destination,
+                "bot-real-wd-" + uuid.uuid4().hex, now=now)
+            return ("⚠️ درخواست برداشت واقعی ثبت شد و مبلغ از موجودی‌ات "
+                    "قفل شد.\n"
+                    f"مبلغ: {format_amount(amount)}\n"
+                    f"مقصد (ولت متصل خودت):\n{destination}\n"
+                    f"شناسه: {wd['withdrawal_id']}\n"
+                    "هنوز هیچ پولی ارسال نکن. اول پیام بازبینی را "
+                    "دومرحله‌ای تأیید کن؛ بعد دستور ارسال دستی دقیق "
+                    "می‌آید و فقط خودت از اپ ولت کازینو ارسال می‌کنی.")
         if self.real_deposit:
             return ("⛔ برداشت واقعی در این مرحله خاموش است؛ فقط واریز "
                     "از 0.01 تا 100 GRAM تست می‌شود. هیچ امضای واقعی انجام نمی‌شود.")
@@ -379,6 +430,24 @@ class PaymentBotService:
                 f"مبلغ: {format_amount(amount)}\n"
                 f"شناسه: {wd['withdrawal_id']}\n"
                 "پیام بازبینی مدیر با دکمه‌های دومرحله‌ای ارسال می‌شود.")
+
+    def _manual_send_instructions(self, wd):
+        amount_text = format_amount(wd["amount_nano"]).removesuffix(" GRAM")
+        hot = (self.env.get("PAYMENT_HOT_WALLET") or "").strip() \
+            or self.ledger.treasury
+        return ("⚠️ تأیید نهایی شد — حالا فقط خودت ارسال کن:\n"
+                f"از اپ ولت کازینو (ولت دریافت) دقیقاً {amount_text} GRAM "
+                "بفرست.\n"
+                f"از آدرس:\n{hot}\n"
+                f"به آدرس (ولت متصل خودت):\n{wd['destination']}\n"
+                f"کامنت دقیق (کپی کن):\n{wd['withdrawal_id']}\n"
+                "مهلت ارسال: ۶۰ دقیقه. کارمزد شبکه جدا از مبلغ است؛ "
+                "مبلغ ارسالی دقیقاً همین باشد، نه کمتر نه بیشتر.\n"
+                "دوبار نفرست و بعد از مهلت هم نفرست؛ اگر نفرستی، مبلغ "
+                "قفل‌شده خودکار به موجودی‌ات برمی‌گردد.\n"
+                "سید/کلید را هیچ‌جا وارد نکن، فقط داخل اپ ولت خودت "
+                "امضا کن. بعد از قطعی‌شدن، واچر هر دو منبع شبکه را "
+                "چک می‌کند و پیام «برداشت انجام شد» می‌آید.")
 
     # ---------- callbacks: two-step approval ----------
     def handle_callback(self, callback, now=None):
@@ -442,6 +511,19 @@ class PaymentBotService:
         result = self.queue.confirm(nonce, self.admin_id, now=now)
         self.dispatch(now=now)
         outcome = result["status"]
+        if outcome == "approved" and self.real_withdrawal:
+            # No key on server, no mock settle: Amir signs himself in
+            # his wallet app; the withdrawal watcher settles on-chain.
+            result = self.ledger.begin_manual_withdrawal(
+                result["withdrawal_id"], self.admin_id, now=now)
+            self.dispatch(now=now)
+            self._send(chat_id, self._manual_send_instructions(result))
+            self._strip(chat_id, message_id,
+                        "⚠️ برداشت واقعی تأیید شد؛ منتظر ارسال دستی خودت است")
+            self._toast(callback_id, DONE_TOAST)
+            return {"toast": DONE_TOAST, "moved": True,
+                    "withdrawal_id": result["withdrawal_id"],
+                    "status": "signing"}
         if outcome == "approved" and self.mock_settle:
             # TEST ONLY: mock signer + mock settle, no real GRAM transfer.
             self.ledger.sign_withdrawal(result["withdrawal_id"],
