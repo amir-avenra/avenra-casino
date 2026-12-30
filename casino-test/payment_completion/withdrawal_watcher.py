@@ -21,13 +21,16 @@ balance through the existing check_solvency: if the chain holds less than
 total liabilities, the solvency halt latches (withdrawals/games stop per
 existing rules) and an alert event is returned.
 """
+import json
+import os
 import secrets
 import time
 
 from unified.core import LedgerError
 
+from .providers import canonical_address
 from .rpc import RpcUnavailable
-from .state import WatcherState
+from .state import StateError, WatcherState
 
 
 class WithdrawalWatcher:
@@ -42,6 +45,18 @@ class WithdrawalWatcher:
         return [dict(r) for r in self.ledger.conn.execute(
             "SELECT * FROM withdrawals WHERE status='signing' "
             "ORDER BY created_at")]
+
+    @staticmethod
+    def _canonical(view, wd):
+        out = dict(view)
+        out["tx_hash"] = str(out.get("tx_hash", "")).lower()
+        canon = canonical_address(out.get("destination"))
+        if canon is not None and \
+                canon == canonical_address(wd["destination"]):
+            out["destination"] = wd["destination"]
+        elif canon is not None:
+            out["destination"] = canon
+        return out
 
     def poll_once(self, now=None):
         now = self.clock() if now is None else now
@@ -58,6 +73,8 @@ class WithdrawalWatcher:
                 continue
             if view_a is None or view_b is None:
                 continue  # not visible yet: stay signing, no refund
+            view_a = self._canonical(view_a, wd)
+            view_b = self._canonical(view_b, wd)
             if view_a != view_b:
                 events.append(self.state.alert("rpc_disagreement", wid, now))
                 continue  # never settle on disagreement
@@ -85,12 +102,34 @@ class AdminApprovalQueue:
     """Two-step manual approval. `review` is step 1 (admin sees who, how
     much, where, which id); `confirm` is step 2 and the only money move."""
 
-    def __init__(self, ledger, admin_id, clock=None):
+    def __init__(self, ledger, admin_id, clock=None, state_path=None):
         self.ledger = ledger
         self.admin_id = admin_id
         self.clock = clock or (lambda: int(time.time()))
+        self.state_path = state_path
         self._pending = {}  # nonce -> (withdrawal_id, action, state_version)
         self.audit = []
+        if state_path and os.path.exists(state_path):
+            try:
+                with open(state_path, encoding="utf-8") as fh:
+                    loaded = json.load(fh)
+                self._pending = {k: tuple(v)
+                                 for k, v in loaded["pending"].items()}
+                self.audit = loaded["audit"]
+            except Exception as exc:
+                raise StateError("admin_queue_corrupt") from exc
+
+    def _save(self):
+        """Persist pending nonces + audit (atomic). A restart can neither
+        resurrect a consumed confirm button nor lose the audit trail;
+        corrupt state fails closed at load."""
+        if not self.state_path:
+            return
+        tmp = self.state_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"pending": self._pending, "audit": self.audit},
+                      fh, ensure_ascii=False, sort_keys=True)
+        os.replace(tmp, self.state_path)
 
     @staticmethod
     def _version(wd):
@@ -116,6 +155,7 @@ class AdminApprovalQueue:
         self._pending[nonce] = (withdrawal_id, action, self._version(wd))
         self.audit.append({"action": "review", "admin": admin_id,
                            "withdrawal": withdrawal_id, "at": now})
+        self._save()
         return {"nonce": nonce, "withdrawal_id": withdrawal_id,
                 "user_id": wd["user_id"], "amount_nano": wd["amount_nano"],
                 "destination": wd["destination"], "action": action}
@@ -125,6 +165,7 @@ class AdminApprovalQueue:
         if admin_id != self.admin_id:
             raise LedgerError("not_admin")
         entry = self._pending.pop(nonce, None)  # single use, win or lose
+        self._save()
         if entry is None:
             raise LedgerError("stale_or_reused_button")
         withdrawal_id, action, version = entry
@@ -140,6 +181,7 @@ class AdminApprovalQueue:
                 withdrawal_id, admin_id, now=now)
         self.audit.append({"action": action, "admin": admin_id,
                            "withdrawal": withdrawal_id, "at": now})
+        self._save()
         return result
 
 
