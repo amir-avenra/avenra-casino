@@ -31,9 +31,11 @@
 و بدون توکنی که امیر بعداً خودش می‌دهد ساخته نمی‌شود.
 """
 import json
+import os
 import sqlite3
 import time
 import urllib.request
+import uuid
 
 from .texts import ADMIN_APPROVAL_REQUEST, format_amount, render
 
@@ -303,3 +305,52 @@ class BotApiTransport:
         if buttons is not None:  # [] removes the keyboard (stale button)
             params["reply_markup"] = {"inline_keyboard": buttons}
         return self._call("editMessageText", params)
+
+    def send_document(self, chat_id, file_path, caption=None, filename=None):
+        """ارسال فایل (بکاپ رمزنگاری‌شده) با sendDocument به صورت multipart.
+
+        فقط بایت‌های همان فایل فرستاده می‌شود؛ توکن در بدنه/لاگ نیست.
+        """
+        filename = filename or os.path.basename(file_path)
+        with open(file_path, "rb") as fh:
+            data = fh.read()
+        boundary = "----avenra" + uuid.uuid4().hex
+        parts = []
+        def field(name, value):
+            parts.append(
+                f"--{boundary}\r\nContent-Disposition: form-data; "
+                f'name="{name}"\r\n\r\n{value}\r\n'.encode("utf-8"))
+        field("chat_id", str(chat_id))
+        if caption:
+            field("caption", caption)
+        parts.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; "
+            f'name="document"; filename="{filename}"\r\n'
+            "Content-Type: application/json\r\n\r\n".encode("utf-8")
+            + data + b"\r\n")
+        parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+        request = urllib.request.Request(
+            f"{self._base}/sendDocument", data=b"".join(parts),
+            headers={"Content-Type":
+                     f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urllib.request.urlopen(request,
+                                        timeout=max(self.timeout_s, 60)) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:  # بدون نشت توکن در متن خطا
+            code = getattr(exc, "code", None)
+            if code == 403:
+                raise BotPermanentError("bot_api_sendDocument_forbidden",
+                                        status_code=403) from None
+            raise BotTransientError("bot_api_sendDocument_failed",
+                                    status_code=code) from None
+        if not body.get("ok"):
+            code = body.get("error_code")
+            retry_after = (body.get("parameters") or {}).get("retry_after")
+            if code == 403:
+                raise BotPermanentError(body.get("description", "forbidden"),
+                                        status_code=403)
+            raise BotTransientError(body.get("description", "bot_api_error"),
+                                    status_code=code,
+                                    retry_after=retry_after)
+        return body["result"]["message_id"]
