@@ -182,6 +182,24 @@ app.get(['/', '/index.html'], (req, res, next) => {
     res.type('html').send(html.split('__APP_VERSION__').join(APP_VERSION));
   });
 });
+// TON Connect manifest (test): derived from ONE configured public base
+// URL — CASINO_PUBLIC_BASE_URL, fallback TELEGRAM_MINI_APP_URL (the
+// temporary tunnel link for now; no stable domain yet). Tunnel change:
+// update that one .env.test value + BotFather menu button, restart.
+// Request-host fallback keeps it working before the env value is set.
+app.get('/tonconnect-manifest.json', (req, res) => {
+  const configured = (process.env.CASINO_PUBLIC_BASE_URL
+    || process.env.TELEGRAM_MINI_APP_URL || '').trim().replace(/\/+$/, '');
+  const base = configured || `${req.protocol}://${req.get('host')}`;
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json({
+    url: base,
+    name: process.env.TONCONNECT_APP_NAME || 'Casino Test',
+    iconUrl: process.env.TONCONNECT_ICON_URL
+      || `${base}/art-omerta-v1/hero-penthouse.webp`,
+  });
+});
 app.use(express.static(PUBLIC_DIR, { dotfiles: 'ignore', index: false }));
 
 // Player profile photos (cached from Telegram, token stays server-side).
