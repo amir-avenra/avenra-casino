@@ -33,6 +33,7 @@ import os
 import time
 import urllib.request
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from unified.core import NANO, LedgerError, MockSigner, UnifiedLedger, caps_from_env
 
@@ -52,19 +53,49 @@ REVIEW_TOAST = "بازبینی شد؛ برای اجرا دکمهٔ تأیید ن
 DONE_TOAST = "انجام شد"
 
 HELP_TEXT = (
-    "🧪 ربات پرداخت تستی @Botsaz_yeah_bot\n"
-    "اینجا وضعیت واریز و برداشت تستی را می‌بینی؛ پول واقعی در کار نیست.\n"
-    "شروع بازی از ربات بازی و مینی‌اپ است."
+    "💳 ربات پرداخت کازینو\n"
+    "هر کاربر ولت خودش را ثبت می‌کند؛ واریز و برداشت فقط با همان ولت است.\n"
+    "/wallet — دیدن ولت ثبت‌شدهٔ خودت\n"
+    "/setwallet <آدرس-ولت> — ثبت ولت خودت\n"
+    "/deposit 0.05 — ساخت درخواست واریز از ولت ثبت‌شده\n"
+    "/withdraw 0.05 — درخواست برداشت به ولت ثبت‌شده\n"
+    "سید یا کلید خصوصی را هرگز نفرست؛ فقط آدرس عمومی ولت."
 )
 ADMIN_HELP_TEXT = (
-    "🧪 ربات پرداخت تستی — فرمان‌های مدیر:\n"
+    "🧪 ربات پرداخت — فرمان‌های تو:\n"
+    "/wallet — ولت ثبت‌شدهٔ خودت\n"
+    "/setwallet <آدرس-ولت> — ثبت/درخواست تغییر ولت\n"
+    "/deposit 0.05 — واریز از ولت ثبت‌شدهٔ خودت\n"
+    "/withdraw 0.05 — برداشت به ولت ثبت‌شدهٔ خودت\n"
+    "/queue — ⏳ برداشت‌های در انتظار تأیید (با دکمه)\n"
+    "/approved — ✅ برداشت‌های تأییدشده و در حال ارسال\n"
+    "/history — 🧾 تاریخچهٔ همهٔ برداشت‌ها\n"
     "/status — وضعیت دفتر و توقف‌ها\n"
-    "/queue — صف برداشت‌های در انتظار تأیید\n"
-    "/manifest — بررسی لینک مانیفست TON Connect روی تونل موقت\n"
-    "/deposit 0.1 — ساخت intent واریز تستی (بدون تراکنش واقعی)\n"
-    "/withdraw 0.1 — درخواست برداشت تستی به ولت متصل خودت\n"
+    "/manifest — لینک مانیفست TON Connect\n"
     "تأیید برداشت دومرحله‌ای است: اول بازبینی، بعد تأیید نهایی."
 )
+STATUS_FA = {
+    "requested": "⏳ در انتظار تأیید مدیر",
+    "approved": "✅ تأیید شده — هنوز ارسال نشده",
+    "signing": "📤 تأیید و در حال ارسال",
+    "confirmed": "✅ ارسال و قطعی شده",
+    "rejected": "❌ رد شده — مبلغ برگشته",
+    "failed": "⚠️ ناموفق/منقضی — مبلغ برگشته",
+}
+
+
+def mask_wallet(address):
+    if not address:
+        return "ثبت نشده"
+    return address if len(address) <= 14 else f"{address[:6]}…{address[-4:]}"
+
+
+def format_time_tehran(epoch):
+    if not epoch:
+        return "-"
+    return datetime.fromtimestamp(
+        int(epoch), tz=timezone(timedelta(hours=3, minutes=30))
+    ).strftime("%Y-%m-%d %H:%M")
 
 
 ERROR_TEXTS_FA = {
@@ -78,8 +109,11 @@ ERROR_TEXTS_FA = {
     "below_minimum_withdrawal": "حداقل مبلغ برداشت واقعی 0.01 GRAM است؛ مثلاً /withdraw 0.05",
     "insufficient_available": "موجودی GRAM کافی نیست.",
     "bad_amount": "مبلغ را درست بنویس، مثلاً /deposit 0.1",
-    "wallet_not_connected": "ولت متصل برای حسابت ثبت نشده است؛ اول اتصال "
-                            "ولت را در مینی‌اپ تست انجام بده.",
+    "wallet_not_connected": "ولت خودت ثبت نشده است؛ اول بزن:\n/setwallet <آدرس-ولت-خودت>",
+    "wallet_already_bound": "این ولت قبلاً برای کاربر دیگری ثبت شده است و نمی‌شود دوباره ثبتش کرد.",
+    "wallet_mismatch": "این ولت با ولت ثبت‌شدهٔ خودت یکی نیست. برای تغییر ولت بزن:\n/setwallet <آدرس-ولت-جدید>",
+    "wallet_invalid": "آدرس ولت معتبر نیست؛ آدرس عمومی ولت را دوباره چک کن.",
+    "wallet_change_not_pending": "درخواست تغییر ولتی در انتظار نیست.",
     "deposits_stopped": "واریز فعلاً متوقف است (کلید توقف روشن است).",
     "withdrawals_stopped": "برداشت فعلاً متوقف است (کلید توقف روشن است).",
     "insufficient_balance": "موجودی تست کافی نیست.",
@@ -241,36 +275,140 @@ class PaymentBotService:
         is_admin = user_id == self.admin_id
         if command == "/start":
             self.flow.sender.handle_start(user_id)
+            self.ledger.bind_wallet_from_confirmed_deposit(user_id, now=now)
             reply = ADMIN_HELP_TEXT if is_admin else HELP_TEXT
             self._send(chat_id, reply)
             return {"command": command, "admin": is_admin}
-        if not is_admin:
-            self._send(chat_id, HELP_TEXT)
+        admin_only = {"/status", "/queue", "/approved", "/history",
+                      "/manifest", "/approvewallet"}
+        if command in admin_only and not is_admin:
+            self._send(chat_id, "⛔ این بخش فقط برای مدیر است.")
             return {"command": command, "admin": False, "moved": False}
         try:
-            if command in ("/help", "/status"):
-                reply = self._status_text() if command == "/status" \
-                    else ADMIN_HELP_TEXT
+            if command == "/help":
+                reply = ADMIN_HELP_TEXT if is_admin else HELP_TEXT
+            elif command == "/status":
+                reply = self._status_text()
             elif command == "/queue":
-                reply = self._queue_text()
+                return self._send_queue(chat_id, now)
+            elif command == "/approved":
+                reply = self._history_text("approved",
+                                           "✅ برداشت‌های تأییدشده")
+            elif command == "/history":
+                reply = self._history_text(None, "🧾 تاریخچهٔ برداشت‌ها")
             elif command == "/manifest":
                 reply = self._manifest_text()
+            elif command == "/wallet":
+                reply = self._wallet_text(user_id, now)
+            elif command == "/setwallet":
+                reply = self._setwallet_text(user_id, parts, now)
+            elif command == "/confirmwallet":
+                reply = self._confirmwallet_text(user_id, now)
+            elif command == "/cancelwallet":
+                self.ledger.cancel_wallet_change(user_id, now=now)
+                reply = "↩️ درخواست تغییر ولت لغو شد؛ ولت فعلی سر جایش ماند."
+            elif command == "/approvewallet":
+                reply = self._approvewallet_text(parts, now)
             elif command == "/deposit":
-                reply = self._deposit_text(parts, now)
+                reply = self._deposit_text(user_id, parts, now)
             elif command == "/withdraw":
-                reply = self._withdraw_text(parts, now)
+                reply = self._withdraw_text(user_id, parts, now)
             else:
-                reply = ADMIN_HELP_TEXT
+                reply = ADMIN_HELP_TEXT if is_admin else HELP_TEXT
         except LedgerError as exc:
-            reply = f"🧪 انجام نشد: {error_text_fa(exc)}"
+            reply = f"انجام نشد: {error_text_fa(exc)}"
+            self._send(chat_id, reply)
+            self.dispatch(now=now)
+            return {"command": command, "admin": is_admin, "moved": False}
         self._send(chat_id, reply)
         self.dispatch(now=now)
-        return {"command": command, "admin": True}
+        return {"command": command, "admin": is_admin}
+
+    # ---------- per-user wallet ----------
+    def _wallet_text(self, user_id, now):
+        self.ledger.bind_wallet_from_confirmed_deposit(user_id, now=now)
+        st = self.ledger.wallet_status(user_id, now=now)
+        if not st["wallet_address"]:
+            return ("💳 ولت خودت هنوز ثبت نشده است.\n"
+                    "آدرس عمومی ولتت را این‌طور ثبت کن:\n"
+                    "/setwallet <آدرس-ولت-خودت>\n"
+                    "سید یا کلید خصوصی را هرگز نفرست.")
+        lines = ["💳 ولت ثبت‌شدهٔ خودت:",
+                 st["wallet_address"],
+                 "وضعیت: " + ("✅ با واریز قطعی ثابت شده"
+                               if st["verified"] else
+                               "ثبت شده — با اولین واریز قطعی ثابت می‌شود"),
+                 "واریز فقط از همین ولت و برداشت فقط به همین ولت انجام می‌شود."]
+        if st["pending_wallet_address"]:
+            lines += ["", "⏳ درخواست تغییر ولت:",
+                      st["pending_wallet_address"]]
+            if st["pending_confirmed"]:
+                lines.append(
+                    "تأیید شده و در دورهٔ انتظار است؛ از این زمان فعال می‌شود: "
+                    + format_time_tehran(st["change_available_at"])
+                    + " (مدیر می‌تواند زودتر تأیید کند)")
+            else:
+                lines.append("برای ادامه بزن: /confirmwallet")
+                lines.append("برای لغو بزن: /cancelwallet")
+        else:
+            lines.append("برای تغییر ولت: /setwallet <آدرس-ولت-جدید>")
+        return "\n".join(lines)
+
+    def _validate_wallet_arg(self, address):
+        from payment_completion.providers import validate_ton_address
+        if validate_ton_address(address) is None:
+            raise LedgerError("wallet_invalid")
+        hot = (self.env.get("PAYMENT_HOT_WALLET") or "").strip()
+        if hot:
+            from payment_completion.providers import canonical_address
+            if canonical_address(address) == canonical_address(hot):
+                raise LedgerError("wallet_mismatch")
+        return address
+
+    def _setwallet_text(self, user_id, parts, now):
+        if len(parts) != 2:
+            return ("قالب درست:\n/setwallet <آدرس-ولت-خودت>\n"
+                    "فقط آدرس عمومی؛ سید یا کلید خصوصی را هرگز نفرست.")
+        address = self._validate_wallet_arg(parts[1].strip())
+        out = self.ledger.request_wallet_change(user_id, address, now=now)
+        if out["result"] == "already_bound":
+            return f"✅ همین ولت از قبل برای خودت ثبت شده است:\n{address}"
+        if out["result"] == "bound":
+            return ("✅ ولت خودت ثبت شد:\n" + address +
+                    "\nاز این به بعد واریز فقط از همین ولت و برداشت فقط "
+                    "به همین ولت است.\nحالا می‌توانی بزنی: /deposit 0.05")
+        return ("⏳ درخواست تغییر ولت ثبت شد؛ ولت فعلی هنوز فعال است.\n"
+                f"ولت فعلی: {mask_wallet(out['wallet_address'])}\n"
+                f"ولت جدید:\n{address}\n"
+                "اگر مطمئنی بزن: /confirmwallet\n"
+                "بعد از تأیید، دورهٔ انتظار ۲۴ ساعته شروع می‌شود و مدیر "
+                "هم می‌تواند زودتر تأیید کند. برای لغو: /cancelwallet")
+
+    def _confirmwallet_text(self, user_id, now):
+        out = self.ledger.confirm_wallet_change(user_id, now=now)
+        if out["wallet_address"] == out.get("pending_wallet_address"):
+            pass
+        if not out["pending_wallet_address"]:
+            return "✅ ولت جدید فعال شد:\n" + str(out["wallet_address"])
+        return ("✅ تغییر ولت تأیید شد و در دورهٔ انتظار است.\n"
+                f"ولت جدید:\n{out['pending_wallet_address']}\n"
+                "فعال‌شدن: " + format_time_tehran(out["change_available_at"])
+                + " (۲۴ ساعت بعد؛ مدیر می‌تواند زودتر تأیید کند)\n"
+                "تا آن زمان واریز و برداشت با ولت فعلی انجام می‌شود.")
+
+    def _approvewallet_text(self, parts, now):
+        if len(parts) != 2 or not parts[1].isdigit():
+            return "قالب درست: /approvewallet <آیدی-تلگرام-کاربر>"
+        out = self.ledger.approve_wallet_change(
+            int(parts[1]), self.admin_id, now=now)
+        return ("✅ تغییر ولت کاربر " + parts[1] + " تأیید و فعال شد:\n"
+                + str(out["wallet_address"]))
 
     def _status_text(self):
         stops = self.ledger.stops()
         on = [name for name, value in stops.items() if value]
-        pending = len(self.queue.pending_queue())
+        pending = len(self.ledger.withdrawal_history("pending", limit=100))
+        approved = len(self.ledger.withdrawal_history("approved", limit=100))
         base = public_base_url(self.env)
         mode = ""
         if self.real_deposit:
@@ -282,7 +420,7 @@ class PaymentBotService:
             mode += "برداشت واقعی خاموش است.\n"
         return ("🧪 وضعیت ربات پرداخت تستی\n" + mode +
                 f"ربات: {self.env.get('PAYMENT_BOT_USERNAME', '@Botsaz_yeah_bot')}\n"
-                f"صف تأیید برداشت: {pending}\n"
+                f"⏳ در انتظار تأیید: {pending} | ✅ تأییدشده/در حال ارسال: {approved}\n"
                 f"توقف‌های روشن: {', '.join(on) if on else 'هیچ‌کدام'}\n"
                 f"آدرس عمومی (تونل موقت): {base or 'تنظیم نشده'}\n" +
                 ("تسویهٔ برداشت فقط بعد از مشاهدهٔ تراکنش واقعی در هر "
@@ -290,17 +428,45 @@ class PaymentBotService:
                  if self.real_withdrawal else
                  "پول واقعی وصل نیست؛ تسویه فقط mock است."))
 
-    def _queue_text(self):
-        rows = self.queue.pending_queue()
+    def _withdrawal_line(self, row):
+        return (f"{STATUS_FA.get(row['status'], row['status'])}\n"
+                f"مبلغ: {format_amount(row['amount_nano'])} | کاربر: {row['user_id']}\n"
+                f"مقصد: {mask_wallet(row['destination'])}\n"
+                f"زمان: {format_time_tehran(row['created_at'])} | "
+                f"شناسه: {row['withdrawal_id']}")
+
+    def _send_queue(self, chat_id, now):
+        rows = self.ledger.withdrawal_history("pending", limit=20)
         if not rows:
-            return "🧪 صف تأیید برداشت خالی است."
-        lines = ["🧪 برداشت‌های در انتظار تأیید مدیر:"]
+            self._send(chat_id, "⏳ صف تأیید برداشت خالی است؛ "
+                                "برداشت تأییدنشده‌ای نیست.")
+            return {"command": "/queue", "admin": True, "pending": 0}
+        self._send(chat_id, f"⏳ برداشت‌های در انتظار تأیید مدیر: {len(rows)}")
         for row in rows:
-            lines.append(
-                f"- {format_amount(row['amount_nano'])} | کاربر {row['user_id']}"
-                f" | مقصد {row['destination']} | شناسه {row['withdrawal_id']}")
-        lines.append("تأیید از دکمه‌های پیام درخواست انجام می‌شود (دومرحله‌ای).")
-        return "\n".join(lines)
+            text = ("⏳ هنوز تأیید نشده\n" + self._withdrawal_line(row) +
+                    "\nمقصد کامل:\n" + row["destination"])
+            buttons = [[
+                {"text": "👁 بازبینی تأیید",
+                 "callback_data": f"rv:approve:{row['withdrawal_id']}"},
+                {"text": "👁 بازبینی رد",
+                 "callback_data": f"rv:reject:{row['withdrawal_id']}"},
+            ]]
+            self._send(chat_id, text, buttons=buttons)
+        return {"command": "/queue", "admin": True, "pending": len(rows)}
+
+    def _queue_text(self):
+        rows = self.ledger.withdrawal_history("pending", limit=20)
+        if not rows:
+            return "⏳ صف تأیید برداشت خالی است."
+        return "\n\n".join(
+            [f"⏳ برداشت‌های در انتظار تأیید مدیر: {len(rows)}"] +
+            [self._withdrawal_line(r) for r in rows])
+
+    def _history_text(self, status, title):
+        rows = self.ledger.withdrawal_history(status, limit=20)
+        if not rows:
+            return title + "\nموردی نیست."
+        return "\n\n".join([title] + [self._withdrawal_line(r) for r in rows])
 
     def _manifest_text(self):
         base = public_base_url(self.env)
@@ -316,118 +482,122 @@ class PaymentBotService:
                 "اگر تونل عوض شد، CASINO_PUBLIC_BASE_URL و دکمهٔ منوی "
                 "BotFather را با آدرس تازه یکی کن.")
 
-    def _deposit_text(self, parts, now):
+    def _deposit_text(self, user_id, parts, now):
         if self.real_deposit:
-            if len(parts) != 3:
-                return ("⚠️ تست شبکهٔ واقعی — واریز از 0.01 تا 100 GRAM\n"
-                        "قالب درست:\n/deposit 0.05 <آدرس-ولت-فرستنده>\n"
-                        "آدرس فرستنده همان ولتی است که از آن پول را "
-                        "می‌فرستی؛ سید/کلید خصوصی را هرگز نفرست.")
+            if len(parts) not in (2, 3):
+                return ("⚠️ واریز GRAM — قالب درست:\n/deposit 0.05\n"
+                        "واریز از ولت ثبت‌شدهٔ خودت انجام می‌شود. اگر ولت "
+                        "ثبت نکرده‌ای اول بزن:\n/setwallet <آدرس-ولت-خودت>")
             amount = parse_amount_nano(parts[1])
             if not (NANO // 100 <= amount <= 100 * NANO):
                 return ("⚠️ در این تست مبلغ واریز باید از 0.01 تا 100 GRAM "
                         "باشد؛ مبلغ دیگری نفرست.")
-            from payment_completion.providers import (canonical_address,
-                                                      validate_ton_address)
-            sender = parts[2].strip()
-            hot = (self.env.get("PAYMENT_HOT_WALLET") or "").strip()
-            if validate_ton_address(sender) is None:
-                return "⚠️ آدرس ولت فرستنده معتبر نیست؛ آدرس عمومی ولتت را دوباره چک کن."
-            if hot and canonical_address(sender) == canonical_address(hot):
-                return ("⚠️ ولت فرستنده با ولت دریافت یکی است. از یک ولت "
-                        "دیگر مبلغ واریز را به ولت تست بفرست.")
+            self.ledger.bind_wallet_from_confirmed_deposit(user_id, now=now)
+            bound = self.ledger.wallet_status(user_id, now=now)["wallet_address"]
+            sender = parts[2].strip() if len(parts) == 3 else bound
+            if not sender:
+                return ("💳 اول ولت خودت را ثبت کن:\n"
+                        "/setwallet <آدرس-ولت-خودت>\n"
+                        "بعد بزن: /deposit " + parts[1])
+            self._validate_wallet_arg(sender)
+            if not bound:
+                # First-bind shortcut kept for Amir's existing flow.
+                self.ledger.request_wallet_change(user_id, sender, now=now)
+                bound = sender
+            elif sender != bound:
+                from payment_completion.providers import canonical_address
+                if canonical_address(sender) != canonical_address(bound):
+                    return ("⛔ این ولت با ولت ثبت‌شدهٔ خودت یکی نیست.\n"
+                            f"ولت ثبت‌شده: {mask_wallet(bound)}\n"
+                            "فقط از همان ولت واریز کن، یا برای تغییر ولت بزن:\n"
+                            "/setwallet <آدرس-ولت-جدید>")
+                sender = bound
             if self.ledger.stops().get("stop_deposits"):
                 return "⛔ واریز متوقف است (کلید توقف روشن است)؛ هیچ پولی نفرست."
             intent = self.ledger.create_deposit_intent(
-                self.admin_id, amount, "bot-real-dep-" + uuid.uuid4().hex,
+                user_id, amount, "bot-real-dep-" + uuid.uuid4().hex,
                 now=now, sender_wallet=sender)
             intent = self.ledger.mark_submitted(
-                self.admin_id, intent["correlation_id"], now=now)
+                user_id, intent["correlation_id"], now=now)
             amount_text = format_amount(amount).removesuffix(" GRAM")
             return ("⚠️ واریز واقعی شبکهٔ GRAM — دقیقاً همین‌ها را بفرست:\n"
                     f"مبلغ: {amount_text} GRAM بفرست؛ اگر کارمزد از مبلغ کم شد، همان مبلغ واقعی رسیده شارژ می‌شود.\n"
                     f"به آدرس:\n{intent['destination']}\n"
-                    f"از ولت فرستنده:\n{sender}\n"
+                    f"از ولت ثبت‌شدهٔ خودت:\n{sender}\n"
                     f"کامنت دقیق (کپی کن):\n{intent['correlation_id']}\n"
                     "مهلت: ۶۰ دقیقه. بدون کامنت یا از ولت اشتباه موجودی "
                     "شارژ نمی‌شود.\n"
                     "بعد از ارسال، واچرها دو منبع شبکه را چک می‌کنند؛ "
                     "فقط بعد از قطعی‌شدن و تطابق ولت/کامنت، پیام «واریز "
                     "قطعی شد» می‌آید و مبلغ واقعی رسیده "
-                    "به موجودی تست اضافه می‌شود."
+                    "به موجودی‌ات اضافه می‌شود."
                     + ("" if self.real_withdrawal else
                        " برداشت واقعی در این مرحله خاموش است."))
         if len(parts) != 2:
             return "🧪 قالب درست: /deposit 0.1"
         amount = parse_amount_nano(parts[1])
         intent = self.ledger.create_deposit_intent(
-            self.admin_id, amount, "bot-dep-" + uuid.uuid4().hex, now=now)
+            user_id, amount, "bot-dep-" + uuid.uuid4().hex, now=now)
         payload = deposit_tx_payload(intent, valid_until=now + 600)
         connect = connect_payload("nonce-preview-only")
         return ("🧪 intent واریز تستی ساخته شد؛ هیچ تراکنش واقعی ارسال نشد.\n"
                 f"مبلغ: {format_amount(amount)}\n"
                 f"شناسهٔ واریز (comment): {intent['correlation_id']}\n"
-                f"مقصد (ولت تست): {intent['destination']}\n"
+                f"از ولت ثبت‌شدهٔ خودت: {intent['wallet_address']}\n"
+                f"مقصد (ولت کازینو): {intent['destination']}\n"
                 f"مانیفست: {manifest_url(self.env) if public_base_url(self.env) else 'تنظیم نشده'}\n"
                 "payload اتصال و تراکنش آماده است "
                 f"({len(connect['items'])} آیتم اتصال، "
                 f"{len(payload['messages'])} پیام تراکنش)؛ "
                 "شارژ موجودی فقط بعد از مشاهدهٔ واچر انجام می‌شود.")
 
-    def _withdraw_text(self, parts, now):
+    def _withdraw_text(self, user_id, parts, now):
         if self.real_withdrawal:
             if len(parts) != 2:
                 return ("⚠️ برداشت واقعی GRAM — قالب درست:\n"
                         "/withdraw 0.05\n"
-                        "مقصد فقط همان ولت متصل خودت است که با آن واریز "
-                        "کرده‌ای؛ آدرس دیگری نمی‌شود داد.")
+                        "مقصد فقط ولت ثبت‌شدهٔ خودت است؛ آدرس دیگری نمی‌شود داد.")
             amount = parse_amount_nano(parts[1])
             if not (NANO // 100 <= amount <= 100 * NANO):
                 return ("⚠️ مبلغ برداشت واقعی باید از 0.01 تا 100 GRAM "
                         "باشد.")
+            destination = self.ledger.bind_wallet_from_confirmed_deposit(
+                user_id, now=now)
             from payment_completion.providers import (canonical_address,
                                                       validate_ton_address)
-            destination = self.ledger.bind_wallet_from_confirmed_deposit(
-                self.admin_id, now=now)
             if not destination or validate_ton_address(destination) is None:
-                return ("⚠️ ولت متصل واقعی برای حسابت ثبت نشده است. اول "
-                        "یک واریز واقعی از ولت خودت انجام بده تا همان "
-                        "ولت به‌عنوان مقصد برداشت ثبت شود.")
+                return ("💳 ولت ثبت‌شدهٔ معتبر نداری. اول بزن:\n"
+                        "/setwallet <آدرس-ولت-خودت>")
             hot = (self.env.get("PAYMENT_HOT_WALLET") or "").strip()
-            if hot and canonical_address(destination) == \
-                    canonical_address(hot):
+            if hot and canonical_address(destination) == canonical_address(hot):
                 return "⚠️ مقصد برداشت با ولت کازینو یکی است؛ برداشت انجام نمی‌شود."
             if self.ledger.stops().get("stop_withdrawals"):
                 return "⛔ برداشت متوقف است (کلید توقف روشن است)."
             wd = self.ledger.request_withdrawal(
-                self.admin_id, amount, destination,
+                user_id, amount, destination,
                 "bot-real-wd-" + uuid.uuid4().hex, now=now)
-            return ("⚠️ درخواست برداشت واقعی ثبت شد و مبلغ از موجودی‌ات "
-                    "قفل شد.\n"
+            return ("⏳ درخواست برداشت واقعی ثبت شد و مبلغ از موجودی‌ات "
+                    "قفل شد؛ هنوز تأیید مدیر نشده است.\n"
                     f"مبلغ: {format_amount(amount)}\n"
-                    f"مقصد (ولت متصل خودت):\n{destination}\n"
+                    f"مقصد (ولت ثبت‌شدهٔ خودت):\n{destination}\n"
                     f"شناسه: {wd['withdrawal_id']}\n"
-                    "هنوز هیچ پولی ارسال نکن. اول پیام بازبینی را "
-                    "دومرحله‌ای تأیید کن؛ بعد دستور ارسال دستی دقیق "
-                    "می‌آید و فقط خودت از اپ ولت کازینو ارسال می‌کنی.")
+                    "هنوز هیچ پولی ارسال نکن. بعد از تأیید مدیر، دستور ارسال دقیق می‌آید.")
         if self.real_deposit:
             return ("⛔ برداشت واقعی در این مرحله خاموش است؛ فقط واریز "
                     "از 0.01 تا 100 GRAM تست می‌شود. هیچ امضای واقعی انجام نمی‌شود.")
         if len(parts) != 2:
             return "🧪 قالب درست: /withdraw 0.1"
         amount = parse_amount_nano(parts[1])
-        wallet = self.ledger.conn.execute(
-            "SELECT wallet_address FROM users WHERE user_id=?",
-            (self.admin_id,)).fetchone()
-        destination = wallet[0] if wallet else None
+        destination = self.ledger.bound_wallet(user_id, now=now)
         if not destination:
-            return ("🧪 ولت متصل برای حساب مدیر ثبت نشده است؛ "
-                    "اول اتصال ولت را در مینی‌اپ تست انجام بده.")
+            raise LedgerError("wallet_not_connected")
         wd = self.ledger.request_withdrawal(
-            self.admin_id, amount, destination,
+            user_id, amount, destination,
             "bot-wd-" + uuid.uuid4().hex, now=now)
-        return ("🧪 درخواست برداشت تستی ثبت شد و مبلغ قفل ماند.\n"
+        return ("⏳ درخواست برداشت تستی ثبت شد و مبلغ قفل ماند؛ "
+                "در انتظار تأیید مدیر است.\n"
                 f"مبلغ: {format_amount(amount)}\n"
+                f"مقصد (ولت ثبت‌شدهٔ خودت): {destination}\n"
                 f"شناسه: {wd['withdrawal_id']}\n"
                 "پیام بازبینی مدیر با دکمه‌های دومرحله‌ای ارسال می‌شود.")
 
@@ -439,7 +609,7 @@ class PaymentBotService:
                 f"از اپ ولت کازینو (ولت دریافت) دقیقاً {amount_text} GRAM "
                 "بفرست.\n"
                 f"از آدرس:\n{hot}\n"
-                f"به آدرس (ولت متصل خودت):\n{wd['destination']}\n"
+                f"به آدرس (ولت ثبت‌شدهٔ کاربر {wd['user_id']}):\n{wd['destination']}\n"
                 f"کامنت دقیق (کپی کن):\n{wd['withdrawal_id']}\n"
                 "مهلت ارسال: ۶۰ دقیقه. کارمزد شبکه جدا از مبلغ است؛ "
                 "مبلغ ارسالی دقیقاً همین باشد، نه کمتر نه بیشتر.\n"
