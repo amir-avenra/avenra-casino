@@ -107,7 +107,7 @@ def test_real_ttl_never_60_seconds_and_expiry_once():
     expired=[p for p in sent if p["status"]=="expired"]
     assert len(expired)==1
 
-def test_late_deposit_after_expiry_alerts_never_credits():
+def test_late_deposit_after_expiry_credits_actual_once():
     led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
     led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
     intent=led.create_deposit_intent(ADMIN,NANO//10,"late1",now=NOW,sender_wallet=SENDER_F)
@@ -120,23 +120,77 @@ def test_late_deposit_after_expiry_alerts_never_credits():
     b=MockRpcSource("b",deposits={cid:dict(view)},seq=10,seen_at=NOW+3700)
     w=DepositWatcher(led,a,b)
     w.poll_once(now=NOW+3700); w.poll_once(now=NOW+3800)
-    assert led.balances(ADMIN)["available"]==0  # never auto-credit late
-    alerts=[r for r in led.conn.execute(
-        "SELECT * FROM outbox WHERE topic='alert' AND status='late_arrival_review'")]
-    assert len(alerts)==1  # manual review, exactly one alert
+    # Money already in treasury: credit actual once, never twice.
+    assert led.balances(ADMIN)["available"]==NANO//10
 
-def test_mismatch_and_duplicate_never_credit():
+def test_fee_deducted_amount_credits_actual_and_duplicate_never():
     led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
     led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
     intent=led.create_deposit_intent(ADMIN,NANO//10,"mm1",now=NOW,sender_wallet=SENDER_F)
     led.mark_submitted(ADMIN,intent["correlation_id"],now=NOW)
     cid=intent["correlation_id"]
-    bad={"tx_hash":"cc"*32,"amount_nano":NANO//10-1,"from_wallet":SENDER_F,
-         "to_wallet":HOT_F,"final":True}
-    out=led.observe_deposit(cid,bad,dict(bad),now=NOW+10)
-    assert out["status"]!="confirmed" and led.balances(ADMIN)["available"]==0
-    good=dict(bad,amount_nano=NANO//10)
-    out=led.observe_deposit(cid,good,dict(good),now=NOW+20)
+    # Amir case: 0.1 requested, 0.0999 arrived (fee deducted) -> credit 0.0999.
+    arrived={"tx_hash":"cc"*32,"amount_nano":99_900_000,"from_wallet":SENDER_F,
+             "to_wallet":HOT_F,"final":True}
+    out=led.observe_deposit(cid,arrived,dict(arrived),now=NOW+10)
     assert out["status"]=="confirmed"
-    led.observe_deposit(cid,good,dict(good),now=NOW+30)  # duplicate replay
-    assert led.balances(ADMIN)["available"]==NANO//10  # credited once only
+    assert out["requested_amount_nano"]==NANO//10
+    assert out["received_amount_nano"]==99_900_000
+    assert out["credited_amount_nano"]==99_900_000
+    assert led.balances(ADMIN)["available"]==99_900_000
+    led.observe_deposit(cid,arrived,dict(arrived),now=NOW+30)  # duplicate
+    assert led.balances(ADMIN)["available"]==99_900_000  # once only
+    import json as _json
+    payload=_json.loads(led.conn.execute(
+        "SELECT payload FROM outbox WHERE topic='deposit' AND status='confirmed'"
+    ).fetchone()[0])
+    assert payload["credited_amount_nano"]==99_900_000
+    from payment_bot.texts import render
+    text=render(payload)["text"]
+    assert "0.0999" in text and "مبلغ شارژشده" in text
+
+
+def _real_intent(led, ref):
+    intent=led.create_deposit_intent(ADMIN,NANO//10,ref,now=NOW,sender_wallet=SENDER_F)
+    led.mark_submitted(ADMIN,intent["correlation_id"],now=NOW)
+    return intent["correlation_id"]
+
+def test_over_cap_credits_up_to_cap_excess_alert():
+    led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
+    led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
+    cid=_real_intent(led,"over1")
+    view={"tx_hash":"dd"*32,"amount_nano":2*NANO//10,"from_wallet":SENDER_F,
+          "to_wallet":HOT_F,"final":True}
+    out=led.observe_deposit(cid,view,dict(view),now=NOW+10)
+    assert out["credited_amount_nano"]==NANO//10  # per-tx cap room
+    assert out["excess_amount_nano"]==NANO//10
+    assert led.balances(ADMIN)["available"]==NANO//10
+    assert led.conn.execute("SELECT COUNT(*) FROM outbox WHERE status='deposit_excess_review'").fetchone()[0]==1
+
+def test_dust_below_min_credit_no_credit_alert():
+    led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
+    led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
+    cid=_real_intent(led,"dust1")
+    view={"tx_hash":"ee"*32,"amount_nano":NANO//1000,"from_wallet":SENDER_F,
+          "to_wallet":HOT_F,"final":True}
+    out=led.observe_deposit(cid,view,dict(view),now=NOW+10)
+    assert out["status"]!="confirmed" and led.balances(ADMIN)["available"]==0
+    assert led.conn.execute("SELECT COUNT(*) FROM outbox WHERE status='amount_below_minimum_review'").fetchone()[0]==1
+
+def test_watcher_rescue_already_sent_after_restart_marked_processed():
+    # Amir already sent 0.0999; even if watcher state marked the intent
+    # processed earlier, restart re-observes open intent and credits once.
+    from payment_completion.state import WatcherState
+    led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
+    led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
+    cid=_real_intent(led,"rescue1")
+    view={"tx_hash":"ff"*32,"amount_nano":99_900_000,"from_wallet":SENDER_RAW,
+          "to_wallet":HOT,"final":True}
+    state=WatcherState(); state.mark_processed(cid)
+    a=MockRpcSource("a",deposits={cid:view},seq=10,seen_at=NOW)
+    b=MockRpcSource("b",deposits={cid:dict(view)},seq=10,seen_at=NOW)
+    w=DepositWatcher(led,a,b,state=state)
+    ev=w.poll_once(now=NOW+60)
+    assert ev[-1]["status"]=="confirmed" and ev[-1]["credited_amount_nano"]==99_900_000
+    w.poll_once(now=NOW+120)
+    assert led.balances(ADMIN)["available"]==99_900_000
