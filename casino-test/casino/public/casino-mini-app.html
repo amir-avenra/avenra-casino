@@ -14150,7 +14150,7 @@ function raceSoundLabel() { var b = raceEl('raceSoundBtn'); if (b) b.innerHTML =
         mEl.className = "m " + (CR.phase === "crashed" ? "boom" : "run");
         var hint = $("crashCashHint");
         if (CR.phase === "running" && CR.myBet > 0 && !CR.myCashed){
-          hint.textContent = "= " + faNum(Math.floor(CR.myBet * CR.mult)) + " GRAM";
+          hint.textContent = "= " + fmtUsd(Math.floor(CR.myBet * CR.mult));
         } else hint.textContent = "";
       }
       function crUpdateButtons(){
@@ -14948,7 +14948,7 @@ shellRenderFeed([]);
   function ltr(t) { return "\u2066" + t + "\u2069"; }   // keeps "0.50 GRAM" from flipping inside RTL text
   function fmtPrice(p) {
     if (!p || !isFinite(p)) return "—";
-    return p.toLocaleString + " GRAM"("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " GRAM";
   }
   function fmtMoney(d) { return (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(2) + " GRAM"; }
   function axisFmt(span) {
@@ -15396,7 +15396,7 @@ shellRenderFeed([]);
       var N = v.margin * v.lev, a = balN / N * 100, need = Math.max(0, (m.targetBalance || 110) - me.equity), b = need / N * 100;
       var cls = a < 0.5 ? "bad" : a < 1.5 ? "hot" : "";
       var goalP = gameTargetPrice(ref, side, v.margin, v.lev, me.balance, m.targetBalance || 110);
-      pv.innerHTML = "ارزش پوزیشن <b>" + bdi(N.toFixed + " GRAM"(N < 100 ? 2 : 0)) + "</b> · لیکویید با حرکت <b class=\"" + cls + "\">" + bdi(a.toFixed(a < 1 ? 2 : 1) + "%") + "</b> خلاف جهت" +
+      pv.innerHTML = "ارزش پوزیشن <b>" + bdi(N.toFixed(N < 100 ? 2 : 0) + " GRAM") + "</b> · لیکویید با حرکت <b class=\"" + cls + "\">" + bdi(a.toFixed(a < 1 ? 2 : 1) + "%") + "</b> خلاف جهت" +
         "<br>تارگت بازی $" + (m.targetBalance || 110) + " با " + (side === "long" ? "لانگ" : "شورت") + " در قیمت " + bdi(fmtLevel(goalP)) +
         " (حرکت ≈ " + bdi(b.toFixed(b < 1 ? 2 : 1) + "%") + " به نفع تو)";
     }
@@ -15440,13 +15440,13 @@ shellRenderFeed([]);
     dirEl.textContent = (pos.dir === "long" ? "لانگ ▲ " : "شورت ▼ ") + "\u2066" + pos.leverage + "x\u2069";
     dirEl.className = "tr-ndir " + pos.dir;
     var pe = $q("trNPnl");
-    pe.textContent = (pnl >= 0 ? "+" : "−") + Math.abs + " GRAM"(pnl).toFixed(2);
+    pe.textContent = (pnl >= 0 ? "+" : "−") + Math.abs(pnl).toFixed(2) + " GRAM";
     pe.className = pnl >= 0 ? "pos" : "neg";
     var re = $q("trNRoe");
     re.textContent = (roe >= 0 ? "+" : "−") + Math.abs(roe).toFixed(1) + "%";
     re.className = "tr-nroe " + (roe >= 0 ? "pos" : "neg");
     $q("trNCard").className = "tr-ncard " + (pnl > 0.004 ? "win" : pnl < -0.004 ? "lose" : "");
-    $q("trNPosInfo").innerHTML = "ورود " + bdi(fmtLevel(pos.entryPrice)) + " · الان " + bdi(fmtLevel(P)) + " · مارجین " + bdi(pos.margin.toFixed + " GRAM"(2)) +
+    $q("trNPosInfo").innerHTML = "ورود " + bdi(fmtLevel(pos.entryPrice)) + " · الان " + bdi(fmtLevel(P)) + " · مارجین " + bdi(pos.margin.toFixed(2) + " GRAM") +
       " · ارزش " + bdi((pos.margin * pos.leverage).toFixed(0) + " GRAM");
     // gauge: entry in the middle; left = how far to the stop (SL, else liquidation), right = to the target
     var liq = pos.liquidationPrice, lossB = pos.sl != null ? pos.sl : liq;
@@ -15566,7 +15566,7 @@ shellRenderFeed([]);
     var pct = entry ? diff / entry * 100 : 0;
     var winning = me.open.dir === "up" ? diff > 0 : diff < 0;
     var flat = diff === 0;
-    el.textContent = (diff >= 0 ? "+" : "−") + Math.abs + " GRAM"(diff).toFixed(2) + "  (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(3) + "%)";
+    el.textContent = (diff >= 0 ? "+" : "−") + Math.abs(diff).toFixed(2) + " GRAM" + "  (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(3) + "%)";
     el.className = "tr-diff" + (flat ? "" : winning ? " win" : " lose");
     wrap.classList.toggle("winning", !flat && winning);
     wrap.classList.toggle("losing", !flat && !winning);
@@ -15575,7 +15575,7 @@ shellRenderFeed([]);
     arena.classList.toggle("lose", !flat && !winning);
   }
   function chipText(h) {
-    if (h.pnl != null) return (h.dir === "long" ? "▲" : "▼") + " " + (h.pnl >= 0 ? "+" : "−") + Math.abs + " GRAM"(h.pnl).toFixed(2);
+    if (h.pnl != null) return (h.dir === "long" ? "▲" : "▼") + " " + (h.pnl >= 0 ? "+" : "−") + Math.abs(h.pnl).toFixed(2) + " GRAM";
     var kind = h.result === "win" ? "win" : h.result === "lose" ? "lose" : "void";
     return (h.dir === "up" ? "▲" : "▼") + " " + (kind === "win" ? "✓" : kind === "lose" ? "✗" : "—");
   }
@@ -15694,9 +15694,9 @@ shellRenderFeed([]);
   }
   function rpWho(i) { return i === RP.my ? "تو" : (RP.names[i] || "حریف"); }
   function rpEventText(e) {
-    var d = e.dir === "long" ? "لانگ" : "شورت", who = rpWho(e.i), sg = function (n) { return (n >= 0 ? "+" : "−") + Math.abs + " GRAM"(n).toFixed(2); };
+    var d = e.dir === "long" ? "لانگ" : "شورت", who = rpWho(e.i), sg = function (n) { return (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2) + " GRAM"; };
     if (e.type === "open") return who + ": " + d + " " + "\u2066" + e.leverage + "x\u2069" + " در " + bdi(fmtLevel(e.price)) + (e.via === "limit" ? " (از سفارش)" : "");
-    if (e.type === "add") return who + ": به پوزیشن " + bdi(e.margin.toFixed + " GRAM"(2)) + " اضافه کرد";
+    if (e.type === "add") return who + ": به پوزیشن " + bdi(e.margin.toFixed(2) + " GRAM") + " اضافه کرد";
     if (e.type === "order") return who + ": سفارش " + d + " در " + bdi(fmtLevel(e.price)) + " گذاشت";
     if (e.type === "cancel") return who + ": سفارش لغو شد";
     var why = e.reason === "tp" ? "حد سود" : e.reason === "sl" ? "حد ضرر" : e.reason === "liquidation" ? "لیکوئید" : e.reason === "target" ? "رسید به تارگت" : e.partial ? "بستن بخشی" : "بستن";
@@ -15782,7 +15782,7 @@ shellRenderFeed([]);
       var started = false, last = null;
       for (i = 0; i < tr.length; i++) { if (tr[i][0] > t) break; var qx = X(tr[i][0]), qy = EY(tr[i][cfg[0]]); if (!started) { g.moveTo(qx, qy); started = true; } else g.lineTo(qx, qy); last = [qx, qy]; }
       g.stroke();
-      if (last) { g.fillStyle = cfg[1]; g.beginPath(); g.arc(last[0], last[1], 3.5, 0, 6.283); g.fill(); g.fillText(rpAt + " GRAM"(t)[cfg[0]].toFixed(2), x1 + 5, Math.max(eT + 8, Math.min(eB, last[1])) + 3.5); }
+      if (last) { g.fillStyle = cfg[1]; g.beginPath(); g.arc(last[0], last[1], 3.5, 0, 6.283); g.fill(); g.fillText(rpAt(t)[cfg[0]].toFixed(2) + " GRAM", x1 + 5, Math.max(eT + 8, Math.min(eB, last[1])) + 3.5); }
     });
     g.fillStyle = "#6f7b86"; g.textAlign = "left"; g.fillText("موجودی", x0, eT - 4);
     g.textAlign = "left"; g.fillText("0:00", x0, H - 5); g.textAlign = "right"; g.fillText(rpTime(dur), x1, H - 5);
@@ -16370,7 +16370,7 @@ shellRenderFeed([]);
         g.fillStyle = "#000"; g.font = "900 7px system-ui, sans-serif"; g.textAlign = "center";
         g.fillText(h.dir === "long" ? "▲" : "▼", x1, y1 + 2.6);
         g.font = "800 9.5px system-ui, sans-serif"; g.fillStyle = col; g.textAlign = "left";
-        g.fillText((h.pnl >= 0 ? "+" : "−") + Math.abs + " GRAM"(h.pnl).toFixed(2), x1 + 7, y1 + (h.pnl >= 0 ? -5 : 12));
+        g.fillText((h.pnl >= 0 ? "+" : "−") + Math.abs(h.pnl).toFixed(2) + " GRAM", x1 + 7, y1 + (h.pnl >= 0 ? -5 : 12));
       });
       g.restore();
     }
@@ -16421,7 +16421,7 @@ shellRenderFeed([]);
         var xs2 = X(L.openedAt || (me0 && me0.position && me0.position.openedAt) || sn);
         if (xs2 >= geo.padL - 4 && xs2 <= geo.plotR) entryMarker(g, xs2, eY, L.dir === "long" ? "up" : "down");
         items.push({ k: "entry", y: eY, col: win ? TR_UP : TR_DN,
-          text: (L.dir === "long" ? "▲ " : "▼ ") + fmtLevel(L.entry) + "  " + (pnlNow >= 0 ? "+" : "−") + Math.abs + " GRAM"(pnlNow).toFixed(2) });
+          text: (L.dir === "long" ? "▲ " : "▼ ") + fmtLevel(L.entry) + "  " + (pnlNow >= 0 ? "+" : "−") + Math.abs(pnlNow).toFixed(2) + " GRAM" });
         if (L.liq != null && L.liq > 0) {
           var lY = Y(L.liq);
           if (lY > clipT && lY < clipB) {
@@ -16460,7 +16460,7 @@ shellRenderFeed([]);
         g.strokeStyle = colr; g.globalAlpha = dragging ? 1 : .8; g.lineWidth = dragging ? 2 : 1.3; g.setLineDash(dragging ? [] : [8, 4]);
         g.beginPath(); g.moveTo(geo.padL, y); g.lineTo(geo.plotR, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
         var pn = lvlPnl(L, q);
-        items.push({ k: d[0], y: y, col: colr, grip: !L.pending, text: d[1] + " " + Math.round(q).toLocaleString("en-US") + " · " + (pn >= 0 ? "+" : "−") + Math.abs + " GRAM"(pn).toFixed(2) + " (" + (pn >= 0 ? "+" : "−") + Math.abs(pn / L.margin * 100).toFixed(Math.abs(pn / L.margin * 100) < 10 ? 1 : 0) + "%)" });
+        items.push({ k: d[0], y: y, col: colr, grip: !L.pending, text: d[1] + " " + Math.round(q).toLocaleString("en-US") + " · " + (pn >= 0 ? "+" : "−") + Math.abs(pn).toFixed(2) + " GRAM" + " (" + (pn >= 0 ? "+" : "−") + Math.abs(pn / L.margin * 100).toFixed(Math.abs(pn / L.margin * 100) < 10 ? 1 : 0) + "%)" });
       });
       g.restore();
       // pills on the left, pushed apart so they never overlap
@@ -16847,7 +16847,7 @@ shellRenderFeed([]);
     var d1 = $q("trOrdDir"); d1.textContent = (o.dir === "long" ? "لانگ ▲ " : "شورت ▼ ") + "\u2066" + o.leverage + "x\u2069"; d1.className = "tr-ndir " + o.dir;
     $q("trOrdTitle").innerHTML = "منتظر " + bdi(fmtLevel(o.price));
     $q("trOrdInfo").innerHTML = "قیمت فعلی " + bdi(fmtLevel(P)) + " · " + bdi(pct.toFixed(pct < 1 ? 2 : 1) + "%") + (d < 0 ? " تا پایین‌تر آمدن" : " تا بالاتر رفتن") +
-      "<br>مارجین " + bdi(o.margin.toFixed + " GRAM"(2)) + " · ارزش " + bdi((o.margin * o.leverage).toFixed(0) + " GRAM") +
+      "<br>مارجین " + bdi(o.margin.toFixed(2) + " GRAM") + " · ارزش " + bdi((o.margin * o.leverage).toFixed(0) + " GRAM") +
       (o.tp != null || o.sl != null ? "<br>" + (o.tp != null ? "TP " + bdi(fmtLevel(o.tp)) : "") + (o.tp != null && o.sl != null ? " · " : "") + (o.sl != null ? "SL " + bdi(fmtLevel(o.sl)) : "") : "") +
       "<br>تا وقتی پر نشده می‌توانی لغوش کنی؛ با پایان مسابقه خودکار لغو می‌شود.";
     $q("trOrdCancel").disabled = false;
@@ -16862,7 +16862,7 @@ shellRenderFeed([]);
     var r = $q("trAddRange"); r.disabled = !ok;
     [].forEach.call($q("trAddChips").children, function (b) { b.disabled = !ok; });
     var amt = ok ? addAmount(free) : 0, can = ok && amt >= 1;
-    $q("trAddVal").textContent = amt.toFixed + " GRAM"(2);
+    $q("trAddVal").textContent = amt.toFixed(2) + " GRAM";
     $q("trNAddSum").textContent = free >= 1 ? "آزاد $" + free.toFixed(2) : "بدون موجودی آزاد";
     if (!can) {
       $q("trAddNote").textContent = free < 1 ? "همهٔ موجودی‌ات مارجین است؛ چیزی برای اضافه کردن نمانده." : amt > 0 ? "حداقل اضافه کردن 1 GRAM است." : "مقدار را با اسلایدر یا چیپ‌ها انتخاب کن.";
@@ -16871,7 +16871,7 @@ shellRenderFeed([]);
     var s = sideSign(pos.dir), n1 = pos.margin * pos.leverage, n2 = amt * pos.leverage;
     var ne = (n1 + n2) / (n1 / pos.entryPrice + n2 / P), nm = pos.margin + amt;
     var f = 1 - s * (me.balance / (nm * pos.leverage)), liq = f > 0 ? ne * f : 0, dl = liq ? Math.abs(P - liq) / P * 100 : 0;
-    $q("trAddNote").innerHTML = "ورود میانگین " + bdi(fmtLevel(ne)) + " · مارجین " + bdi(nm.toFixed + " GRAM"(2)) + " · ارزش " + bdi((nm * pos.leverage).toFixed(0) + " GRAM") +
+    $q("trAddNote").innerHTML = "ورود میانگین " + bdi(fmtLevel(ne)) + " · مارجین " + bdi(nm.toFixed(2) + " GRAM") + " · ارزش " + bdi((nm * pos.leverage).toFixed(0) + " GRAM") +
       "<br>لیکویید جدید " + bdi(fmtLevel(liq)) + " (" + bdi(dl.toFixed(dl < 1 ? 2 : 1) + "%") + " فاصله)";
     $q("trAddBtn").disabled = false; $q("trAddBtn").textContent = "اضافه کردن $" + amt.toFixed(2);
   }
@@ -16888,10 +16888,10 @@ shellRenderFeed([]);
     $q("trClosePctVal").textContent = pct + "%";
     [].forEach.call($q("trClosePctChips").children, function (b) { b.classList.toggle("on", +b.getAttribute("data-cp") === pct); });
     var part = whole ? pnl : pnl * cm / pos.margin;
-    var sg = part >= 0 ? "pos" : "neg", txt = (part >= 0 ? "+" : "−") + Math.abs + " GRAM"(part).toFixed(2);
+    var sg = part >= 0 ? "pos" : "neg", txt = (part >= 0 ? "+" : "−") + Math.abs(part).toFixed(2) + " GRAM";
     $q("trCloseNote").innerHTML = whole
       ? "کل پوزیشن بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود" + (pct < 100 ? " (باقی‌مانده زیر 1 GRAM بود)" : "")
-      : bdi + " GRAM"(cm.toFixed(2)) + " مارجین بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود · $" + bdi(rest.toFixed(2)) + " باز می‌ماند";
+      : bdi(cm.toFixed(2) + " GRAM") + " مارجین بسته می‌شود · " + "<span class=\"" + sg + "\">" + bdi(txt) + "</span> قطعی می‌شود · $" + bdi(rest.toFixed(2)) + " باز می‌ماند";
     $q("trCloseBtn").textContent = whole ? "بستن کل پوزیشن" : "بستن " + fa(pct) + "٪ از پوزیشن";
   }
   function tryPending() {
@@ -16993,8 +16993,8 @@ shellRenderFeed([]);
         var why = rec.reason === "tp" ? "حد سود خورد" : rec.reason === "sl" ? "حد ضرر خورد"
           : rec.reason === "liquidation" ? "لیکویید شدی" : rec.reason === "target" ? "به تارگت رسیدی"
           : rec.partial ? fa(Math.round(rec.margin / (rec.margin + (rec.remainingMargin || 0)) * 100)) + "٪ از پوزیشن بسته شد" : "پوزیشن بسته شد";
-        if (rec.pnl >= 0) { sfx("win"); haptic("ok"); showPop("✓ " + why + " +" + rec.pnl.toFixed + " GRAM"(2), "win"); }
-        else { sfx("lose"); haptic("bad"); showPop("✗ " + why + " −" + Math.abs + " GRAM"(rec.pnl).toFixed(2), "lose"); }
+        if (rec.pnl >= 0) { sfx("win"); haptic("ok"); showPop("✓ " + why + " +" + rec.pnl.toFixed(2) + " GRAM", "win"); }
+        else { sfx("lose"); haptic("bad"); showPop("✗ " + why + " −" + Math.abs(rec.pnl).toFixed(2) + " GRAM", "lose"); }
         setStatus(why + "؛ سود/ضرر " + fmtMoney(rec.pnl) + " و موجودی‌ات $" + rec.balanceAfter.toFixed(2) + " شد." + (rec.partial ? " باقی‌مانده با مارجین " + rec.remainingMargin.toFixed(2) + " ادامه دارد." : ""));
       }
       var openedAt = (meN && meN.position && meN.position.openedAt) || 0;
@@ -17962,14 +17962,49 @@ shellRenderFeed([]);
 #histBox .h-amt.neg{ color:#ff5a6f; }
 #histBox .h-amt.off{ color:#80756f; }
 #histBox .h-usd{ font-size:11px; color:#a89c94; }
-#histBox .h-chip{ margin-top:3px; padding:1px 8px; border-radius:999px; border:1px solid currentColor; font-size:10.5px; font-weight:800; line-height:1.8; white-space:nowrap; }
-#histBox .s-done{ color:#5ee6a0; background:#04140c; }
-#histBox .s-waiting{ color:#f0c566; background:#161003; }
-#histBox .s-review{ color:#6fc3ff; background:#04101a; }
-#histBox .s-rejected{ color:#ff4d63; background:#1a0408; }
-#histBox .s-expired{ color:#a89c94; background:#111; }
+#histBox .h-chip,#histSheet .h-chip{ margin-top:3px; padding:1px 8px; border-radius:999px; border:1px solid currentColor; font-size:10.5px; font-weight:800; line-height:1.8; white-space:nowrap; }
+#histBox .s-done,#histSheet .s-done{ color:#5ee6a0; background:#04140c; }
+#histBox .s-waiting,#histSheet .s-waiting{ color:#f0c566; background:#161003; }
+#histBox .s-review,#histSheet .s-review{ color:#6fc3ff; background:#04101a; }
+#histBox .s-rejected,#histSheet .s-rejected{ color:#ff4d63; background:#1a0408; }
+#histBox .s-expired,#histSheet .s-expired{ color:#a89c94; background:#111; }
 #histBox .h-more{ display:block; width:100%; min-height:42px; margin-top:8px; border-radius:12px; border:1px solid var(--h-red); background:#050303; color:#fff; font:700 13px var(--font-d,inherit); cursor:pointer; }
 #histBox .h-more[hidden]{ display:none; }
+#histBox .h-row{ cursor:pointer; -webkit-tap-highlight-color:transparent; }
+#histBox .h-row:active{ border-color:var(--h-red); }
+#histSheet{ position:fixed; inset:0; z-index:10000; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.78); direction:rtl; font-family:var(--font,system-ui,sans-serif); }
+#histSheet[hidden]{ display:none; }
+#histSheet *{ box-sizing:border-box; }
+#histSheet .d-card{ width:100%; max-width:430px; max-height:88vh; max-height:88dvh; display:flex; flex-direction:column; background:#070404; color:#fcf8ef; border:1px solid #ff2a47; border-bottom:0; border-radius:18px 18px 0 0; box-shadow:0 -6px 28px rgba(255,42,71,.28); }
+#histSheet .d-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-bottom:1px solid #241114; }
+#histSheet h3{ margin:0; min-width:0; font-size:16px; color:#d9ae55; }
+#histSheet .d-close{ flex:0 0 auto; min-width:72px; min-height:44px; border-radius:12px; border:1px solid #ff2a47; background:#1b0509; color:#fff; font:800 13px var(--font-d,inherit); cursor:pointer; }
+#histSheet .d-body{ overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:12px 14px calc(18px + env(safe-area-inset-bottom)); }
+#histSheet .d-sum{ text-align:center; margin-bottom:12px; }
+#histSheet .d-sum .h-chip{ display:inline-block; }
+#histSheet .d-amt{ direction:ltr; font-size:24px; font-weight:900; font-family:var(--font-n,system-ui,sans-serif); overflow-wrap:anywhere; }
+#histSheet .d-amt.pos{ color:#5ee6a0; } #histSheet .d-amt.neg{ color:#ff5a6f; } #histSheet .d-amt.off{ color:#80756f; }
+#histSheet .d-usd,#histSheet .d-sub{ font-size:12px; color:#a89c94; line-height:1.9; }
+#histSheet .d-usd bdi{ direction:ltr; }
+#histSheet .d-field{ padding:9px 0; border-top:1px solid #241114; }
+#histSheet .d-k{ font-size:11px; color:#a89c94; margin-bottom:3px; }
+#histSheet .d-line{ display:flex; align-items:center; gap:10px; }
+#histSheet .d-v{ flex:1 1 0; min-width:0; font-size:13px; line-height:1.8; overflow-wrap:anywhere; }
+#histSheet .d-v.ltr{ direction:ltr; text-align:left; font-family:var(--font-n,ui-monospace,monospace); }
+#histSheet .d-copy{ flex:0 0 auto; min-width:64px; min-height:38px; border-radius:10px; border:1px solid #6b5526; background:#0c0905; color:#e7c678; font:700 12px var(--font-d,inherit); cursor:pointer; }
+#histSheet .d-steps{ list-style:none; margin:0 0 12px; padding:0; }
+#histSheet .d-step{ position:relative; display:flex; gap:10px; padding:0 0 14px; }
+#histSheet .d-step:last-child{ padding-bottom:0; }
+#histSheet .d-step:not(:last-child)::before{ content:""; position:absolute; top:24px; bottom:2px; right:11px; width:2px; background:#241114; }
+#histSheet .d-dot{ flex:0 0 24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:900; border:2px solid #4a3a3d; }
+#histSheet .d-name{ font-size:13px; font-weight:800; line-height:1.8; }
+#histSheet .d-step.done .d-dot{ border-color:#d9ae55; color:#d9ae55; }
+#histSheet .d-step.done:not(:last-child)::before{ background:#6b5526; }
+#histSheet .d-step.current .d-dot{ border-color:#ff2a47; background:#ff2a47; box-shadow:0 0 12px rgba(255,42,71,.8); }
+#histSheet .d-step.current .d-name{ color:#fff; text-shadow:0 0 8px rgba(255,42,71,.7); }
+#histSheet .d-step.failed .d-dot{ border-color:#ff4d63; color:#ff4d63; }
+#histSheet .d-step.failed .d-name{ color:#ff4d63; }
+#histSheet .d-step.todo{ opacity:.38; }
 </style>
 <script>
 /* history list. Protocol over the game socket (server takes the user from the
@@ -18012,6 +18047,7 @@ shellRenderFeed([]);
   function el(tag,cls,text){ var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e; }
   function row(it){
     var d=new Date(it.ts*1000), r=el('div','h-row'), info=el('div','h-info'), money=el('div','h-money');
+    r.setAttribute('role','button'); r.setAttribute('aria-haspopup','dialog'); r.tabIndex=0; r.dataset.id=it.id;
     info.appendChild(el('div','h-title',it.title));
     info.appendChild(el('div','h-time',fTime.format(d)));
     if(it.note) info.appendChild(el('div','h-note',it.note));
@@ -18029,7 +18065,10 @@ shellRenderFeed([]);
       if(label!==last){ frag.appendChild(el('div','h-day',label)); last=label; }
       frag.appendChild(row(it));
     });
+    var f=document.activeElement, had=f&&f.parentNode===list?f.dataset.id:null;
     list.textContent=''; list.appendChild(frag);
+    if(had){ var again=list.querySelector('[data-id="'+CSS.escape(had)+'"]'); if(again)again.focus({preventScroll:true}); }
+    refreshSheet();
     more.hidden=!st.next;
     rate.textContent=st.price ? 'قیمت GRAM'+(st.stale?' (آخرین)':'')+': $'+st.price.toFixed(st.price<1?4:2)+' · معادل‌ها با قیمت فعلی' : 'قیمت GRAM: —';
   }
@@ -18073,6 +18112,97 @@ shellRenderFeed([]);
     msg.textContent=st.items.length?'':'هنوز تراکنشی ثبت نشده است.';
     render();
   }
+  /* ---------- row details (only what the ledger returned) ---------- */
+  var sheet=el('div'); sheet.id='histSheet'; sheet.hidden=true;
+  sheet.innerHTML='<div class="d-card" role="dialog" aria-modal="true" aria-labelledby="dTitle"><div class="d-head"><h3 id="dTitle"></h3><button type="button" class="d-close">بستن ✕</button></div><div class="d-body"></div></div>';
+  document.body.appendChild(sheet);
+  var dTitle=sheet.querySelector('h3'), dBody=sheet.querySelector('.d-body'), dClose=sheet.querySelector('.d-close');
+  var openId=null, shown='';
+  var STEP={created:'ثبت شد',admin:'تأیید مدیر',network:'ارسال روی شبکه',final:'قطعی شد'};
+  function when(ts){ var d=new Date(ts*1000), day=dayLabel(d); return day+'، '+fTime.format(d); }
+  function fullDate(ts){ var q={}; fDate.formatToParts(new Date(ts*1000)).forEach(function(x){ q[x.type]=x.value; }); return q.weekday+' '+q.day+' '+q.month+' '+q.year+'، ساعت '+fTime.format(new Date(ts*1000)); }
+  function copyText(t){
+    function old(){ var a=el('textarea'); a.value=t; a.style.cssText='position:fixed;opacity:0'; sheet.appendChild(a); a.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} a.remove(); return ok?Promise.resolve():Promise.reject(); }
+    return navigator.clipboard&&navigator.clipboard.writeText ? navigator.clipboard.writeText(t).catch(old) : old();
+  }
+  function short(a){ return a.length>14?a.slice(0,6)+'…'+a.slice(-4):a; }
+  function field(label,value,opts){
+    var f=el('div','d-field'), line=el('div','d-line');
+    f.appendChild(el('div','d-k',label));
+    var v=el('div','d-v'+(opts.ltr?' ltr':''),opts.short?short(value):value);
+    line.appendChild(v);
+    if(opts.copy){
+      var b=el('button','d-copy','کپی'); b.type='button'; b.setAttribute('aria-label','کپی '+label);
+      b.addEventListener('click',function(){
+        copyText(value).then(function(){ b.textContent='کپی شد'; },function(){
+          b.textContent='کپی نشد'; v.textContent=value; /* show all, for manual copy */
+        });
+        setTimeout(function(){ b.textContent='کپی'; },1600);
+      });
+      line.appendChild(b);
+    }
+    f.appendChild(line); return f;
+  }
+  function fill(it){
+    var x=it.detail||{}, n=it.amount_nano, frag=document.createDocumentFragment();
+    dTitle.textContent='جزئیات '+it.title;
+    var sum=el('div','d-sum');
+    sum.appendChild(el('div','d-amt '+(!it.counted?'off':n>0?'pos':n<0?'neg':''),(n>0?'+':n<0?'−':'')+gram(n)+' GRAM'));
+    var u=el('div','d-usd'); u.appendChild(el('bdi',null,usd(n)));
+    if(st.price) u.appendChild(document.createTextNode(st.stale?' (آخرین قیمت)':' (قیمت فعلی)'));
+    sum.appendChild(u);
+    sum.appendChild(el('span','h-chip s-'+(CHIP[it.status]?it.status:'review'),CHIP[it.status]||CHIP.review));
+    if(it.note) sum.appendChild(el('div','d-sub',it.note));
+    frag.appendChild(sum);
+    if(x.steps&&x.steps.length){
+      var ol=el('ol','d-steps');
+      x.steps.forEach(function(s){
+        var li=el('li','d-step '+s.state), txt=el('div');
+        li.appendChild(el('span','d-dot',s.state==='done'?'✓':s.state==='failed'?'✕':''));
+        var name=STEP[s.key]||s.key;
+        if(s.state==='failed') name+=' — '+(it.status==='expired'?'منقضی شد':'رد شد');
+        txt.appendChild(el('div','d-name',name));
+        if(s.ts) txt.appendChild(el('div','d-sub',when(s.ts)));
+        if(s.state==='current') li.setAttribute('aria-current','step');
+        li.appendChild(txt); ol.appendChild(li);
+      });
+      frag.appendChild(ol);
+    }
+    if(x.to_wallet&&it.category==='deposit'&&it.status==='expired')
+      frag.appendChild(el('div','d-sub','مهلت این واریز تمام شده؛ برای واریز تازه، درخواست جدید بساز.'));
+    frag.appendChild(field('تاریخ و ساعت',fullDate(it.ts),{}));
+    if(x.ref) frag.appendChild(field('شناسه',x.ref,{ltr:true,copy:true}));
+    if(x.comment) frag.appendChild(field('کامنت تراکنش',x.comment,{ltr:true,copy:true}));
+    if(x.from_wallet) frag.appendChild(field('ولت مبدأ',x.from_wallet,{ltr:true,short:true,copy:true}));
+    if(x.to_wallet) frag.appendChild(field('ولت مقصد',x.to_wallet,{ltr:true,short:true,copy:true}));
+    dBody.textContent=''; dBody.appendChild(frag);
+  }
+  function signature(it){ return JSON.stringify([it,st.price,st.stale]); }
+  function openSheet(id){
+    var it=st.items.filter(function(i){ return i.id===id; })[0]; if(!it)return;
+    openId=id; shown=signature(it); fill(it); sheet.hidden=false; dBody.scrollTop=0;
+    document.documentElement.style.overflow='hidden'; dClose.focus({preventScroll:true});
+  }
+  function closeSheet(){
+    if(sheet.hidden)return;
+    var id=openId; openId=null; sheet.hidden=true; document.documentElement.style.overflow='';
+    var r=list.querySelector('[data-id="'+CSS.escape(id)+'"]'); if(r)r.focus({preventScroll:true});
+  }
+  /* live update while open; untouched if nothing changed */
+  function refreshSheet(){
+    if(openId===null)return;
+    var it=st.items.filter(function(i){ return i.id===openId; })[0];
+    if(!it||signature(it)===shown)return;
+    var top=dBody.scrollTop; shown=signature(it); fill(it); dBody.scrollTop=top;
+  }
+  function rowId(e){ var r=e.target.closest('.h-row'); return r?r.dataset.id:null; }
+  list.addEventListener('click',function(e){ var id=rowId(e); if(id)openSheet(id); });
+  list.addEventListener('keydown',function(e){ if(e.key!=='Enter'&&e.key!==' ')return; var id=rowId(e); if(id){ e.preventDefault(); openSheet(id); } });
+  dClose.addEventListener('click',closeSheet);
+  sheet.addEventListener('click',function(e){ if(e.target===sheet)closeSheet(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape')closeSheet(); });
+  new MutationObserver(function(){ if(!view.classList.contains('on'))closeSheet(); }).observe(view,{attributes:true,attributeFilter:['class']});
+
   function visible(){ return !document.hidden&&view.classList.contains('on'); }
   box.querySelectorAll('[data-hf]').forEach(function(b){
     b.addEventListener('click',function(){
@@ -18088,6 +18218,154 @@ shellRenderFeed([]);
   /* wait for the socket, then refresh every 15 s while the tab is open */
   var tick=0;
   setInterval(function(){ tick++; if(visible()&&(tick%15===0||(!st.loaded&&tick%2===0))) load(); },1000);
+})();
+</script>
+<style>
+/* ===== gram-usd v2 (AI1 chunk1, server price): display-only USD equivalent (ledger stays GRAM) ===== */
+[data-usd]::after{content:attr(data-usd);display:block;direction:ltr;unicode-bidi:isolate;font-family:var(--font-n,inherit);font-size:max(9px,.72em);font-weight:600;line-height:1.35;letter-spacing:0;color:#c9bba6;white-space:nowrap;text-shadow:none;font-variant-numeric:tabular-nums}
+[data-usd][data-usd-mode="inline"]::after{display:inline-block;margin:0 5px}
+#tilesGrid .tile .stake[data-usd]{text-align:right}
+/* poker table is tight: keep the pot pill one short line-pair, centred */
+.phone #pokerPot[data-usd]{text-align:center;line-height:1.1}
+.phone #pokerPot[data-usd]::after{font-size:10px;line-height:1.15}
+.phone #ploBets .betspot .amt[data-usd]{line-height:1.1;text-align:center}
+.phone #ploBets .betspot .amt[data-usd]::after{font-size:8.5px;line-height:1.15}
+.phone .balance b[data-usd]{line-height:1.15;text-align:center}
+.phone .balance b[data-usd]::after{font-size:10.5px;line-height:1.2}
+body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wait #walletBalance::after{color:transparent}
+.phone .wallet-hero{border-color:rgba(255,43,74,.55);box-shadow:0 0 0 1px rgba(0,0,0,.6) inset,0 0 18px rgba(255,43,74,.20)}
+.phone .wallet-hero .amt #walletBalance{display:block;direction:ltr;font-size:44px;line-height:1.15;font-weight:900;white-space:nowrap;font-family:var(--font-n,inherit);font-variant-numeric:tabular-nums;color:#fcf8f0}
+.phone .wallet-hero .amt #walletBalance[data-len="long"]{font-size:34px}
+.phone .wallet-hero .amt #walletBalance[data-len="xlong"]{font-size:26px}
+.phone .wallet-hero .amt #walletBalance[data-usd]::after{font-size:19px;font-weight:700;color:#e9bd45;margin-top:2px}
+.phone .wallet-hero #usdRateNote{font-size:11px;color:var(--muted,#a99c8b);margin:2px 0 6px;min-height:18px}
+@media (max-width:340px){
+  .phone .wallet-hero .amt #walletBalance{font-size:38px}
+  .phone .wallet-hero .amt #walletBalance[data-len="long"]{font-size:29px}
+  .phone .wallet-hero .amt #walletBalance[data-len="xlong"]{font-size:23px}
+}
+</style>
+<script>
+/* gram-usd v2 (AI1 chunk1, server price) — DISPLAY ONLY. Reads rendered "x GRAM" text and sets data-usd
+   (painted by CSS ::after). Never changes text, balance, stakes or ledger. */
+(function(){
+  "use strict";
+  var KEY = "gram_usd_price_v1", TTL = 60000, TIMEOUT = 6000;
+  /* [selector, "inline"?] — real-money amounts only. Virtual trade equity,
+     admin screens, history feeds and rule texts are deliberately excluded. */
+  var TARGETS = [
+    ["#balanceVal"], ["#homeBalance"], ["#walletBalance"],
+    ["#tilesGrid .tile .stake"],
+    ["#hkLobbyBalance", "inline"], ["#hkTable1Bet", "inline"], ["#hkPot"],
+    ["#view-hokm [data-hk-bet]"], ["#view-hokm [data-hko-stake]"], ["#view-hokm [data-hko-fr]"],
+    ["#view-crash [data-crash-bet]"], ["#crashBetBtn"],
+    ["#pokerHeroBalance", "inline"], ["#pokerBalanceShow", "inline"], ["#pokerPot"],
+    ["#ploBets .betspot .amt"],
+    ["#pokerBuy10"], ["#pokerBuy50"], ["#pokerBuy200"],
+    ["#pkCall small"], ["#pkRaiseBtn"], ["#view-poker .quick-bets small"],
+    ["#penPot", "inline"], ["#penCoins"], ["#penResultMoney"],
+    ["#penStakes .pen-stake b"], ["#penStakes .pen-stake span"],
+    ["#raceCoins"], ["#raceStakes .rs-amt"], ["#raceStakes .rs-win"], ["#raceResSub"], ["#raceRematch"],
+    ["#bgBets button"], ["#bgBal", "inline"], ["#bgRoomStake", "inline"], [".bg-amount"],
+    ["#trBets button"], ["#trPayLine"], ["#trRoomStake", "inline"], ["#trBal", "inline"],
+    ["#trPot"], ["#trIntroPot"], ["#trResultAmt"]
+  ];
+  var cache = null, inFlight = false, lastTry = 0;
+
+  function valid(p){ return typeof p === "number" && isFinite(p) && p > 0 && p < 100000; }
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && valid(saved.p) && saved.t > 0) cache = saved;
+  } catch (e) {}
+
+  var sock=null;
+  function onPrice(p){
+    if(p && valid(Number(p.usd))){
+      cache={p:Number(p.usd), t:Date.now()-(p.stale?TTL:0)};
+      try{ localStorage.setItem(KEY, JSON.stringify(cache)); }catch(e){}
+    }
+    inFlight=false; paint();
+  }
+  function refresh(){
+    var now=Date.now();
+    if(document.hidden) return;
+    if(cache && now-cache.t<TTL) return;
+    if(now-lastTry<30000) return;
+    var ws=null;
+    try{ ws=(typeof PKO!=="undefined"&&PKO.ws&&PKO.ws.readyState===1&&PKO.authed)?PKO.ws:null; }catch(e){}
+    if(!ws) return;
+    if(ws!==sock){ sock=ws; ws.addEventListener("message",function(ev){
+      var m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
+      if(!m) return;
+      if(m.type==="gram_price") onPrice(m.price);
+      else if(m.type==="history"&&m.price) onPrice(m.price);
+    }); }
+    lastTry=now; inFlight=true;
+    try{ ws.send(JSON.stringify({type:"price_get"})); }catch(e){ inFlight=false; }
+    setTimeout(function(){ inFlight=false; },8000);
+  }
+
+  function latin(s){
+    return String(s).replace(/[۰-۹]/g, function(d){ return String(d.charCodeAt(0) - 1776); })
+      .replace(/٬/g, ",").replace(/٫/g, ".");
+  }
+  function money(g){
+    var v = g * cache.p;
+    if (v > 0 && v < 0.01) return "<$0.01";
+    return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function label(text){
+    var re = /([+\-−]?)\s*(\d[\d,]*(?:\.\d+)?)\s*GRAM/g, t = latin(text), m, out = [];
+    while ((m = re.exec(t)) && out.length < 2) out.push({ sign: m[1], g: parseFloat(m[2].replace(/,/g, "")) });
+    if (!out.length) return null;
+    if (!cache) return "≈ —";
+    var sep = /GRAM\s*\/\s*\d/.test(t) ? " / " : /GRAM\s*تا\s*\d/.test(t) ? " – " : " · ";
+    return "≈ " + out.map(function(a){ return a.sign + money(a.g); }).join(sep);
+  }
+
+  function rateNote(){
+    var el = document.getElementById("usdRateNote");
+    if (!el) return;
+    var txt;
+    if (!cache) txt = "قیمت دلاری فعلاً در دسترس نیست";
+    else {
+      var min = Math.floor((Date.now() - cache.t) / 60000);
+      var rate = "\u2066$" + cache.p.toFixed(cache.p < 10 ? 3 : 2) + "\u2069";
+      txt = "هر GRAM ≈ " + rate + (min < 3 ? " · قیمت زنده" :
+        " · آخرین قیمت ذخیره‌شده، " + (min < 60 ? min + " دقیقه" : min < 2880 ? Math.floor(min / 60) + " ساعت" : Math.floor(min / 1440) + " روز") + " پیش");
+    }
+    if (el.textContent !== txt) el.textContent = txt;
+  }
+  function paint(){
+    TARGETS.forEach(function(t){
+      var list = document.querySelectorAll(t[0]);
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i], v = label(el.textContent || "");
+        if (v === null) { if (el.hasAttribute("data-usd")) el.removeAttribute("data-usd"); continue; }
+        if (el.getAttribute("data-usd") !== v) el.setAttribute("data-usd", v);
+        if (t[1] && !el.hasAttribute("data-usd-mode")) el.setAttribute("data-usd-mode", t[1]);
+      }
+    });
+    var w = document.getElementById("walletBalance");
+    if (w) {
+      var n = (w.textContent || "").length, len = n > 14 ? "xlong" : n > 10 ? "long" : "";
+      if (w.getAttribute("data-len") !== len) w.setAttribute("data-len", len);
+    }
+    rateNote();
+  }
+
+  var hero = document.querySelector("#view-wallet .wallet-hero .amt");
+  if (hero) {
+    var note = document.createElement("div");
+    note.id = "usdRateNote";
+    hero.parentNode.insertBefore(note, hero.nextSibling);
+  }
+  var queued = false;
+  function queue(){ if (queued) return; queued = true; setTimeout(function(){ queued = false; paint(); }, 60); }
+  if (window.MutationObserver) new MutationObserver(queue).observe(document.body, { childList: true, characterData: true, subtree: true });
+  setInterval(function(){ refresh(); rateNote(); }, 15000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) refresh(); });
+  paint(); refresh();
 })();
 </script>
 </body>
