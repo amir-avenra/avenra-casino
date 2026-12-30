@@ -202,7 +202,7 @@ def test_alert_and_switch_go_only_to_admin(env):
     ledger.emergency_stop(True, ADMIN, now=NOW)
     flow.dispatch(now=NOW)
     assert transport.to(USER) == []
-    assert len(transport.to(ADMIN)) == 3  # three stop switches
+    assert len(transport.to(ADMIN)) == 1  # one emergency-stop notice
     assert ledger.outbox_history(USER) == []
 
 
