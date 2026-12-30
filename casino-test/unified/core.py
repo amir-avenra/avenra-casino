@@ -29,8 +29,10 @@ Locked decisions (Amir / Kian, Team Core 2026-12-30):
   "signing" includes broadcast. Deposit states:
   created -> awaiting_network -> pending -> confirmed / failed / expired.
 """
+import base64
 import json
 import os
+import struct
 import sqlite3
 import time
 import uuid
@@ -106,7 +108,11 @@ class MockSigner:
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
-  user_id INTEGER PRIMARY KEY, wallet_address TEXT) STRICT;
+  user_id INTEGER PRIMARY KEY, wallet_address TEXT,
+  wallet_canonical TEXT, wallet_bound_at INTEGER, wallet_verified_at INTEGER,
+  pending_wallet_address TEXT, pending_wallet_canonical TEXT,
+  pending_wallet_requested_at INTEGER, pending_wallet_confirmed INTEGER,
+  wallet_change_available_at INTEGER) STRICT;
 CREATE TABLE IF NOT EXISTS balances(
   user_id INTEGER PRIMARY KEY REFERENCES users(user_id),
   available INTEGER NOT NULL DEFAULT 0 CHECK(available>=0),
@@ -187,8 +193,52 @@ def _require_nano(amount):
     return amount
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+WALLET_CHANGE_COOLDOWN = DAY
 MAX_DELIVERY_ATTEMPTS = 8
+
+
+def _crc16_xmodem(data):
+    crc = 0
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return crc
+
+
+def canonical_wallet(address):
+    """Canonical wc:hex for a valid TON address, else None (mock/invalid)."""
+    if not isinstance(address, str) or not address:
+        return None
+    try:
+        if ":" in address:
+            wc_s, hexpart = address.split(":", 1)
+            wc = int(wc_s); raw = bytes.fromhex(hexpart)
+            if len(raw) != 32 or wc not in (-1, 0):
+                return None
+            return f"{wc}:{raw.hex()}"
+        if len(address) != 48:
+            return None
+        raw = base64.urlsafe_b64decode(address + "=" * (-len(address) % 4))
+        if len(raw) != 36 or raw[0] & 0x7F not in (0x11, 0x51):
+            return None
+        if _crc16_xmodem(raw[:34]) != struct.unpack(">H", raw[34:36])[0]:
+            return None
+        return f"{struct.unpack('>b', raw[1:2])[0]}:{raw[2:34].hex()}"
+    except Exception:
+        return None
+
+
+def _is_mock_wallet(address):
+    return not address or str(address).startswith(("TESTWALLET", "MOCK"))
+
+
+def _same_wallet(a, b):
+    if not a or not b:
+        return False
+    ca, cb = canonical_wallet(a), canonical_wallet(b)
+    return ca == cb if ca and cb else a == b
 
 
 class UnifiedLedger:
@@ -228,9 +278,9 @@ class UnifiedLedger:
             raise LedgerError("schema_newer_than_code")
         if version == 0 and tables:
             raise LedgerError("schema_unknown_migrate_on_copy")
-        if version not in (0, 1, SCHEMA_VERSION):
+        if version not in (0, 1, 2, SCHEMA_VERSION):
             raise LedgerError("schema_unknown")
-        if version in (1, SCHEMA_VERSION):
+        if version in (1, 2, SCHEMA_VERSION):
             expected = {"users", "balances", "ledger_tx", "ledger_entries",
                         "switches", "deposit_intents", "withdrawals",
                         "outbox", "audit_log"}
@@ -243,21 +293,57 @@ class UnifiedLedger:
             raise LedgerError("foreign_key_check_failed")
 
     def _migrate(self):
-        """v1 -> v2: withdrawals gain tx_hash + expires_at (manual-signing
-        deadline). Additive only; existing rows keep NULL deadline and are
-        never auto-expired. Runs on the live DB inside one transaction
-        after the startup integrity gate has passed."""
-        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(withdrawals)")}
+        """Additive migrations. v2: withdrawal tx/deadline. v3: per-user
+        wallet binding (canonical uniqueness, pending change + cooldown).
+        Existing users keep their wallet; a mock/empty binding with a
+        confirmed deposit migrates to that proven sender wallet (Amir)."""
+        wcols = {r[1] for r in self.conn.execute("PRAGMA table_info(withdrawals)")}
+        ucols = {r[1] for r in self.conn.execute("PRAGMA table_info(users)")}
         with self._tx():
-            if "tx_hash" not in cols:
-                self.conn.execute(
-                    "ALTER TABLE withdrawals ADD COLUMN tx_hash TEXT")
-            if "expires_at" not in cols:
-                self.conn.execute(
-                    "ALTER TABLE withdrawals ADD COLUMN expires_at INTEGER")
+            if "tx_hash" not in wcols:
+                self.conn.execute("ALTER TABLE withdrawals ADD COLUMN tx_hash TEXT")
+            if "expires_at" not in wcols:
+                self.conn.execute("ALTER TABLE withdrawals ADD COLUMN expires_at INTEGER")
             self.conn.execute(
                 "CREATE UNIQUE INDEX IF NOT EXISTS withdrawals_tx_hash_uq "
                 "ON withdrawals(tx_hash) WHERE tx_hash IS NOT NULL")
+            for col, typ in (("wallet_canonical", "TEXT"),
+                             ("wallet_bound_at", "INTEGER"),
+                             ("wallet_verified_at", "INTEGER"),
+                             ("pending_wallet_address", "TEXT"),
+                             ("pending_wallet_canonical", "TEXT"),
+                             ("pending_wallet_requested_at", "INTEGER"),
+                             ("pending_wallet_confirmed", "INTEGER"),
+                             ("wallet_change_available_at", "INTEGER")):
+                if col not in ucols:
+                    self.conn.execute(f"ALTER TABLE users ADD COLUMN {col} {typ}")
+            # Backfill canonical + migrate mock/empty from confirmed deposit.
+            for row in self.conn.execute(
+                    "SELECT user_id,wallet_address FROM users").fetchall():
+                uid, wallet = row[0], row[1]
+                dep = self.conn.execute(
+                    "SELECT wallet_address,created_at FROM deposit_intents "
+                    "WHERE user_id=? AND status='confirmed' "
+                    "ORDER BY created_at DESC LIMIT 1", (uid,)).fetchone()
+                verified_at = None
+                if _is_mock_wallet(wallet) and dep and canonical_wallet(dep[0]):
+                    wallet, verified_at = dep[0], dep[1]
+                elif dep and _same_wallet(wallet, dep[0]):
+                    verified_at = dep[1]
+                self.conn.execute(
+                    "UPDATE users SET wallet_address=?,wallet_canonical=?,"
+                    "wallet_bound_at=COALESCE(wallet_bound_at,?),"
+                    "wallet_verified_at=COALESCE(wallet_verified_at,?) "
+                    "WHERE user_id=?",
+                    (wallet, canonical_wallet(wallet),
+                     dep[1] if dep else None, verified_at, uid))
+            self.conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS users_wallet_canonical_uq "
+                "ON users(wallet_canonical) WHERE wallet_canonical IS NOT NULL")
+            self.conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS users_pending_wallet_uq "
+                "ON users(pending_wallet_canonical) "
+                "WHERE pending_wallet_canonical IS NOT NULL")
 
     # ---------- internals ----------
     def _now(self, now):
@@ -363,49 +449,207 @@ class UnifiedLedger:
             raise LedgerError("global_daily_cap")
 
     # ---------- users / wallet ----------
-    def bind_wallet(self, user_id, wallet_address, now=None):
-        """Call only after wallet-ownership proof (outside this module)."""
+    def _wallet_row(self, user_id):
+        self._ensure_user(user_id)
+        return self.conn.execute(
+            "SELECT * FROM users WHERE user_id=?", (user_id,)).fetchone()
+
+    def _wallet_claimed_by_other(self, user_id, address):
+        canon = canonical_wallet(address)
+        if canon:
+            row = self.conn.execute(
+                "SELECT user_id FROM users WHERE user_id<>? AND "
+                "(wallet_canonical=? OR pending_wallet_canonical=?)",
+                (user_id, canon, canon)).fetchone()
+        else:
+            row = self.conn.execute(
+                "SELECT user_id FROM users WHERE user_id<>? AND "
+                "(wallet_address=? OR pending_wallet_address=?)",
+                (user_id, address, address)).fetchone()
+        return row is not None
+
+    def _activate_due_wallet_change(self, user_id, now):
+        row = self._wallet_row(user_id)
+        if (row["pending_wallet_address"] and row["pending_wallet_confirmed"]
+                and row["wallet_change_available_at"] is not None
+                and now >= row["wallet_change_available_at"]):
+            if self._wallet_claimed_by_other(user_id, row["pending_wallet_address"]):
+                raise LedgerError("wallet_already_bound")
+            self.conn.execute(
+                "UPDATE users SET wallet_address=?,wallet_canonical=?,"
+                "wallet_bound_at=?,wallet_verified_at=NULL,"
+                "pending_wallet_address=NULL,pending_wallet_canonical=NULL,"
+                "pending_wallet_requested_at=NULL,pending_wallet_confirmed=NULL,"
+                "wallet_change_available_at=NULL WHERE user_id=?",
+                (row["pending_wallet_address"], row["pending_wallet_canonical"],
+                 now, user_id))
+            self._audit("wallet_change_activated", user_id,
+                        {"wallet": row["pending_wallet_address"]}, now)
+            return True
+        return False
+
+    def bind_wallet(self, user_id, wallet_address, now=None, verified=False):
+        """Direct bind (ownership proof / first bind / admin migration).
+        One canonical wallet = one user, including pending claims."""
         now = self._now(now)
         with self._tx():
-            self._ensure_user(user_id)
-            # One wallet = one user: a shared binding lets user2 observe
-            # and claim user1's deposit (identity is wallet+amount).
-            other = self.conn.execute(
-                "SELECT user_id FROM users WHERE wallet_address=? AND user_id<>?",
-                (wallet_address, user_id)).fetchone()
-            if other and wallet_address:
+            row = self._wallet_row(user_id)
+            if wallet_address and self._wallet_claimed_by_other(user_id, wallet_address):
                 raise LedgerError("wallet_already_bound")
-            self.conn.execute("UPDATE users SET wallet_address=? WHERE user_id=?",
-                              (wallet_address, user_id))
+            changed = not _same_wallet(row["wallet_address"], wallet_address)
+            self.conn.execute(
+                "UPDATE users SET wallet_address=?,wallet_canonical=?,"
+                "wallet_bound_at=CASE WHEN ? THEN ? ELSE wallet_bound_at END,"
+                "wallet_verified_at=CASE WHEN ? THEN ? "
+                "WHEN ? THEN NULL ELSE wallet_verified_at END,"
+                "pending_wallet_address=NULL,pending_wallet_canonical=NULL,"
+                "pending_wallet_requested_at=NULL,pending_wallet_confirmed=NULL,"
+                "wallet_change_available_at=NULL WHERE user_id=?",
+                (wallet_address, canonical_wallet(wallet_address),
+                 int(changed), now, int(verified), now, int(changed), user_id))
             self._audit("bind_wallet", user_id, {"wallet": wallet_address}, now)
+        return self.wallet_status(user_id, now=now)
 
-    def bound_wallet(self, user_id):
-        self._ensure_user(user_id)
-        if not self.conn.in_transaction:
-            self.conn.commit()
-        return self.conn.execute(
-            "SELECT wallet_address FROM users WHERE user_id=?",
-            (user_id,)).fetchone()[0]
+    def wallet_status(self, user_id, now=None):
+        now = self._now(now)
+        if self.conn.in_transaction:
+            self._activate_due_wallet_change(user_id, now)
+            row = self._wallet_row(user_id)
+        else:
+            with self._tx():
+                self._activate_due_wallet_change(user_id, now)
+                row = self._wallet_row(user_id)
+        wallet = None if _is_mock_wallet(row["wallet_address"]) else row["wallet_address"]
+        return {
+            "user_id": user_id, "wallet_address": wallet,
+            "wallet_canonical": row["wallet_canonical"] if wallet else None,
+            "bound_at": row["wallet_bound_at"] if wallet else None,
+            "verified": bool(wallet and row["wallet_verified_at"]),
+            "verified_at": row["wallet_verified_at"] if wallet else None,
+            "pending_wallet_address": row["pending_wallet_address"],
+            "pending_requested_at": row["pending_wallet_requested_at"],
+            "pending_confirmed": bool(row["pending_wallet_confirmed"]),
+            "change_available_at": row["wallet_change_available_at"],
+        }
+
+    def request_wallet_change(self, user_id, wallet_address, now=None,
+                              cooldown=WALLET_CHANGE_COOLDOWN):
+        """First real wallet binds immediately (proof by first deposit).
+        Replacing a real wallet only creates a pending claim: the user
+        must /confirmwallet, then a 24h cooldown runs (or admin approves
+        early) before deposit/withdrawal switch to the new wallet."""
+        now = self._now(now)
+        if not wallet_address:
+            raise LedgerError("wallet_invalid")
+        with self._tx():
+            self._activate_due_wallet_change(user_id, now)
+            row = self._wallet_row(user_id)
+            current = row["wallet_address"]
+            if _same_wallet(current, wallet_address):
+                return {**self.wallet_status(user_id, now=now),
+                        "result": "already_bound"}
+            if self._wallet_claimed_by_other(user_id, wallet_address):
+                raise LedgerError("wallet_already_bound")
+            if _is_mock_wallet(current):
+                self.conn.execute(
+                    "UPDATE users SET wallet_address=?,wallet_canonical=?,"
+                    "wallet_bound_at=?,wallet_verified_at=NULL WHERE user_id=?",
+                    (wallet_address, canonical_wallet(wallet_address), now, user_id))
+                self._audit("bind_wallet", user_id,
+                            {"wallet": wallet_address, "first": True}, now)
+                result = "bound"
+            else:
+                self.conn.execute(
+                    "UPDATE users SET pending_wallet_address=?,"
+                    "pending_wallet_canonical=?,pending_wallet_requested_at=?,"
+                    "pending_wallet_confirmed=0,wallet_change_available_at=NULL "
+                    "WHERE user_id=?",
+                    (wallet_address, canonical_wallet(wallet_address), now, user_id))
+                self._audit("wallet_change_requested", user_id,
+                            {"wallet": wallet_address}, now)
+                result = "pending_confirmation"
+        return {**self.wallet_status(user_id, now=now), "result": result}
+
+    def confirm_wallet_change(self, user_id, now=None,
+                              cooldown=WALLET_CHANGE_COOLDOWN):
+        now = self._now(now)
+        with self._tx():
+            row = self._wallet_row(user_id)
+            if not row["pending_wallet_address"]:
+                raise LedgerError("wallet_change_not_pending")
+            if self._wallet_claimed_by_other(user_id, row["pending_wallet_address"]):
+                raise LedgerError("wallet_already_bound")
+            if not row["pending_wallet_confirmed"]:
+                self.conn.execute(
+                    "UPDATE users SET pending_wallet_confirmed=1,"
+                    "wallet_change_available_at=? WHERE user_id=?",
+                    (now + cooldown, user_id))
+                self._audit("wallet_change_confirmed", user_id,
+                            {"wallet": row["pending_wallet_address"],
+                             "available_at": now + cooldown}, now)
+            self._activate_due_wallet_change(user_id, now)
+        return {**self.wallet_status(user_id, now=now),
+                "result": "confirmed"}
+
+    def cancel_wallet_change(self, user_id, now=None):
+        now = self._now(now)
+        with self._tx():
+            row = self._wallet_row(user_id)
+            if not row["pending_wallet_address"]:
+                raise LedgerError("wallet_change_not_pending")
+            self.conn.execute(
+                "UPDATE users SET pending_wallet_address=NULL,"
+                "pending_wallet_canonical=NULL,pending_wallet_requested_at=NULL,"
+                "pending_wallet_confirmed=NULL,wallet_change_available_at=NULL "
+                "WHERE user_id=?", (user_id,))
+            self._audit("wallet_change_cancelled", user_id, {}, now)
+        return {**self.wallet_status(user_id, now=now), "result": "cancelled"}
+
+    def approve_wallet_change(self, user_id, admin, now=None):
+        """Manual review: admin activates a confirmed pending change early."""
+        now = self._now(now)
+        with self._tx():
+            row = self._wallet_row(user_id)
+            if not row["pending_wallet_address"] or not row["pending_wallet_confirmed"]:
+                raise LedgerError("wallet_change_not_pending")
+            if self._wallet_claimed_by_other(user_id, row["pending_wallet_address"]):
+                raise LedgerError("wallet_already_bound")
+            self.conn.execute(
+                "UPDATE users SET wallet_change_available_at=? WHERE user_id=?",
+                (now, user_id))
+            self._audit("wallet_change_admin_approved", admin,
+                        {"user_id": user_id,
+                         "wallet": row["pending_wallet_address"]}, now)
+            self._activate_due_wallet_change(user_id, now)
+        return {**self.wallet_status(user_id, now=now),
+                "result": "admin_approved"}
+
+    def bound_wallet(self, user_id, now=None):
+        status = self.wallet_status(user_id, now=now)
+        if status["wallet_address"]:
+            return status["wallet_address"]
+        # Preserve mock-seed behaviour for existing mock tests/flows.
+        row = self._wallet_row(user_id)
+        return row["wallet_address"]
 
     def bind_wallet_from_confirmed_deposit(self, user_id, now=None):
-        """Withdrawal destination = the wallet the user proved by sending
-        a confirmed deposit (comment + sender match on-chain). Only fills
-        an empty/mock binding (TESTWALLET*/MOCK* seed); a real bound
-        wallet is never silently replaced. Returns the bound wallet."""
+        """Withdrawal destination = user's own bound wallet; migrate a
+        mock/empty binding from their confirmed deposit sender. A real
+        bound wallet is never silently replaced."""
         now = self._now(now)
-        current = self.bound_wallet(user_id)
-        if current and not current.startswith(("TESTWALLET", "MOCK")):
+        current = self.wallet_status(user_id, now=now)["wallet_address"]
+        if current:
             return current
         row = self.conn.execute(
             "SELECT wallet_address FROM deposit_intents WHERE user_id=? "
             "AND status='confirmed' ORDER BY created_at DESC LIMIT 1",
             (user_id,)).fetchone()
-        if row is None or not row[0] or len(row[0]) != 48:
-            return current
+        if row is None or not canonical_wallet(row[0]):
+            return self.bound_wallet(user_id, now=now)
         try:
-            self.bind_wallet(user_id, row[0], now=now)
+            self.bind_wallet(user_id, row[0], now=now, verified=True)
         except LedgerError:
-            return current
+            return self.bound_wallet(user_id, now=now)
         return row[0]
 
     def balances(self, user_id):
@@ -466,9 +710,14 @@ class UnifiedLedger:
                 return dict(old)
             if self._switch("stop_deposits"):
                 raise LedgerError("deposits_stopped")
-            wallet = sender_wallet or self.conn.execute(
-                "SELECT wallet_address FROM users WHERE user_id=?",
-                (user_id,)).fetchone()[0]
+            self._activate_due_wallet_change(user_id, now)
+            bound = self._wallet_row(user_id)["wallet_address"]
+            if sender_wallet and self._wallet_claimed_by_other(user_id, sender_wallet):
+                raise LedgerError("wallet_already_bound")
+            if sender_wallet and not _is_mock_wallet(bound) and \
+                    not _same_wallet(bound, sender_wallet):
+                raise LedgerError("wallet_mismatch")
+            wallet = bound if not _is_mock_wallet(bound) else (sender_wallet or bound)
             if not wallet:
                 raise LedgerError("wallet_not_connected")
             if amount_nano < self.min_deposit:
@@ -635,6 +884,22 @@ class UnifiedLedger:
             self.conn.execute(
                 "UPDATE deposit_intents SET amount_nano=? "
                 "WHERE correlation_id=?", (credit, correlation_id))
+            # Confirmed sender = ownership proof for this user's wallet.
+            urow = self._wallet_row(intent["user_id"])
+            if _is_mock_wallet(urow["wallet_address"]) and \
+                    canonical_wallet(intent["wallet_address"]) and \
+                    not self._wallet_claimed_by_other(
+                        intent["user_id"], intent["wallet_address"]):
+                self.conn.execute(
+                    "UPDATE users SET wallet_address=?,wallet_canonical=?,"
+                    "wallet_bound_at=?,wallet_verified_at=? WHERE user_id=?",
+                    (intent["wallet_address"],
+                     canonical_wallet(intent["wallet_address"]), now, now,
+                     intent["user_id"]))
+            elif _same_wallet(urow["wallet_address"], intent["wallet_address"]):
+                self.conn.execute(
+                    "UPDATE users SET wallet_verified_at=? WHERE user_id=?",
+                    (now, intent["user_id"]))
             self._move_intent(
                 intent, "confirmed", now, tx_hash=view["tx_hash"],
                 amount_nano=credit,
@@ -662,6 +927,22 @@ class UnifiedLedger:
             self._set_switch("rpc_dispute", False, admin, now)
 
     # ---------- withdrawals ----------
+    def withdrawal_history(self, status=None, limit=20):
+        """Admin queue/history rows, newest first. status filters:
+        pending=requested, approved=approved/signing(sent), or a raw
+        status (confirmed/rejected/failed)."""
+        q = "SELECT * FROM withdrawals"
+        args = []
+        if status == "pending":
+            q += " WHERE status='requested'"
+        elif status == "approved":
+            q += " WHERE status IN ('approved','signing')"
+        elif status:
+            q += " WHERE status=?"; args.append(status)
+        q += " ORDER BY created_at DESC, withdrawal_id DESC LIMIT ?"
+        args.append(max(1, min(int(limit), 100)))
+        return [dict(r) for r in self.conn.execute(q, args)]
+
     def request_withdrawal(self, user_id, amount_nano, destination,
                            client_request_id, now=None):
         _require_nano(amount_nano)
@@ -677,11 +958,11 @@ class UnifiedLedger:
                 return dict(old)
             if self._switch("stop_withdrawals") or self._switch("halt_solvency"):
                 raise LedgerError("withdrawals_stopped")
-            wallet = self.conn.execute(
-                "SELECT wallet_address FROM users WHERE user_id=?",
-                (user_id,)).fetchone()[0]
-            if not wallet or destination != wallet:
+            self._activate_due_wallet_change(user_id, now)
+            wallet = self._wallet_row(user_id)["wallet_address"]
+            if not wallet or not _same_wallet(destination, wallet):
                 raise LedgerError("wallet_mismatch")
+            destination = wallet
             if amount_nano < self.min_withdrawal:
                 raise LedgerError("below_minimum_withdrawal")
             self._check_caps("withdrawals", user_id, amount_nano, now,
@@ -736,10 +1017,8 @@ class UnifiedLedger:
                 raise LedgerError("illegal_transition")
             if self._switch("stop_withdrawals"):
                 raise LedgerError("withdrawals_stopped")
-            wallet = self.conn.execute(
-                "SELECT wallet_address FROM users WHERE user_id=?",
-                (wd["user_id"],)).fetchone()[0]
-            if wallet != wd["destination"]:
+            wallet = self._wallet_row(wd["user_id"])["wallet_address"]
+            if not _same_wallet(wallet, wd["destination"]):
                 raise LedgerError("wallet_mismatch")
             self.conn.execute(
                 "UPDATE withdrawals SET approved_by=? WHERE withdrawal_id=?",
@@ -797,10 +1076,8 @@ class UnifiedLedger:
                 raise LedgerError("illegal_transition")
             if self._switch("stop_withdrawals") or self._switch("halt_solvency"):
                 raise LedgerError("withdrawals_stopped")
-            wallet = self.conn.execute(
-                "SELECT wallet_address FROM users WHERE user_id=?",
-                (wd["user_id"],)).fetchone()[0]
-            if wallet != wd["destination"]:
+            wallet = self._wallet_row(wd["user_id"])["wallet_address"]
+            if not _same_wallet(wallet, wd["destination"]):
                 raise LedgerError("wallet_mismatch")
             signature = signer.sign(withdrawal_id, wd["amount_nano"], wd["destination"])
             self.conn.execute(
@@ -831,10 +1108,8 @@ class UnifiedLedger:
                 raise LedgerError("illegal_transition")
             if self._switch("stop_withdrawals") or self._switch("halt_solvency"):
                 raise LedgerError("withdrawals_stopped")
-            wallet = self.conn.execute(
-                "SELECT wallet_address FROM users WHERE user_id=?",
-                (wd["user_id"],)).fetchone()[0]
-            if wallet != wd["destination"]:
+            wallet = self._wallet_row(wd["user_id"])["wallet_address"]
+            if not _same_wallet(wallet, wd["destination"]):
                 raise LedgerError("wallet_mismatch")
             self.conn.execute(
                 "UPDATE withdrawals SET signature=?,expires_at=? "
