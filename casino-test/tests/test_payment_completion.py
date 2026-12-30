@@ -94,8 +94,15 @@ def test_deposit_watcher_rpc_disagreement_latches_no_credit():
     ledger = make_ledger()
     intent = deposit_intent(ledger)
     cid = intent["correlation_id"]
+    # One-sided visibility = indexer lag: wait, never latch dispute.
     w, _, _ = watcher(ledger, {cid: view(intent)}, deposits_b={cid: None})
     w.poll_once(now=NOW)
+    assert ledger.balances(7)["available"] == 0
+    assert ledger.stops()["rpc_dispute"] is False
+    # Both final but disagreeing amount = real dispute: latch, no credit.
+    bad = view(intent); bad["amount_nano"] = AMOUNT + 1
+    w2, _, _ = watcher(ledger, {cid: view(intent)}, deposits_b={cid: bad})
+    w2.poll_once(now=NOW)
     assert ledger.balances(7)["available"] == 0
     assert ledger.stops()["rpc_dispute"] is True
 
