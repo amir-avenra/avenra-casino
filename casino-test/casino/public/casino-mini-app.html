@@ -947,6 +947,11 @@
 .hk-slot span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .hk-banner .box p{ line-height:1.9; }
 #hkOnCard{ flex-wrap:wrap; }
+#hkTable1Card{ flex-wrap:wrap; }
+#hkTable1Card .hk-tc-enter{ flex:1 1 100%; min-height:46px; }
+#hkTable1Card .bet-row{ margin:4px 0 2px; flex-wrap:nowrap; }
+#hkTable1Card .bet-row .lbl{ white-space:nowrap; }
+#hkTable1Card .bet-row .chip-btn{ min-width:0; flex:1 1 0; }
 #hkOnCard .hk-tc-enter{ flex:1 1 100%; min-height:46px; }
 #hkOnCard .hk-tc-pills .hk-pill{ font-size:10.5px; padding:4px 8px; }
 #hkOnCard .hk-on-stakes{ flex-wrap:nowrap; }
@@ -3682,16 +3687,10 @@ body{background:var(--om-bg)!important}
               <div class="hk-lobby-pills">
                 <span class="hk-pill">۳ ربات سر میز ۱</span>
               </div>
-              <div class="bet-row" id="hkBetRow">
-                <span class="lbl">شرط مسابقه:</span>
-                <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
-                <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
-                <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
-              </div>
             </div>
             <!-- tables, like the poker lobby: mini table, stakes + status, seats, enter button -->
             <div class="hk-tables">
-              <div class="hk-table-card">
+              <div class="hk-table-card" id="hkTable1Card">
                 <div class="hk-mini-table" id="hkMiniTable1" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
                 <div class="hk-tc-info">
                   <div class="hk-tc-head"><b>میز ۱ • حکم</b></div>
@@ -3699,6 +3698,12 @@ body{background:var(--om-bg)!important}
                     <span class="hk-pill" id="hkTable1Bet">$0.50</span>
                     <span class="hk-pill">۳ ربات + تو</span>
                   </div>
+              <div class="bet-row" id="hkBetRow">
+                <span class="lbl">شرط مسابقه:</span>
+                <button class="chip-btn c50" type="button" data-hk-bet="25">$0.25</button>
+                <button class="chip-btn c100 sel" type="button" data-hk-bet="50">$0.50</button>
+                <button class="chip-btn c250" type="button" data-hk-bet="100">$1.00</button>
+              </div>
                   <div class="hk-tc-seats" id="hkTable1Seats">۳ از ۴ نفر</div>
                 </div>
                 <button class="btn gold hk-tc-enter hk-sit-btn" type="button">ورود به میز</button>
@@ -4967,6 +4972,10 @@ body{background:var(--om-bg)!important}
 
       /* ---------- recent results: real, server-provided (see shell.js) ---------- */
       function changeBalance(delta, reason){
+        // Ledger test mode: displayed balance is server money. Local demo
+        // games (hokm/nardi/crash vs bot in-page) must never move it —
+        // only server 'coins' messages do. Demo play itself stays free.
+        if (window.__ledgerTestMode) return;
         balance += delta; renderBalance();
         if (reason) addLog(reason, delta);
       }
@@ -5118,6 +5127,10 @@ body{background:var(--om-bg)!important}
               return;
             }
             var prize = j.prize || 0;
+            // Apply the server balance NOW: applying this snapshot after
+            // the 4.8s animation overwrites any game settlement that
+            // landed meanwhile (observed as a wrong +15c jump).
+            if (typeof j.coins === "number") { balance = j.coins; renderBalance(); }
             var candidates = [];
             WHEEL_PRIZES.forEach(function(p, i){ if (p === prize) candidates.push(i); });
             var idx = candidates[Math.floor(Math.random() * candidates.length)];
@@ -5129,8 +5142,6 @@ body{background:var(--om-bg)!important}
               wheelSpinning = false;
               wheelSpunToday = true;
               if (prize > 0) {
-                balance = j.coins;
-                renderBalance();
                 $("spinNote").textContent = "آفرین! " + fmtUsd(prize) + " از گردونه بردی و به موجودی‌ات اضافه شد.";
                 toast("گردونه: +" + fmtUsd(prize));
               } else {
@@ -8517,6 +8528,7 @@ body{background:var(--om-bg)!important}
             if (window.shellAvatar) window.shellAvatar(m.url);
           } else if (m.type === 'authed') {
             PKO.authed = true; PKO.userId = m.userId; PKO.name = m.name;
+            window.__ledgerTestMode = !!m.ledgerTest;
             if (window.shellProfile) window.shellProfile(m);
             pkCoins(m.coins);
             var aeb = document.getElementById('adminEntryBtn');
