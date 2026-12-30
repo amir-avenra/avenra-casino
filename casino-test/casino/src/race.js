@@ -244,14 +244,18 @@ class RaceMatch {
     }
     const fin = this.players.filter((p) => p.finished);
     if (fin.length === 2) {
-      // Both finished: the faster finisher wins.
-      const w = this.players[0].finishMs <= this.players[1].finishMs ? 0 : 1;
-      return this.finish(w);
+      // Both crossed in the same tick: whoever is further past the line
+      // (more progress) wins; exactly equal progress is a draw. Never
+      // default to player 0.
+      const a = this.players[0].car.progress, b = this.players[1].car.progress;
+      if (a === b) return this.finish(-2);
+      return this.finish(a > b ? 0 : 1);
     }
     if (fin.length === 1) {
-      // One finished: the other gets 15s to finish, then the finisher wins.
-      if (!this._finishGraceEndsAt) this._finishGraceEndsAt = Date.now() + 15000;
-      if (Date.now() >= this._finishGraceEndsAt) return this.finish(this.players.findIndex((p) => p.finished));
+      // First to finish wins the pot — immediately. (The old 15s grace
+      // let the loser keep accumulating progress and the 2:30 timeout
+      // could then declare the later finisher the winner.)
+      return this.finish(this.players.findIndex((p) => p.finished));
     }
     this.emit();
   }
@@ -393,7 +397,10 @@ class RaceMatch {
     let di = c.lastIdx - (c._prevIdx != null ? c._prevIdx : c.lastIdx);
     if (di > TRACK_N / 2) di -= TRACK_N;
     if (di < -TRACK_N / 2) di += TRACK_N;
-    if (di > 0 && di < 12) c.progress += di;
+    // Accept forward movement up to the nearest-index search window; a
+    // larger jump is a cut/teleport and earns nothing. (di>=12 used to
+    // be discarded, so a fast crossing could lose lap progress.)
+    if (di > 0 && di <= 16) c.progress += di;
     c._prevIdx = c.lastIdx;
     c.lap = Math.floor(c.progress / TRACK_N);
     c.checkpoint = Math.floor(((c.progress % TRACK_N) / TRACK_N) * CHECKPOINTS);
@@ -443,6 +450,10 @@ class RaceMatch {
   // Time limit: most progress wins; an exact tie splits the pot (draw).
   onTimeout() {
     if (this.phase !== 'racing') return;
+    // A finisher always beats a non-finisher, whatever the progress
+    // counters say (the finisher's car stops; the other's keeps counting).
+    const finIdx = this.players.findIndex((p) => p.finished);
+    if (finIdx >= 0) return this.finish(finIdx);
     const a = this.players[0].car.progress;
     const b = this.players[1].car.progress;
     if (Math.abs(a - b) < 1) return this.finish(-2);
@@ -450,6 +461,7 @@ class RaceMatch {
   }
 
   finish(winnerIdx) {
+    if (this.phase === 'finished') return; // onEnd (payout) exactly once
     this.clearTimers();
     this.phase = 'finished';
     this.winner = winnerIdx; // -2 = draw (pot split)
