@@ -242,7 +242,9 @@ class PaymentBotSender:
             return
         chat_id = self._admin_chat()
         text = ADMIN_APPROVAL_REQUEST.format(
-            amount=format_amount(payload["amount_nano"]))
+            amount=format_amount(payload["amount_nano"]),
+            user_id=payload.get("user_id"), destination="?",
+            withdrawal_id=payload.get("correlation_id"))
         buttons = None
         if self.approval_hook is not None:
             text, buttons = self.approval_hook(payload)
