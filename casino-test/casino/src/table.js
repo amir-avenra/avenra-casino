@@ -95,7 +95,7 @@ class Table {
     if (!Number.isSafeInteger(buyin) || buyin < MIN_BUYIN || buyin > MAX_BUYIN) {
       return { ok: false, error: `ورودی باید بین ${fmtUsd(MIN_BUYIN)} تا ${fmtUsd(MAX_BUYIN)} باشد` };
     }
-    if (coins < buyin) return { ok: false, error: 'دلار کافی نداری' };
+    if (coins < buyin) return { ok: false, error: 'موجودی GRAM کافی نیست' };
     this.seats[seatIdx] = {
       userId, name, stack: buyin, bet: 0, folded: false,
       hole: [], contrib: 0, acted: false, disconnected: false, sittingOut: false,
@@ -116,7 +116,7 @@ class Table {
     if (!Number.isSafeInteger(amount) || amount < 1 || seat.stack + amount > MAX_BUYIN) {
       return { ok: false, error: `استک هر بازیکن حداکثر ${fmtUsd(MAX_BUYIN)} است` };
     }
-    if (coins < amount) return { ok: false, error: 'دلار کافی نداری' };
+    if (coins < amount) return { ok: false, error: 'موجودی GRAM کافی نیست' };
     seat.stack += amount;
     // Topped up enough to play again: clear the broke state and restart
     // the game if there are now 2 eligible players (this is what was
