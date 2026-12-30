@@ -53,7 +53,7 @@ ADMIN_APPROVAL_REQUEST = ("درخواست برداشت تستی در انتظا�
 
 
 def format_amount(amount_nano: int) -> str:
-    """nano صحیح -> نمایش دقیق اعشاری (واحد تست)، بدون گردکردن.
+    """nano صحیح -> نمایش دقیق اعشاری (GRAM)، بدون گردکردن.
 
     فقط صفرهای انتهاییِ بخش کسری حذف می‌شوند؛ مثلاً 99_900_000 دقیقاً
     «0.0999» و 99_999_999 دقیقاً «0.099999999» می‌شود، نه «0.1».
@@ -62,8 +62,8 @@ def format_amount(amount_nano: int) -> str:
         raise ValueError("amount_nano must be a non-negative int")
     whole, frac = divmod(amount_nano, 1_000_000_000)
     if frac == 0:
-        return f"{whole} واحد تست"
-    return f"{whole}.{frac:09d}".rstrip("0") + " واحد تست"
+        return f"{whole} GRAM"
+    return f"{whole}.{frac:09d}".rstrip("0") + " GRAM"
 
 
 def render(payload: dict) -> dict | None:
