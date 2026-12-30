@@ -73,7 +73,7 @@ def test_real_bot_exact_instructions_and_withdraw_disabled():
                   "PAYMENT_BOT_USERNAME":"@Botsaz_yeah_bot"}
     svc=PaymentBotService(led,tg,admin_id=ADMIN,env=env,clock=lambda:NOW)
     svc.handle_update(msg("/deposit 0.1"),now=NOW)
-    assert "آدرس-ولت-فرستنده" in tg.sent[-1][1]
+    assert "setwallet" in tg.sent[-1][1]
     svc.handle_update(msg(f"/deposit 100.000000001 {SENDER_F}"),now=NOW)
     assert "از 0.01 تا 100" in tg.sent[-1][1]
     svc.handle_update(msg(f"/deposit 0.1 {SENDER_F}"),now=NOW)
