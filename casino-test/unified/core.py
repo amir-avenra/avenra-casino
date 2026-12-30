@@ -48,8 +48,9 @@ INTENT_TTL = 900
 
 def caps_from_env(env=None):
     """Caps/TTL from env. Real-deposit test mode is tiny by default:
-    exactly 0.1 TON per tx, 0.3 TON user/global per rolling 24h,
-    60-minute intent. Explicit *_NANO env values override (int only)."""
+    0.01-100 TON per tx (inclusive; Amir cap 2026-12-30), 100 TON user and 100 TON global per rolling 24h,
+    60-minute intent. Explicit *_NANO env values override (int only),
+    except the real-mode minimum can never shrink the range above 0.01."""
     env = os.environ if env is None else env
     real = env.get("PAYMENT_REAL_DEPOSIT_TEST") == "1"
     def val(name, default):
@@ -58,10 +59,10 @@ def caps_from_env(env=None):
         if not raw.isdigit() or int(raw) <= 0: raise LedgerError("payment_cap_env_invalid")
         return int(raw)
     return {
-        "per_tx_cap": val("PAYMENT_PER_TX_CAP_NANO", NANO//10 if real else PER_TX),
-        "user_daily_cap": val("PAYMENT_USER_DAILY_CAP_NANO", 3*NANO//10 if real else USER_DAILY),
-        "global_daily_cap": val("PAYMENT_GLOBAL_DAILY_CAP_NANO", 3*NANO//10 if real else GLOBAL_DAILY),
-        "min_deposit": val("PAYMENT_MIN_DEPOSIT_NANO", MIN_DEPOSIT),
+        "per_tx_cap": val("PAYMENT_PER_TX_CAP_NANO", 100*NANO if real else PER_TX),
+        "user_daily_cap": val("PAYMENT_USER_DAILY_CAP_NANO", 100*NANO if real else USER_DAILY),
+        "global_daily_cap": val("PAYMENT_GLOBAL_DAILY_CAP_NANO", 100*NANO if real else GLOBAL_DAILY),
+        "min_deposit": min(val("PAYMENT_MIN_DEPOSIT_NANO", NANO//100 if real else MIN_DEPOSIT), NANO//100) if real else val("PAYMENT_MIN_DEPOSIT_NANO", MIN_DEPOSIT),
         # Real-money intent deadline is 60 minutes, never 60 seconds:
         # a stray env override (e.g. 60) must not shrink it.
         "intent_ttl": max(3600, val("PAYMENT_INTENT_TTL_SECONDS", 3600)) if real
