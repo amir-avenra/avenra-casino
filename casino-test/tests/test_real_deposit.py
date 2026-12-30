@@ -351,3 +351,33 @@ def test_real_deposit_range_001_to_100_and_actual_credit():
         assert any(f"مبلغ: {text} TON" in x[1] for x in tg2.sent)
         row=dict(led2.conn.execute("SELECT * FROM deposit_intents").fetchone())
         assert row["amount_nano"]==amount
+
+
+def test_credited_deposit_visible_in_casino_balance_same_user_shared_db():
+    # Amir: credited deposit did not appear inside casino test bot.
+    # Payment watcher and casino ledger service share runtime/ledger.db
+    # and Telegram user 704758220; balance endpoint must reflect credit.
+    import os, tempfile
+    from casino_test.adapter import CasinoLedgerAdapter
+    with tempfile.TemporaryDirectory() as td:
+        db=os.path.join(td,"ledger.db")
+        pay=UnifiedLedger(db,treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
+        pay.conn.execute("PRAGMA journal_mode=WAL")
+        pay.bind_wallet(ADMIN,SENDER_F,now=NOW)
+        intent=pay.create_deposit_intent(ADMIN,NANO//20,"vis1",now=NOW,sender_wallet=SENDER_F)
+        pay.mark_submitted(ADMIN,intent["correlation_id"],now=NOW)
+        casino=CasinoLedgerAdapter(UnifiedLedger(db,treasury=HOT_F),enabled=True)
+        assert casino.get_balance_cents(ADMIN)==0
+        view={"tx_hash":"cd"*32,"amount_nano":NANO//20,"from_wallet":SENDER_F,
+              "to_wallet":HOT_F,"final":True}
+        out=pay.observe_deposit(intent["correlation_id"],view,dict(view),now=NOW+10)
+        assert out["status"]=="confirmed"
+        # Separate casino connection, same DB/user: 0.05 TON = 5 cents.
+        assert casino.get_balance_cents(ADMIN)==5
+        assert casino.balances_nano(ADMIN)["available"]==NANO//20
+    root=os.path.join(os.path.dirname(__file__),"..")
+    server=open(os.path.join(root,"casino","server.js"),encoding="utf-8").read()
+    html=open(os.path.join(root,"casino","public","casino-mini-app.html"),encoding="utf-8").read()
+    assert "case 'balance_refresh'" in server
+    assert "coinsOf(me.userId, true)" in server  # fresh on auth + refresh
+    assert "balance_refresh" in html and "visibilitychange" in html
