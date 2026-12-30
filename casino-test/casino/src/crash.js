@@ -14,7 +14,9 @@
 //
 // Money never lives here: hooks supplied by server.js hold/settle/refund
 // each bet through the unified-ledger adapter under the idempotency key
-// crash:<roundId>:<userId>. Cash-out payout = floor(stake * multiplier),
+// crash:<roundId>:<userId>:<attempt> (attempt is unique per placed bet,
+// so cancel-then-re-bet in the same round is a fresh hold, never a replay
+// of the refunded one). Cash-out payout = floor(stake * multiplier),
 // profit paid by the house account inside the adapter; crash before
 // cash-out settles at 0 (stake to house). Duplicate cash-out/settlement
 // returns the recorded result and never pays twice. Emergency stop blocks
@@ -47,6 +49,7 @@ class CrashEngine {
     this.tickMs = opts.tickMs ?? 50;
     this.seedQueue = Array.isArray(opts.seedQueue) ? [...opts.seedQueue] : [];
     this.roundSeq = 0;
+    this.betSeq = 0; // unique attempt number per placed bet (see betId)
     this.history = []; // { roundId, crashPoint, seed, commitment }
     this.watchers = new Set();
     this.pendingSettles = []; // { bet, payout } retry queue (ledger hiccup)
@@ -80,7 +83,7 @@ class CrashEngine {
     if (this.nextBets) {
       for (const bet of this.nextBets.values()) {
         bet.roundId = this.round.id;
-        bet.betId = `crash:${this.round.id}:${bet.userId}`;
+        bet.betId = `crash:${this.round.id}:${bet.userId}:${bet.seq}`;
         this.round.bets.set(bet.userId, bet);
       }
     }
@@ -107,9 +110,10 @@ class CrashEngine {
       return { ok: true, bet: this._betView(existing), replay: true };
     }
     const roundId = this.round.phase === 'waiting' ? this.round.id : this.round.id + 1;
+    const seq = ++this.betSeq;
     const bet = {
-      userId, name, stake, roundId,
-      betId: `crash:${roundId}:${userId}`,
+      userId, name, stake, roundId, seq,
+      betId: `crash:${roundId}:${userId}:${seq}`,
       autoCashAt: auto >= 1.01 && auto <= 50 ? Math.floor(auto * 100) / 100 : null,
       status: 'held', // held | cashed | crashed | cancelled
       cashMult: null, payout: null,
