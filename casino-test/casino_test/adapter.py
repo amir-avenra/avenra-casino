@@ -64,6 +64,7 @@ class CasinoLedgerAdapter:
         self.ledger = ledger
         self.enabled = bool(enabled)
         self._play_coins = {}  # disabled-mode emulation of balances.json
+        self._play_bets = {}   # disabled-mode bet records (idempotency)
         if self.enabled:
             self.ledger.conn.executescript(_BETS_SCHEMA)
             self.ledger.conn.commit()
@@ -103,18 +104,40 @@ class CasinoLedgerAdapter:
     def hold_bet(self, user_id, stake_cents, bet_id, now=None):
         stake = _cents_to_nano(stake_cents)
         if not self.enabled:
+            old = self._play_bets.get(bet_id)
+            if old:
+                if old["user_id"] != user_id or old["stake_cents"] != stake_cents:
+                    raise LedgerError("bet_id_reused")
+                if old["status"] != "held":
+                    raise LedgerError("bet_already_terminal")
+                return dict(old)  # replay: no second deduction
             if self._pc_add(user_id, -stake_cents) is None:
                 raise LedgerError("insufficient_available")
-            return {"bet_id": bet_id, "status": "held", "mode": "play_coin"}
+            self._play_bets[bet_id] = {"bet_id": bet_id, "user_id": user_id,
+                                       "stake_cents": stake_cents,
+                                       "status": "held", "mode": "play_coin"}
+            return dict(self._play_bets[bet_id])
         old = self._bet(bet_id)
         if old:
             if old["user_id"] != user_id or old["stake_nano"] != stake:
                 raise LedgerError("bet_id_reused")
+            if old["status"] != "held":
+                # Replaying a settled/refunded bet must not look like a
+                # fresh hold — the caller would run a free bet.
+                raise LedgerError("bet_already_terminal")
             return old  # idempotent replay: no second hold
         now = self.ledger._now(now)
-        # Ledger checks stop_games + available; raises before any write.
-        self.ledger.hold_for_game(user_id, stake, f"bet:{bet_id}", now=now)
+        # ONE transaction: ledger hold + bet row. A crash between them used
+        # to strand the stake in held_for_game with no bet to refund.
         with self.ledger._tx():
+            if self.ledger.stops().get("stop_games"):
+                raise LedgerError("games_stopped")
+            if self.ledger.balances(user_id)["available"] < stake:
+                raise LedgerError("insufficient_available")
+            self.ledger._post("game_hold", f"game_hold:bet:{bet_id}",
+                              f"bet:{bet_id}",
+                              [(user_id, "available", -stake),
+                               (user_id, "held_for_game", stake)], user_id, now)
             self.ledger.conn.execute(
                 "INSERT INTO casino_bets VALUES(?,?,?,NULL,'held',?,?)",
                 (bet_id, user_id, stake, now, now))
@@ -136,6 +159,12 @@ class CasinoLedgerAdapter:
             return bet  # idempotent replay
         if bet["status"] != "held":
             raise LedgerError("illegal_transition")
+        # Payout ceiling: no game pays >100x stake (crash auto-cash cap is
+        # 50x). A caller bug (nano as cents, double-added stake) must not
+        # mint money from the house silently.
+        if payout > bet["stake_nano"] * 100:
+            raise LedgerError("payout_too_large")
+        self._check_match_pot(bet, payout)
         now = self.ledger._now(now)
         user_id, stake = bet["user_id"], bet["stake_nano"]
         entries = [(user_id, "held_for_game", -stake)]
@@ -152,9 +181,43 @@ class CasinoLedgerAdapter:
                 "updated_at=? WHERE bet_id=?", (payout, now, bet_id))
         return self._bet(bet_id)
 
+    # 1v1/4p match pot conservation: total paid out (settles + refunds)
+    # for one match can never exceed the pot. bet_id = game:match:user[:x]
+    _POT_GAMES = {"penalty", "race", "trade", "nardi", "hokm"}
+
+    def _check_match_pot(self, bet, payout_nano):
+        parts = bet["bet_id"].split(":")
+        if len(parts) < 3 or parts[0] not in self._POT_GAMES:
+            return
+        prefix = parts[0] + ":" + parts[1] + ":"
+        rows = self.ledger.conn.execute(
+            "SELECT user_id, stake_nano, payout_nano, status FROM casino_bets"
+            " WHERE bet_id LIKE ?", (prefix + "%",)).fetchall()
+        per_user = {}
+        paid_out = 0
+        for r in rows:
+            per_user[r["user_id"]] = per_user.get(r["user_id"], 0) + r["stake_nano"]
+            if r["status"] in ("settled", "refunded"):
+                paid_out += r["payout_nano"] or 0
+        if parts[0] == "hokm":
+            cap = sum(per_user.values())          # 4 stakes in, 4 out
+        else:
+            cap = 2 * max(per_user.values())      # pot = 2x each side's paid
+        if paid_out + payout_nano > cap:
+            raise LedgerError("match_pot_exceeded")
+
     def refund_bet(self, bet_id, now=None):
         if not self.enabled:
-            raise LedgerError("ledger_test_disabled")
+            old = self._play_bets.get(bet_id)
+            if old is None:
+                raise LedgerError("bet_not_found")
+            if old["status"] == "refunded":
+                return dict(old)
+            if old["status"] != "held":
+                raise LedgerError("illegal_transition")
+            self._pc_add(old["user_id"], old["stake_cents"])
+            old["status"] = "refunded"
+            return dict(old)
         bet = self._bet(bet_id)
         if bet is None:
             raise LedgerError("bet_not_found")
@@ -162,20 +225,43 @@ class CasinoLedgerAdapter:
             return bet  # idempotent replay
         if bet["status"] != "held":
             raise LedgerError("illegal_transition")
+        self._check_match_pot(bet, bet["stake_nano"])
         now = self.ledger._now(now)
-        self.ledger.release_game_hold(bet["user_id"], bet["stake_nano"],
-                                      f"bet:{bet_id}", now=now)
+        # ONE transaction: release + status (crash between them stranded
+        # the bet 'held' with zero held funds).
         with self.ledger._tx():
+            self.ledger._post("game_release", f"game_release:bet:{bet_id}",
+                              f"bet:{bet_id}",
+                              [(bet["user_id"], "held_for_game", -bet["stake_nano"]),
+                               (bet["user_id"], "available", bet["stake_nano"])],
+                              "system", now)
             self.ledger.conn.execute(
                 "UPDATE casino_bets SET status='refunded',payout_nano=?,"
                 "updated_at=? WHERE bet_id=?", (bet["stake_nano"], now, bet_id))
         return self._bet(bet_id)
 
+    def refund_all_held(self, now=None):
+        """Startup reconciliation: refund every still-held bet. The casino
+        calls this on boot in test mode — match state is in-memory, so any
+        held bet at boot belongs to a match that no longer exists and
+        would otherwise lock the stake forever. Idempotent per bet."""
+        if not self.enabled:
+            raise LedgerError("ledger_test_disabled")
+        rows = self.ledger.conn.execute(
+            "SELECT bet_id FROM casino_bets WHERE status='held'").fetchall()
+        refunded = []
+        for r in rows:
+            self.refund_bet(r["bet_id"], now=now)
+            refunded.append(r["bet_id"])
+        return refunded
+
     # ---------- house prize (wheel: no stake, prize from house) ----------
     def credit_prize(self, user_id, amount_cents, prize_id, now=None):
-        """Idempotent house->available prize credit (wheel spin). Blocked
-        by stop_games like any new game result; replay never double-pays."""
+        """Idempotent house->available prize credit (wheel spin). Replay
+        never double-pays; not stop-blocked (spin already decided)."""
         amount = _cents_to_nano(amount_cents)
+        if amount_cents > 100:  # wheel prizes are 3/5c; cap mint-by-bug
+            raise LedgerError("prize_too_large")
         if not self.enabled:
             raise LedgerError("ledger_test_disabled")
         row = self.ledger.conn.execute(
@@ -186,8 +272,10 @@ class CasinoLedgerAdapter:
             if old["user_id"] != user_id or old["amount_nano"] != amount:
                 raise LedgerError("prize_id_reused")
             return old
-        if self.ledger.stops().get("stop_games"):
-            raise LedgerError("games_stopped")
+        # No stop check here: the spin was already decided/recorded (the
+        # casino checks stop before spinning). Blocking the credit would
+        # lose a won prize with no way to respin; like settle/refund of an
+        # in-flight game, paying it out is always allowed.
         now = self.ledger._now(now)
         with self.ledger._tx():
             self.ledger._post("game_prize", f"game_prize:{prize_id}",
