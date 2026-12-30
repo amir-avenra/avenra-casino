@@ -194,3 +194,77 @@ def test_watcher_rescue_already_sent_after_restart_marked_processed():
     assert ev[-1]["status"]=="confirmed" and ev[-1]["credited_amount_nano"]==99_900_000
     w.poll_once(now=NOW+120)
     assert led.balances(ADMIN)["available"]==99_900_000
+
+# --- 2026-12-30 rpc_outage head incident regression ---
+from payment_completion.rpc import RpcUnavailable as _RpcU
+import payment_completion.providers as _prov
+
+class _HeadDown(MockRpcSource):
+    def head(self): raise _RpcU(f"{self.name}_head_http_429")
+
+def test_head_outage_does_not_block_credit_when_txs_agree():
+    led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
+    led.bind_wallet(ADMIN,SENDER_F,now=NOW)
+    intent=led.create_deposit_intent(ADMIN,NANO//10,"r-head",now=NOW,sender_wallet=SENDER_F)
+    led.mark_submitted(ADMIN,intent["correlation_id"],now=NOW)
+    cid=intent["correlation_id"]
+    view={"tx_hash":"aa"*32,"amount_nano":99_900_000,"from_wallet":SENDER_F,
+          "to_wallet":HOT_F,"final":True}
+    a=_HeadDown("toncenter",deposits={cid:view}); b=_HeadDown("tonapi",deposits={cid:view})
+    events=DepositWatcher(led,a,b).poll_once(now=NOW)
+    assert led.balances(ADMIN)["available"]==99_900_000  # actual amount once
+    assert any(e["kind"]=="rpc_head_unavailable" and "http_429" in e["detail"] for e in events)
+    DepositWatcher(led,a,b).poll_once(now=NOW)
+    assert led.balances(ADMIN)["available"]==99_900_000
+
+def test_provider_retry_backoff_ua_and_detail_no_secret():
+    import io, json as _json, urllib.error
+    calls=[]; sleeps=[]
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self,*a): return False
+        def read(self): return _json.dumps({"seqno":42}).encode()
+    def fake_urlopen(req,timeout=None):
+        calls.append(req)
+        if len(calls)<3:
+            raise urllib.error.HTTPError(req.full_url,429,"rate", {"Retry-After":"1"}, io.BytesIO(b"{}"))
+        return Resp()
+    orig=_prov.urllib.request.urlopen; _prov.urllib.request.urlopen=fake_urlopen
+    try:
+        env={"PAYMENT_HOT_WALLET":HOT_F,"PAYMENT_RPC_B_URL":"https://tonapi.io",
+             "PAYMENT_RPC_B_KEY":" secret-key "}
+        src=TonApiSource("b",env=env,clock=lambda:NOW,sleeper=sleeps.append)
+        assert src.head()=={"seq":42,"seen_at":NOW}
+    finally:
+        _prov.urllib.request.urlopen=orig
+    assert len(calls)==3 and len(sleeps)==2
+    assert calls[0].get_header("User-agent").startswith("AVENRA-")
+    assert calls[0].get_header("Authorization")=="Bearer secret-key"
+
+def test_provider_http_error_detail_provider_status_no_key():
+    import io, urllib.error
+    def fake_urlopen(req,timeout=None):
+        raise urllib.error.HTTPError(req.full_url,401,"no",{},io.BytesIO(b"{}"))
+    orig=_prov.urllib.request.urlopen; _prov.urllib.request.urlopen=fake_urlopen
+    try:
+        env={"PAYMENT_HOT_WALLET":HOT_F,"PAYMENT_RPC_B_URL":"https://tonapi.io",
+             "PAYMENT_RPC_B_KEY":"secret-key"}
+        src=TonApiSource("b",env=env,clock=lambda:NOW,sleeper=lambda s:None)
+        try:
+            src.head(); assert False
+        except _RpcU as exc:
+            assert str(exc)=="tonapi_head_http_401" and "secret" not in str(exc)
+    finally:
+        _prov.urllib.request.urlopen=orig
+
+def test_toncenter_head_v2_fallback_and_tx_cache():
+    paths=[]
+    def fetcher(path):
+        paths.append(path)
+        if "v3/masterchainInfo" in path: raise _RpcU("toncenter_head_http_429")
+        if "getMasterchainInfo" in path: return {"ok":True,"result":{"last":{"seqno":77}}}
+        return {"transactions":[]}
+    src=ToncenterSource("a",env={"PAYMENT_HOT_WALLET":HOT_F},clock=lambda:NOW,fetcher=fetcher)
+    assert src.head()["seq"]==77
+    src.deposit_view("dep_x"); src.deposit_view("dep_y")
+    assert sum("transactions" in p for p in paths)==1  # cached within poll
