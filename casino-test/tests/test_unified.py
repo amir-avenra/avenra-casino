@@ -329,3 +329,52 @@ def test_outbox_payload_audience_and_destination(led):
     assert alerts and all(p["audience"] == "admin" for p in alerts)
     history = led.outbox_history(U)  # admin alerts never in user history
     assert all(json.loads(h["payload"])["audience"] == "user" for h in history)
+
+
+# ---------- audit fixes ----------
+def test_wallet_binding_unique_across_users(led):
+    with pytest.raises(LedgerError):
+        led.bind_wallet(99, WALLET, now=T0)  # shared wallet = deposit steal
+
+
+def test_emergency_off_keeps_individual_stop_and_renotifies(led):
+    led.set_stop("stop_games", True, "admin", now=T0)
+    led.emergency_stop(True, "admin", now=T0)
+    assert led.stops()["stop_deposits"] is True
+    led.emergency_stop(False, "admin", now=T0)
+    assert led.stops()["stop_games"] is True       # individual stop survives
+    assert led.stops()["stop_deposits"] is False
+    led.emergency_stop(True, "admin", now=T0)
+    led.emergency_stop(False, "admin", now=T0)
+    rows = led.conn.execute(
+        "SELECT COUNT(*) FROM outbox WHERE topic='switch' "
+        "AND correlation_id='emergency'").fetchone()[0]
+    assert rows == 4  # every cycle notifies, none swallowed by dedup
+
+
+def test_deposit_credit_blocked_during_stop_then_credits_once(led):
+    intent = led.create_deposit_intent(U, NANO, "d-stop", now=T0)
+    led.mark_submitted(U, intent["correlation_id"], now=T0)
+    view = {"tx_hash": "tx-stop", "amount_nano": NANO, "from_wallet": WALLET,
+            "to_wallet": led.treasury, "final": True}
+    led.emergency_stop(True, "admin", now=T0)
+    out = led.observe_deposit(intent["correlation_id"], view, dict(view), now=T0)
+    assert out["status"] != "confirmed"
+    assert led.balances(U)["available"] == 0
+    led.emergency_stop(False, "admin", now=T0)
+    out = led.observe_deposit(intent["correlation_id"], view, dict(view), now=T0)
+    assert out["status"] == "confirmed"
+    assert led.balances(U)["available"] == NANO
+    assert led.verify() == []
+
+
+def test_approve_blocked_by_stop_and_wallet_rebind(led):
+    deposit(led)
+    wd = led.request_withdrawal(U, NANO // 2, WALLET, "w-stop", now=T0)
+    led.set_stop("stop_withdrawals", True, "admin", now=T0)
+    with pytest.raises(LedgerError):
+        led.approve_withdrawal(wd["withdrawal_id"], "admin", now=T0)
+    led.set_stop("stop_withdrawals", False, "admin", now=T0)
+    led.bind_wallet(U, "MOCK_WALLET_NEW", now=T0)
+    with pytest.raises(LedgerError):
+        led.approve_withdrawal(wd["withdrawal_id"], "admin", now=T0)
