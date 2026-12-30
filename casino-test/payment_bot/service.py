@@ -19,7 +19,7 @@
   کهنه/تکراری/جعلی یا غیرمدیر هیچ پولی جابه‌جا نمی‌کند.
 - /deposit فقط intent واریز تستی می‌سازد و لینک مانیفست TON Connect
   روی آدرس موقت تونل + payload تراکنش را نشان می‌دهد؛ هیچ تراکنش
-  واقعی TON ساخته/امضا/ارسال نمی‌شود و موجودی شارژ نمی‌شود مگر با
+  واقعی GRAM ساخته/امضا/ارسال نمی‌شود و موجودی شارژ نمی‌شود مگر با
   مشاهدهٔ واچرها (که در تست mock است).
 - بعد از تأیید برداشت، تسویه فقط mock است (MockSigner) و فقط وقتی
   PAYMENT_MOCK_SETTLE خاموش نشده باشد؛ برچسب «تستی» روی همهٔ متن‌هاست.
@@ -73,8 +73,8 @@ ERROR_TEXTS_FA = {
     "global_daily_cap": "سقف روزانهٔ کل سیستم پر شده است؛ بعد از ۲۴ ساعت "
                         "دوباره تلاش کن.",
     "per_tx_cap": "مبلغ از سقف هر تراکنش بیشتر است؛ در تست شبکهٔ واقعی "
-                  "حداکثر 100 TON مجاز است.",
-    "below_minimum": "حداقل مبلغ واریز واقعی 0.01 TON است؛ مثلاً /deposit 0.05",
+                  "حداکثر 100 GRAM مجاز است.",
+    "below_minimum": "حداقل مبلغ واریز واقعی 0.01 GRAM است؛ مثلاً /deposit 0.05",
     "bad_amount": "مبلغ را درست بنویس، مثلاً /deposit 0.1",
     "wallet_not_connected": "ولت متصل برای حسابت ثبت نشده است؛ اول اتصال "
                             "ولت را در مینی‌اپ تست انجام بده.",
@@ -266,7 +266,7 @@ class PaymentBotService:
         on = [name for name, value in stops.items() if value]
         pending = len(self.queue.pending_queue())
         base = public_base_url(self.env)
-        mode = ("⚠️ تست شبکهٔ واقعی: واریز از 0.01 تا 100 TON؛ "
+        mode = ("⚠️ تست شبکهٔ واقعی: واریز از 0.01 تا 100 GRAM؛ "
                 "برداشت واقعی خاموش است.\n" if self.real_deposit else "")
         return ("🧪 وضعیت ربات پرداخت تستی\n" + mode +
                 f"ربات: {self.env.get('PAYMENT_BOT_USERNAME', '@Botsaz_yeah_bot')}\n"
@@ -304,13 +304,13 @@ class PaymentBotService:
     def _deposit_text(self, parts, now):
         if self.real_deposit:
             if len(parts) != 3:
-                return ("⚠️ تست شبکهٔ واقعی — واریز از 0.01 تا 100 TON\n"
+                return ("⚠️ تست شبکهٔ واقعی — واریز از 0.01 تا 100 GRAM\n"
                         "قالب درست:\n/deposit 0.05 <آدرس-ولت-فرستنده>\n"
                         "آدرس فرستنده همان ولتی است که از آن پول را "
                         "می‌فرستی؛ سید/کلید خصوصی را هرگز نفرست.")
             amount = parse_amount_nano(parts[1])
             if not (NANO // 100 <= amount <= 100 * NANO):
-                return ("⚠️ در این تست مبلغ واریز باید از 0.01 تا 100 TON "
+                return ("⚠️ در این تست مبلغ واریز باید از 0.01 تا 100 GRAM "
                         "باشد؛ مبلغ دیگری نفرست.")
             from payment_completion.providers import (canonical_address,
                                                       validate_ton_address)
@@ -328,9 +328,9 @@ class PaymentBotService:
                 now=now, sender_wallet=sender)
             intent = self.ledger.mark_submitted(
                 self.admin_id, intent["correlation_id"], now=now)
-            amount_text = format_amount(amount).removesuffix(" واحد تست")
-            return ("⚠️ واریز واقعی شبکهٔ TON — دقیقاً همین‌ها را بفرست:\n"
-                    f"مبلغ: {amount_text} TON بفرست؛ اگر کارمزد از مبلغ کم شد، همان مبلغ واقعی رسیده شارژ می‌شود.\n"
+            amount_text = format_amount(amount).removesuffix(" GRAM")
+            return ("⚠️ واریز واقعی شبکهٔ GRAM — دقیقاً همین‌ها را بفرست:\n"
+                    f"مبلغ: {amount_text} GRAM بفرست؛ اگر کارمزد از مبلغ کم شد، همان مبلغ واقعی رسیده شارژ می‌شود.\n"
                     f"به آدرس:\n{intent['destination']}\n"
                     f"از ولت فرستنده:\n{sender}\n"
                     f"کامنت دقیق (کپی کن):\n{intent['correlation_id']}\n"
@@ -361,7 +361,7 @@ class PaymentBotService:
     def _withdraw_text(self, parts, now):
         if self.real_deposit:
             return ("⛔ برداشت واقعی در این مرحله خاموش است؛ فقط واریز "
-                    "از 0.01 تا 100 TON تست می‌شود. هیچ امضای واقعی انجام نمی‌شود.")
+                    "از 0.01 تا 100 GRAM تست می‌شود. هیچ امضای واقعی انجام نمی‌شود.")
         if len(parts) != 2:
             return "🧪 قالب درست: /withdraw 0.1"
         amount = parse_amount_nano(parts[1])
@@ -443,7 +443,7 @@ class PaymentBotService:
         self.dispatch(now=now)
         outcome = result["status"]
         if outcome == "approved" and self.mock_settle:
-            # TEST ONLY: mock signer + mock settle, no real TON transfer.
+            # TEST ONLY: mock signer + mock settle, no real GRAM transfer.
             self.ledger.sign_withdrawal(result["withdrawal_id"],
                                         MockSigner(), now=now)
             self.dispatch(now=now)
