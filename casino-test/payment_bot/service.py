@@ -40,6 +40,7 @@ from unified.core import NANO, LedgerError, MockSigner, UnifiedLedger, caps_from
 from payment_completion.tonconnect import (build_manifest, connect_payload,
                                            deposit_tx_payload, manifest_url,
                                            public_base_url)
+from payment_completion.deeplinks import tonkeeper_buttons
 from payment_completion.withdrawal_watcher import AdminApprovalQueue
 
 from .flow import PaymentBotFlow
@@ -320,7 +321,10 @@ class PaymentBotService:
             self._send(chat_id, reply)
             self.dispatch(now=now)
             return {"command": command, "admin": is_admin, "moved": False}
-        self._send(chat_id, reply)
+        if isinstance(reply, tuple):
+            self._send(chat_id, reply[0], buttons=reply[1])
+        else:
+            self._send(chat_id, reply)
         self.dispatch(now=now)
         return {"command": command, "admin": is_admin}
 
@@ -519,20 +523,13 @@ class PaymentBotService:
                 now=now, sender_wallet=sender)
             intent = self.ledger.mark_submitted(
                 user_id, intent["correlation_id"], now=now)
-            amount_text = format_amount(amount).removesuffix(" GRAM")
-            return ("⚠️ واریز واقعی شبکهٔ GRAM — دقیقاً همین‌ها را بفرست:\n"
-                    f"مبلغ: {amount_text} GRAM بفرست؛ اگر کارمزد از مبلغ کم شد، همان مبلغ واقعی رسیده شارژ می‌شود.\n"
-                    f"به آدرس:\n{intent['destination']}\n"
-                    f"از ولت ثبت‌شدهٔ خودت:\n{sender}\n"
-                    f"کامنت دقیق (کپی کن):\n{intent['correlation_id']}\n"
-                    "مهلت: ۶۰ دقیقه. بدون کامنت یا از ولت اشتباه موجودی "
-                    "شارژ نمی‌شود.\n"
-                    "بعد از ارسال، واچرها دو منبع شبکه را چک می‌کنند؛ "
-                    "فقط بعد از قطعی‌شدن و تطابق ولت/کامنت، پیام «واریز "
-                    "قطعی شد» می‌آید و مبلغ واقعی رسیده "
-                    "به موجودی‌ات اضافه می‌شود."
-                    + ("" if self.real_withdrawal else
-                       " برداشت واقعی در این مرحله خاموش است."))
+            return (f"💎 واریز {format_amount(amount)}\n"
+                    "دکمه را بزن؛ مبلغ، آدرس و کامنت آماده است. فقط تأیید کن.\n"
+                    f"از ولت خودت: {mask_wallet(sender)}\n"
+                    "مهلت: ۶۰ دقیقه",
+                    tonkeeper_buttons(intent["destination"], amount,
+                                      intent["correlation_id"],
+                                      label="واریز با Tonkeeper"))
         if len(parts) != 2:
             return "🧪 قالب درست: /deposit 0.1"
         amount = parse_amount_nano(parts[1])
@@ -602,22 +599,13 @@ class PaymentBotService:
                 "پیام بازبینی مدیر با دکمه‌های دومرحله‌ای ارسال می‌شود.")
 
     def _manual_send_instructions(self, wd):
-        amount_text = format_amount(wd["amount_nano"]).removesuffix(" GRAM")
-        hot = (self.env.get("PAYMENT_HOT_WALLET") or "").strip() \
-            or self.ledger.treasury
-        return ("⚠️ تأیید نهایی شد — حالا فقط خودت ارسال کن:\n"
-                f"از اپ ولت کازینو (ولت دریافت) دقیقاً {amount_text} GRAM "
-                "بفرست.\n"
-                f"از آدرس:\n{hot}\n"
-                f"به آدرس (ولت ثبت‌شدهٔ کاربر {wd['user_id']}):\n{wd['destination']}\n"
-                f"کامنت دقیق (کپی کن):\n{wd['withdrawal_id']}\n"
-                "مهلت ارسال: ۶۰ دقیقه. کارمزد شبکه جدا از مبلغ است؛ "
-                "مبلغ ارسالی دقیقاً همین باشد، نه کمتر نه بیشتر.\n"
-                "دوبار نفرست و بعد از مهلت هم نفرست؛ اگر نفرستی، مبلغ "
-                "قفل‌شده خودکار به موجودی‌ات برمی‌گردد.\n"
-                "سید/کلید را هیچ‌جا وارد نکن، فقط داخل اپ ولت خودت "
-                "امضا کن. بعد از قطعی‌شدن، واچر هر دو منبع شبکه را "
-                "چک می‌کند و پیام «برداشت انجام شد» می‌آید.")
+        return (f"✅ برداشت تأیید شد: {format_amount(wd['amount_nano'])}\n"
+                f"به ولت کاربر: {mask_wallet(wd['destination'])}\n"
+                "دکمه را بزن؛ مبلغ، آدرس و کامنت آماده است. فقط در Tonkeeper تأیید کن.\n"
+                "مهلت: ۶۰ دقیقه — دوبار نفرست.",
+                tonkeeper_buttons(wd["destination"], wd["amount_nano"],
+                                  wd["withdrawal_id"],
+                                  label="ارسال برداشت با Tonkeeper"))
 
     # ---------- callbacks: two-step approval ----------
     def handle_callback(self, callback, now=None):
@@ -687,7 +675,8 @@ class PaymentBotService:
             result = self.ledger.begin_manual_withdrawal(
                 result["withdrawal_id"], self.admin_id, now=now)
             self.dispatch(now=now)
-            self._send(chat_id, self._manual_send_instructions(result))
+            _txt, _btns = self._manual_send_instructions(result)
+            self._send(chat_id, _txt, buttons=_btns)
             self._strip(chat_id, message_id,
                         "⚠️ برداشت واقعی تأیید شد؛ منتظر ارسال دستی خودت است")
             self._toast(callback_id, DONE_TOAST)
