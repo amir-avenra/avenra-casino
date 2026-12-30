@@ -322,3 +322,32 @@ def test_factory_empty_admin_id_defaults_to_amir(tmp_path):
         "PAYMENT_BOT_STATE_DIR": str(tmp_path / "state")})
     assert service.admin_id == ADMIN
     assert service.env["PAYMENT_BOT_USERNAME"] == "@Botsaz_yeah_bot"
+
+
+def test_seed_funding_does_not_consume_daily_deposit_cap(env):
+    """رگرسیون ۲۰۲۶-۱۲-۳۰: شارژ اولیهٔ $3 تستی (سه واریز mock یک‌واحدی
+    phone-test-fund-*) سقف روزانهٔ کاربر را پر می‌کرد و اولین /deposit 0.1
+    با user_daily_cap رد می‌شد."""
+    ledger, telegram, service = env
+    for i in (1, 2, 3):
+        intent = ledger.create_deposit_intent(
+            ADMIN, NANO, f"phone-test-fund-{ADMIN}-{i}", now=NOW)
+        ledger.mark_submitted(ADMIN, intent["correlation_id"], now=NOW)
+        view = {"tx_hash": f"mocktx-phone-test-fund-{ADMIN}-{i}",
+                "amount_nano": NANO, "from_wallet": WALLET,
+                "to_wallet": intent["destination"], "final": True}
+        assert ledger.observe_deposit(
+            intent["correlation_id"], view, dict(view),
+            now=NOW)["status"] == "confirmed"
+    service.handle_command("/deposit 0.1", ADMIN, ADMIN, now=NOW)
+    assert any("intent واریز تستی ساخته شد" in m[1] for m in telegram.sent)
+
+
+def test_daily_cap_error_is_persian_not_raw_code(env):
+    ledger, telegram, service = env
+    for i in (1, 2, 3):  # واریزهای واقعی کاربر: سقف ۳ پر می‌شود
+        ledger.create_deposit_intent(ADMIN, NANO, f"real-{i}", now=NOW)
+    service.handle_command("/deposit 0.1", ADMIN, ADMIN, now=NOW)
+    texts = [m[1] for m in telegram.sent]
+    assert any("سقف روزانه" in t for t in texts)
+    assert not any("user_daily_cap" in t for t in texts)
