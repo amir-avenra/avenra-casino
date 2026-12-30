@@ -78,8 +78,9 @@ def test_real_bot_exact_instructions_and_withdraw_disabled():
     assert "از 0.01 تا 100" in tg.sent[-1][1]
     svc.handle_update(msg(f"/deposit 0.1 {SENDER_F}"),now=NOW)
     text="\n".join(x[1] for x in tg.sent)
-    assert HOT_F in text and SENDER_F in text and "کامنت دقیق" in text
-    assert "برداشت واقعی" in text
+    urls=[b["url"] for _c,_t,btns in tg.sent for row in (btns or []) for b in row if "url" in b]
+    assert any(HOT_F in u and "amount=100000000" in u and "text=dep_" in u for u in urls)
+    assert any("app.tonkeeper.com" in u for u in urls)
     intent=dict(led.conn.execute("SELECT * FROM deposit_intents").fetchone())
     assert intent["wallet_address"]==SENDER_F
     assert intent["destination"]==HOT_F
