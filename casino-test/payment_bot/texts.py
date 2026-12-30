@@ -26,7 +26,7 @@ TEXTS = {
         "failed": ("new", "واریز تستی ناموفق",
                    "❌ واریز تستی ناموفق بود\nمبلغ: {amount}\nچیزی از موجودی کم یا به آن اضافه نشد."),
         "expired": ("new", "واریز تستی منقضی شد",
-                    "⌛ مهلت واریز تستی تمام شد\nمبلغ: {amount}\nاگر لازم است، یک واریز تستی تازه بساز."),
+                    "⌛ مهلت این واریز تمام شد و دیگر معتبر نیست؛ روی آن پول نفرست.\nمبلغ: {amount}\nشناسه: {correlation_id}\nاگر لازم است، یک واریز تازه بساز."),
     },
     "withdrawal": {
         # requested یعنی «در صف تأیید مدیر» و پیام دوم جدا ساخته نمی‌شود.
@@ -77,4 +77,5 @@ def render(payload: dict) -> dict | None:
         raise ValueError(f"unknown topic/status: {topic}/{status}") from None
     amount = format_amount(payload["amount_nano"])  # مبلغ در همهٔ وضعیت‌ها الزامی است
     return {"delivery": delivery, "history_label": label,
-            "text": template.format(amount=amount)}
+            "text": template.format(amount=amount,
+                                    correlation_id=payload.get("correlation_id", "-"))}
