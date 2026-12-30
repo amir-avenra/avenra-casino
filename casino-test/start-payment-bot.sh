@@ -8,7 +8,17 @@ cd "$(dirname "$0")"
 ROOT="$PWD"
 mkdir -p runtime/logs runtime/payment-bot-state
 
-alive() { [ -f "runtime/$1.pid" ] && kill -0 "$(cat "runtime/$1.pid")" 2>/dev/null; }
+alive() {
+  [ -f "runtime/$1.pid" ] || return 1
+  pid="$(cat "runtime/$1.pid")"
+  kill -0 "$pid" 2>/dev/null || return 1
+  # A stale pid file whose pid was reused by another process must not
+  # read as "already running" while the bot itself is dead.
+  if [ -r "/proc/$pid/cmdline" ]; then
+    tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q "payment_bot.service" || return 1
+  fi
+  return 0
+}
 
 if [ -f .env.test ]; then set -a; . ./.env.test; set +a; fi
 if [ -z "${PAYMENT_BOT_TOKEN:-}" ]; then
@@ -34,13 +44,20 @@ PAYMENT_BOT_TEST=1 \
   PAYMENT_HOT_WALLET="${PAYMENT_HOT_WALLET:-}" \
   nohup python3 -m payment_bot.service > runtime/logs/payment-bot.log 2>&1 &
 echo $! > runtime/payment-bot.pid
-sleep 2
-if alive payment-bot; then
+# Preflight (getMe + getWebhookInfo) can fail closed, e.g. a webhook
+# left by the old bot-builder: wait for the polling line, not just
+# for the process to exist.
+for i in $(seq 1 20); do
+  alive payment-bot || break
+  grep -q "polling as" runtime/logs/payment-bot.log 2>/dev/null && break
+  sleep 0.5
+done
+if alive payment-bot && grep -q "polling as" runtime/logs/payment-bot.log 2>/dev/null; then
   echo "Payment bot is up (pid $(cat runtime/payment-bot.pid))."
   echo "Log: runtime/logs/payment-bot.log"
   echo "On the phone: open @Botsaz_yeah_bot and send /start"
 else
-  echo "ERROR: payment bot did not stay up — see runtime/logs/payment-bot.log"
+  echo "ERROR: payment bot is NOT answering — see runtime/logs/payment-bot.log"
   tail -n 20 runtime/logs/payment-bot.log 2>/dev/null
   exit 1
 fi
