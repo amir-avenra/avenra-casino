@@ -21,6 +21,7 @@ Safety rules of this layer:
 """
 import time
 
+from .providers import canonical_address
 from .rpc import RpcUnavailable
 from .state import WatcherState
 
@@ -60,6 +61,26 @@ class DepositWatcher:
             return None
         return min(head_a["seq"], head_b["seq"])
 
+    @staticmethod
+    def _canonical(view, intent):
+        """Reconcile raw vs friendly address forms and hash case between
+        the two providers, so format differences never latch rpc_dispute.
+        Addresses equal to the intent's (in any form) become the intent
+        strings the ledger checks exactly; others become canonical raw,
+        which still mismatches and only alerts."""
+        if view is None:
+            return None
+        out = dict(view)
+        out["tx_hash"] = str(out.get("tx_hash", "")).lower()
+        for key, expected in (("from_wallet", intent["wallet_address"]),
+                              ("to_wallet", intent["destination"])):
+            canon = canonical_address(out.get(key))
+            if canon is not None and canon == canonical_address(expected):
+                out[key] = expected
+            elif canon is not None:
+                out[key] = canon
+        return out
+
     def poll_once(self, now=None):
         """One sweep. Returns list of event dicts (alerts + intent results)."""
         now = self.clock() if now is None else now
@@ -82,6 +103,8 @@ class DepositWatcher:
                 continue  # retry next poll; cursor does not skip it
             if view_a is None and view_b is None:
                 continue  # not seen yet on either source: normal waiting
+            view_a = self._canonical(view_a, intent)
+            view_b = self._canonical(view_b, intent)
             result = self.ledger.observe_deposit(cid, view_a, view_b, now=now)
             events.append({"kind": "observed", "correlation_id": cid,
                            "status": result["status"], "at": now})
