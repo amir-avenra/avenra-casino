@@ -87,3 +87,56 @@ def test_real_bot_exact_instructions_and_withdraw_disabled():
     svc.handle_update(msg("/withdraw 0.1"),now=NOW)
     assert any("برداشت واقعی در این مرحله خاموش" in x[1] for x in tg.sent)
     assert led.conn.execute("SELECT COUNT(*) FROM withdrawals").fetchone()[0]==0
+
+def test_real_ttl_never_60_seconds_and_expiry_once():
+    # Stray env override of 60 must not shrink the 60-minute deadline.
+    caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1","PAYMENT_INTENT_TTL_SECONDS":"60"})
+    assert caps["intent_ttl"]==3600
+    led=UnifiedLedger(treasury=HOT_F,caps=caps)
+    led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
+    intent=led.create_deposit_intent(ADMIN,NANO//10,"ttl1",now=NOW,sender_wallet=SENDER_F)
+    led.mark_submitted(ADMIN,intent["correlation_id"],now=NOW)
+    assert intent["expires_at"]-intent["created_at"]==3600
+    assert led.expire_intents(now=NOW+61)==0   # not 60 seconds
+    assert led.expire_intents(now=NOW+3599)==0
+    assert led.expire_intents(now=NOW+3601)==1
+    assert led.expire_intents(now=NOW+3700)==0  # exactly once
+    sent=[]
+    led.dispatch_outbox(sent.append,now=NOW+3700)
+    led.dispatch_outbox(sent.append,now=NOW+3800)
+    expired=[p for p in sent if p["status"]=="expired"]
+    assert len(expired)==1
+
+def test_late_deposit_after_expiry_alerts_never_credits():
+    led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
+    led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
+    intent=led.create_deposit_intent(ADMIN,NANO//10,"late1",now=NOW,sender_wallet=SENDER_F)
+    led.mark_submitted(ADMIN,intent["correlation_id"],now=NOW)
+    cid=intent["correlation_id"]
+    assert led.expire_intents(now=NOW+3601)==1
+    view={"tx_hash":"bb"*32,"amount_nano":NANO//10,"from_wallet":SENDER_F,
+          "to_wallet":HOT_F,"final":True}
+    a=MockRpcSource("a",deposits={cid:view},seq=10,seen_at=NOW+3700)
+    b=MockRpcSource("b",deposits={cid:dict(view)},seq=10,seen_at=NOW+3700)
+    w=DepositWatcher(led,a,b)
+    w.poll_once(now=NOW+3700); w.poll_once(now=NOW+3800)
+    assert led.balances(ADMIN)["available"]==0  # never auto-credit late
+    alerts=[r for r in led.conn.execute(
+        "SELECT * FROM outbox WHERE topic='alert' AND status='late_arrival_review'")]
+    assert len(alerts)==1  # manual review, exactly one alert
+
+def test_mismatch_and_duplicate_never_credit():
+    led=UnifiedLedger(treasury=HOT_F,caps=caps_from_env({"PAYMENT_REAL_DEPOSIT_TEST":"1"}))
+    led.bind_wallet(ADMIN,"TESTWALLET",now=NOW)
+    intent=led.create_deposit_intent(ADMIN,NANO//10,"mm1",now=NOW,sender_wallet=SENDER_F)
+    led.mark_submitted(ADMIN,intent["correlation_id"],now=NOW)
+    cid=intent["correlation_id"]
+    bad={"tx_hash":"cc"*32,"amount_nano":NANO//10-1,"from_wallet":SENDER_F,
+         "to_wallet":HOT_F,"final":True}
+    out=led.observe_deposit(cid,bad,dict(bad),now=NOW+10)
+    assert out["status"]!="confirmed" and led.balances(ADMIN)["available"]==0
+    good=dict(bad,amount_nano=NANO//10)
+    out=led.observe_deposit(cid,good,dict(good),now=NOW+20)
+    assert out["status"]=="confirmed"
+    led.observe_deposit(cid,good,dict(good),now=NOW+30)  # duplicate replay
+    assert led.balances(ADMIN)["available"]==NANO//10  # credited once only
