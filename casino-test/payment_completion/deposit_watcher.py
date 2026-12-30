@@ -2,8 +2,8 @@
 
 Reads two independent RPC sources, builds the two views in the exact shape
 ledger.observe_deposit(correlation_id, view_a, view_b) already expects and
-hands them over. Credit logic is NOT rewritten here: exact amount/wallet
-match, anti-replay, RPC-dispute latch, stop switches and finality all stay
+hands them over. Credit logic is NOT rewritten here: actual-amount credit,
+anti-replay, RPC-dispute latch, stop switches and finality all stay
 inside the ledger.
 
 Safety rules of this layer:
@@ -16,8 +16,8 @@ Safety rules of this layer:
 - Persistent cursor: the last fully processed head seq and every credited
   correlation_id survive restart, so resume after outage never re-credits
   (the ledger also refuses double credit by tx_hash).
-- Expiry sweeper runs ledger.expire_intents each poll; late / mismatched
-  deposits are never auto-credited (ledger alerts + manual review).
+- Expiry sweeper runs ledger.expire_intents each poll; late deposits credit the
+  actual received amount; dust/excess alert for manual review.
 """
 import time
 
@@ -101,8 +101,9 @@ class DepositWatcher:
             return events  # outage/lag: no auto-credit this round
         for intent in self._open_intents(now=now):
             cid = intent["correlation_id"]
-            if self.state.was_processed(cid):
-                continue
+            if self.state.was_processed(cid) and \
+                    intent["status"] in ("confirmed", "failed"):
+                continue  # open/expired re-observed: ledger is idempotent
             try:
                 view_a = self.source_a.deposit_view(cid)
                 view_b = self.source_b.deposit_view(cid)
@@ -125,8 +126,10 @@ class DepositWatcher:
             view_b = self._canonical(view_b, intent)
             result = self.ledger.observe_deposit(cid, view_a, view_b, now=now)
             events.append({"kind": "observed", "correlation_id": cid,
-                           "status": result["status"], "at": now})
-            if result["status"] in ("confirmed", "failed", "expired"):
+                           "status": result["status"], "at": now,
+                           "credited_amount_nano":
+                               result.get("credited_amount_nano")})
+            if result["status"] in ("confirmed", "failed"):
                 self.state.mark_processed(cid)
         self.state.advance_cursor(head_seq)
         return events
