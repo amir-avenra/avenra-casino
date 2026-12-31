@@ -548,6 +548,11 @@ class UnifiedLedger:
             "pending_requested_at": row["pending_wallet_requested_at"],
             "pending_confirmed": bool(row["pending_wallet_confirmed"]),
             "change_available_at": row["wallet_change_available_at"],
+            "withdrawal_caps": {
+                "per_tx_nano": self.withdrawal_per_tx_cap,
+                "user_daily_nano": self.withdrawal_user_daily_cap,
+                "global_daily_nano": self.withdrawal_global_daily_cap,
+            },
         }
 
     def request_wallet_change(self, user_id, wallet_address, now=None,
