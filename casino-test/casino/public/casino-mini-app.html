@@ -3593,12 +3593,16 @@ body{background:var(--om-bg)!important}
               <b>تغییر ولت در انتظار</b>
               <div class="ow-row"><span>ولت جدید</span><bdi id="ownWalletNew" dir="ltr"></bdi></div>
               <p id="ownWalletLeft"></p>
-              <small>برداشت تا فعال شدن ولت جدید به ولت فعلی می‌رود.</small>
+              <small>تا فعال شدن ولت جدید، واریز و برداشت با ولت فعلی است.</small>
             </div>
             <button type="button" class="btn gold" id="ownWalletConnect" style="width:100%;min-height:56px;font-size:17px">اتصال ولت و ثبت آن</button>
-            <small style="display:block;margin:6px 0;line-height:1.8">ولت را یک بار وصل کن تا ثبت شود؛ بعد واریز فقط با یک تأیید انجام می‌شود.</small>
-            <input id="ownWalletInput" dir="ltr" inputmode="text" autocomplete="off" placeholder="آدرس عمومی ولت GRAM" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;margin:6px 0">
-            <button type="button" class="btn gold" id="ownWalletSet" style="width:100%">ثبت ولت من</button>
+            <small id="ownWalletConnectHint" style="display:block;margin:6px 0;line-height:1.8">ولت را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و لازم نیست چیزی تایپ کنی.</small>
+            <div id="ownWalletPicked" hidden style="margin:6px 0;line-height:1.9">ولت انتخاب‌شده: <bdi id="ownWalletPickedAddr" dir="ltr"></bdi></div>
+            <details id="ownWalletManual" style="margin-top:8px">
+              <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;color:#c9bba6;font-size:13px">ثبت دستی آدرس (فقط اگر اتصال ولت کار نکرد)</summary>
+              <input id="ownWalletInput" dir="ltr" inputmode="text" autocomplete="off" placeholder="آدرس عمومی ولت GRAM" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;margin:6px 0">
+              <button type="button" class="btn" id="ownWalletSet" style="width:100%;min-height:48px">ثبت دستی ولت من</button>
+            </details>
             <div style="display:flex;gap:8px;margin-top:8px">
               <button type="button" class="btn" id="ownWalletConfirm" style="flex:1;display:none">تأیید تغییر ولت</button>
               <button type="button" class="btn" id="ownWalletCancel" style="flex:1;display:none">لغو تغییر</button>
@@ -14468,7 +14472,7 @@ function ownWalletSend(obj){ try{ if(typeof PKO!=='undefined'&&PKO.ws&&PKO.ws.re
 function maskOwnWallet(a){ return a&&a.length>14?a.slice(0,6)+'…'+a.slice(-4):(a||'ثبت نشده'); }
 /* own wallet + pending change. Display and buttons only: the ledger decides,
    including the 24h cooldown. */
-var OWN={pending:null,skew:0,op:"",timer:0};
+var OWN={pending:null,current:null,skew:0,op:"",timer:0};
 var OWN_ERR={wallet_invalid:"آدرس ولت معتبر نیست؛ دوباره بررسی‌اش کن.",wallet_already_bound:"این ولت برای کاربر دیگری ثبت شده است.",wallet_change_not_pending:"الان تغییر ولتی در انتظار نیست.",ledger_test_disabled:"این بخش فعلاً در دسترس نیست."};
 var OWN_OK={bound:"ولت ثبت شد.",already_bound:"این ولت همین حالا ثبت شده است.",pending_confirmation:"درخواست ثبت شد. برای شروع دورهٔ ۲۴ ساعته تأییدش کن.",confirmed:"تأیید شد؛ دورهٔ انتظار شروع شد.",cancelled:"تغییر ولت لغو شد."};
 /* never show a raw server code; Persian server sentences pass through */
@@ -14478,7 +14482,7 @@ function ownMsg(t,bad){ var m=ownEl('ownWalletMsg'); if(m){ m.textContent=t||'';
 function ownAsk(on){ var q=ownEl('ownWalletAsk'); if(!q)return; q.hidden=!on; ownEl('ownWalletCancel').setAttribute('aria-expanded',on?'true':'false'); }
 function ownBusy(op){
   OWN.op=op; clearTimeout(OWN.timer);
-  ['ownWalletSet','ownWalletConfirm','ownWalletCancel','ownWalletAskYes'].forEach(function(id){ var b=ownEl(id); if(b)b.disabled=!!op; });
+  ['ownWalletSet','ownWalletConnect','ownWalletConfirm','ownWalletCancel','ownWalletAskYes'].forEach(function(id){ var b=ownEl(id); if(b)b.disabled=!!op; });
   if(op) OWN.timer=setTimeout(function(){ ownBusy(''); ownMsg('پاسخی نرسید؛ کمی بعد وضعیت را دوباره ببین.',true); },10000);
 }
 function ownCountdown(){
@@ -14509,10 +14513,12 @@ function renderOwnWallet(w){
   ownEl('ownWalletPending').hidden=!next;
   ownEl('ownWalletNew').textContent=next?maskOwnWallet(next):'';
   ownCountdown();
-  ownEl('ownWalletSet').textContent=next?'ثبت آدرس دیگر (زمان از نو شروع می‌شود)':(w&&w.wallet_address?'درخواست تغییر ولت':'ثبت ولت من');
+  OWN.current=(w&&w.wallet_address)||null;
+  ownEl('ownWalletSet').textContent=next?'ثبت دستی آدرس دیگر (زمان از نو شروع می‌شود)':(w&&w.wallet_address?'ثبت دستی درخواست تغییر ولت':'ثبت دستی ولت من');
+  if(typeof ownConnectLabel==='function') ownConnectLabel();
   cf.style.display=(next&&!w.pending_confirmed)?'':'none';
   cx.style.display=next?'':'none';
-  if(w&&w.result){ ownBusy(''); ownMsg(OWN_OK[w.result]||''); if(w.result!=='confirmed'&&w.result!=='cancelled') ownEl('ownWalletInput').value=''; }
+  if(w&&w.result){ ownBusy(''); if(typeof ownConnectLabel==='function') ownConnectLabel(); ownMsg(OWN_OK[w.result]||''); if(w.result!=='confirmed'&&w.result!=='cancelled'){ ownEl('ownWalletInput').value=''; ownEl('ownWalletPicked').hidden=true; } }
 }
 function payAmountNano(){
   var v=(document.getElementById('payAmount').value||'').trim().replace(',','.');
@@ -14533,43 +14539,59 @@ function payAmountNano(){
   function tcReady(cb){
     if(window.TON_CONNECT_UI){ cb(); return; }
     var sc=document.createElement('script'); sc.src='/vendor/tonconnect-ui.min.js?v='+Date.now();
-    sc.onload=cb; sc.onerror=function(){ ownMsg('اتصال ولت بارگذاری نشد؛ آدرس را دستی وارد کن.',true); };
+    sc.onload=cb; sc.onerror=function(){ var b=ownEl('ownWalletConnect'); if(b)b.disabled=false; ownConnectLabel(); ownMsg('اتصال ولت بارگذاری نشد؛ از ثبت دستی پایین استفاده کن.',true); };
     document.head.appendChild(sc);
   }
   function tcInit(){
     if(!window.tcUI) window.tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+'/tonconnect-manifest.json'});
     return window.tcUI;
   }
-  function tcLabel(){
-    var b=ownEl('ownWalletConnect'); if(!b)return;
-    var c=window.tcUI&&window.tcUI.connected;
-    b.textContent=c?'✅ ولت وصل است':'اتصال ولت و ثبت آن';
+  function ownConnectLabel(){
+    var b=ownEl('ownWalletConnect'); if(!b||OWN.op)return;
+    var hint=ownEl('ownWalletConnectHint');
+    if(OWN.pending){ b.textContent='اتصال ولت دیگر و ثبت آن (زمان از نو شروع می‌شود)'; if(hint)hint.textContent='ولت دیگری را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و دورهٔ انتظار از نو شروع می‌شود.'; }
+    else if(OWN.current){ b.textContent='اتصال ولت جدید و درخواست تغییر'; if(hint)hint.textContent='ولت جدید را از فهرست انتخاب کن؛ آدرسش خودکار ثبت و درخواست تغییر فرستاده می‌شود. قانون ۲۴ ساعت سر جایش است.'; }
+    else { var c=window.tcUI&&window.tcUI.connected; b.textContent=c?'✅ ولت وصل است — ثبت آن':'اتصال ولت و ثبت آن'; if(hint)hint.textContent='ولت را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و لازم نیست چیزی تایپ کنی.'; }
   }
+  window.ownConnectLabel=ownConnectLabel;
   ownEl('ownWalletConnect').addEventListener('click',function(){
-    var b=ownEl('ownWalletConnect'); b.disabled=true; b.textContent='در حال اتصال ولت…'; ownMsg('');
+    var b=ownEl('ownWalletConnect'); var change=!!OWN.current;
+    b.disabled=true; b.textContent='در حال باز کردن فهرست ولت‌ها…'; ownMsg('');
     tcReady(function(){
       try{
         var ui=tcInit();
-        var ready=ui.connected?Promise.resolve(ui.wallet):ui.connectWallet();
+        /* Change flow must show the wallet picker for the NEW wallet:
+           an existing connection would silently reuse the old wallet, so
+           disconnect it first. The registered wallet itself is untouched
+           until the ledger accepts the change request (24h rule). */
+        var ready;
+        if(ui.connected&&change) ready=Promise.resolve(ui.disconnect()).then(function(){ return ui.connectWallet(); });
+        else ready=ui.connected?Promise.resolve(ui.wallet):ui.connectWallet();
         ready.then(function(w){
           var addr=(w&&w.account&&w.account.address)||(ui.wallet&&ui.wallet.account&&ui.wallet.account.address);
-          b.disabled=false; tcLabel();
+          b.disabled=false; ownConnectLabel();
           if(!addr){ ownMsg('ولت وصل نشد؛ دوباره تلاش کن.',true); return; }
           if(ui.wallet&&ui.wallet.account&&ui.wallet.account.chain&&String(ui.wallet.account.chain)!=='-239'){ ownMsg('ولت روی شبکهٔ اصلی نیست.',true); return; }
+          /* auto-fill: the picked address goes in by itself, no typing */
+          ownEl('ownWalletInput').value=addr;
+          ownEl('ownWalletPickedAddr').textContent=maskOwnWallet(addr);
+          ownEl('ownWalletPicked').hidden=false;
+          var ws=null; try{ ws=PKO.ws&&PKO.ws.readyState===1?PKO.ws:null; }catch(e){}
+          if(!ws){ ownEl('ownWalletManual').open=true; ownMsg('ولت انتخاب شد ولی اتصال برقرار نیست؛ کمی بعد با دکمهٔ ثبت دستی بفرستش.',true); return; }
           act({type:'wallet_set',wallet:addr});
-        }).catch(function(){ b.disabled=false; tcLabel(); ownMsg('اتصال ولت لغو شد یا انجام نشد؛ دوباره تلاش کن.',true); });
-      }catch(e){ b.disabled=false; tcLabel(); ownMsg('ولت باز نشد؛ آدرس را دستی وارد کن.',true); }
+        }).catch(function(){ b.disabled=false; ownConnectLabel(); ownMsg(change?'انتخاب ولت جدید انجام نشد؛ ولت ثبت‌شده‌ات عوض نشده است. برای واریز، ولت فعلی را دوباره وصل کن.':'اتصال ولت لغو شد یا انجام نشد؛ دوباره تلاش کن.',true); });
+      }catch(e){ b.disabled=false; ownConnectLabel(); ownMsg('فهرست ولت‌ها باز نشد؛ از ثبت دستی پایین استفاده کن.',true); }
     });
   });
   /* silently restore a previous connection so deposit is one tap */
-  tcReady(function(){ try{ var ui=tcInit(); if(ui.onStatusChange)ui.onStatusChange(tcLabel); setTimeout(tcLabel,1500); }catch(e){} });
+  tcReady(function(){ try{ var ui=tcInit(); if(ui.onStatusChange)ui.onStatusChange(ownConnectLabel); setTimeout(ownConnectLabel,1500); }catch(e){} });
   ownEl('ownWalletConfirm').addEventListener('click',function(){ act({type:'wallet_confirm'}); });
   ownEl('ownWalletCancel').addEventListener('click',function(){ ownMsg(''); ownAsk(true); ownEl('ownWalletAskNo').focus({preventScroll:true}); });
   ownEl('ownWalletAskNo').addEventListener('click',function(){ ownAsk(false); ownEl('ownWalletCancel').focus({preventScroll:true}); });
   ownEl('ownWalletAskYes').addEventListener('click',function(){ act({type:'wallet_cancel'}); });
   setInterval(ownCountdown,1000);
   document.getElementById('payDeposit').addEventListener('click',function(){ var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'deposit_create',amountNano:n}); });
-  document.getElementById('payWithdraw').addEventListener('click',function(){ if(!(window.tcUI&&window.tcUI.connected)){ ownMsg('اول ولت را با دکمهٔ «اتصال ولت و ثبت آن» وصل کن.',true); ownEl('ownWalletBox').scrollIntoView({block:'start',behavior:'smooth'}); return; } var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'withdrawal_request',amountNano:n}); });
+  document.getElementById('payWithdraw').addEventListener('click',function(){ if(!(window.tcUI&&window.tcUI.connected)){ ownMsg('اول ولت ثبت‌شده‌ات را با دکمهٔ اتصال ولت بالا وصل کن.',true); ownEl('ownWalletBox').scrollIntoView({block:'start',behavior:'smooth'}); return; } var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'withdrawal_request',amountNano:n}); });
 })();
 
 shellRenderFeed([]);
@@ -18624,6 +18646,10 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
 #depBox .dep-val{display:block;margin:4px 0 8px;direction:ltr;text-align:left;font:700 13.5px/1.7 ui-monospace,monospace;color:#fcf8f0;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 #depBox button{display:block;width:100%;min-height:48px;border-radius:12px;border:1px solid rgba(233,189,69,.55);background:#1a0f10;color:#f3dfae;font:800 14px inherit;font-family:inherit;cursor:pointer}
 #depBox button.dep-new{margin-top:12px}
+#depBox button.dep-cancel,#depBox button.dep-close{margin-top:12px;min-height:52px;border-color:#4a3034;background:transparent;color:#e7ddd0}
+#depBox .dep-cancel-ask{margin-top:10px;padding:12px;border:1px solid #4a3034;border-radius:12px;background:#120b0b;text-align:right}
+#depBox .dep-cancel-ask p{margin:0 0 10px;font-size:13px;line-height:1.9;color:#e7ddd0}
+#depBox .dep-cancel-ask button{margin-top:8px}
 #depBox .dep-from{margin:12px 0 0;font-size:12px;color:#a99c8b;line-height:1.9}
 #depBox .dep-net{margin:8px 0 0;font-size:11.5px;color:#ff9aa6}
 @media (prefers-reduced-motion:reduce){.dep-steps li.now::before,#depBox .dep-check{animation:none}}
@@ -18755,7 +18781,28 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
       frag.appendChild(el("p","dep-note","ولت را انتخاب کن و فقط تأیید بزن؛ بعدش خودکار برمی‌گردی اینجا."));
       if(dep.from){ var p=el("p","dep-from","فقط از ولت ثبت‌شدهٔ خودت: "); var w=el("bdi",null,maskOwnWallet(dep.from)); w.dir="ltr"; p.appendChild(w); frag.appendChild(p); }
     }
-    if(state==="waiting"||state==="review") frag.appendChild(el("p","dep-net"));
+    if(state==="waiting"||state==="review"){
+      frag.appendChild(el("p","dep-net"));
+      /* No backend deposit-cancel exists, so this only closes the page
+         locally and stops polling: it never credits or cancels money.
+         A payment already sent still credits via the watcher. */
+      if(state==="waiting"){
+        var ask=el("div","dep-cancel-ask"); ask.hidden=true;
+        ask.appendChild(el("p",null,"اگر هنوز پرداخت نکرده‌ای، این صفحه بسته می‌شود و می‌توانی درخواست جدید بسازی؛ چیزی از ولتت کم نمی‌شود. اگر پرداخت کرده‌ای، نبند؛ واریزت بعد از بررسی شبکه به موجودی اضافه می‌شود."));
+        var yes=el("button",null,"بله، پرداخت نکرده‌ام؛ ببند"); yes.type="button";
+        yes.addEventListener("click",function(){ clear(); out.textContent="درخواست واریز بسته شد؛ اگر پرداختی انجام نشده باشد چیزی از ولتت کم نشده است. می‌توانی درخواست جدید بسازی."; input.closest(".dep-pick").scrollIntoView({block:"start",behavior:"smooth"}); });
+        var no=el("button",null,"نه، همین صفحه بماند"); no.type="button";
+        no.addEventListener("click",function(){ ask.hidden=true; });
+        ask.appendChild(yes); ask.appendChild(no);
+        var cx=el("button","dep-cancel","لغو این درخواست و برگشت به کیف پول"); cx.type="button";
+        cx.addEventListener("click",function(){ ask.hidden=!ask.hidden; if(!ask.hidden) yes.focus({preventScroll:true}); });
+        frag.appendChild(cx); frag.appendChild(ask);
+      } else {
+        var cl=el("button","dep-close","بستن این صفحه و برگشت به کیف پول"); cl.type="button";
+        cl.addEventListener("click",function(){ clear(); out.textContent="صفحه بسته شد؛ پرداختت دیده شده و بعد از بررسی شبکه به موجودی اضافه می‌شود. دوباره ارسال نکن."; input.closest(".dep-pick").scrollIntoView({block:"start",behavior:"smooth"}); });
+        frag.appendChild(cl);
+      }
+    }
     else { var n=el("button","dep-new",state==="done"?"باشه":"درخواست جدید"); n.type="button";
       n.addEventListener("click",function(){ clear(); input.value=""; syncAmount(); input.closest(".dep-pick").scrollIntoView({block:"start",behavior:"smooth"}); });
       frag.appendChild(n); }
