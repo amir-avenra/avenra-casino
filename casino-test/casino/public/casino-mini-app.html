@@ -8564,7 +8564,7 @@ body{background:var(--om-bg)!important}
             var w = PKO.ws;
             if (!w || w.readyState !== 1) return;
             try { w.send(JSON.stringify({ type: 'ping' })); } catch (e) {}
-            if (!PKO.hbDead && Date.now() - (PKO.hbLast || 0) > 3000) {
+            if (!document.hidden && !PKO.hbDead && Date.now() - (PKO.hbLast || 0) > 8000) {
               PKO.hbDead = true; PKO.wasDown = true;
               pkConn(false);
               pkStatus('اتصال قطع شد؛ در حال تلاش دوباره…');
@@ -8590,7 +8590,7 @@ body{background:var(--om-bg)!important}
           if (m.type === 'avatar') {
             if (window.shellAvatar) window.shellAvatar(m.url);
           } else if (m.type === 'authed') {
-            PKO.authed = true; PKO.userId = m.userId; PKO.name = m.name;
+            PKO.authed = true; PKO._dup=0; PKO.userId = m.userId; PKO.name = m.name;
             window.__ledgerTestMode = !!m.ledgerTest;
             if (window.shellProfile) window.shellProfile(m);
             pkCoins(m.coins);
@@ -8671,9 +8671,11 @@ body{background:var(--om-bg)!important}
           if (PKO.hbTimer) { clearInterval(PKO.hbTimer); PKO.hbTimer = null; }
           PKO.wasDown = true;
           pkConn(false);
-          if (ev && ev.code === 4001) { // the same account was opened somewhere else
-            toast('این حساب در جای دیگری باز شد.');
-            pkStatus('این حساب در دستگاه/تب دیگری باز شد.');
+          if (ev && ev.code === 4001) { // returning from wallet app can briefly duplicate the session
+            PKO._dup=(PKO._dup||0)+1;
+            if(PKO._dup>3) toast('این حساب در جای دیگری باز شد.');
+            if (PKO.reconnectTimer) clearTimeout(PKO.reconnectTimer);
+            PKO.reconnectTimer = setTimeout(pkConnect, 1200);
             return;
           }
           pkStatus('اتصال به سرور قطع شد؛ در حال تلاش دوباره…');
@@ -14415,7 +14417,7 @@ function shellNet(ok) {
   clearTimeout(SHELL.offTimer);
   if (ok) { bn.classList.remove('show'); return; }
   // Only show the banner for outages longer than 1.5 s (no flicker on a quick reconnect).
-  SHELL.offTimer = setTimeout(function () { bn.classList.add('show'); }, 1500);
+  SHELL.offTimer = setTimeout(function () { bn.classList.add('show'); }, 5000);
 }
 
 function shellOnMsg(ev) {
@@ -14471,7 +14473,8 @@ window.addEventListener('online', function () { if (typeof pkConnect === 'functi
 
 
 function ownWalletSend(obj){ try{ if(typeof PKO!=='undefined'&&PKO.ws&&PKO.ws.readyState===1){PKO.ws.send(JSON.stringify(obj));return true;} }catch(e){} var r=document.getElementById('payResult'); if(r)r.textContent='اتصال برقرار نیست؛ مینی‌اپ را ببند و دوباره باز کن.'; return false; }
-function maskOwnWallet(a){ return a&&a.length>14?a.slice(0,6)+'…'+a.slice(-4):(a||'ثبت نشده'); }
+function friendlyWallet(a){ var m=/^(-?\d+):([0-9a-fA-F]{64})$/.exec(String(a||'').trim()); if(!m)return a; var bytes=[0x51,parseInt(m[1],10)&255]; for(var i=0;i<64;i+=2)bytes.push(parseInt(m[2].substr(i,2),16)); var crc=0; bytes.forEach(function(b){ crc^=b<<8; for(var j=0;j<8;j++)crc=(crc&0x8000)?(((crc<<1)^0x1021)&0xffff):((crc<<1)&0xffff); }); bytes.push(crc>>8,crc&255); var bin=''; bytes.forEach(function(b){bin+=String.fromCharCode(b);}); return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_'); }
+function maskOwnWallet(a){ a=friendlyWallet(a); return a&&a.length>14?a.slice(0,6)+'…'+a.slice(-4):(a||'ثبت نشده'); }
 /* own wallet + pending change. Display and buttons only: the ledger decides,
    including the 24h cooldown. */
 var OWN={pending:null,current:null,skew:0,op:"",timer:0};
@@ -14520,7 +14523,7 @@ function renderOwnWallet(w){
   if(typeof ownConnectLabel==='function') ownConnectLabel();
   cf.style.display=(next&&!w.pending_confirmed)?'':'none';
   cx.style.display=next?'':'none';
-  if(w&&w.result){ ownBusy(''); if(typeof ownConnectLabel==='function') ownConnectLabel(); ownMsg(OWN_OK[w.result]||''); if(w.result!=='confirmed'&&w.result!=='cancelled'){ ownEl('ownWalletInput').value=''; ownEl('ownWalletPicked').hidden=true; } }
+  if(w&&w.result){ ownBusy(''); if(typeof ownConnectLabel==='function') ownConnectLabel(); ownMsg(OWN_OK[w.result]||''); ownEl('ownWalletInput').value=''; ownEl('ownWalletPicked').hidden=true; }
 }
 function payAmountNano(){
   var v=(document.getElementById('payAmount').value||'').trim().replace(',','.');
@@ -14540,8 +14543,11 @@ function payAmountNano(){
      Deposit then is one tap (already connected -> sendTransaction). */
   function tcReady(cb){
     if(window.TON_CONNECT_UI){ cb(); return; }
-    var sc=document.createElement('script'); sc.src='/vendor/tonconnect-ui.min.js?v='+Date.now();
-    sc.onload=cb; sc.onerror=function(){ var b=ownEl('ownWalletConnect'); if(b)b.disabled=false; ownConnectLabel(); ownMsg('اتصال ولت بارگذاری نشد؛ از ثبت دستی پایین استفاده کن.',true); };
+    if(window.__tcLoading){ window.__tcLoading.push(cb); return; }
+    window.__tcLoading=[cb];
+    var sc=document.createElement('script'); sc.src='/vendor/tonconnect-ui.min.js';
+    sc.onload=function(){ var q=window.__tcLoading; window.__tcLoading=null; q.forEach(function(f){f();}); };
+    sc.onerror=function(){ window.__tcLoading=null; var b=ownEl('ownWalletConnect'); if(b)b.disabled=false; ownConnectLabel(); ownMsg('اتصال ولت بارگذاری نشد؛ از ثبت دستی پایین استفاده کن.',true); };
     document.head.appendChild(sc);
   }
   function tcInit(){
@@ -14575,7 +14581,7 @@ function payAmountNano(){
           if(!addr){ ownMsg('ولت وصل نشد؛ دوباره تلاش کن.',true); return; }
           if(ui.wallet&&ui.wallet.account&&ui.wallet.account.chain&&String(ui.wallet.account.chain)!=='-239'){ ownMsg('ولت روی شبکهٔ اصلی نیست.',true); return; }
           /* auto-fill: the picked address goes in by itself, no typing */
-          ownEl('ownWalletInput').value=addr;
+          addr=friendlyWallet(addr); ownEl('ownWalletInput').value=addr;
           ownEl('ownWalletPickedAddr').textContent=maskOwnWallet(addr);
           ownEl('ownWalletPicked').hidden=false;
           var ws=null; try{ ws=PKO.ws&&PKO.ws.readyState===1?PKO.ws:null; }catch(e){}
@@ -18806,7 +18812,7 @@ span.gx[data-usd]::after{margin-left:4px}
     if(!dep||!dep.tx){ payError(btn,"درخواست واریز را دوباره بساز."); return; }
     if(!window.TON_CONNECT_UI){
       btn.disabled=true; btn.textContent="در حال بارگذاری ولت…";
-      var s=document.createElement("script"); s.src="/vendor/tonconnect-ui.min.js?v="+Date.now();
+      var s=document.createElement("script"); s.src="/vendor/tonconnect-ui.min.js";
       s.onload=function(){ btn.disabled=false; payWithWallet(btn); };
       s.onerror=function(){ payError(btn,"اتصال ولت بارگذاری نشد؛ با دکمهٔ Tonkeeper پایین پرداخت کن."); };
       document.head.appendChild(s); return;
