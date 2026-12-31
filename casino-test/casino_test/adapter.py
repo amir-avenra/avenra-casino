@@ -313,7 +313,10 @@ class CasinoLedgerAdapter:
     def wallet_status(self, user_id, now=None):
         if not self.enabled: raise LedgerError("ledger_test_disabled")
         self.ledger.bind_wallet_from_confirmed_deposit(user_id, now=now)
-        return self.ledger.wallet_status(user_id, now=now)
+        out = self.ledger.wallet_status(user_id, now=now)
+        # Read-only, for the wallet page breakdown (display only).
+        out["balances_nano"] = self.ledger.balances(user_id)
+        return out
 
     def set_wallet(self, user_id, wallet_address, now=None):
         if not self.enabled: raise LedgerError("ledger_test_disabled")
