@@ -4,6 +4,8 @@
 هیچ نوشتنی روی دفتر نیست. امضا، دلیل داخلی و شناسهٔ تأییدکننده نشان
 داده نمی‌شود. دلار فقط معادل نمایشی با قیمت سرور است.
 """
+from datetime import datetime, timedelta, timezone
+
 from unified.core import NANO, UnifiedLedger
 
 from .texts import format_amount
@@ -20,6 +22,43 @@ _TITLE = {
     "a": "✅ برداشت‌های تأیید شده و در حال ارسال (هنوز قطعی نشده)",
     "h": "🧾 تاریخچهٔ برداشت‌ها",
 }
+
+
+_TEHRAN = timezone(timedelta(hours=3, minutes=30))
+_MONTHS = ("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+           "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
+_WEEKDAYS = ("دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه",
+             "یکشنبه")  # datetime.weekday(): Monday=0
+_FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def to_jalali(gy, gm, gd):
+    """میلادی -> شمسی (الگوریتم حسابی رایج)."""
+    before = (0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+    gy2 = gy + 1 if gm > 2 else gy
+    days = (355666 + 365 * gy + (gy2 + 3) // 4 - (gy2 + 99) // 100
+            + (gy2 + 399) // 400 + gd + before[gm - 1])
+    jy = -1595 + 33 * (days // 12053)
+    days %= 12053
+    jy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        jy += (days - 1) // 365
+        days = (days - 1) % 365
+    if days < 186:
+        return jy, 1 + days // 31, 1 + days % 31
+    return jy, 7 + (days - 186) // 30, 1 + (days - 186) % 30
+
+
+def jalali_time(epoch):
+    """همان شکل تاریخ مینی‌اپ، به وقت تهران. فقط نمایش."""
+    if not epoch:
+        return "-"
+    d = datetime.fromtimestamp(int(epoch), tz=_TEHRAN)
+    jy, jm, jd = to_jalali(d.year, d.month, d.day)
+    date = f"{jd} {_MONTHS[jm - 1]} {jy}".translate(_FA_DIGITS)
+    clock = f"{d.hour:02d}:{d.minute:02d}".translate(_FA_DIGITS)
+    return f"{_WEEKDAYS[d.weekday()]} {date}، ساعت {clock}"
 
 
 def page_rows(ledger, kind, page, size):
