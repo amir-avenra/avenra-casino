@@ -8218,6 +8218,14 @@ body{background:var(--om-bg)!important}
         { left: '50%', top: '58%' }, { left: '70%', top: '68%' }, { left: '67%', top: '27%' },
         { left: '50%', top: '21%' }, { left: '33%', top: '27%' }, { left: '30%', top: '68%' },
       ];
+      /* Phone layout (display only): a taller table with a free slot for every bet.
+         Seats are anchored by their TOP edge (see CSS), so a longer column never slides over a bet. */
+      var PLO_PHONE = !!(window.matchMedia && window.matchMedia('(max-width:520px)').matches);
+      if (PLO_PHONE) (function(){
+        var H = 513, at = function(x, y){ return { left: x + '%', top: (y * 100 / H).toFixed(3) + '%' }; };
+        PLO_SEAT_POS = [at(50,325), at(89,325), at(89,42), at(50,0), at(11,42), at(11,325)];
+        PLO_BET_POS = [at(50,305), at(89,305), at(89,20), at(50,153), at(11,20), at(11,305)];
+      })();
       var PLO_STREETS = ['preflop', 'flop', 'turn', 'river'];
       var PLO_ACT_FA = { fold: 'فولد', check: 'چک', call: 'کال', bet: 'شرط', raise: 'ریز', allin: 'آل‌این' };
 
@@ -8341,6 +8349,8 @@ body{background:var(--om-bg)!important}
         var tb = $("ploTable"); if (!tb) return { x: 0, y: 0 };
         return { x: parseFloat(pos.left) / 100 * tb.clientWidth, y: parseFloat(pos.top) / 100 * tb.clientHeight };
       }
+      // Centre of a seat: on phones seats are anchored by their top edge.
+      function pkSeatPx(pos){ var p = pkTablePx(pos); if (PLO_PHONE) p.y += 70; return p; }
       function pkElPx(el){
         var tb = $("ploTable"); if (!tb || !el) return { x: 0, y: 0 };
         var a = el.getBoundingClientRect(), b = tb.getBoundingClientRect();
@@ -8457,11 +8467,12 @@ body{background:var(--om-bg)!important}
           if (!pos) return;
           var f = document.createElement('div');
           f.className = 'plo-win-amount'; f.textContent = '+0.00 GRAM';
-          f.style.left = pos.left; f.style.top = pos.top;
+          var at = PLO_PHONE ? PLO_BET_POS[disp] : pos; // phone: the empty bet slot, never over cards
+          f.style.left = PLO_PHONE ? Math.min(83, Math.max(17, parseFloat(at.left))) + '%' : at.left; f.style.top = at.top;
           seats.appendChild(f);
           pkCountUp(f, 0, w.amount, 1800, '+');
           (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 4000); })(f);
-          pkFlyChips({ x: potPos.x, y: potPos.y }, pkTablePx(pos), w.amount, 350 + idx * 150);
+          pkFlyChips({ x: potPos.x, y: potPos.y }, pkSeatPx(pos), w.amount, 350 + idx * 150);
         });
       }
       // Card collect at showdown end: when the server sets collecting (0.8s
@@ -8476,7 +8487,7 @@ body{background:var(--om-bg)!important}
         var disp = pkDisp(wSeat, mySeat), pos = PLO_SEAT_POS[disp];
         var winEl = PKO._seatEls && PKO._seatEls[wSeat];
         if (!board || !pos || !winEl) return;
-        var from = pkElPx(board), to = pkTablePx(pos);
+        var from = pkElPx(board), to = pkSeatPx(pos);
         var dx = to.x - from.x, dy = to.y - from.y;
         if (Math.sqrt(dx * dx + dy * dy) < 1) { dx = 0; dy = 0; }
         // Board cards sweep the FULL distance to the winner (no clamp: the
@@ -8772,7 +8783,7 @@ body{background:var(--om-bg)!important}
           var pans = [], k = 0;
           t.seats.forEach(function(s){
             if (s.empty || !(s.holeCount > 0)) return;
-            var d = pkDisp(s.seat, mySeat), p = pkTablePx(PLO_SEAT_POS[d]);
+            var d = pkDisp(s.seat, mySeat), p = pkSeatPx(PLO_SEAT_POS[d]);
             pans.push(pkPan(d));
             for (var c = 0; c < 3; c++) pkFlyCard(p, 450 + (k++) * 55);
           });
@@ -8803,7 +8814,7 @@ body{background:var(--om-bg)!important}
           var before = prev.bets[s.seat] || 0;
           if (s.bet > before && !streetChanged) {
             var d = pkDisp(s.seat, mySeat);
-            pkFlyChips(pkTablePx(PLO_SEAT_POS[d]), pkTablePx(PLO_BET_POS[d]), s.bet - before, 0);
+            pkFlyChips(pkSeatPx(PLO_SEAT_POS[d]), pkTablePx(PLO_BET_POS[d]), s.bet - before, 0);
           }
         });
         if (newHand) setTimeout(function(){ S.chip(2); }, 1300); // blinds
@@ -18612,6 +18623,25 @@ span.gx[data-usd]::after{margin-left:4px}
 .phone .hud-title span{direction:ltr;unicode-bidi:isolate;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:340px){.phone .hud-title span{font-size:9.5px;letter-spacing:.4px}}
 .phone #pokerActions #pkCall small,.phone #pokerActions #pkRaiseBtn small{white-space:nowrap}
+/* chunk 6: poker table layout */
+.phone #ploSeats .plo-win-amount[data-usd]::after{display:block;font-size:11px;line-height:1.1;margin:0;color:#e9c979;text-align:center}
+.phone #ploSeats .oact[data-usd]{max-width:104px;white-space:nowrap;overflow:visible;text-align:center;line-height:1.25;font-size:10px;letter-spacing:0;border-radius:10px;padding:1px 4px 2px}
+.phone #ploSeats .oact[data-usd]::after{font-size:9px;line-height:1.15;color:#d9c79a;opacity:1;margin:0}
+@media (max-width:520px){
+  .phone .pk-stage{padding:62px 0 20px}
+  .phone .plo-table .oseat .av{width:38px;height:38px}
+  .phone .plo-table .oseat .meta{margin-top:-5px;position:relative;z-index:2}
+  .phone .plo-table .oseat .oact{margin-top:2px}
+  .phone .plo-table{aspect-ratio:auto;height:513px;max-height:none;border-radius:125px}
+  .phone .plo-table::before,.phone .plo-felt,.phone .plo-felt::after{border-radius:inherit}
+  .phone .plo-table .plo-center{top:175px;transform:translate(-50%,0)}
+  .phone .plo-table .oseat{transform:translate(-50%,0)}
+  .phone #ploBets .betspot .amt{white-space:nowrap}
+  .phone .hud-title b{unicode-bidi:plaintext;font-size:12px}
+  .phone #ploSeats .plo-win-amount{font-size:12.5px;line-height:1.05;margin-top:-8px;text-align:center;transform:translate(-50%,-50%);animation:pkFadeIn .25s ease;text-shadow:0 1px 3px #000;background:rgba(6,3,3,.82);border:1px solid rgba(215,172,94,.6);border-radius:9px;padding:0 5px 1px}
+  .phone #ploSeats .plo-win-amount[data-usd]::after{font-size:9px;line-height:1.1;color:#e9c979;margin:0}
+}
+@media (max-width:360px){ .phone .plo-table .plo-deck{opacity:0} .phone .plo-table:has(.showdown-hand) .plo-potrow{visibility:hidden} }
 </style>
 <script>
 /* gram-usd v2 (AI1 chunk1, server price) — DISPLAY ONLY. Reads rendered "x GRAM" text and sets data-usd
@@ -18632,7 +18662,7 @@ span.gx[data-usd]::after{margin-left:4px}
     ["#pokerBuy10"], ["#pokerBuy50"], ["#pokerBuy200"],
     ["#pkCall small"], ["#pkRaiseBtn"], ["#pkQuick small"],
     /* chunk 5: poker seats, blinds */
-    ["#ploSeats .stack-val"], ["#pkBlind bdi"], ["#pokerTableList .badge:not(.live)"],
+    ["#ploSeats .stack-val"], ["#pkBlind bdi"], ["#ploSeats .oact"], ["#ploSeats .plo-win-amount"], ["#pokerTableList .badge:not(.live)"],
     ["#penPot", "inline"], ["#penCoins"], ["#penResultMoney"],
     ["#penStakes .pen-stake b"], ["#penStakes .pen-stake span"],
     ["#raceCoins"], ["#raceStakes .rs-amt"], ["#raceStakes .rs-win"], ["#raceResSub"], ["#raceRematch"],
