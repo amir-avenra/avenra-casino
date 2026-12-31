@@ -3616,8 +3616,10 @@ body{background:var(--om-bg)!important}
               <button type="button" data-hf="withdraw" aria-pressed="false">برداشت</button>
               <button type="button" data-hf="game" aria-pressed="false">بازی</button>
             </div>
-            <div id="histMsg" class="h-msg" role="status">در حال دریافت…</div>
-            <div id="histList"></div>
+            <div id="histBody">
+              <div id="histList"></div>
+              <div id="histState" role="status"></div>
+            </div>
             <button type="button" id="histMore" class="h-more" hidden>موارد قدیمی‌تر</button>
           </section>
 
@@ -17945,22 +17947,23 @@ shellRenderFeed([]);
 #histBox .h-filters{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 #histBox .h-filters button{ min-width:0; min-height:40px; padding:4px 2px; border-radius:10px; border:1px solid #33161b; background:#050303; color:#d9cfc8; font:700 13px var(--font-d,inherit); cursor:pointer; }
 #histBox .h-filters button[aria-pressed="true"]{ border-color:var(--h-red); color:#fff; background:#1b0509; box-shadow:0 0 10px rgba(255,42,71,.45); }
-#histBox .h-msg{ margin:12px 0 0; text-align:center; font-size:12.5px; line-height:2; color:#a89c94; }
-#histBox .h-msg:empty{ display:none; }
 #histBox .h-day{ display:flex; align-items:center; gap:8px; margin:14px 0 6px; font-size:12px; font-weight:800; color:var(--h-gold); }
 #histBox .h-day::after{ content:""; flex:1; height:1px; background:linear-gradient(to left,rgba(255,42,71,.45),transparent); }
-#histBox .h-row{ display:flex; justify-content:space-between; gap:10px; padding:10px 11px; margin-bottom:6px; border-radius:12px; background:#070404; border:1px solid #241114; }
+#histBox .h-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:96px; padding:10px 12px; margin-bottom:8px; border-radius:12px; background:#070404; border:1px solid #241114; }
 #histBox .h-info{ flex:1 1 0; min-width:0; }
-#histBox .h-title{ font-size:13.5px; font-weight:800; color:#fcf8ef; line-height:1.7; }
-#histBox .h-time,#histBox .h-note{ font-size:11px; color:#a89c94; line-height:1.7; overflow-wrap:anywhere; }
-#histBox .h-money{ display:flex; flex-direction:column; align-items:flex-end; gap:2px; flex:0 1 auto; min-width:0; max-width:62%; }
-#histBox .h-amt,#histBox .h-usd{ direction:ltr; unicode-bidi:isolate; font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; white-space:nowrap; }
-#histBox .h-amt{ font-size:14px; font-weight:800; color:#fcf8ef; }
+#histBox .h-title{ font-size:14px; font-weight:800; color:#fcf8ef; line-height:1.7; }
+#histBox .h-time,#histBox .h-note{ font-size:11.5px; color:#b3a79e; line-height:1.7; overflow-wrap:anywhere; }
+#histBox .h-money{ display:flex; flex-direction:column; align-items:flex-end; gap:3px; flex:0 1 auto; min-width:0; max-width:66%; }
+#histBox .h-amt,#histBox .h-usd{ direction:ltr; unicode-bidi:isolate; font-family:var(--font-n,system-ui,sans-serif); font-variant-numeric:tabular-nums; }
+#histBox .h-amt{ display:flex; flex-wrap:wrap; align-items:baseline; justify-content:flex-start; column-gap:4px; font-size:16px; font-weight:800; line-height:1.4; color:#fcf8ef; }
+#histBox .h-amt span{ white-space:nowrap; }
+#histBox .h-amt small{ font-size:11px; font-weight:700; opacity:.85; }
+#histBox .h-amt.long{ font-size:13px; }
 #histBox .h-amt.pos{ color:#5ee6a0; }
 #histBox .h-amt.neg{ color:#ff5a6f; }
-#histBox .h-amt.off{ color:#80756f; }
-#histBox .h-usd{ font-size:11px; color:#a89c94; }
-#histBox .h-chip,#histSheet .h-chip{ margin-top:3px; padding:1px 8px; border-radius:999px; border:1px solid currentColor; font-size:10.5px; font-weight:800; line-height:1.8; white-space:nowrap; }
+#histBox .h-amt.off{ color:#8d827b; }
+#histBox .h-usd{ font-size:12.5px; font-weight:600; line-height:1.4; color:#c9bba6; white-space:nowrap; }
+#histBox .h-chip,#histSheet .h-chip{ margin-top:2px; padding:2px 9px; border-radius:999px; border:1px solid currentColor; font-size:11px; font-weight:800; line-height:1.7; white-space:nowrap; }
 #histBox .s-done,#histSheet .s-done{ color:#5ee6a0; background:#04140c; }
 #histBox .s-waiting,#histSheet .s-waiting{ color:#f0c566; background:#161003; }
 #histBox .s-review,#histSheet .s-review{ color:#6fc3ff; background:#04101a; }
@@ -17968,6 +17971,26 @@ shellRenderFeed([]);
 #histBox .s-expired,#histSheet .s-expired{ color:#a89c94; background:#111; }
 #histBox .h-more{ display:block; width:100%; min-height:42px; margin-top:8px; border-radius:12px; border:1px solid var(--h-red); background:#050303; color:#fff; font:700 13px var(--font-d,inherit); cursor:pointer; }
 #histBox .h-more[hidden]{ display:none; }
+/* loading skeleton: same box as a real row, so nothing jumps */
+#histBox .h-skel{ cursor:default; }
+#histBox .h-skel i{ display:block; height:10px; border-radius:6px; background:#2a161a; animation:hPulse 1.1s ease-in-out infinite alternate; }
+#histBox .h-skel .h-info i{ width:42%; margin:7px 0; }
+#histBox .h-skel .h-info i+i{ width:62%; background:#1c1012; }
+#histBox .h-skel .h-money i{ width:92px; margin:4px 0; }
+#histBox .h-skel .h-money i+i{ width:54px; background:#1c1012; }
+#histBox .h-skel .h-money i+i+i{ width:66px; height:18px; border-radius:999px; }
+@keyframes hPulse{ from{ opacity:.45; } to{ opacity:1; } }
+@media (prefers-reduced-motion:reduce){ #histBox .h-skel i{ animation:none; } }
+/* empty and error */
+#histState:empty{ display:none; }
+#histBox .h-card{ margin-top:12px; padding:22px 16px; text-align:center; border-radius:16px; border:1px solid #3a171d; background:radial-gradient(120% 90% at 50% 0,#1d060b 0,#070404 70%); }
+#histBox .h-mark{ width:12px; height:12px; margin:0 auto 14px; transform:rotate(45deg); border:1px solid var(--h-gold); background:var(--h-red); box-shadow:0 0 14px rgba(255,42,71,.8); }
+#histBox .h-card b{ display:block; font-size:15px; line-height:1.8; color:#fcf8ef; }
+#histBox .h-card p{ margin:2px 0 0; font-size:12px; line-height:1.9; color:#b3a79e; }
+#histBox .h-act{ min-height:44px; min-width:150px; max-width:100%; margin-top:14px; padding:6px 18px; border-radius:12px; border:1px solid var(--h-red); background:#1b0509; color:#fff; font:800 13.5px var(--font-d,inherit); cursor:pointer; box-shadow:0 0 12px rgba(255,42,71,.4); }
+#histBox .h-card.compact{ padding:12px; }
+#histBox .h-card.compact .h-act{ margin-top:8px; }
+.method.h-flash{ outline:2px solid #ff2a47; outline-offset:2px; box-shadow:0 0 18px rgba(255,42,71,.55); }
 #histBox .h-row{ cursor:pointer; -webkit-tap-highlight-color:transparent; }
 #histBox .h-row:active{ border-color:var(--h-red); }
 #histSheet{ position:fixed; inset:0; z-index:10000; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.78); direction:rtl; font-family:var(--font,system-ui,sans-serif); }
@@ -18012,14 +18035,15 @@ shellRenderFeed([]);
      <- {type:'history_error', reqId, error}                                */
 (function(){
   var box=document.getElementById('histBox'); if(!box) return;
-  var list=document.getElementById('histList'), msg=document.getElementById('histMsg'),
+  var list=document.getElementById('histList'), state=document.getElementById('histState'), body=document.getElementById('histBody'),
       more=document.getElementById('histMore'), rate=document.getElementById('histRate'),
       view=document.getElementById('view-wallet');
   var CHIP={done:'انجام شد',waiting:'در انتظار تأیید',review:'در حال بررسی',rejected:'رد شد',expired:'منقضی شد'};
   /* deposits have no admin approval: waiting means awaiting payment */
   function chipLabel(it){ return it.category==='deposit'&&it.status==='waiting' ? 'در انتظار پرداخت' : (CHIP[it.status]||CHIP.review); }
   var PAGE=10, MAX=50;
-  var st={filter:'all',items:[],next:null,price:null,stale:false,req:0,pending:null,timer:0,loaded:false,sock:null};
+  var st={filter:'all',items:[],next:null,price:null,stale:false,req:0,pending:null,timer:0,loaded:false,failed:false,retryAppend:false,sock:null};
+  var EMPTY={all:'هنوز تراکنشی نیست',deposit:'هنوز واریزی نیست',withdraw:'هنوز برداشتی نیست',game:'هنوز بازی‌ای نیست'};
 
   var TZ='Asia/Tehran';
   var fDay=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'});
@@ -18052,55 +18076,105 @@ shellRenderFeed([]);
     info.appendChild(el('div','h-time',fTime.format(d)));
     if(it.note) info.appendChild(el('div','h-note',it.note));
     var n=it.amount_nano, sign=n>0?'+':n<0?'−':'';
-    money.appendChild(el('span','h-amt '+(!it.counted?'off':n>0?'pos':n<0?'neg':''),sign+gram(n)+' GRAM'));
+    var amount=sign+gram(n), amt=el('span','h-amt '+(!it.counted?'off':n>0?'pos':n<0?'neg':'')+(amount.length>11?' long':''));
+    amt.appendChild(el('span',null,amount)); amt.appendChild(document.createTextNode(' ')); amt.appendChild(el('small',null,'GRAM'));
+    money.appendChild(amt);
     money.appendChild(el('span','h-usd',usd(n)));
     money.appendChild(el('span','h-chip s-'+(CHIP[it.status]?it.status:'review'),chipLabel(it)));
     r.appendChild(info); r.appendChild(money);
     return r;
   }
+  function skeleton(){
+    var r=el('div','h-row h-skel'), info=el('div','h-info'), money=el('div','h-money');
+    r.setAttribute('aria-hidden','true');
+    info.appendChild(el('i')); info.appendChild(el('i'));
+    money.appendChild(el('i')); money.appendChild(el('i')); money.appendChild(el('i'));
+    r.appendChild(info); r.appendChild(money); return r;
+  }
+  function goDeposit(){
+    var input=document.getElementById('payAmount'); if(!input)return;
+    var card=input.closest('.method')||input;
+    card.scrollIntoView({behavior:'smooth',block:'center'});
+    input.focus({preventScroll:true});
+    card.classList.add('h-flash'); setTimeout(function(){ card.classList.remove('h-flash'); },1600);
+  }
+  function card(title,text,button,action,compact){
+    var c=el('div','h-card'+(compact?' compact':''));
+    if(!compact) c.appendChild(el('div','h-mark'));
+    c.appendChild(el('b',null,title));
+    if(text) c.appendChild(el('p',null,text));
+    var b=el('button','h-act',button); b.type='button'; b.addEventListener('click',action); c.appendChild(b);
+    return c;
+  }
+  function retry(){
+    var append=st.retryAppend&&st.loaded; st.failed=false; render(); load(append);
+  }
+  /* error / empty card below the list; rebuilt only when it changes */
+  function renderState(){
+    var key=st.failed?'err:'+(st.items.length?1:0):(st.loaded&&!st.items.length?'empty:'+st.filter:'');
+    if(state.dataset.key===key) return;
+    state.dataset.key=key; state.textContent='';
+    if(st.failed) state.appendChild(card('تاریخچه بارگذاری نشد',st.items.length?'فهرست ممکن است قدیمی باشد.':'','تلاش دوباره',retry,!!st.items.length));
+    else if(key) state.appendChild(card(EMPTY[st.filter],'بعد از اولین مورد، این‌جا دیده می‌شود.','رفتن به واریز',goDeposit));
+  }
   function render(){
-    var frag=document.createDocumentFragment(), last='';
+    var frag=document.createDocumentFragment(), last='', i;
+    var first=!st.loaded&&!st.failed, adding=!!(st.pending&&st.pending.append);
     st.items.forEach(function(it){
       var label=dayLabel(new Date(it.ts*1000));
       if(label!==last){ frag.appendChild(el('div','h-day',label)); last=label; }
       frag.appendChild(row(it));
     });
+    if(first){
+      var head=el('div','h-day','\u00a0'); head.setAttribute('aria-hidden','true'); frag.appendChild(head);
+      for(i=0;i<4;i++) frag.appendChild(skeleton());
+    }
+    if(adding) for(i=0;i<3;i++) frag.appendChild(skeleton());
     var f=document.activeElement, had=f&&f.parentNode===list?f.dataset.id:null;
     list.textContent=''; list.appendChild(frag);
+    list.setAttribute('aria-busy',first||adding?'true':'false');
     if(had){ var again=list.querySelector('[data-id="'+CSS.escape(had)+'"]'); if(again)again.focus({preventScroll:true}); }
+    renderState();
     refreshSheet();
     more.hidden=!st.next;
+    more.style.visibility=adding||st.failed?'hidden':'';
     rate.textContent=st.price ? 'قیمت GRAM'+(st.stale?' (آخرین)':'')+': $'+st.price.toFixed(st.price<1?4:2)+' · معادل‌ها با قیمت فعلی' : 'قیمت GRAM: —';
   }
   function socket(){ try{ return (typeof PKO!=='undefined'&&PKO.ws&&PKO.ws.readyState===1&&PKO.authed)?PKO.ws:null; }catch(e){ return null; } }
-  function fail(text){
-    clearTimeout(st.timer); st.pending=null; more.disabled=false;
-    msg.textContent=st.loaded ? text+' فهرست ممکن است قدیمی باشد.' : text;
+  function stopTimer(){ clearTimeout(st.timer); st.timer=0; }
+  /* one plain message for every failure; technical errors are never shown */
+  function fail(){
+    stopTimer(); st.retryAppend=!!(st.pending&&st.pending.append)||st.retryAppend;
+    st.pending=null; st.failed=true; render();
   }
   /* append=true: next page. Otherwise reload what is on screen. */
   function load(append){
     var ws=socket();
-    if(!ws){ fail('اتصال به سرور برقرار نیست.'); return; }
+    if(!ws){
+      if(st.loaded||st.failed){ st.retryAppend=!!append; fail(); }
+      else if(!st.timer) st.timer=setTimeout(fail,6000);   /* still connecting */
+      return;
+    }
     if(ws!==st.sock){ st.sock=ws; ws.addEventListener('message',onMsg); }
-    if(st.pending&&st.pending.filter===st.filter) return;
+    /* a tap on "older" replaces a background refresh, never the reverse */
+    if(st.pending&&(st.pending.append||!append)) return;
     var id=++st.req;
     st.pending={id:id,filter:st.filter,append:!!append};
-    more.disabled=true;
-    if(!st.loaded&&!msg.textContent) msg.textContent='در حال دریافت…';
-    clearTimeout(st.timer);
-    st.timer=setTimeout(function(){ fail('تاریخچه دریافت نشد؛ کمی بعد دوباره امتحان می‌شود.'); },6000);
+    st.retryAppend=!!append;
+    stopTimer(); st.timer=setTimeout(fail,6000);
     ws.send(JSON.stringify({type:'history_get',reqId:id,filter:st.filter,
       cursor:append?st.next:null,
       limit:append?PAGE:Math.min(MAX,Math.max(PAGE,st.items.length))}));
+    if(append){ st.failed=false; render(); }
   }
   function onMsg(ev){
     var m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
     if(!m) return;
     if(m.type==='deposit_created'||m.type==='withdrawal_created'){ if(visible()){ st.pending=null; load(); } return; }
     if((m.type!=='history'&&m.type!=='history_error')||!st.pending||m.reqId!==st.pending.id) return;
-    if(m.type==='history_error'){ fail('تاریخچه در دسترس نیست.'); return; }
+    if(m.type==='history_error'){ fail(); return; }
     var append=st.pending.append, items=Array.isArray(m.items)?m.items:[];
-    clearTimeout(st.timer); st.pending=null; more.disabled=false; st.loaded=true;
+    stopTimer(); st.pending=null; st.loaded=true; st.failed=false; st.retryAppend=false;
     if(append){
       var seen={}; st.items.forEach(function(i){ seen[i.id]=1; });
       st.items=st.items.concat(items.filter(function(i){ return !seen[i.id]; }));
@@ -18109,7 +18183,6 @@ shellRenderFeed([]);
     var p=m.price||{};
     if(typeof p.usd==='number'&&p.usd>0){ st.price=p.usd; st.stale=!!p.stale; }
     else st.stale=!!st.price;
-    msg.textContent=st.items.length?'':'هنوز تراکنشی ثبت نشده است.';
     render();
   }
   /* ---------- row details (only what the ledger returned) ---------- */
@@ -18206,18 +18279,21 @@ shellRenderFeed([]);
   function visible(){ return !document.hidden&&view.classList.contains('on'); }
   box.querySelectorAll('[data-hf]').forEach(function(b){
     b.addEventListener('click',function(){
+      /* keep the area's height so the filters stay where the finger is */
+      body.style.minHeight=Math.min(body.offsetHeight,Math.round(innerHeight*0.7))+'px';
       st.filter=b.getAttribute('data-hf');
       box.querySelectorAll('[data-hf]').forEach(function(x){ x.setAttribute('aria-pressed',x===b?'true':'false'); });
-      st.items=[]; st.next=null; st.loaded=false; st.pending=null;
-      msg.textContent='در حال دریافت…'; render(); load();
+      stopTimer(); st.items=[]; st.next=null; st.loaded=false; st.failed=false; st.retryAppend=false; st.pending=null;
+      render(); load();
     });
   });
   more.addEventListener('click',function(){ load(true); });
   var was=false;
-  new MutationObserver(function(){ var on=visible(); if(on&&!was) load(); was=on; }).observe(view,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(function(){ var on=visible(); document.documentElement.style.overflowAnchor=view.classList.contains('on')?'none':''; if(on&&!was){ body.style.minHeight=''; load(); } was=on; }).observe(view,{attributes:true,attributeFilter:['class']});
   /* wait for the socket, then refresh every 15 s while the tab is open */
   var tick=0;
-  setInterval(function(){ tick++; if(visible()&&(tick%15===0||(!st.loaded&&tick%2===0))) load(); },1000);
+  setInterval(function(){ tick++; if(visible()&&(tick%15===0||(!st.loaded&&!st.failed&&tick%2===0))) load(); },1000);
+  render();
 })();
 </script>
 <style>
