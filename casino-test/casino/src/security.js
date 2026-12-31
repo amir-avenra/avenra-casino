@@ -19,7 +19,7 @@ function securityHeaders(req, res, next) {
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob:",
-    "connect-src 'self' ws: wss: https://telegram.org https://bridge.tonapi.io https://raw.githubusercontent.com https://*.tonapi.io",
+    "connect-src 'self' ws: wss: https://telegram.org https://bridge.tonapi.io https://raw.githubusercontent.com https://*.tonapi.io https://config.ton.org https://*.tonkeeper.com https://*.tonhubapi.com",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
