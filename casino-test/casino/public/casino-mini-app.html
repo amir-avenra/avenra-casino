@@ -7,6 +7,7 @@
     <link rel="icon" href="data:," />
     <title>کازینو — بازی‌های آنلاین</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://unpkg.com/@tonconnect/ui@2/dist/tonconnect-ui.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@500;700;800&family=Noto+Sans+Arabic:wght@400;500;700&family=Chakra+Petch:wght@500;600;700&family=Markazi+Text:wght@600;700&display=swap" rel="stylesheet" />
@@ -18191,6 +18192,20 @@ shellRenderFeed([]);
     if(st.failed) state.appendChild(card('تاریخچه بارگذاری نشد',st.items.length?'فهرست ممکن است قدیمی باشد.':'','تلاش دوباره',retry,!!st.items.length));
     else if(key) state.appendChild(card(EMPTY[st.filter],'بعد از اولین مورد، این‌جا دیده می‌شود.','رفتن به واریز',goDeposit));
   }
+  var tcUI=null;
+  function payWithWallet(btn){
+    if(!dep||!dep.tx){ out.textContent="درخواست واریز را دوباره بساز."; return; }
+    btn.disabled=true; btn.textContent="در حال باز کردن ولت…";
+    try{
+      if(!tcUI) tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
+      tcUI.sendTransaction(dep.tx).then(function(){
+        btn.textContent="ارسال شد؛ در حال بررسی شبکه…"; poll();
+      }).catch(function(){
+        btn.disabled=false; btn.textContent="پرداخت با ولت";
+        out.textContent="پرداخت لغو شد یا ولت وصل نشد؛ دوباره تلاش کن.";
+      });
+    }catch(e){ btn.disabled=false; btn.textContent="پرداخت با ولت"; out.textContent="ولت باز نشد؛ دوباره تلاش کن."; }
+  }
   function render(){
     var frag=document.createDocumentFragment(), last='', i;
     var first=!st.loaded&&!st.failed, adding=!!(st.pending&&st.pending.append);
@@ -18675,11 +18690,11 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
     if(state==="waiting"){
       var tm=el("div","dep-timer"); tm.appendChild(el("span",null,"مهلت پرداخت")); tm.appendChild(el("b")); frag.appendChild(tm);
       frag.appendChild(el("p","dep-warn","بعد از مهلت ارسال نکن."));
-      var q="?amount="+dep.nano+"&text="+encodeURIComponent(dep.cid);
-      frag.appendChild(link("dep-pay","https://app.tonkeeper.com/transfer/"+dep.to+q,"پرداخت با Tonkeeper"));
-      frag.appendChild(link("dep-alt","ton://transfer/"+dep.to+q,"باز کردن در ولت دیگر TON"));
-      frag.appendChild(copyField("آدرس مقصد",dep.to,"کپی آدرس"));
-      frag.appendChild(copyField("کامنت (حتماً وارد کن)",dep.cid,"کپی کامنت"));
+      var pay=el("button","dep-pay","پرداخت با ولت"); pay.type="button";
+      pay.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;min-height:62px;border:0;border-radius:14px;font-size:18px;font-weight:900;color:#fff;background:linear-gradient(180deg,#ff2b4a,#b70f2c);box-shadow:0 0 20px rgba(255,43,74,.5);cursor:pointer";
+      pay.addEventListener("click",function(){ payWithWallet(pay); });
+      frag.appendChild(pay);
+      frag.appendChild(el("p","dep-note","ولت را انتخاب کن و فقط تأیید بزن؛ بعدش خودکار برمی‌گردی اینجا."));
       if(dep.from){ var p=el("p","dep-from","فقط از ولت ثبت‌شدهٔ خودت: "); var w=el("bdi",null,maskOwnWallet(dep.from)); w.dir="ltr"; p.appendChild(w); frag.appendChild(p); }
     }
     if(state==="waiting"||state==="review") frag.appendChild(el("p","dep-net"));
@@ -18706,7 +18721,7 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   window.depShow=function(i){
     created(); out.textContent="";
     var ttl=(i.expires_at-i.created_at)*1000;
-    var d={cid:i.correlation_id,to:i.destination,from:i.wallet_address,nano:i.amount_nano,deadline:Date.now()+ttl};
+    var d={cid:i.correlation_id,to:i.destination,from:i.wallet_address,nano:i.amount_nano,deadline:Date.now()+ttl,tx:i.tonconnect||null};
     if(!valid(d)){ out.textContent="پاسخ سرور ناقص بود؛ تاریخچه را ببین."; return; }
     dep=d; state=""; confirmed=true; lastOk=Date.now(); save(); setState("waiting");
     if(view.classList.contains("on")) box.scrollIntoView({block:"start",behavior:"smooth"});
