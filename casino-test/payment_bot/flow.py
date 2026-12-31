@@ -19,7 +19,7 @@ import secrets
 from unified.core import LedgerError, MockSigner
 
 from .sender import PaymentBotSender
-from .texts import ADMIN_APPROVAL_REQUEST, format_amount
+from .texts import ADMIN_APPROVAL_REQUEST, money_text
 
 STALE_TOAST = "این درخواست دیگر فعال نیست"
 NOT_ADMIN_TOAST = "فقط مدیر می‌تواند این درخواست را تعیین تکلیف کند"
@@ -122,13 +122,13 @@ class PaymentBotFlow:
             (payload["correlation_id"],)).fetchone()
         if row is None:
             return ADMIN_APPROVAL_REQUEST.format(
-                amount=format_amount(payload["amount_nano"]),
+                amount=money_text(payload["amount_nano"], self.sender.price()),
                 user_id=payload.get("user_id"), destination="?",
                 withdrawal_id=payload.get("correlation_id")), None
         wd = dict(row)
         # Admin must see WHO and WHERE before approving, not amount only.
         text = ADMIN_APPROVAL_REQUEST.format(
-            amount=format_amount(payload["amount_nano"]),
+            amount=money_text(payload["amount_nano"], self.sender.price()),
             user_id=wd["user_id"], destination=wd["destination"],
             withdrawal_id=wd["withdrawal_id"])
         buttons = []
@@ -185,11 +185,11 @@ class PaymentBotFlow:
             if action == "approve":
                 self.ledger.approve_withdrawal(
                     row["withdrawal_id"], self.admin_id, now=now)
-                outcome_text = "✅ برداشت تستی تأیید شد"
+                outcome_text = "📤 تأیید شد — در حال ارسال"
             else:
                 self.ledger.reject_withdrawal(
                     row["withdrawal_id"], self.admin_id, now=now)
-                outcome_text = "❌ برداشت تستی رد شد؛ مبلغ برگشت"
+                outcome_text = "❌ رد شد — مبلغ برگشت"
         except LedgerError:
             self._strip_buttons(chat_id, message_id, row["admin_text"])
             return {"toast": STALE_TOAST, "moved": False}

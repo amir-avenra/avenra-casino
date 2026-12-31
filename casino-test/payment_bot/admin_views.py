@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 from unified.core import NANO, UnifiedLedger
 
-from .texts import format_amount
+from .texts import format_amount, usd_text
 
 QUEUE_PAGE = 10
 LIST_PAGE = 8
@@ -19,7 +19,7 @@ _WHERE = {
     "h": "1=1",
 }
 _TITLE = {
-    "a": "✅ برداشت‌های تأیید شده و در حال ارسال (هنوز قطعی نشده)",
+    "a": "📤 تأیید شده و در حال ارسال",
     "h": "🧾 تاریخچهٔ برداشت‌ها",
 }
 
@@ -81,35 +81,26 @@ def status_label(row):
     if status == "signing":
         # ارسال دستی: دفتر هیچ مدرکی ندارد که تراکنش فرستاده شده است.
         if row["signature"] == UnifiedLedger.MANUAL_SIGNATURE:
-            return "📤 تأیید شده — منتظر ارسال تو / قطعی‌شدن"
-        return "📤 تأیید شده — ارسال شد، هنوز قطعی نشده"
+            return "📤 در حال ارسال — منتظر ارسال تو"
+        return "📤 در حال ارسال — ارسال شد، هنوز قطعی نشده"
     if status == "failed":
         if row["reason"] == "manual_timeout_refund":
             return "⌛ منقضی شد — مبلغ برگشت"
-        return "⚠️ ناموفق — مبلغ برگشت"
+        return "❌ رد شد (ارسال ناموفق) — مبلغ برگشت"
     return {"requested": "⏳ در انتظار تأیید مدیر",
-            "approved": "☑️ تأیید شده — هنوز ارسال نشده",
-            "confirmed": "✅ قطعی شد",
+            "approved": "📤 در حال ارسال — تأیید شده، هنوز ارسال نشده",
+            "confirmed": "✅ انجام شد — قطعی شد",
             "rejected": "❌ رد شد — مبلغ برگشت"}.get(status, status)
-
-
-def usd_text(amount_nano, price):
-    usd = (price or {}).get("usd")
-    if not usd:
-        return "≈ $—"
-    value = amount_nano / NANO * usd  # فقط نمایش؛ وارد هیچ محاسبهٔ پولی نمی‌شود
-    text = "< $0.01" if value < 0.01 else f"≈ ${value:.2f}"
-    return text + (" (آخرین قیمت)" if price.get("stale") else "")
 
 
 def item_text(ledger, row, price, now, mask, time_text, status=None):
     lines = [status or status_label(row)]
     if row["amount_nano"] >= getattr(ledger, "withdrawal_alert_amount",
                                      5 * NANO):
-        lines.append("🚨 مبلغ بزرگ — با دقت بررسی کن")
+        lines.append("🚨 مبلغ بزرگ — دقت کن")
     lines += [
         f"مبلغ: {format_amount(row['amount_nano'])} "
-        f"({usd_text(row['amount_nano'], price)})",
+        f"{usd_text(row['amount_nano'], price)}",
         f"کاربر: {row['user_id']}",
         f"مقصد: {mask(row['destination'])}",
         f"زمان ثبت: {time_text(row['created_at'])}",
@@ -118,11 +109,11 @@ def item_text(ledger, row, price, now, mask, time_text, status=None):
     if row["status"] == "signing" and \
             row["signature"] == UnifiedLedger.MANUAL_SIGNATURE:
         if row["expires_at"] and now > row["expires_at"]:
-            lines.append("⛔ مهلت ارسال گذشته — دیگر نفرست.")
+            lines.append("⛔ مهلت تمام شد — دیگر نفرست.")
         else:
-            lines.append(f"مهلت ارسال: {time_text(row['expires_at'])}")
-            lines.append("دکمهٔ «ارسال برداشت با Tonkeeper» در پیام "
-                         "«برداشت تأیید شد» است. اگر فرستاده‌ای، دوباره نفرست.")
+            lines.append(f"مهلت: {time_text(row['expires_at'])}")
+            lines.append("دکمهٔ Tonkeeper در پیام «برداشت تأیید شد» است.\n"
+                         "اگر فرستادی، دوباره نفرست.")
     return "\n".join(lines)
 
 

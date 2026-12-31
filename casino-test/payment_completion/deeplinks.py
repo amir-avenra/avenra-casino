@@ -19,7 +19,10 @@ def ton_transfer_links(address, amount_nano, comment):
     }
 
 
-def tonkeeper_buttons(address, amount_nano, comment, label="ارسال با Tonkeeper"):
+def tonkeeper_buttons(address, amount_nano, comment, label="ارسال با Tonkeeper",
+                      include_ton=True):
     links = ton_transfer_links(address, amount_nano, comment)
-    return [[{"text": f"💎 {label}", "url": links["tonkeeper"]}],
-            [{"text": "باز کردن در ولت TON", "url": links["ton"]}]]
+    rows = [[{"text": f"💎 {label}", "url": links["tonkeeper"]}]]
+    if include_ton:
+        rows.append([{"text": "باز کردن در ولت TON", "url": links["ton"]}])
+    return rows

@@ -15,3 +15,9 @@ def test_tonkeeper_buttons_are_url_buttons():
     assert rows[0][0]["url"].startswith("https://app.tonkeeper.com/transfer/")
     assert rows[1][0]["url"].startswith("ton://transfer/")
     assert all("callback_data" not in b for row in rows for b in row)
+
+
+def test_admin_send_buttons_single_no_second_wallet():
+    rows = tonkeeper_buttons("UQabc", 1, "wd_x", include_ton=False)
+    assert len(rows) == 1 and len(rows[0]) == 1
+    assert rows[0][0]["url"].startswith("https://app.tonkeeper.com/transfer/")

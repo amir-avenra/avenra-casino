@@ -37,7 +37,23 @@ import time
 import urllib.request
 import uuid
 
-from .texts import ADMIN_APPROVAL_REQUEST, format_amount, render
+from .texts import ADMIN_APPROVAL_REQUEST, money_text, render
+
+# متن سادهٔ هشدارهای مدیر؛ کد خام انگلیسی در چت نمی‌آید.
+ALERT_TEXTS = {
+    "rpc_disagreement": "دو منبع شبکه با هم نمی‌خوانند. واریز شارژ نشد.",
+    "tx_replay": "تراکنش تکراری دیده شد. دوباره شارژ نشد.",
+    "wallet_mismatch": "واریز از ولت دیگری بود. شارژ نشد.",
+    "amount_invalid_review": "مبلغ واریز نامعتبر است. دستی بررسی کن.",
+    "amount_below_minimum_review": "واریز کمتر از حداقل بود. دستی بررسی کن.",
+    "deposit_cap_review": "واریز بالای سقف بود. دستی بررسی کن.",
+    "deposit_excess_review": "بخشی از واریز بالای سقف بود. دستی بررسی کن.",
+    "large_withdrawal": "درخواست برداشت بزرگ ثبت شد.",
+    "halt": "موجودی ولت کازینو کم است. برداشت‌ها متوقف شد.",
+}
+SWITCH_NAMES = {"stop_deposits": "توقف واریز", "stop_withdrawals": "توقف برداشت",
+                "stop_games": "توقف بازی‌ها", "halt_solvency": "توقف کم‌بودن موجودی",
+                "emergency": "توقف اضطراری", "rpc_dispute": "اختلاف منابع شبکه"}
 
 START_TEXT = (
     "🧪 ربات پرداخت تستی\n"
@@ -105,6 +121,11 @@ class PaymentBotSender:
         # message; set by payment_bot.flow to attach approve/reject buttons
         # carrying a state-version nonce (Daniel, msg 837). None = plain text.
         self.approval_hook = None
+        # فقط نمایش؛ سرویس این‌ها را تنظیم می‌کند.
+        self.price_get = None
+        self.real_deposit = False
+        self.real_withdrawal = False
+        self.suppress_status_ids = set()
         self.clock = clock or (lambda: int(time.time()))
         self.conn = sqlite3.connect(db_path, isolation_level=None)
         self.conn.executescript(
@@ -121,6 +142,12 @@ class PaymentBotSender:
               user_id INTEGER PRIMARY KEY, started_at INTEGER NOT NULL);
             """
         )
+
+    def price(self):
+        try:
+            return self.price_get() if self.price_get else None
+        except Exception:
+            return None  # قیمت هرگز نباید ارسال پیام را خراب کند
 
     # ---------- /start ----------
     def handle_start(self, user_id):
@@ -144,7 +171,11 @@ class PaymentBotSender:
             self._send_admin_alert(payload, dedup_key)
             return
         try:
-            rendered = render(payload)
+            topic = payload.get("topic")
+            rendered = render(
+                payload, price=self.price(),
+                real=(self.real_withdrawal if topic == "withdrawal"
+                      else self.real_deposit))
         except (ValueError, KeyError) as exc:
             # دادهٔ خراب/ناشناخته با retry درست نمی‌شود.
             raise BotPermanentError(f"bad_payload: {exc}") from None
@@ -155,8 +186,15 @@ class PaymentBotSender:
         if not isinstance(user_id, int):
             raise BotPermanentError("bad_payload: user_id missing")
         user_error = None
+        suppress_user = (
+            payload.get("correlation_id") in self.suppress_status_ids
+            and payload.get("status") in ("created", "awaiting_network",
+                                          "requested"))
+        if suppress_user:
+            self._record_leg(dedup_key, "user", user_id, None)
         try:
-            self._send_user(payload, rendered, dedup_key, user_id)
+            if not suppress_user:
+                self._send_user(payload, rendered, dedup_key, user_id)
         except (BotPermanentError, BotTransientError) as exc:
             user_error = exc
         if payload.get("topic") == "withdrawal" and \
@@ -230,9 +268,23 @@ class PaymentBotSender:
         if self._leg_done(dedup_key, "admin"):
             return
         chat_id = self._admin_chat()
-        text = (f"⚠️ هشدار داخلی دفتر\n"
-                f"{payload.get('topic')}: {payload.get('status')}\n"
-                f"مبلغ: {format_amount(payload.get('amount_nano') or 0)}")
+        status = str(payload.get("status"))
+        if payload.get("topic") == "switch":
+            name = SWITCH_NAMES.get(payload.get("correlation_id"), "کلید توقف")
+            state = {"on": "روشن شد", "off": "خاموش شد"}.get(status, "تغییر کرد")
+            text = f"⚠️ {name} {state}."
+        else:
+            text = "⚠️ هشدار: " + ALERT_TEXTS.get(status, "یک مورد را دستی بررسی کن.")
+            amount = payload.get("amount_nano") or 0
+            if amount:
+                text += f"\nمبلغ: {money_text(amount, self.price())}"
+            if status == "large_withdrawal":
+                if payload.get("user_id") is not None:
+                    text += f"\nکاربر: {payload['user_id']}"
+                total = payload.get("user_total_balance_nano") or 0
+                if total:
+                    text += f"\nموجودی کل: {money_text(total, self.price())}"
+                text += "\nقبل از تأیید با دقت بررسی کن؛ جزئیات در /queue است."
         try:
             message_id = self.transport.send_message(chat_id, text)
         except Exception as exc:
@@ -244,7 +296,7 @@ class PaymentBotSender:
             return
         chat_id = self._admin_chat()
         text = ADMIN_APPROVAL_REQUEST.format(
-            amount=format_amount(payload["amount_nano"]),
+            amount=money_text(payload["amount_nano"], self.price()),
             user_id=payload.get("user_id"), destination="?",
             withdrawal_id=payload.get("correlation_id"))
         buttons = None

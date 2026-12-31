@@ -154,7 +154,11 @@ def test_manual_withdrawal_full_cycle_settles_once():
     text = "\n".join(t for _c, t, _b in tg.sent)
     urls=[b["url"] for _c,_t,btns in tg.sent for row in (btns or []) for b in row if "url" in b]
     assert any(SENDER_F in u and "amount=50000000" in u and wd["withdrawal_id"] in u for u in urls)
-    assert "Tonkeeper" in text
+    btn_texts = [b["text"] for _c, _t, btns in tg.sent
+                 for row in (btns or []) for b in row]
+    assert any("Tonkeeper" in b for b in btn_texts)
+    # پیام ارسال مدیر فقط یک دکمهٔ پرداخت دارد (خطر دوبار فرستادن).
+    assert not any("باز کردن در ولت TON" in b for b in btn_texts)
     assert "0.05 GRAM" in text and "دوبار نفرست" in text
     # No mock settle: still held until the chain tx is observed.
     assert led.balances(ADMIN)["held_for_withdrawal"] == NANO // 20

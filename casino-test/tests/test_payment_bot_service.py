@@ -341,7 +341,7 @@ def test_seed_funding_does_not_consume_daily_deposit_cap(env):
             intent["correlation_id"], view, dict(view),
             now=NOW)["status"] == "confirmed"
     service.handle_command("/deposit 0.1", ADMIN, ADMIN, now=NOW)
-    assert any("intent واریز تستی ساخته شد" in m[1] for m in telegram.sent)
+    assert any("واریز تستی ساخته شد" in m[1] for m in telegram.sent)
 
 
 def test_daily_cap_error_is_persian_not_raw_code(env):
@@ -352,3 +352,20 @@ def test_daily_cap_error_is_persian_not_raw_code(env):
     texts = [m[1] for m in telegram.sent]
     assert any("سقف روزانه" in t for t in texts)
     assert not any("user_daily_cap" in t for t in texts)
+
+
+def test_deposit_withdraw_no_duplicate_user_message(env):
+    ledger, telegram, service = env
+    _fund(ledger, service)
+    telegram.sent.clear()
+    service.handle_update(_msg("/deposit 0.1"), now=NOW)
+    dep = [s for s in telegram.to(ADMIN) if "واریز" in s[1]]
+    assert len(dep) == 1, dep
+    telegram.sent.clear()
+    service.handle_update(_msg("/withdraw 0.1", update_id=2), now=NOW)
+    user_msgs = [s for s in telegram.to(ADMIN)
+                 if "برداشت در انتظار تأیید" in s[1]
+                 and "مرحلهٔ ۱" not in s[1]]
+    assert len(user_msgs) == 1, user_msgs
+    # پیام بازبینی مدیر همچنان می‌آید.
+    assert any("مرحلهٔ ۱ از ۲" in s[1] for s in telegram.to(ADMIN))
