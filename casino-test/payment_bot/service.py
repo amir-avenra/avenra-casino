@@ -481,7 +481,7 @@ class PaymentBotService:
         for row in rows:
             text = admin_views.item_text(
                 self.ledger, row, price, now, mask_wallet,
-                format_time_tehran, status="⏳ هنوز تأیید نشده")
+                admin_views.jalali_time, status="⏳ هنوز تأیید نشده")
             buttons = [[
                 {"text": "👁 بازبینی تأیید",
                  "callback_data": f"rv:approve:{row['withdrawal_id']}"},
@@ -494,7 +494,7 @@ class PaymentBotService:
     def _list_view(self, kind, page, now):
         return admin_views.list_view(
             self.ledger, kind, page, self._price(), now, mask_wallet,
-            format_time_tehran)
+            admin_views.jalali_time)
 
     def _page_step(self, kind, page, chat_id, message_id, callback_id, now):
         """دکمهٔ صفحه‌بندی: فقط همان پیام را ویرایش می‌کند."""
