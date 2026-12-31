@@ -3591,8 +3591,21 @@ body{background:var(--om-bg)!important}
             </div>
             <small style="display:block;margin-top:8px;line-height:1.8">فقط آدرس عمومی؛ سید یا کلید خصوصی را هرگز وارد نکن. واریز فقط از همین ولت و برداشت فقط به همین ولت است.</small>
           </div>
-          <div class="method dep-pick">
-            <b class="dep-title">واریز و برداشت GRAM</b>
+          <div class="method dep-pick" data-mode="dep">
+            <div class="pay-tabs" role="group" aria-label="واریز یا برداشت">
+              <button type="button" data-pay="dep" aria-pressed="true">واریز</button>
+              <button type="button" data-pay="wd" aria-pressed="false">برداشت<i id="wdDot" hidden></i></button>
+            </div>
+            <div class="wd-only">
+              <div class="wd-bal"><span>قابل برداشت</span><bdi id="wdAvail" dir="ltr">—</bdi></div>
+              <ul class="wd-caps" aria-label="سقف برداشت">
+                <li>هر برداشت<b dir="ltr" id="wdCapTx">10 GRAM</b></li><li>روزانهٔ تو<b dir="ltr" id="wdCapUser">20 GRAM</b></li><li>کل سیستم<b dir="ltr" id="wdCapGlobal">50 GRAM</b></li>
+              </ul>
+              <div class="wd-dest"><small>مقصد: فقط ولت ثبت‌شدهٔ خودت</small>
+                <div><bdi id="wdDest" dir="ltr">…</bdi><button type="button" id="wdCopy" hidden>کپی</button></div>
+                <p id="wdDestNote" hidden></p>
+              </div>
+            </div>
             <div class="dep-chips" role="group" aria-label="مبلغ‌های سریع">
               <button type="button" data-amt="0.1">0.1</button><button type="button" data-amt="0.5">0.5</button><button type="button" data-amt="1">1</button>
               <button type="button" data-amt="2">2</button><button type="button" data-amt="5">5</button><button type="button" data-amt="10">10</button>
@@ -3600,12 +3613,14 @@ body{background:var(--om-bg)!important}
             <label class="dep-field"><span>GRAM</span><input id="payAmount" dir="ltr" inputmode="decimal" autocomplete="off" placeholder="0.05" aria-label="مبلغ به GRAM"></label>
             <div class="dep-preview"><bdi id="depPreview" dir="ltr"></bdi><span id="depHint">مبلغ را انتخاب یا وارد کن</span></div>
             <button type="button" class="btn dep-main" id="payDeposit">واریز</button>
-            <button type="button" class="btn dep-sub" id="payWithdraw">برداشت</button>
+            <button type="button" class="btn dep-main wd-only" id="payWithdraw">ثبت درخواست برداشت</button>
+            <p class="wd-only wd-manual">مدیر تأیید و ارسال می‌کند؛ تو چیزی ارسال نمی‌کنی.</p>
             <div id="payResult" style="margin-top:10px;line-height:2;word-break:break-word"></div>
           </div>
 
           <!-- ======= ACTIVE DEPOSIT (display only) ======= -->
           <section id="depBox" aria-labelledby="depState" hidden></section>
+          <section id="wdBox" aria-labelledby="wdState" hidden></section>
 
           <!-- ======= HISTORY (real ledger only) ======= -->
           <section id="histBox" aria-labelledby="histTitle">
@@ -3641,15 +3656,6 @@ body{background:var(--om-bg)!important}
             <div class="detail" data-payinfo-box="card"></div>
           </div>
 
-          <h2 class="sec-title">برداشت</h2>
-          <div class="method" data-method>
-            <button type="button" data-method-toggle>
-              <span class="m-ic"><svg class="mi" aria-hidden="true"><use href="#mi-back"/></svg></span>
-              <span style="flex:1"><b>برداشت جایزه</b><small>تسویه به GRAM، بعد از بررسی درخواست</small></span>
-              <span class="status-pill">به‌زودی</span>
-            </button>
-            <div class="detail" data-payinfo-box="withdraw"></div>
-          </div>
           <p class="empty-note" style="margin-top:14px; line-height:2">واریز و برداشت GRAM از بخش بالا انجام می‌شود؛ روش‌های دیگر به‌زودی اضافه می‌شوند.</p>
         </section>
 
@@ -14394,7 +14400,7 @@ function shellOnMsg(ev) {
   else if (m.type === 'stats') { SHELL.stats = m.stats; shellRenderStats(); }
   else if (m.type === 'wallet_status') { renderOwnWallet(m.wallet); }
   else if (m.type === 'deposit_created') { if (window.depShow) window.depShow(m.intent||{}); }
-  else if (m.type === 'withdrawal_created') { var w=m.withdrawal||{}, r2=document.getElementById('payResult'); if(r2)r2.innerHTML='⏳ درخواست برداشت ثبت شد و در انتظار تأیید مدیر است.<br>مبلغ: '+(w.amount_nano/1000000000)+' GRAM<br>مقصد: <span dir="ltr">'+maskOwnWallet(w.destination)+'</span><br>شناسه: <span dir="ltr">'+w.withdrawal_id+'</span>'; }
+  else if (m.type === 'withdrawal_created') { if (window.wdShow) window.wdShow(m.withdrawal||{}); }
   else if (m.type === 'wallet_error') { var r3=document.getElementById('payResult'); if(r3)r3.textContent='انجام نشد: '+m.error; }
 }
 
@@ -18040,7 +18046,7 @@ shellRenderFeed([]);
       view=document.getElementById('view-wallet');
   var CHIP={done:'انجام شد',waiting:'در انتظار تأیید',review:'در حال بررسی',rejected:'رد شد',expired:'منقضی شد'};
   /* deposits have no admin approval: waiting means awaiting payment */
-  function chipLabel(it){ return it.category==='deposit'&&it.status==='waiting' ? 'در انتظار پرداخت' : (CHIP[it.status]||CHIP.review); }
+  function chipLabel(it){ if(it.category==='withdraw'&&it.status==='review') return 'در حال ارسال'; return it.category==='deposit'&&it.status==='waiting' ? 'در انتظار پرداخت' : (CHIP[it.status]||CHIP.review); }
   var PAGE=10, MAX=50;
   var st={filter:'all',items:[],next:null,price:null,stale:false,req:0,pending:null,timer:0,loaded:false,failed:false,retryAppend:false,sock:null};
   var EMPTY={all:'هنوز تراکنشی نیست',deposit:'هنوز واریزی نیست',withdraw:'هنوز برداشتی نیست',game:'هنوز بازی‌ای نیست'};
@@ -18330,7 +18336,7 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   /* [selector, "inline"?] — real-money amounts only. Virtual trade equity,
      admin screens, history feeds and rule texts are deliberately excluded. */
   var TARGETS = [
-    ["#balanceVal"], ["#homeBalance"], ["#walletBalance"], ["#depPreview"], ["#depBox .dep-amt"],
+    ["#balanceVal"], ["#homeBalance"], ["#walletBalance"], ["#depPreview"], ["#depBox .dep-amt"], ["#wdAvail", "inline"], ["#wdBox .dep-amt"],
     ["#tilesGrid .tile .stake"],
     ["#hkLobbyBalance", "inline"], ["#hkTable1Bet", "inline"], ["#hkPot"],
     ["#view-hokm [data-hk-bet]"], ["#view-hokm [data-hko-stake]"], ["#view-hokm [data-hko-fr]"],
@@ -18631,7 +18637,7 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   function onMsg(ev){
     var m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
     if(!m) return;
-    if(m.type==="wallet_error"&&creating){ created(); out.textContent=ERR[m.error]||("انجام نشد: "+m.error); return; }
+    if(m.type==="wallet_error"&&creating){ created(); setTimeout(function(){ out.textContent=ERR[m.error]||("انجام نشد: "+m.error); },0); return; }
     if(m.type!=="history"||m.reqId!==reqId||!dep) return;
     lastOk=Date.now();
     var it=(m.items||[]).filter(function(x){ return x.detail&&x.detail.ref===dep.cid; })[0];
@@ -18657,6 +18663,219 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   },1000);
   document.addEventListener("visibilitychange",function(){ if(!document.hidden&&dep) poll(); });
   syncAmount();
+})();
+</script>
+<style>
+/* ===== withdraw-ui v1 (chunk 3): look & feel only ===== */
+.phone .dep-pick[data-mode="dep"] .wd-only,.phone .dep-pick[data-mode="wd"] #payDeposit{display:none}
+.phone .pay-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin-bottom:12px;border-radius:14px;background:#0b0707;border:1px solid #2c1d20}
+.phone .pay-tabs button{position:relative;min-height:48px;border:1px solid transparent;border-radius:10px;background:transparent;color:#a99c8b;font:800 16px inherit;font-family:inherit;cursor:pointer}
+.phone .pay-tabs button[aria-pressed="true"]{color:#fff;background:#2a0a10;border-color:#ff2b4a;box-shadow:0 0 12px rgba(255,43,74,.35)}
+.phone #wdDot{position:absolute;top:10px;inset-inline-start:14px;width:9px;height:9px;border-radius:50%;background:#ff2b4a;box-shadow:0 0 8px #ff2b4a}
+.phone #wdDot[hidden]{display:none}
+.phone .wd-bal{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;color:#a99c8b}
+.phone .wd-bal #wdAvail{font:900 20px var(--font-n,system-ui);color:#fcf8f0}
+.phone .wd-caps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px;padding:0;list-style:none}
+.phone .wd-caps li{padding:7px 2px;border-radius:10px;border:1px solid #2c1d20;background:#120b0b;text-align:center;font-size:11px;color:#a99c8b}
+.phone .wd-caps b{display:block;font:800 13px var(--font-n,system-ui);color:#e9bd45}
+.phone .wd-dest{margin-bottom:10px;padding:10px;border-radius:12px;border:1px solid rgba(233,189,69,.35);background:#0b0707}
+.phone .wd-dest small{display:block;font-size:11.5px;color:#a99c8b}
+.phone .wd-dest>div{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;min-height:44px}
+.phone #wdDest{min-width:0;font:700 14px ui-monospace,monospace;color:#fcf8f0;overflow-wrap:anywhere}
+.phone #wdCopy,.phone #wdDestGo{flex:0 0 auto;min-height:44px;min-width:72px;padding:0 14px;border-radius:10px;border:1px solid rgba(233,189,69,.55);background:#1a0f10;color:#f3dfae;font:800 13px inherit;font-family:inherit;cursor:pointer}
+.phone #wdCopy[hidden]{display:none}
+.phone #wdDestNote{margin:6px 0 0;font-size:11.5px;color:#ff9aa6}
+.phone .wd-manual{margin:8px 0 0;text-align:center;font-size:12px;color:#c9bba6}
+.phone .dep-preview #depPreview[data-usd]+#depHint.bad{display:block}
+.phone #view-wallet[data-pay="wd"] #depBox,.phone #view-wallet[data-pay="dep"] #wdBox{display:none}
+
+.phone #wdBox{margin:12px 0;padding:16px 14px;border-radius:18px;background:#0a0606;border:1px solid #ff2b4a;box-shadow:0 0 22px rgba(255,43,74,.22);text-align:center;scroll-margin-top:84px}
+.phone #wdBox[hidden]{display:none}
+.phone #wdBox[data-state="done"]{border-color:#e9bd45;box-shadow:0 0 22px rgba(233,189,69,.22)}
+.phone #wdBox[data-state="rejected"],.phone #wdBox[data-state="expired"]{border-color:#4a2a2e;box-shadow:none}
+#wdState{margin:0;font-size:19px;font-weight:900;color:#fcf8f0}
+#wdBox .dep-note{margin:4px 0 0;font-size:12.5px;color:#c9bba6;line-height:1.8}
+#wdBox .dep-amt{display:block;margin:10px 0 0;font:900 34px/1.2 var(--font-n,system-ui);direction:ltr;color:#fcf8f0;overflow-wrap:anywhere}
+.phone #wdBox .dep-amt[data-usd]::after{font-size:16px;color:#e9bd45}
+.wd-steps{margin:14px 0 0;padding:0;list-style:none;text-align:right}
+.wd-steps li{position:relative;display:flex;align-items:center;gap:10px;min-height:38px;font-size:13px;color:#7d7268}
+.wd-steps li+li::before{content:"";position:absolute;right:10px;top:-8px;height:16px;width:2px;background:#33252a}
+.wd-steps i{flex:0 0 22px;height:22px;border-radius:50%;border:2px solid #4a3a3c;font:900 12px/18px system-ui;font-style:normal;text-align:center;color:#0a0606}
+.wd-steps li.done{color:#c9bba6}
+.wd-steps li.done i{background:#e9bd45;border-color:#e9bd45}
+.wd-steps li.done+li::before{background:#e9bd45}
+.wd-steps li.current{color:#fff;font-weight:800}
+.wd-steps li.current i{background:#ff2b4a;border-color:#ff2b4a;animation:depPulse 1.8s ease-in-out infinite}
+.wd-steps li.failed{color:#ff6b7d;font-weight:800}
+.wd-steps li.failed i{border-color:#ff6b7d;color:#ff6b7d}
+#wdBox .wd-meta{margin-top:10px;padding:10px;border-radius:12px;border:1px solid #2c1d20;background:#120b0b;text-align:right;font-size:12px;color:#a99c8b}
+#wdBox .wd-id{display:block;margin:4px 0 8px;direction:ltr;text-align:left;font:700 12.5px/1.7 ui-monospace,monospace;color:#fcf8f0;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#wdBox button{display:block;width:100%;min-height:46px;margin-top:8px;border-radius:12px;border:1px solid rgba(233,189,69,.55);background:#1a0f10;color:#f3dfae;font:800 14px inherit;font-family:inherit;cursor:pointer}
+#wdBox .wd-more,#wdBox .wd-stale{margin:8px 0 0;font-size:11.5px;color:#ff9aa6}
+@media (prefers-reduced-motion:reduce){.wd-steps li.current i{animation:none}}
+</style>
+<script>
+/* withdraw-ui v1 — presentation only. The request is still created by the
+   existing #payWithdraw handler; approval and sending are the admin's, manual.
+   Status comes from the user's own read-only history (history_get). */
+(function(){
+  "use strict";
+  var $=function(id){ return document.getElementById(id); };
+  var view=$("view-wallet"), card=document.querySelector(".dep-pick"), box=$("wdBox"), input=$("payAmount"), btn=$("payWithdraw"),
+      out=$("payResult"), hint=$("depHint"), dot=$("wdDot"), dest=$("wdDest"), copyBtn=$("wdCopy"), destNote=$("wdDestNote"), avail=$("wdAvail");
+  if(!view||!card||!box||!btn) return;
+  function el(tag,cls,text){ var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e; }
+  function socket(){ try{ return (typeof PKO!=="undefined"&&PKO.ws&&PKO.ws.readyState===1&&PKO.authed)?PKO.ws:null; }catch(e){ return null; } }
+  function authed(){ try{ return typeof PKO!=="undefined"&&!!PKO.authed; }catch(e){ return false; } }
+  function gram(n){ var w=Math.floor(n/1e9), f=("000000000"+(n%1e9)).slice(-9).replace(/0+$/,""); while(f.length<2) f+="0"; return w+"."+f; }
+  function copy(t,b,label){
+    function old(){ var a=el("textarea"); a.value=t; a.setAttribute("readonly",""); a.style.cssText="position:fixed;top:0;opacity:0"; document.body.appendChild(a); a.select(); var ok=false; try{ ok=document.execCommand("copy"); }catch(e){} a.remove(); return ok?Promise.resolve():Promise.reject(); }
+    (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t).catch(old):old())
+      .then(function(){ b.textContent="✓ کپی شد"; },function(){ b.textContent="کپی نشد"; });
+    setTimeout(function(){ b.textContent=label; },1800);
+  }
+
+  /* ---------- tabs ---------- */
+  var mode="dep", kept={dep:"",wd:""};
+  function setMode(m){
+    if(m===mode) return;
+    kept[mode]=input.value; mode=m; input.value=kept[m];
+    card.setAttribute("data-mode",m); view.setAttribute("data-pay",m); out.textContent="";
+    Array.prototype.forEach.call(card.querySelectorAll("[data-pay]"),function(b){ b.setAttribute("aria-pressed",b.getAttribute("data-pay")===m?"true":"false"); });
+    input.dispatchEvent(new Event("input"));
+    if(m==="wd"){ var ws=socket(); if(ws){ attach(ws); ws.send(JSON.stringify({type:"wallet_status"})); } poll(); }
+  }
+  view.setAttribute("data-pay","dep");
+  Array.prototype.forEach.call(card.querySelectorAll("[data-pay]"),function(b){ b.addEventListener("click",function(){ setMode(b.getAttribute("data-pay")); }); });
+
+  /* ---------- amount warnings (server still decides) ---------- */
+  function check(){
+    if(mode!=="wd") return;
+    var n=payAmountNano(), raw=(input.value||"").trim(), t="";
+    if(raw&&!n) t="مبلغ درست نیست (حداقل 0.01)";
+    else if(n&&n>capTx) t="حداکثر هر برداشت "+gram(capTx)+" GRAM است.";
+    else if(n&&authed()&&n>balance*1e7) t="موجودی کافی نیست.";
+    hint.textContent=t||"مبلغ را انتخاب یا وارد کن"; hint.className=t?"bad":"";
+  }
+  input.addEventListener("input",check);
+  Array.prototype.forEach.call(document.querySelectorAll(".dep-chips [data-amt]"),function(c){ c.addEventListener("click",check); });
+
+  /* ---------- destination: the registered wallet only ---------- */
+  var wallet=null, capTx=10e9;
+  function showCaps(c){ if(!c) return; capTx=c.per_tx_nano||capTx; var s=function(id,v){ var e=$(id); if(e&&v) e.textContent=gram(v)+" GRAM"; }; s("wdCapTx",c.per_tx_nano); s("wdCapUser",c.user_daily_nano); s("wdCapGlobal",c.global_daily_nano); }
+  function showWallet(w){
+    wallet=(w&&w.wallet_address)||"";
+    dest.textContent=wallet?maskOwnWallet(wallet):"ولت ثبت نشده";
+    copyBtn.hidden=!wallet; dest.style.fontFamily=wallet?"":"inherit";
+    var go=$("wdDestGo");
+    if(!wallet&&!go){ go=el("button",null,"ثبت ولت"); go.type="button"; go.id="wdDestGo";
+      go.addEventListener("click",function(){ $("ownWalletBox").scrollIntoView({block:"center",behavior:"smooth"}); $("ownWalletInput").focus({preventScroll:true}); });
+      dest.parentNode.appendChild(go); }
+    else if(wallet&&go) go.remove();
+    destNote.hidden=!(w&&w.pending_wallet_address);
+    destNote.textContent="تغییر ولت هنوز فعال نشده؛ برداشت به ولت بالا می‌رود.";
+  }
+  var prevRender=window.renderOwnWallet;
+  window.renderOwnWallet=function(w){ prevRender(w); showWallet(w); showCaps(w&&w.withdrawal_caps); };
+  copyBtn.addEventListener("click",function(){ if(wallet) copy(wallet,copyBtn,"کپی"); });
+
+  /* ---------- submit feedback ---------- */
+  var creating=0;
+  var ERR={per_tx_cap:"بیشتر از سقف هر برداشت است.",user_daily_cap:"سقف برداشت امروزت پر شده.",global_daily_cap:"سقف امروز سیستم پر شده؛ بعداً تلاش کن.",insufficient_available:"موجودی کافی نیست.",insufficient_balance:"موجودی کافی نیست.",wallet_not_connected:"اول ولت خودت را ثبت کن.",wallet_mismatch:"مقصد با ولت ثبت‌شده یکی نیست.",below_minimum_withdrawal:"حداقل برداشت 0.01 GRAM است.",withdrawals_stopped:"برداشت فعلاً متوقف است."};
+  function idle(){ clearTimeout(creating); creating=0; btn.disabled=false; btn.textContent="ثبت درخواست برداشت"; }
+  /* runs after the existing handler on the same button */
+  btn.addEventListener("click",function(){
+    if(!payAmountNano()){ out.textContent="اول مبلغ را درست وارد کن."; return; }
+    var ws=socket(); if(!ws) return;
+    attach(ws); out.textContent=""; btn.disabled=true; btn.textContent="در حال ثبت…";
+    creating=setTimeout(function(){ idle(); out.textContent="پاسخی نرسید. قبل از تلاش دوباره، تاریخچه را ببین."; },10000);
+  });
+
+  /* ---------- status card ---------- */
+  var uid=""; try{ uid=String(window.Telegram.WebApp.initDataUnsafe.user.id||""); }catch(e){}
+  var KEY="wd_view_v1:"+uid, mem={track:"",closed:""};
+  try{ var sv=JSON.parse(localStorage.getItem(KEY)||"null"); if(uid&&sv) mem={track:String(sv.track||""),closed:String(sv.closed||"")}; }catch(e){}
+  function save(){ try{ if(uid) localStorage.setItem(KEY,JSON.stringify(mem)); }catch(e){} }
+  var cur=null, others=0, shown="", lastOk=Date.now(), sock=null, reqId=800000000, ticks=0;
+  var TITLE={waiting:"در انتظار تأیید مدیر",review:"تأیید شد و در حال ارسال",done:"انجام شد",rejected:"رد شد",expired:"منقضی شد"};
+  var NOTE={waiting:"مبلغ رزرو شده. لازم نیست چیزی ارسال کنی.",review:"مدیر ارسال را انجام می‌دهد. تو کاری لازم نیست.",done:"به ولت ثبت‌شده‌ات ارسال شد.",rejected:"مبلغ به موجودی‌ات برگشت.",expired:"مبلغ به موجودی‌ات برگشت."};
+  var STEP={created:"ثبت شد",admin:"تأیید مدیر",network:"ارسال توسط مدیر",final:"انجام شد"};
+  function open(s){ return s==="waiting"||s==="review"; }
+
+  function render(){
+    dot.hidden=!(cur&&open(cur.status));
+    if(!cur){ box.hidden=true; box.textContent=""; shown=""; return; }
+    var sig=JSON.stringify([cur,others]); if(sig===shown) return; shown=sig;
+    var f=document.createDocumentFragment(), s=cur.status;
+    var h=el("h3",null,TITLE[s]); h.id="wdState"; h.setAttribute("role","status"); f.appendChild(h);
+    f.appendChild(el("p","dep-note",NOTE[s]));
+    f.appendChild(el("bdi","dep-amt",gram(cur.nano)+" GRAM"));
+    var ol=el("ol","wd-steps");
+    cur.steps.forEach(function(st){
+      var li=el("li",st.state), name=STEP[st.key]||st.key;
+      if(st.state==="failed") name=s==="expired"?"منقضی شد":"رد شد";
+      li.appendChild(el("i",null,st.state==="done"?"✓":st.state==="failed"?"✕":""));
+      li.appendChild(el("span",null,name));
+      if(st.state==="current") li.setAttribute("aria-current","step");
+      ol.appendChild(li);
+    });
+    f.appendChild(ol);
+    var meta=el("div","wd-meta"); meta.appendChild(el("span",null,"شناسهٔ درخواست")); meta.appendChild(el("span","wd-id",cur.id));
+    if(cur.to){ var p=el("div",null,"مقصد: "), a=el("bdi",null,maskOwnWallet(cur.to)); a.dir="ltr"; p.appendChild(a); meta.appendChild(p); }
+    var c=el("button",null,"کپی شناسه"); c.type="button"; var id=cur.id; c.addEventListener("click",function(){ copy(id,c,"کپی شناسه"); }); meta.appendChild(c);
+    f.appendChild(meta);
+    if(others) f.appendChild(el("p","wd-more",others+" درخواست باز دیگر در تاریخچه است."));
+    f.appendChild(el("p","wd-stale"));
+    if(!open(s)){ var x=el("button","wd-close","باشه"); x.type="button"; x.addEventListener("click",function(){ mem.closed=cur.id; mem.track=""; save(); cur=null; render(); poll(); }); f.appendChild(x); }
+    box.textContent=""; box.appendChild(f); box.setAttribute("data-state",s); box.hidden=false;
+  }
+
+  function fromRow(it){
+    var d=it.detail||{};
+    return {id:String(d.ref||it.id.slice(2)),nano:Math.abs(it.amount_nano),status:TITLE[it.status]?it.status:"review",to:d.to_wallet||"",
+      steps:(d.steps||[]).map(function(x){ return {key:x.key,state:x.state}; })};
+  }
+  window.wdShow=function(w){
+    idle(); out.textContent="";
+    if(!w.withdrawal_id||!(w.amount_nano>0)){ out.textContent="پاسخ سرور ناقص بود؛ تاریخچه را ببین."; return; }
+    mem.track=w.withdrawal_id; save(); lastOk=Date.now();
+    cur={id:w.withdrawal_id,nano:w.amount_nano,status:"waiting",to:w.destination||"",
+      steps:[{key:"created",state:"done"},{key:"admin",state:"current"},{key:"network",state:"todo"},{key:"final",state:"todo"}]};
+    input.value=""; kept.wd=""; input.dispatchEvent(new Event("input"));
+    setMode("wd"); render();
+    if(view.classList.contains("on")) box.scrollIntoView({block:"start",behavior:"smooth"});
+  };
+
+  function attach(ws){ if(ws!==sock){ sock=ws; ws.addEventListener("message",onMsg); } }
+  function poll(){ var ws=socket(); if(!ws) return; attach(ws); ws.send(JSON.stringify({type:"history_get",reqId:++reqId,filter:"withdraw",cursor:null,limit:20})); }
+  function onMsg(ev){
+    var m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
+    if(!m) return;
+    if(m.type==="wallet_error"&&creating){ idle(); setTimeout(function(){ out.textContent=ERR[m.error]||"برداشت ثبت نشد؛ کمی بعد دوباره تلاش کن."; },0); return; }
+    if(m.type!=="history"||m.reqId!==reqId) return;
+    lastOk=Date.now();
+    var rows=(m.items||[]).filter(function(i){ return i.category==="withdraw"&&String(i.id).indexOf("w:")===0; }).map(fromRow);
+    var live=rows.filter(function(r){ return open(r.status); });
+    var pick=rows.filter(function(r){ return r.id===mem.track; })[0]||live[0]||null;
+    if(!pick&&mem.track&&cur&&cur.id===mem.track) return;   /* just created, not listed yet */
+    var was=cur&&cur.status;
+    cur=pick&&pick.id!==mem.closed?pick:null;
+    if(cur&&open(cur.status)&&mem.track!==cur.id){ mem.track=cur.id; save(); }
+    others=cur?live.filter(function(r){ return r.id!==cur.id; }).length:0;
+    render();
+    if(cur&&was&&was!==cur.status&&typeof requestBalanceRefresh==="function") requestBalanceRefresh();
+  }
+
+  setInterval(function(){
+    ticks++; var ws=socket(); if(ws) attach(ws);
+    var txt=authed()&&typeof balance==="number"?fmtGram(balance):"—";
+    if(avail.textContent!==txt){ avail.textContent=txt; if(txt==="—") avail.removeAttribute("data-usd"); check(); }
+    if(ws&&wallet===null&&ticks%3===0) ws.send(JSON.stringify({type:"wallet_status"}));
+    var stale=box.querySelector(".wd-stale");
+    if(stale) stale.textContent=cur&&open(cur.status)&&Date.now()-lastOk>25000?"وضعیت به‌روز نشده؛ در حال تلاش دوباره…":"";
+    if(!document.hidden&&view.classList.contains("on")&&ticks%(cur&&open(cur.status)?5:15)===2) poll();
+  },1000);
+  new MutationObserver(function(){ if(view.classList.contains("on")) poll(); }).observe(view,{attributes:true,attributeFilter:["class"]});
 })();
 </script>
 </body>
