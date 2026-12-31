@@ -19002,6 +19002,7 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   function idle(){ clearTimeout(creating); creating=0; btn.disabled=false; btn.textContent="ثبت درخواست برداشت"; }
   /* runs after the existing handler on the same button */
   btn.addEventListener("click",function(){
+    if(!(window.tcUI&&window.tcUI.connected)){ idle(); out.textContent="برای برداشت اول ولت را وصل کن؛ ثبت دستی آدرس کافی نیست. دکمهٔ «اتصال ولت و ثبت آن» پایین همین صفحه است."; var b=$("ownWalletBox"); if(b) b.scrollIntoView({block:"start",behavior:"smooth"}); return; }
     if(!payAmountNano()){ out.textContent=overText()||"اول مبلغ را درست وارد کن."; return; }
     var ws=socket(); if(!ws) return;
     attach(ws); out.textContent=""; btn.disabled=true; btn.textContent="در حال ثبت…";
@@ -19102,6 +19103,141 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
     if(!document.hidden&&view.classList.contains("on")&&ticks%(cur&&open(cur.status)?5:15)===2) poll();
   },1000);
   new MutationObserver(function(){ if(view.classList.contains("on")){ askSplit(); poll(); } }).observe(view,{attributes:true,attributeFilter:["class"]});
+})();
+</script>
+<style>
+/* ===== in-app status notice (display only). Sits exactly over the app bar, so it
+   never covers page content or cards, and nothing shifts. ===== */
+.st-note{position:fixed;z-index:110;display:flex;align-items:center;gap:8px;padding-inline:12px 6px;box-sizing:border-box;overflow:hidden;background:linear-gradient(180deg,#17090b,#0a0606);border-bottom:2px solid #ff2b4a;box-shadow:0 8px 22px rgba(255,43,74,.28);color:#fcf8f0;animation:stNoteIn .25s ease both}
+.st-note[hidden]{display:none}
+.st-note>div{flex:1;min-width:0;line-height:1.5;text-align:right}
+.st-note b{display:block;font-size:13.5px;font-weight:800;color:#fcf8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-note[data-kind="bad"] b{color:#ff8593}
+.st-note p{margin:0;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:0 8px;font-size:13px}
+.st-note p bdi{direction:ltr;white-space:nowrap;font-weight:800;font-variant-numeric:tabular-nums;color:#e9bd45}
+.st-note p bdi+bdi{font-weight:600;color:#c9bba6}
+.st-note button{flex:none;width:40px;height:40px;min-height:40px;border-radius:10px;border:1px solid #4a3034;background:#120b0b;color:#e7ddd0;font-size:20px;line-height:1;cursor:pointer}
+@keyframes stNoteIn{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.st-note{animation:none}}
+</style>
+<script>
+/* status-notice v1 — reads the user's own history (history_get). Creates no
+   event and never touches money; remembers which statuses were already shown. */
+(function(){
+  "use strict";
+  var SHOW_MS=6000, TITLE={
+    "d:done":"واریز قطعی شد؛ موجودی شارژ شد",
+    "w:review":"برداشت تأیید شد",
+    "w:done":"برداشت ارسال شد",
+    "w:rejected":"برداشت رد شد؛ مبلغ برگشت",
+    "w:expired":"برداشت منقضی شد؛ مبلغ برگشت"};
+  var uid=""; try{ uid=String(window.Telegram.WebApp.initDataUnsafe.user.id||""); }catch(e){}
+  var KEY="status_notice_v1:"+uid, seen={deposit:null,withdraw:null};
+  try{ var sv=uid&&JSON.parse(localStorage.getItem(KEY)||"null"); if(sv){ seen.deposit=sv.deposit||null; seen.withdraw=sv.withdraw||null; } }catch(e){}
+  function save(){ try{ if(uid) localStorage.setItem(KEY,JSON.stringify(seen)); }catch(e){} }
+
+  function el(tag,text){ var e=document.createElement(tag); if(text!=null) e.textContent=text; return e; }
+  var box=el("div"); box.className="st-note"; box.hidden=true;
+  var body=el("div"), head=el("b"), line=el("p"), amt=el("bdi"), usd=el("bdi"), x=el("button","×");
+  body.setAttribute("role","status"); body.setAttribute("aria-live","polite");
+  x.type="button"; x.setAttribute("aria-label","بستن اعلان");
+  line.appendChild(amt); line.appendChild(usd); body.appendChild(head); body.appendChild(line); box.appendChild(body); box.appendChild(x);
+  document.body.appendChild(box);
+
+  var queue=[], cur=null, timer=0, price=null;
+  function gram(n){ var w=Math.floor(n/1e9), f=("000000000"+(n%1e9)).slice(-9).replace(/0+$/,""); while(f.length<2) f+="0"; return w+"."+f; }
+  function dollars(n){
+    var p=price;
+    if(!p){ try{ p=Number(JSON.parse(localStorage.getItem("gram_usd_price_v1")||"null").p); }catch(e){} }
+    if(!(p>0)) return "≈ —";
+    var v=n/1e9*p;
+    return "≈ "+(v<0.01?"<$0.01":"$"+v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}));
+  }
+
+  /* the app bar must be on screen and not covered (full-screen game, sheet) */
+  function bar(){
+    var a=document.querySelector(".appbar"); if(!a||document.hidden) return null;
+    var r=a.getBoundingClientRect();
+    if(!r.height||!r.width||r.top<-1||r.bottom>innerHeight) return null;
+    var ok=[r.left+14,r.left+r.width/2,r.right-14].every(function(px){
+      var hit=document.elementsFromPoint(px,r.top+r.height/2).filter(function(n){ return !box.contains(n); })[0];
+      return hit&&a.contains(hit);
+    });
+    return ok?{a:a,r:r}:null;
+  }
+  function place(b){
+    box.style.top=b.r.top+"px"; box.style.left=b.r.left+"px"; box.style.width=b.r.width+"px"; box.style.height=b.r.height+"px";
+    box.style.paddingTop=Math.max(0,parseFloat(getComputedStyle(b.a).paddingTop)-10)+"px";
+  }
+  function close(){ clearTimeout(timer); box.hidden=true; cur=null; setTimeout(pump,350); }
+  function pump(){
+    var b=bar();
+    if(cur){
+      if(b) place(b);
+      else { clearTimeout(timer); box.hidden=true; queue.unshift(cur); cur=null; }
+      return;
+    }
+    if(!queue.length||!b) return;
+    cur=queue.shift();
+    head.textContent=TITLE[cur.kind+":"+cur.status];
+    amt.textContent=gram(cur.nano)+" GRAM"; usd.textContent=dollars(cur.nano);
+    box.setAttribute("data-kind",cur.status==="rejected"||cur.status==="expired"?"bad":"ok");
+    place(b); box.hidden=false;
+    seen[cur.cat][cur.id]=cur.status; save();
+    timer=setTimeout(close,SHOW_MS);
+    if(cur.status!=="review"&&typeof requestBalanceRefresh==="function") requestBalanceRefresh();
+  }
+  x.addEventListener("click",close);
+
+  /* ---------- history snapshots ---------- */
+  var open={deposit:false,withdraw:false};
+  function take(cat,items){
+    var kind=cat.charAt(0), first=!seen[cat], map=seen[cat]||(seen[cat]={});
+    open[cat]=false;
+    items.slice().reverse().forEach(function(it){   /* oldest first */
+      var id=String(it.id);
+      if(it.category!==cat||id.indexOf(kind+":")!==0) return;
+      if(it.status==="waiting"||(cat==="withdraw"&&it.status==="review")) open[cat]=true;
+      var notable=TITLE[kind+":"+it.status]&&Number.isSafeInteger(it.amount_nano)&&it.amount_nano!==0;
+      queue=queue.filter(function(q){ return q.id!==id||q.status===it.status; });
+      if(cur&&cur.id===id&&cur.status===it.status) return;
+      if(first||!notable){ map[id]=it.status; return; }
+      if(map[id]!==it.status&&!queue.some(function(q){ return q.id===id; }))
+        queue.push({id:id,cat:cat,kind:kind,status:it.status,nano:Math.abs(it.amount_nano)});
+    });
+    /* after a long absence show only the newest three */
+    while(queue.length>3){ var old=queue.shift(); seen[old.cat][old.id]=old.status; }
+    Object.keys(map).slice(0,-100).forEach(function(k){ delete map[k]; });
+    save(); pump();
+  }
+
+  var sock=null, req=700000000, waiting={}, askedAt=0, lastBal=null;
+  function socket(){ try{ return (typeof PKO!=="undefined"&&PKO.ws&&PKO.ws.readyState===1&&PKO.authed)?PKO.ws:null; }catch(e){ return null; } }
+  function onMsg(ev){
+    var m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
+    if(!m) return;
+    if(m.type==="withdrawal_created"||m.type==="deposit_created"){ askedAt=0; return; }
+    if(m.type!=="history"||!waiting[m.reqId]) return;
+    var cat=waiting[m.reqId]; delete waiting[m.reqId];
+    if(m.price&&Number(m.price.usd)>0) price=Number(m.price.usd);
+    take(cat,m.items||[]);
+  }
+  function ask(ws){
+    askedAt=Date.now(); waiting={};
+    ["deposit","withdraw"].forEach(function(cat){
+      waiting[++req]=cat;
+      ws.send(JSON.stringify({type:"history_get",reqId:req,filter:cat,cursor:null,limit:20}));
+    });
+  }
+  setInterval(function(){
+    var ws=socket();
+    if(ws){
+      if(ws!==sock){ sock=ws; ws.addEventListener("message",onMsg); askedAt=0; }
+      var moved=typeof balance==="number"&&balance!==lastBal, age=Date.now()-askedAt;
+      if(!document.hidden&&(age>=(open.deposit||open.withdraw?5000:15000)||(moved&&age>=2000))){ lastBal=balance; ask(ws); }
+    }
+    pump();
+  },500);
 })();
 </script>
 </body>
