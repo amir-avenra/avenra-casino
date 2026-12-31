@@ -3598,11 +3598,12 @@ body{background:var(--om-bg)!important}
             <button type="button" class="btn gold" id="ownWalletConnect" style="width:100%;min-height:56px;font-size:17px">اتصال ولت و ثبت آن</button>
             <small id="ownWalletConnectHint" style="display:block;margin:6px 0;line-height:1.8">ولت را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و لازم نیست چیزی تایپ کنی.</small>
             <div id="ownWalletPicked" hidden style="margin:6px 0;line-height:1.9">ولت انتخاب‌شده: <bdi id="ownWalletPickedAddr" dir="ltr"></bdi></div>
-            <details id="ownWalletManual" style="margin-top:8px">
-              <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;color:#c9bba6;font-size:13px">ثبت دستی آدرس (فقط اگر اتصال ولت کار نکرد)</summary>
-              <input id="ownWalletInput" dir="ltr" inputmode="text" autocomplete="off" placeholder="آدرس عمومی ولت GRAM" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;margin:6px 0">
+            <button type="button" class="btn" id="ownWalletDisconnect" hidden style="width:100%;min-height:48px;margin-top:8px">قطع اتصال ولت</button>
+            <div id="ownWalletManual" style="margin-top:10px;border:1px solid rgba(201,187,166,.35);border-radius:12px;padding:10px">
+              <div style="color:#c9bba6;font-size:13px;line-height:1.8">ثبت دستی آدرس (فقط اگر اتصال ولت کار نکرد)</div>
+              <input id="ownWalletInput" dir="ltr" inputmode="text" autocomplete="off" placeholder="آدرس عمومی ولت GRAM" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;margin:6px 0;background:#111;color:#fff;border:1px solid rgba(201,187,166,.4)">
               <button type="button" class="btn" id="ownWalletSet" style="width:100%;min-height:48px">ثبت دستی ولت من</button>
-            </details>
+            </div>
             <div style="display:flex;gap:8px;margin-top:8px">
               <button type="button" class="btn" id="ownWalletConfirm" style="flex:1;display:none">تأیید تغییر ولت</button>
               <button type="button" class="btn" id="ownWalletCancel" style="flex:1;display:none">لغو تغییر</button>
@@ -14560,8 +14561,19 @@ function payAmountNano(){
     if(OWN.pending){ b.textContent='اتصال ولت دیگر و ثبت آن (زمان از نو شروع می‌شود)'; if(hint)hint.textContent='ولت دیگری را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و دورهٔ انتظار از نو شروع می‌شود.'; }
     else if(OWN.current){ b.textContent='اتصال ولت جدید و درخواست تغییر'; if(hint)hint.textContent='ولت جدید را از فهرست انتخاب کن؛ آدرسش خودکار ثبت و درخواست تغییر فرستاده می‌شود. قانون ۲۴ ساعت سر جایش است.'; }
     else { var c=window.tcUI&&window.tcUI.connected; b.textContent=c?'✅ ولت وصل است — ثبت آن':'اتصال ولت و ثبت آن'; if(hint)hint.textContent='ولت را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و لازم نیست چیزی تایپ کنی.'; }
+    var d=ownEl('ownWalletDisconnect'); if(d)d.hidden=!(window.tcUI&&window.tcUI.connected);
   }
   window.ownConnectLabel=ownConnectLabel;
+  var ownDiscArm=false;
+  ownEl('ownWalletDisconnect').addEventListener('click',function(){
+    var d=ownEl('ownWalletDisconnect');
+    if(!ownDiscArm){ ownDiscArm=true; d.textContent='مطمئنی؟ برای قطع اتصال دوباره بزن'; setTimeout(function(){ownDiscArm=false;d.textContent='قطع اتصال ولت';},4000); return; }
+    ownDiscArm=false; d.disabled=true;
+    Promise.resolve(window.tcUI&&window.tcUI.disconnect()).catch(function(){}).then(function(){
+      d.disabled=false; d.textContent='قطع اتصال ولت'; d.hidden=true; ownConnectLabel();
+      ownMsg('اتصال ولت قطع شد؛ ولت ثبت‌شده و موجودی‌ات سر جایش است.');
+    });
+  });
   ownEl('ownWalletConnect').addEventListener('click',function(){
     var b=ownEl('ownWalletConnect'); var change=!!OWN.current;
     b.disabled=true; b.textContent='در حال باز کردن فهرست ولت‌ها…'; ownMsg('');
@@ -14585,7 +14597,7 @@ function payAmountNano(){
           ownEl('ownWalletPickedAddr').textContent=maskOwnWallet(addr);
           ownEl('ownWalletPicked').hidden=false;
           var ws=null; try{ ws=PKO.ws&&PKO.ws.readyState===1?PKO.ws:null; }catch(e){}
-          if(!ws){ ownEl('ownWalletManual').open=true; ownMsg('ولت انتخاب شد ولی اتصال برقرار نیست؛ کمی بعد با دکمهٔ ثبت دستی بفرستش.',true); return; }
+          if(!ws){ ownEl('ownWalletManual').scrollIntoView({block:'center'}); ownMsg('ولت انتخاب شد ولی اتصال برقرار نیست؛ کمی بعد با دکمهٔ ثبت دستی بفرستش.',true); return; }
           act({type:'wallet_set',wallet:addr});
         }).catch(function(){ b.disabled=false; ownConnectLabel(); ownMsg(change?'انتخاب ولت جدید انجام نشد؛ ولت ثبت‌شده‌ات عوض نشده است. برای واریز، ولت فعلی را دوباره وصل کن.':'اتصال ولت لغو شد یا انجام نشد؛ دوباره تلاش کن.',true); });
       }catch(e){ b.disabled=false; ownConnectLabel(); ownMsg('فهرست ولت‌ها باز نشد؛ از ثبت دستی پایین استفاده کن.',true); }
