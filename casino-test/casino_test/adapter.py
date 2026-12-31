@@ -35,6 +35,8 @@ settle. Caps 1/3/10, minimum 0.1 and 15-minute intent TTL stay locked in
 the ledger core. Nothing here talks to TON, a wallet, Telegram or HTTP
 except the separate test service module.
 """
+import time
+
 from unified.core import NANO, LedgerError, MockSigner
 from unified.history import user_history
 
@@ -316,6 +318,8 @@ class CasinoLedgerAdapter:
         out = self.ledger.wallet_status(user_id, now=now)
         # Read-only, for the wallet page breakdown (display only).
         out["balances_nano"] = self.ledger.balances(user_id)
+        # Server clock, so the countdown does not depend on the phone's clock.
+        out["server_now"] = int(now if now is not None else time.time())
         return out
 
     def set_wallet(self, user_id, wallet_address, now=None):
