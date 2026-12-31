@@ -138,3 +138,18 @@ def test_missing_price_and_empty_lists():
     assert "موردی نیست" in run(s, "/approved")[0]
     wd(led, 1)
     assert "≈ $—" in run(s, "/history")[0]
+
+
+def test_admin_dates_are_jalali_tehran():
+    from payment_bot.admin_views import jalali_time, to_jalali
+    assert to_jalali(2026, 3, 21) == (1405, 1, 1)
+    assert to_jalali(2025, 3, 20) == (1403, 12, 30)      # leap Esfand
+    assert to_jalali(2026, 12, 31) == (1405, 10, 10)
+    # 2026-12-30 20:45 UTC is already Thursday 00:15 in Tehran
+    assert jalali_time(1798663500) == "پنجشنبه ۱۰ دی ۱۴۰۵، ساعت ۰۰:۱۵"
+    assert jalali_time(None) == "-"
+    led, _tg, s = make()
+    wd(led, 1)
+    for command in ("/queue", "/history"):
+        text = "\n".join(run(s, command))
+        assert "زمان ثبت: جمعه ۲۵ دی ۱۴۰۵" in text and "2027-" not in text
