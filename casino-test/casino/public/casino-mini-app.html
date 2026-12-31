@@ -7,7 +7,7 @@
     <link rel="icon" href="data:," />
     <title>کازینو — بازی‌های آنلاین</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <script src="https://unpkg.com/@tonconnect/ui@2/dist/tonconnect-ui.min.js"></script>
+    <script src="https://unpkg.com/@tonconnect/ui@2/dist/tonconnect-ui.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@tonconnect/ui@2/dist/tonconnect-ui.min.js';document.head.appendChild(s)"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@500;700;800&family=Noto+Sans+Arabic:wght@400;500;700&family=Chakra+Petch:wght@500;600;700&family=Markazi+Text:wght@600;700&display=swap" rel="stylesheet" />
@@ -18192,20 +18192,6 @@ shellRenderFeed([]);
     if(st.failed) state.appendChild(card('تاریخچه بارگذاری نشد',st.items.length?'فهرست ممکن است قدیمی باشد.':'','تلاش دوباره',retry,!!st.items.length));
     else if(key) state.appendChild(card(EMPTY[st.filter],'بعد از اولین مورد، این‌جا دیده می‌شود.','رفتن به واریز',goDeposit));
   }
-  var tcUI=null;
-  function payWithWallet(btn){
-    if(!dep||!dep.tx){ out.textContent="درخواست واریز را دوباره بساز."; return; }
-    btn.disabled=true; btn.textContent="در حال باز کردن ولت…";
-    try{
-      if(!tcUI) tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
-      tcUI.sendTransaction(dep.tx).then(function(){
-        btn.textContent="ارسال شد؛ در حال بررسی شبکه…"; poll();
-      }).catch(function(){
-        btn.disabled=false; btn.textContent="پرداخت با ولت";
-        out.textContent="پرداخت لغو شد یا ولت وصل نشد؛ دوباره تلاش کن.";
-      });
-    }catch(e){ btn.disabled=false; btn.textContent="پرداخت با ولت"; out.textContent="ولت باز نشد؛ دوباره تلاش کن."; }
-  }
   function render(){
     var frag=document.createDocumentFragment(), last='', i;
     var first=!st.loaded&&!st.failed, adding=!!(st.pending&&st.pending.append);
@@ -18675,6 +18661,29 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   }
   function link(cls,href,text){ var a=el("a",cls,text); a.href=href; a.target="_blank"; a.rel="noopener"; return a; }
 
+  var tcUI=null;
+  function payError(btn,msg){
+    btn.disabled=false; btn.textContent="پرداخت با ولت";
+    var n=box.querySelector(".dep-pay-err"); if(n)n.textContent=msg;
+    out.textContent=msg;
+  }
+  function payWithWallet(btn){
+    if(!dep||!dep.tx){ payError(btn,"درخواست واریز را دوباره بساز."); return; }
+    if(!window.TON_CONNECT_UI){ payError(btn,"اتصال ولت بارگذاری نشد؛ با دکمهٔ Tonkeeper پایین پرداخت کن."); return; }
+    btn.disabled=true; btn.textContent="در حال باز کردن ولت…";
+    try{
+      if(!tcUI) tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
+      var ready=tcUI.connected?Promise.resolve():tcUI.connectWallet();
+      ready.then(function(){
+        if(!tcUI.connected) throw new Error("not connected");
+        return tcUI.sendTransaction(dep.tx);
+      }).then(function(){
+        btn.textContent="ارسال شد؛ در حال بررسی شبکه…"; poll();
+      }).catch(function(){
+        payError(btn,"پرداخت لغو شد یا ولت وصل نشد؛ دوباره تلاش کن یا با Tonkeeper پایین پرداخت کن.");
+      });
+    }catch(e){ payError(btn,"ولت باز نشد؛ با دکمهٔ Tonkeeper پایین پرداخت کن."); }
+  }
   function render(){
     if(!dep){ box.hidden=true; box.textContent=""; return; }
     var frag=document.createDocumentFragment(), at=state==="done"?3:state==="review"?1:0;
@@ -18694,6 +18703,12 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
       pay.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;min-height:62px;border:0;border-radius:14px;font-size:18px;font-weight:900;color:#fff;background:linear-gradient(180deg,#ff2b4a,#b70f2c);box-shadow:0 0 20px rgba(255,43,74,.5);cursor:pointer";
       pay.addEventListener("click",function(){ payWithWallet(pay); });
       frag.appendChild(pay);
+      var fb=el("a","dep-pay-fallback","پرداخت مستقیم با Tonkeeper");
+      fb.href="https://app.tonkeeper.com/transfer/"+encodeURIComponent(dep.to)+"?amount="+dep.nano+"&text="+encodeURIComponent(dep.cid);
+      fb.target="_blank"; fb.rel="noopener";
+      fb.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:10px;border:1px solid rgba(255,43,74,.7);border-radius:14px;font-size:16px;font-weight:800;color:#fff;text-decoration:none;background:rgba(255,43,74,.12);box-sizing:border-box";
+      frag.appendChild(fb);
+      frag.appendChild(el("p","dep-pay-err",""));
       frag.appendChild(el("p","dep-note","ولت را انتخاب کن و فقط تأیید بزن؛ بعدش خودکار برمی‌گردی اینجا."));
       if(dep.from){ var p=el("p","dep-from","فقط از ولت ثبت‌شدهٔ خودت: "); var w=el("bdi",null,maskOwnWallet(dep.from)); w.dir="ltr"; p.appendChild(w); frag.appendChild(p); }
     }
