@@ -3576,8 +3576,13 @@ body{background:var(--om-bg)!important}
         <!-- ======= TAB: WALLET ======= -->
         <section class="view" id="view-wallet">
           <div class="wallet-hero">
-            <div class="lbl">موجودی فعلی</div>
-            <div class="amt"><span id="walletBalance">۱٬۰۰۰</span></div>
+            <div class="lbl" id="balLbl">موجودی فعلی</div>
+            <div class="amt"><span id="walletBalance">۱٬۰۰۰</span><bdi id="balTotal" dir="ltr"></bdi></div>
+            <ul class="bal-split" id="balSplit" aria-label="جزئیات موجودی" hidden>
+              <li data-k="available"><span>قابل استفاده</span><bdi id="balAvail" dir="ltr"></bdi></li>
+              <li data-k="held_for_game" hidden><span>قفل‌شده برای بازی</span><bdi id="balGame" dir="ltr"></bdi></li>
+              <li data-k="held_for_withdrawal" hidden><span>قفل‌شده برای برداشت</span><bdi id="balWd" dir="ltr"></bdi></li>
+            </ul>
             <div class="lbl">برداشت جایزه از همین بخش انجام می‌شود</div>
           </div>
           <div class="method" id="ownWalletBox" style="padding:14px">
@@ -18320,6 +18325,21 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
 .phone .wallet-hero .amt #walletBalance[data-len="long"]{font-size:34px}
 .phone .wallet-hero .amt #walletBalance[data-len="xlong"]{font-size:26px}
 .phone .wallet-hero .amt #walletBalance[data-usd]::after{font-size:19px;font-weight:700;color:#e9bd45;margin-top:2px}
+/* balance breakdown (display only) */
+.wallet-hero #balTotal{display:none}
+.phone .wallet-hero.has-split .amt #walletBalance{display:none}
+.phone .wallet-hero.has-split .amt #balTotal{display:block;direction:ltr;font-size:40px;line-height:1.15;font-weight:900;white-space:nowrap;font-family:var(--font-n,inherit);font-variant-numeric:tabular-nums;color:#fcf8f0}
+.phone .wallet-hero.has-split .amt #balTotal[data-len="long"]{font-size:30px}
+.phone .wallet-hero.has-split .amt #balTotal[data-len="xlong"]{font-size:23px;white-space:normal;overflow-wrap:anywhere}
+.phone .wallet-hero .amt #balTotal[data-usd]::after{font-size:18px;font-weight:700;color:#e9bd45;margin-top:2px}
+.phone .wallet-hero .bal-split{list-style:none;margin:8px 0;padding:0;text-align:right}
+.phone .wallet-hero .bal-split li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px 10px;padding:9px 12px;margin-top:6px;border-radius:12px;border:1px solid #3a2326;background:rgba(10,5,5,.82)}
+.phone .wallet-hero .bal-split li[hidden],.phone .wallet-hero .bal-split[hidden]{display:none}
+.phone .wallet-hero .bal-split li[data-k="available"]{border-color:rgba(255,43,74,.6)}
+.phone .wallet-hero .bal-split span{font-size:13px;color:#d6c9b6}
+.phone .wallet-hero .bal-split bdi{margin-inline-start:auto;text-align:left;direction:ltr;font:900 16px/1.35 var(--font-n,system-ui);color:#fcf8f0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.phone .wallet-hero .bal-split li:not([data-k="available"]) bdi{color:#e9bd45}
+.phone .wallet-hero .bal-split bdi[data-usd]::after{font-size:12px;color:#c9bba6}
 .phone .wallet-hero #usdRateNote{font-size:11px;color:var(--muted,#a99c8b);margin:2px 0 6px;min-height:18px}
 @media (max-width:340px){
   .phone .wallet-hero .amt #walletBalance{font-size:38px}
@@ -18336,7 +18356,7 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   /* [selector, "inline"?] — real-money amounts only. Virtual trade equity,
      admin screens, history feeds and rule texts are deliberately excluded. */
   var TARGETS = [
-    ["#balanceVal"], ["#homeBalance"], ["#walletBalance"], ["#depPreview"], ["#depBox .dep-amt"], ["#wdAvail", "inline"], ["#wdBox .dep-amt"],
+    ["#balanceVal"], ["#homeBalance"], ["#walletBalance"], ["#balTotal"], ["#balAvail"], ["#balGame"], ["#balWd"], ["#depPreview"], ["#depBox .dep-amt"], ["#wdAvail", "inline"], ["#wdBox .dep-amt"],
     ["#tilesGrid .tile .stake"],
     ["#hkLobbyBalance", "inline"], ["#hkTable1Bet", "inline"], ["#hkPot"],
     ["#view-hokm [data-hk-bet]"], ["#view-hokm [data-hko-stake]"], ["#view-hokm [data-hko-fr]"],
@@ -18428,11 +18448,12 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
         if (t[1] && !el.hasAttribute("data-usd-mode")) el.setAttribute("data-usd-mode", t[1]);
       }
     });
-    var w = document.getElementById("walletBalance");
-    if (w) {
+    ["walletBalance", "balTotal"].forEach(function(id){
+      var w = document.getElementById(id);
+      if (!w) return;
       var n = (w.textContent || "").length, len = n > 14 ? "xlong" : n > 10 ? "long" : "";
       if (w.getAttribute("data-len") !== len) w.setAttribute("data-len", len);
-    }
+    });
     rateNote();
   }
 
@@ -18748,13 +18769,53 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   view.setAttribute("data-pay","dep");
   Array.prototype.forEach.call(card.querySelectorAll("[data-pay]"),function(b){ b.addEventListener("click",function(){ setMode(b.getAttribute("data-pay")); }); });
 
+  /* ---------- balance breakdown: server ledger numbers, shown as-is ---------- */
+  var split=null, splitAt=0, hero=view.querySelector(".wallet-hero"), splitList=$("balSplit");
+  function put(e,t){ if(e.textContent!==t) e.textContent=t; }
+  /* older than 30s (or an old server without the field) -> plain balance again */
+  function fresh(){ return split&&authed()&&Date.now()-splitAt<30000?split:null; }
+  function usable(){ var s=fresh(); if(s) return s.available; return authed()&&typeof balance==="number"?Math.round(balance*1e7):null; }
+  function showSplit(){
+    var s=fresh();
+    hero.classList.toggle("has-split",!!s); splitList.hidden=!s;
+    put($("balLbl"),s?"موجودی کل":"موجودی فعلی");
+    if(!s){ put($("balTotal"),""); return; }
+    put($("balTotal"),gram(s.available+s.held_for_game+s.held_for_withdrawal)+" GRAM");
+    put($("balAvail"),gram(s.available)+" GRAM");
+    [["held_for_game","balGame"],["held_for_withdrawal","balWd"]].forEach(function(k){
+      var e=$(k[1]); e.parentNode.hidden=!(s[k[0]]>0); put(e,s[k[0]]>0?gram(s[k[0]])+" GRAM":"");
+    });
+  }
+  function takeSplit(w){
+    var b=w&&w.balances_nano; if(!b) return;
+    var ok=["available","held_for_game","held_for_withdrawal"].every(function(k){ return Number.isSafeInteger(b[k])&&b[k]>=0; });
+    if(!ok) return;
+    split=b; splitAt=Date.now(); showSplit(); syncAvail();
+  }
+
+  /* more than the usable balance: say how much can be withdrawn */
+  function typedNano(){
+    var v=(input.value||"").trim().replace(",",".");
+    return /^\d+(\.\d{1,9})?$/.test(v)?Math.round(Number(v)*1e9):null;
+  }
+  /* isolate "3.45 GRAM" so it keeps its order inside Persian text */
+  function amt(n){ return "\u2066"+gram(n)+" GRAM\u2069"; }
+  function maxText(){
+    var a=usable(); if(a===null) return "";
+    var max=Math.min(a,capTx);
+    return max<1e7?"الان مبلغی قابل برداشت نیست (حداقل "+amt(1e7)+").":"تا "+amt(max)+" می‌توانی برداشت کنی.";
+  }
+  function overText(){
+    var n=typedNano(), a=usable();
+    return n!==null&&a!==null&&n>a?"بیشتر از موجودی قابل استفاده است. "+maxText():"";
+  }
+
   /* ---------- amount warnings (server still decides) ---------- */
   function check(){
     if(mode!=="wd") return;
-    var n=payAmountNano(), raw=(input.value||"").trim(), t="";
-    if(raw&&!n) t="مبلغ درست نیست (حداقل 0.01)";
-    else if(n&&n>capTx) t="حداکثر هر برداشت "+gram(capTx)+" GRAM است.";
-    else if(n&&authed()&&n>balance*1e7) t="موجودی کافی نیست.";
+    var n=payAmountNano(), raw=(input.value||"").trim(), t=overText();
+    if(!t&&raw&&!n) t="مبلغ درست نیست (حداقل 0.01)";
+    else if(!t&&n&&n>capTx) t="حداکثر هر برداشت "+amt(capTx)+" است.";
     hint.textContent=t||"مبلغ را انتخاب یا وارد کن"; hint.className=t?"bad":"";
   }
   input.addEventListener("input",check);
@@ -18776,7 +18837,7 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
     destNote.textContent="تغییر ولت هنوز فعال نشده؛ برداشت به ولت بالا می‌رود.";
   }
   var prevRender=window.renderOwnWallet;
-  window.renderOwnWallet=function(w){ prevRender(w); showWallet(w); showCaps(w&&w.withdrawal_caps); };
+  window.renderOwnWallet=function(w){ prevRender(w); showWallet(w); showCaps(w&&w.withdrawal_caps); takeSplit(w); check(); };
   copyBtn.addEventListener("click",function(){ if(wallet) copy(wallet,copyBtn,"کپی"); });
 
   /* ---------- submit feedback ---------- */
@@ -18785,7 +18846,7 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   function idle(){ clearTimeout(creating); creating=0; btn.disabled=false; btn.textContent="ثبت درخواست برداشت"; }
   /* runs after the existing handler on the same button */
   btn.addEventListener("click",function(){
-    if(!payAmountNano()){ out.textContent="اول مبلغ را درست وارد کن."; return; }
+    if(!payAmountNano()){ out.textContent=overText()||"اول مبلغ را درست وارد کن."; return; }
     var ws=socket(); if(!ws) return;
     attach(ws); out.textContent=""; btn.disabled=true; btn.textContent="در حال ثبت…";
     creating=setTimeout(function(){ idle(); out.textContent="پاسخی نرسید. قبل از تلاش دوباره، تاریخچه را ببین."; },10000);
@@ -18851,7 +18912,7 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   function onMsg(ev){
     var m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
     if(!m) return;
-    if(m.type==="wallet_error"&&creating){ idle(); setTimeout(function(){ out.textContent=ERR[m.error]||"برداشت ثبت نشد؛ کمی بعد دوباره تلاش کن."; },0); return; }
+    if(m.type==="wallet_error"&&creating){ idle(); setTimeout(function(){ out.textContent=(/^insufficient_/.test(m.error)&&maxText()?"موجودی قابل استفاده کافی نیست. "+maxText():ERR[m.error])||"برداشت ثبت نشد؛ کمی بعد دوباره تلاش کن."; },0); askSplit(); return; }
     if(m.type!=="history"||m.reqId!==reqId) return;
     lastOk=Date.now();
     var rows=(m.items||[]).filter(function(i){ return i.category==="withdraw"&&String(i.id).indexOf("w:")===0; }).map(fromRow);
@@ -18866,16 +18927,25 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
     if(cur&&was&&was!==cur.status&&typeof requestBalanceRefresh==="function") requestBalanceRefresh();
   }
 
+  function syncAvail(){
+    var s=fresh(), txt=s?gram(s.available)+" GRAM":authed()&&typeof balance==="number"?fmtGram(balance):"—";
+    if(avail.textContent!==txt){ avail.textContent=txt; if(txt==="—") avail.removeAttribute("data-usd"); check(); }
+  }
+  var askedAt=0, seenBal=null;
+  function askSplit(){ var ws=socket(); if(!ws) return; askedAt=Date.now(); ws.send(JSON.stringify({type:"wallet_status"})); }
   setInterval(function(){
     ticks++; var ws=socket(); if(ws) attach(ws);
-    var txt=authed()&&typeof balance==="number"?fmtGram(balance):"—";
-    if(avail.textContent!==txt){ avail.textContent=txt; if(txt==="—") avail.removeAttribute("data-usd"); check(); }
-    if(ws&&wallet===null&&ticks%3===0) ws.send(JSON.stringify({type:"wallet_status"}));
+    var on=!document.hidden&&view.classList.contains("on"), moved=typeof balance==="number"&&balance!==seenBal;
+    /* held amounts can change while the usable balance does not, so re-read while the page is open */
+    var every=split&&Date.now()-splitAt<30000?5000:30000;
+    if(ws&&on&&!creating&&(moved||Date.now()-askedAt>=every)){ seenBal=balance; askSplit(); }
+    else if(ws&&wallet===null&&ticks%3===0) askSplit();
+    showSplit(); syncAvail();
     var stale=box.querySelector(".wd-stale");
     if(stale) stale.textContent=cur&&open(cur.status)&&Date.now()-lastOk>25000?"وضعیت به‌روز نشده؛ در حال تلاش دوباره…":"";
     if(!document.hidden&&view.classList.contains("on")&&ticks%(cur&&open(cur.status)?5:15)===2) poll();
   },1000);
-  new MutationObserver(function(){ if(view.classList.contains("on")) poll(); }).observe(view,{attributes:true,attributeFilter:["class"]});
+  new MutationObserver(function(){ if(view.classList.contains("on")){ askSplit(); poll(); } }).observe(view,{attributes:true,attributeFilter:["class"]});
 })();
 </script>
 </body>
