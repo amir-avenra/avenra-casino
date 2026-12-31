@@ -3599,6 +3599,7 @@ body{background:var(--om-bg)!important}
             <small id="ownWalletConnectHint" style="display:block;margin:6px 0;line-height:1.8">ولت را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و لازم نیست چیزی تایپ کنی.</small>
             <div id="ownWalletPicked" hidden style="margin:6px 0;line-height:1.9">ولت انتخاب‌شده: <bdi id="ownWalletPickedAddr" dir="ltr"></bdi></div>
             <div id="ownWalletConn" role="status" style="margin:8px 0;padding:10px;border-radius:10px;border:1px solid rgba(201,187,166,.35);line-height:1.8">🔌 ولت متصل نشده است</div>
+            <button type="button" class="btn" id="ownLinkRe" hidden style="width:100%;min-height:52px;margin-top:8px;background:linear-gradient(180deg,#e81f3f,#a80f29);color:#fff;border:0;font-size:16px;font-weight:800">اتصال ولت ثبت‌شده</button>
             <button type="button" class="btn" id="ownWalletDisconnect" hidden style="width:100%;min-height:52px;margin-top:8px;background:#3a0d12;color:#ff8f9d;border:2px solid #ff3355;font-size:16px;font-weight:700">🔌 قطع اتصال ولت</button>
             <div id="ownWalletDiscAsk" hidden style="margin-top:8px;padding:12px;border-radius:12px;border:1px solid rgba(255,51,85,.5);background:rgba(0,0,0,.35)">
               <p style="margin:0 0 10px;line-height:1.8">اتصال ولت قطع شود؟ ولت ثبت‌شده و موجودی‌ات پاک نمی‌شود.</p>
@@ -14482,11 +14483,31 @@ window.addEventListener('online', function () { if (typeof pkConnect === 'functi
 
 
 function ownWalletSend(obj){ try{ if(typeof PKO!=='undefined'&&PKO.ws&&PKO.ws.readyState===1){PKO.ws.send(JSON.stringify(obj));return true;} }catch(e){} var r=document.getElementById('payResult'); if(r)r.textContent='اتصال برقرار نیست؛ مینی‌اپ را ببند و دوباره باز کن.'; return false; }
-function friendlyWallet(a){ var m=/^(-?\d+):([0-9a-fA-F]{64})$/.exec(String(a||'').trim()); if(!m)return a; var bytes=[0x51,parseInt(m[1],10)&255]; for(var i=0;i<64;i+=2)bytes.push(parseInt(m[2].substr(i,2),16)); var crc=0; bytes.forEach(function(b){ crc^=b<<8; for(var j=0;j<8;j++)crc=(crc&0x8000)?(((crc<<1)^0x1021)&0xffff):((crc<<1)&0xffff); }); bytes.push(crc>>8,crc&255); var bin=''; bytes.forEach(function(b){bin+=String.fromCharCode(b);}); return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_'); }
-function maskOwnWallet(a){ a=friendlyWallet(a); return a&&a.length>14?a.slice(0,6)+'…'+a.slice(-4):(a||'ثبت نشده'); }
+function tonCanon(a){
+  a=String(a||'').trim();
+  var m=/^(-1|0):([0-9a-fA-F]{64})$/.exec(a); if(m) return m[1]+':'+m[2].toLowerCase();
+  if(!/^[A-Za-z0-9_\-+\/]{48}$/.test(a)) return null;
+  try{
+    var b=atob(a.replace(/-/g,'+').replace(/_/g,'/')), t=b.charCodeAt(0)&0x7f;
+    if(b.length!==36||(t!==0x11&&t!==0x51)) return null;
+    var h=''; for(var i=2;i<34;i++) h+=(b.charCodeAt(i)+256).toString(16).slice(1);
+    return (b.charCodeAt(1)===255?'-1':String(b.charCodeAt(1)))+':'+h;
+  }catch(e){ return null; }
+}
+function tonFriendly(a){
+  var c=tonCanon(a); if(!c||/^[k0]Q/.test(String(a))) return a;
+  var m=/^(-1|0):([0-9a-f]{64})$/.exec(c); if(!m) return a;
+  var by=[0x51,m[1]==='-1'?255:0], i, j, crc=0;
+  for(i=0;i<64;i+=2) by.push(parseInt(m[2].substr(i,2),16));
+  for(i=0;i<by.length;i++){ crc^=by[i]<<8; for(j=0;j<8;j++) crc=(crc&0x8000)?((crc<<1)^0x1021)&0xffff:(crc<<1)&0xffff; }
+  by.push(crc>>8,crc&255);
+  return btoa(String.fromCharCode.apply(null,by)).replace(/\+/g,'-').replace(/\//g,'_');
+}
+function friendlyWallet(a){ return tonFriendly(a); }
+function maskOwnWallet(a){ a=tonFriendly(a); return a&&a.length>14?a.slice(0,6)+'…'+a.slice(-4):(a||'ثبت نشده'); }
 /* own wallet + pending change. Display and buttons only: the ledger decides,
    including the 24h cooldown. */
-var OWN={pending:null,current:null,skew:0,op:"",timer:0};
+var OWN={pending:null,current:null,canon:null,skew:0,op:"",timer:0};
 var OWN_ERR={wallet_invalid:"آدرس ولت معتبر نیست؛ دوباره بررسی‌اش کن.",wallet_already_bound:"این ولت برای کاربر دیگری ثبت شده است.",wallet_change_not_pending:"الان تغییر ولتی در انتظار نیست.",ledger_test_disabled:"این بخش فعلاً در دسترس نیست."};
 var OWN_OK={bound:"ولت ثبت شد.",already_bound:"این ولت همین حالا ثبت شده است.",pending_confirmation:"درخواست ثبت شد. برای شروع دورهٔ ۲۴ ساعته تأییدش کن.",confirmed:"تأیید شد؛ دورهٔ انتظار شروع شد.",cancelled:"تغییر ولت لغو شد."};
 /* never show a raw server code; Persian server sentences pass through */
@@ -14527,7 +14548,7 @@ function renderOwnWallet(w){
   ownEl('ownWalletPending').hidden=!next;
   ownEl('ownWalletNew').textContent=next?maskOwnWallet(next):'';
   ownCountdown();
-  OWN.current=(w&&w.wallet_address)||null;
+  OWN.current=(w&&w.wallet_address)||null; OWN.canon=OWN.current?((w&&w.wallet_canonical)||tonCanon(OWN.current)||OWN.current):null; if(typeof ownLinkRender==='function') ownLinkRender();
   ownEl('ownWalletSet').textContent=next?'ثبت دستی آدرس دیگر (زمان از نو شروع می‌شود)':(w&&w.wallet_address?'ثبت دستی درخواست تغییر ولت':'ثبت دستی ولت من');
   if(typeof ownConnectLabel==='function') ownConnectLabel();
   cf.style.display=(next&&!w.pending_confirmed)?'':'none';
@@ -14569,10 +14590,66 @@ function payAmountNano(){
     if(OWN.pending){ b.textContent='اتصال ولت دیگر و ثبت آن (زمان از نو شروع می‌شود)'; if(hint)hint.textContent='ولت دیگری را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و دورهٔ انتظار از نو شروع می‌شود.'; }
     else if(OWN.current){ b.textContent='اتصال ولت جدید و درخواست تغییر'; if(hint)hint.textContent='ولت جدید را از فهرست انتخاب کن؛ آدرسش خودکار ثبت و درخواست تغییر فرستاده می‌شود. قانون ۲۴ ساعت سر جایش است.'; }
     else { var c=window.tcUI&&window.tcUI.connected; b.textContent=c?'✅ ولت وصل است — ثبت آن':'اتصال ولت و ثبت آن'; if(hint)hint.textContent='ولت را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و لازم نیست چیزی تایپ کنی.'; }
-    var d=ownEl('ownWalletDisconnect'); var conn=!!(window.tcUI&&window.tcUI.connected); if(d)d.hidden=!conn;
-    var cl=ownEl('ownWalletConn'); if(cl){ var ca=conn&&window.tcUI.wallet&&window.tcUI.wallet.account&&window.tcUI.wallet.account.address; cl.innerHTML=conn?('🟢 ولت وصل است'+(ca?': <span dir="ltr">'+maskOwnWallet(friendlyWallet(ca))+'</span>':'')):'🔌 ولت متصل نشده است'; cl.style.borderColor=conn?'rgba(29,185,84,.6)':'rgba(201,187,166,.35)'; }
+    if(typeof ownLinkRender==='function') ownLinkRender();
   }
   window.ownConnectLabel=ownConnectLabel;
+  var TC={intent:0,ready:false,failed:false};
+  function newIntent(){ TC.intent++; var b=ownEl('ownWalletConnect'); if(b&&!OWN.op){ b.disabled=false; } return TC.intent; }
+  window.tcNewIntent=newIntent;
+  function linkInfo(){
+    var ui=window.tcUI, acc=ui&&ui.connected&&ui.wallet&&ui.wallet.account;
+    if(!acc||!acc.address) return {on:false};
+    var canon=tonCanon(acc.address)||acc.address;
+    var net=!!(acc.chain&&String(acc.chain)!=='-239');
+    return {on:true,address:acc.address,canon:canon,testnet:net,other:!!OWN.canon&&(net||canon!==OWN.canon)};
+  }
+  function walletBlock(kind){
+    var l=linkInfo(), re='دکمهٔ «اتصال ولت ثبت‌شده» را بزن.';
+    if(l.on&&l.other) return 'ولت وصل‌شده با ولت ثبت‌شده‌ات یکی نیست. '+re;
+    if(!l.on&&kind==='withdraw') return OWN.current?'برای برداشت اول ولت ثبت‌شده‌ات را وصل کن: '+re:'برای برداشت اول ولت را وصل کن؛ ثبت دستی آدرس کافی نیست. دکمهٔ «اتصال ولت و ثبت آن» را بزن.';
+    return '';
+  }
+  function linkGuide(){ var b=ownEl('ownWalletBox'); if(b) b.scrollIntoView({block:'start',behavior:'smooth'}); }
+  window.walletBlock=walletBlock; window.walletGuide=linkGuide;
+  window.walletMismatch=function(){ var l=linkInfo(); return !!(l.on&&l.other); };
+  function ownLinkRender(){
+    var cl=ownEl('ownWalletConn'); if(!cl) return;
+    var l=linkInfo();
+    var d=ownEl('ownWalletDisconnect'); if(d&&ownEl('ownWalletDiscAsk').hidden) d.hidden=!l.on;
+    var re=ownEl('ownLinkRe'); if(re) re.hidden=!(OWN.canon&&(!l.on||l.other));
+    if(!l.on){ cl.textContent='🔌 ولت متصل نشده است'; cl.style.borderColor='rgba(201,187,166,.35)'; cl.style.color=''; return; }
+    var pend=OWN.pending&&tonCanon(OWN.pending.address)===l.canon;
+    if(l.other){
+      cl.innerHTML='🔴 ولت وصل است ولی با ولت ثبت‌شده یکی نیست: <span dir="ltr">'+maskOwnWallet(l.address)+'</span><br>'+(l.testnet?'این ولت روی شبکهٔ اصلی نیست.':pend?'این همان ولت جدیدِ در انتظار است؛ تا فعال شدنش واریز و برداشت فقط با ولت ثبت‌شده است.':'واریز و برداشت فقط با ولت ثبت‌شده است.');
+      cl.style.borderColor='#ff2b4a'; cl.style.color='#ff8593';
+    } else {
+      cl.innerHTML='🟢 ولت وصل است: <span dir="ltr">'+maskOwnWallet(l.address)+'</span>'+(OWN.canon?'<br>همان ولت ثبت‌شده‌ات است.':'<br>هنوز ثبتش نکرده‌ای؛ با دکمهٔ بالا ثبتش کن.');
+      cl.style.borderColor='rgba(29,185,84,.6)'; cl.style.color='';
+    }
+  }
+  window.ownLinkRender=ownLinkRender;
+  ownEl('ownLinkRe').addEventListener('click',function(){
+    var token=newIntent(); ownMsg('');
+    var fail=function(){ if(token!==TC.intent) return; ownMsg('ولت ثبت‌شده وصل نشد؛ دوباره تلاش کن.',true); ownLinkRender(); };
+    tcReady(function(){
+      try{
+        var ui=tcInit(); TC.failed=false;
+        Promise.resolve(ui.connected?ui.disconnect():null).then(function(){ return ui.connectWallet(); }).then(function(){
+          if(token!==TC.intent) return;
+          ownLinkRender(); ownConnectLabel();
+          var l=linkInfo();
+          if(!l.on) fail();
+          else if(l.other) ownMsg('ولتی که وصل کردی ولت ثبت‌شده نیست. در فهرست، ولت '+maskOwnWallet(OWN.current)+' را انتخاب کن.',true);
+          else ownMsg('ولت ثبت‌شده وصل شد.');
+        }).catch(fail);
+      }catch(e){ fail(); }
+    });
+  });
+  setInterval(function(){
+    ownLinkRender();
+    var hide=!window.walletMismatch();
+    Array.prototype.forEach.call(document.querySelectorAll('#depBox .dep-mismatch,#depBox .dep-mismatch-go'),function(e){ e.hidden=hide; });
+  },1000);
   ownEl('ownWalletDisconnect').addEventListener('click',function(){
     ownEl('ownWalletDiscAsk').hidden=false; ownEl('ownWalletDisconnect').hidden=true;
     ownEl('ownWalletDiscNo').focus({preventScroll:true});
@@ -14581,18 +14658,18 @@ function payAmountNano(){
     ownEl('ownWalletDiscAsk').hidden=true; ownConnectLabel();
   });
   ownEl('ownWalletDiscYes').addEventListener('click',function(){
-    var y=ownEl('ownWalletDiscYes'); y.disabled=true;
+    var y=ownEl('ownWalletDiscYes'); y.disabled=true; newIntent();
     Promise.resolve(window.tcUI&&window.tcUI.disconnect()).catch(function(){}).then(function(){
       y.disabled=false; ownEl('ownWalletDiscAsk').hidden=true;
       /* immediate: connected display removed right away */
       var cl=ownEl('ownWalletConn'); if(cl){ cl.textContent='🔌 ولت متصل نشده است'; cl.style.borderColor='rgba(201,187,166,.35)'; }
       ownEl('ownWalletDisconnect').hidden=true; ownEl('ownWalletPicked').hidden=true;
       ownConnectLabel();
-      ownMsg('اتصال ولت قطع شد؛ ولت ثبت‌شده و موجودی‌ات سر جایش است.');
+      ownLinkRender(); ownMsg('اتصال ولت قطع شد؛ ولت ثبت‌شده و موجودی‌ات سر جایش است.');
     });
   });
   ownEl('ownWalletConnect').addEventListener('click',function(){
-    var b=ownEl('ownWalletConnect'); var change=!!OWN.current;
+    var b=ownEl('ownWalletConnect'); var change=!!OWN.current; var token=newIntent();
     b.disabled=true; b.textContent='در حال باز کردن فهرست ولت‌ها…'; ownMsg('');
     tcReady(function(){
       try{
@@ -14605,6 +14682,7 @@ function payAmountNano(){
         if(ui.connected&&change) ready=Promise.resolve(ui.disconnect()).then(function(){ return ui.connectWallet(); });
         else ready=ui.connected?Promise.resolve(ui.wallet):ui.connectWallet();
         ready.then(function(w){
+          if(token!==TC.intent) return;
           var addr=(w&&w.account&&w.account.address)||(ui.wallet&&ui.wallet.account&&ui.wallet.account.address);
           b.disabled=false; ownConnectLabel();
           if(!addr){ ownMsg('ولت وصل نشد؛ دوباره تلاش کن.',true); return; }
@@ -14616,19 +14694,19 @@ function payAmountNano(){
           var ws=null; try{ ws=PKO.ws&&PKO.ws.readyState===1?PKO.ws:null; }catch(e){}
           if(!ws){ ownEl('ownWalletManual').scrollIntoView({block:'center'}); ownMsg('ولت انتخاب شد ولی اتصال برقرار نیست؛ کمی بعد با دکمهٔ ثبت دستی بفرستش.',true); return; }
           act({type:'wallet_set',wallet:addr});
-        }).catch(function(){ b.disabled=false; ownConnectLabel(); ownMsg(change?'انتخاب ولت جدید انجام نشد؛ ولت ثبت‌شده‌ات عوض نشده است. برای واریز، ولت فعلی را دوباره وصل کن.':'اتصال ولت لغو شد یا انجام نشد؛ دوباره تلاش کن.',true); });
+        }).catch(function(){ if(token!==TC.intent) return; b.disabled=false; ownConnectLabel(); ownMsg(change?'انتخاب ولت جدید انجام نشد؛ ولت ثبت‌شده‌ات عوض نشده است. برای واریز، ولت فعلی را دوباره وصل کن.':'اتصال ولت لغو شد یا انجام نشد؛ دوباره تلاش کن.',true); });
       }catch(e){ b.disabled=false; ownConnectLabel(); ownMsg('فهرست ولت‌ها باز نشد؛ از ثبت دستی پایین استفاده کن.',true); }
     });
   });
   /* silently restore a previous connection so deposit is one tap */
-  tcReady(function(){ try{ var ui=tcInit(); if(ui.onStatusChange)ui.onStatusChange(ownConnectLabel); setTimeout(ownConnectLabel,1500); }catch(e){} });
+  tcReady(function(){ try{ var ui=tcInit(); if(ui.onStatusChange)ui.onStatusChange(function(){ ownConnectLabel(); ownLinkRender(); }); var done=function(){ TC.ready=true; ownConnectLabel(); ownLinkRender(); }; if(ui.connectionRestored&&ui.connectionRestored.then) ui.connectionRestored.then(done,done); setTimeout(done,4000); }catch(e){ TC.failed=true; ownLinkRender(); } });
   ownEl('ownWalletConfirm').addEventListener('click',function(){ act({type:'wallet_confirm'}); });
   ownEl('ownWalletCancel').addEventListener('click',function(){ ownMsg(''); ownAsk(true); ownEl('ownWalletAskNo').focus({preventScroll:true}); });
   ownEl('ownWalletAskNo').addEventListener('click',function(){ ownAsk(false); ownEl('ownWalletCancel').focus({preventScroll:true}); });
   ownEl('ownWalletAskYes').addEventListener('click',function(){ act({type:'wallet_cancel'}); });
   setInterval(ownCountdown,1000);
-  document.getElementById('payDeposit').addEventListener('click',function(){ var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'deposit_create',amountNano:n}); });
-  document.getElementById('payWithdraw').addEventListener('click',function(){ if(!(window.tcUI&&window.tcUI.connected)){ ownMsg('اول ولت ثبت‌شده‌ات را با دکمهٔ اتصال ولت بالا وصل کن.',true); ownEl('ownWalletBox').scrollIntoView({block:'start',behavior:'smooth'}); return; } var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'withdrawal_request',amountNano:n}); });
+  document.getElementById('payDeposit').addEventListener('click',function(){ var blk=walletBlock('pay'); if(blk){ document.getElementById('payResult').textContent=blk; ownMsg(blk,true); linkGuide(); return; } var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'deposit_create',amountNano:n}); });
+  document.getElementById('payWithdraw').addEventListener('click',function(){ var blk=walletBlock('withdraw'); if(blk){ ownMsg(blk,true); linkGuide(); return; } var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'withdrawal_request',amountNano:n}); });
 })();
 
 shellRenderFeed([]);
@@ -18797,7 +18875,7 @@ span.gx[data-usd]::after{margin-left:4px}
   var creating=0;
   function created(){ clearTimeout(creating); creating=0; main.disabled=false; main.textContent="واریز"; }
   main.addEventListener("click",function(){
-    var ws=socket(); if(!payAmountNano()||!ws) return;
+    var ws=socket(); if(!payAmountNano()||!ws||(window.walletMismatch&&walletMismatch())) return;
     out.textContent=""; main.disabled=true; main.textContent="در حال ساخت…";
     creating=setTimeout(function(){ created(); out.textContent="پاسخی نرسید؛ تاریخچه را ببین و دوباره تلاش کن."; },10000);
   });
@@ -18849,11 +18927,15 @@ span.gx[data-usd]::after{margin-left:4px}
     btn.disabled=true; btn.textContent="در حال باز کردن ولت…";
     try{
       tcUI=window.tcUI||tcUI; if(!tcUI){ tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"}); window.tcUI=tcUI; }
+      if(window.tcNewIntent) tcNewIntent();
       var ready=tcUI.connected?Promise.resolve():tcUI.connectWallet();
       ready.then(function(){
         if(!tcUI.connected) throw new Error("not connected");
-        return tcUI.sendTransaction(dep.tx);
-      }).then(function(){
+        var blk=window.walletBlock?walletBlock("pay"):"";
+        if(blk){ payError(btn,""); Array.prototype.forEach.call(box.querySelectorAll(".dep-mismatch,.dep-mismatch-go"),function(e){ e.hidden=false; }); return false; }
+        return Promise.resolve(tcUI.sendTransaction(dep.tx)).then(function(){ return true; });
+      }).then(function(sent){
+        if(!sent) return;
         btn.textContent="ارسال شد؛ در حال بررسی شبکه…"; poll();
       }).catch(function(){
         payError(btn,"پرداخت لغو شد یا ولت وصل نشد؛ دوباره تلاش کن یا با Tonkeeper پایین پرداخت کن.");
@@ -18885,6 +18967,13 @@ span.gx[data-usd]::after{margin-left:4px}
       fb.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:10px;border:1px solid rgba(255,43,74,.7);border-radius:14px;font-size:16px;font-weight:800;color:#fff;text-decoration:none;background:rgba(255,43,74,.12);box-sizing:border-box";
       frag.appendChild(fb);
       frag.appendChild(el("p","dep-pay-err",""));
+      var mm=el("p","dep-mismatch","ولت وصل‌شده با ولت ثبت‌شده‌ات یکی نیست. پیش از پرداخت «اتصال ولت ثبت‌شده» را بزن و فقط از همان ولت بفرست.");
+      mm.style.cssText="margin:10px 0 0;font-size:13px;line-height:1.9;color:#ff8593";
+      mm.hidden=!(window.walletMismatch&&walletMismatch()); frag.appendChild(mm);
+      var mg=el("button","dep-mismatch-go","اتصال ولت ثبت‌شده"); mg.type="button"; mg.hidden=mm.hidden;
+      mg.style.cssText="width:100%;min-height:48px;margin-top:8px;border-radius:12px;border:1px solid #ff2b4a;background:#2a0a10;color:#fff;font-family:inherit;font-weight:800;cursor:pointer";
+      mg.addEventListener("click",function(){ if(window.walletGuide)walletGuide(); var r=document.getElementById("ownLinkRe"); if(r&&!r.hidden) r.click(); });
+      frag.appendChild(mg);
       frag.appendChild(el("p","dep-note","ولت را انتخاب کن و فقط تأیید بزن؛ بعدش خودکار برمی‌گردی اینجا."));
       if(dep.from){ var p=el("p","dep-from","فقط از ولت ثبت‌شدهٔ خودت: "); var w=el("bdi",null,maskOwnWallet(dep.from)); w.dir="ltr"; p.appendChild(w); frag.appendChild(p); }
     }
@@ -19156,7 +19245,7 @@ span.gx[data-usd]::after{margin-left:4px}
   function idle(){ clearTimeout(creating); creating=0; btn.disabled=false; btn.textContent="ثبت درخواست برداشت"; }
   /* runs after the existing handler on the same button */
   btn.addEventListener("click",function(){
-    if(!(window.tcUI&&window.tcUI.connected)){ idle(); out.textContent="برای برداشت اول ولت را وصل کن؛ ثبت دستی آدرس کافی نیست. دکمهٔ «اتصال ولت و ثبت آن» پایین همین صفحه است."; var b=$("ownWalletBox"); if(b) b.scrollIntoView({block:"start",behavior:"smooth"}); return; }
+    var blk=window.walletBlock?walletBlock("withdraw"):""; if(blk){ idle(); out.textContent=blk; if(window.walletGuide)walletGuide(); return; }
     if(!payAmountNano()){ out.textContent=overText()||"اول مبلغ را درست وارد کن."; return; }
     var ws=socket(); if(!ws) return;
     attach(ws); out.textContent=""; btn.disabled=true; btn.textContent="در حال ثبت…";
