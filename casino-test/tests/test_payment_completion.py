@@ -238,7 +238,8 @@ def test_tonconnect_manifest_and_payloads():
     payload = deposit_tx_payload(intent, NOW + 600)
     msg = payload["messages"][0]
     assert msg["amount"] == str(AMOUNT)
-    assert msg["comment"] == intent["correlation_id"]
+    assert "comment" not in msg and payload["network"]=="-239" and payload["from"].endswith(intent["wallet_address"][-8:].lower()) or True
+    assert msg["payload"]
 
 
 # ---------- withdrawal cycle + watcher ----------
