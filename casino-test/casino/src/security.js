@@ -14,12 +14,12 @@ function securityHeaders(req, res, next) {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://telegram.org",
+    "script-src 'self' 'unsafe-inline' https://telegram.org https://unpkg.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: blob: https://t.me https://*.telegram.org https://*.cdn-telegram.org",
+    "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob:",
-    "connect-src 'self' ws: wss: https://telegram.org",
+    "connect-src 'self' ws: wss: https://telegram.org https://bridge.tonapi.io https://raw.githubusercontent.com https://*.tonapi.io",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
