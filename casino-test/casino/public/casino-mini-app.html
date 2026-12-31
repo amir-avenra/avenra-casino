@@ -3691,6 +3691,7 @@ body{background:var(--om-bg)!important}
               <div class="wheel-pointer"></div>
               <div class="wheel" id="wheel"></div>
             </div>
+            <p class="empty-note" id="wheelPrizes">بدون شرط (رایگان) · جایزه‌ها: <b dir="ltr">0.03 GRAM</b> یا <b dir="ltr">0.05 GRAM</b></p>
             <button class="btn gold big" type="button" id="spinBtn">بچرخان</button>
             <p class="empty-note" id="spinNote" style="margin:0">یک چرخش رایگان؛ جایزه‌ات GRAM است و مستقیم به موجودی اضافه می‌شود.</p>
           </div>
@@ -4067,6 +4068,7 @@ body{background:var(--om-bg)!important}
             <div class="pk-bottom-bar" id="pokerBottomBar">
               <div class="pk-under">
                 <span class="status-line" id="pokerStatus">در حال اتصال به سرور…</span>
+                <span id="pkBlind"></span>
                 <span class="balance-pill">موجودی: <b id="pokerBalanceShow">0.00 GRAM</b></span>
               </div>
               <div class="plo-broke hidden" id="pokerBroke">
@@ -18469,6 +18471,34 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   .phone .wallet-hero .amt #walletBalance[data-len="long"]{font-size:29px}
   .phone .wallet-hero .amt #walletBalance[data-len="xlong"]{font-size:23px}
 }
+/* chunk 5 */
+span.gx{direction:ltr;unicode-bidi:isolate}
+span.gx[data-usd]::after{content:"(" attr(data-usd) ")";display:inline-block;font-size:.84em}
+.phone #wheelPrizes{margin:0;font-size:12.5px;line-height:2}
+.phone .oseat .meta .stack-val[data-usd]{line-height:1}
+.phone .oseat .meta .stack-val[data-usd]::after{font-size:8.5px;line-height:1;color:#d9c79a}
+.phone #pkBlind:empty{display:none}
+.phone #pkBlind{font-size:12px;color:#d6c9b6;text-align:center}
+.phone #pkBlind bdi{direction:ltr;color:#f2dfb5;font-weight:800}
+.phone #pkBlind bdi[data-usd]::after{display:inline-block;margin-inline-start:5px;font-size:10.5px}
+/* seat plate stays as tall as before: tighter lines, one-line stack */
+.phone .oseat .meta:has(.stack-val[data-usd]){padding-top:1px;padding-bottom:2px}
+.phone .oseat .meta:has(.stack-val[data-usd]) .nm{line-height:1.15}
+.phone .oseat .meta .stack-val[data-usd]{font-size:11px;white-space:nowrap}
+.phone #pokerActions #pkCall,.phone #pokerActions #pkRaiseBtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
+.phone #pokerActions #pkCall small,.phone #pokerActions #pkRaiseBtn small{line-height:1.2}
+.phone #pokerActions #pkRaiseBtn[data-usd]::after{color:#1c100c;opacity:1;margin:0;line-height:1.2}
+.phone #pkQuick button.sel small[data-usd]::after{color:#1c100c;opacity:1}
+.phone #pokerTableList .badge[data-usd]::after{display:inline-block;margin-inline-start:5px;font-size:10px}
+.phone #pkQuick small[data-usd]{line-height:1.15}
+.phone #pkQuick small[data-usd]::after{font-size:8.5px;line-height:1.2}
+span.gx{white-space:nowrap}
+span.gx[data-usd]::after{margin-left:4px}
+.phone #pokerBanner span.gx[data-usd]::after{color:#2a1c05;opacity:1}
+.wheel .wseg span{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.phone .hud-title span{direction:ltr;unicode-bidi:isolate;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:340px){.phone .hud-title span{font-size:9.5px;letter-spacing:.4px}}
+.phone #pokerActions #pkCall small,.phone #pokerActions #pkRaiseBtn small{white-space:nowrap}
 </style>
 <script>
 /* gram-usd v2 (AI1 chunk1, server price) — DISPLAY ONLY. Reads rendered "x GRAM" text and sets data-usd
@@ -18487,7 +18517,9 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
     ["#pokerHeroBalance", "inline"], ["#pokerBalanceShow", "inline"], ["#pokerPot"],
     ["#ploBets .betspot .amt"],
     ["#pokerBuy10"], ["#pokerBuy50"], ["#pokerBuy200"],
-    ["#pkCall small"], ["#pkRaiseBtn"], ["#view-poker .quick-bets small"],
+    ["#pkCall small"], ["#pkRaiseBtn"], ["#pkQuick small"],
+    /* chunk 5: poker seats, blinds */
+    ["#ploSeats .stack-val"], ["#pkBlind bdi"], ["#pokerTableList .badge:not(.live)"],
     ["#penPot", "inline"], ["#penCoins"], ["#penResultMoney"],
     ["#penStakes .pen-stake b"], ["#penStakes .pen-stake span"],
     ["#raceCoins"], ["#raceStakes .rs-amt"], ["#raceStakes .rs-win"], ["#raceResSub"], ["#raceRematch"],
@@ -18561,7 +18593,47 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
     }
     if (el.textContent !== txt) el.textContent = txt;
   }
+  /* chunk 5: amounts inside sentences (wheel, result/double windows, toasts). Each "x GRAM" is wrapped in a
+     span so CSS can show its own USD right after it; textContent stays byte-for-byte the same. */
+  var PROSE = "#spinNote,#wheelPrizes,#toast,#crashStatus,#hkBannerText,#pokerBanner,#pokerResult,#raceResStats,.bg-sheet p";
+  function wrapProse(){
+    var roots = document.querySelectorAll(PROSE);
+    for (var i = 0; i < roots.length; i++) {
+      var walk = document.createTreeWalker(roots[i], NodeFilter.SHOW_TEXT), nodes = [], n;
+      while ((n = walk.nextNode())) if (n.nodeValue.indexOf("GRAM") >= 0 && !n.parentNode.classList.contains("gx")) nodes.push(n);
+      nodes.forEach(function(node){
+        var re = /[+\-−]?[\d۰-۹][\d۰-۹,٬.٫]*\s*GRAM/g, m, text = node.nodeValue, last = 0, frag = document.createDocumentFragment();
+        while ((m = re.exec(text))) {
+          frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+          var span = document.createElement("span"); span.className = "gx"; span.textContent = m[0];
+          frag.appendChild(span); last = re.lastIndex;
+        }
+        if (!last) return;
+        frag.appendChild(document.createTextNode(text.slice(last)));
+        node.parentNode.replaceChild(frag, node);
+      });
+    }
+    var spans = document.querySelectorAll("span.gx");
+    for (var k = 0; k < spans.length; k++) {
+      var v = label(spans[k].textContent);
+      if (v !== null && spans[k].getAttribute("data-usd") !== v) spans[k].setAttribute("data-usd", v);
+    }
+  }
+  /* blinds: the table header is too narrow for a second line, so they are repeated under the table */
+  function blinds(){
+    var src = document.getElementById("pokerStakesLabel"), out = document.getElementById("pkBlind");
+    if (!src || !out) return;
+    var m = src.textContent.match(/[\d.,]+ GRAM\s*\/\s*[\d.,]+ GRAM/), want = m ? m[0] : "";
+    if (out.getAttribute("data-s") === want) return;
+    out.setAttribute("data-s", want);
+    out.textContent = "";
+    if (!want) return;
+    var b = document.createElement("bdi"); b.textContent = want;
+    out.appendChild(document.createTextNode("بلایند: ")); out.appendChild(b);
+  }
   function paint(){
+    blinds();
+    wrapProse();
     TARGETS.forEach(function(t){
       var list = document.querySelectorAll(t[0]);
       for (var i = 0; i < list.length; i++) {
