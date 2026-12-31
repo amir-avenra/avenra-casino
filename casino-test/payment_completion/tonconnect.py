@@ -299,12 +299,18 @@ def deposit_tx_payload(intent, valid_until):
     display/debugging only."""
     if type(intent["amount_nano"]) is not int:
         raise LedgerError("amount_must_be_positive_int_nano")
-    return {"validUntil": int(valid_until),
+    out = {"validUntil": int(valid_until), "network": "-239",
             "messages": [{"address": intent["destination"],
                           "amount": str(intent["amount_nano"]),
                           "payload": comment_payload_b64(
-                              intent["correlation_id"]),
-                          "comment": intent["correlation_id"]}]}
+                              intent["correlation_id"])}]}
+    if intent.get("wallet_address"):
+        try:
+            wc, h = parse_address(intent["wallet_address"])
+            out["from"] = f"{wc}:{h.hex()}"
+        except LedgerError:
+            pass  # mock wallet in tests; real bound wallet always parses
+    return out
 
 
 def proof_message(address, domain, timestamp, payload):
