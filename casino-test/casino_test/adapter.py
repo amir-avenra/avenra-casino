@@ -38,6 +38,7 @@ except the separate test service module.
 import time
 
 from unified.core import NANO, LedgerError, MockSigner
+from payment_completion.tonconnect import deposit_tx_payload
 from unified.history import user_history
 
 CENT_NANO = NANO // 100
@@ -343,7 +344,13 @@ class CasinoLedgerAdapter:
         self.ledger.bind_wallet_from_confirmed_deposit(user_id, now=now)
         intent = self.ledger.create_deposit_intent(
             user_id, amount_nano, client_request_id, now=now)
-        return self.ledger.mark_submitted(user_id, intent["correlation_id"], now=now)
+        out = self.ledger.mark_submitted(user_id, intent["correlation_id"], now=now)
+        # TON Connect sendTransaction request (display/transport only):
+        # wallet opens prefilled, user only confirms; watcher still credits
+        # the actual received amount from the bound wallet by comment.
+        out = dict(out)
+        out["tonconnect"] = deposit_tx_payload(out, out["expires_at"])
+        return out
 
     def request_withdrawal_nano(self, user_id, amount_nano, client_request_id, now=None):
         if not self.enabled: raise LedgerError("ledger_test_disabled")
