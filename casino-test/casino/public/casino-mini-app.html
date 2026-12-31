@@ -3595,6 +3595,8 @@ body{background:var(--om-bg)!important}
               <p id="ownWalletLeft"></p>
               <small>برداشت تا فعال شدن ولت جدید به ولت فعلی می‌رود.</small>
             </div>
+            <button type="button" class="btn gold" id="ownWalletConnect" style="width:100%;min-height:56px;font-size:17px">اتصال ولت و ثبت آن</button>
+            <small style="display:block;margin:6px 0;line-height:1.8">ولت را یک بار وصل کن تا ثبت شود؛ بعد واریز فقط با یک تأیید انجام می‌شود.</small>
             <input id="ownWalletInput" dir="ltr" inputmode="text" autocomplete="off" placeholder="آدرس عمومی ولت GRAM" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;margin:6px 0">
             <button type="button" class="btn gold" id="ownWalletSet" style="width:100%">ثبت ولت من</button>
             <div style="display:flex;gap:8px;margin-top:8px">
@@ -14526,13 +14528,48 @@ function payAmountNano(){
     ownAsk(false); ownMsg(''); ownBusy(msg.type); ws.send(JSON.stringify(msg));
   }
   set.addEventListener('click',function(){ var a=ownEl('ownWalletInput').value.trim(); if(a)act({type:'wallet_set',wallet:a}); else ownMsg('اول آدرس ولت را وارد کن.',true); });
+  /* TON Connect at registration: connect once, bind that address.
+     Deposit then is one tap (already connected -> sendTransaction). */
+  function tcReady(cb){
+    if(window.TON_CONNECT_UI){ cb(); return; }
+    var sc=document.createElement('script'); sc.src='/vendor/tonconnect-ui.min.js?v='+Date.now();
+    sc.onload=cb; sc.onerror=function(){ ownMsg('اتصال ولت بارگذاری نشد؛ آدرس را دستی وارد کن.',true); };
+    document.head.appendChild(sc);
+  }
+  function tcInit(){
+    if(!window.tcUI) window.tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+'/tonconnect-manifest.json'});
+    return window.tcUI;
+  }
+  function tcLabel(){
+    var b=ownEl('ownWalletConnect'); if(!b)return;
+    var c=window.tcUI&&window.tcUI.connected;
+    b.textContent=c?'✅ ولت وصل است':'اتصال ولت و ثبت آن';
+  }
+  ownEl('ownWalletConnect').addEventListener('click',function(){
+    var b=ownEl('ownWalletConnect'); b.disabled=true; b.textContent='در حال اتصال ولت…'; ownMsg('');
+    tcReady(function(){
+      try{
+        var ui=tcInit();
+        var ready=ui.connected?Promise.resolve(ui.wallet):ui.connectWallet();
+        ready.then(function(w){
+          var addr=(w&&w.account&&w.account.address)||(ui.wallet&&ui.wallet.account&&ui.wallet.account.address);
+          b.disabled=false; tcLabel();
+          if(!addr){ ownMsg('ولت وصل نشد؛ دوباره تلاش کن.',true); return; }
+          if(ui.wallet&&ui.wallet.account&&ui.wallet.account.chain&&String(ui.wallet.account.chain)!=='-239'){ ownMsg('ولت روی شبکهٔ اصلی نیست.',true); return; }
+          act({type:'wallet_set',wallet:addr});
+        }).catch(function(){ b.disabled=false; tcLabel(); ownMsg('اتصال ولت لغو شد یا انجام نشد؛ دوباره تلاش کن.',true); });
+      }catch(e){ b.disabled=false; tcLabel(); ownMsg('ولت باز نشد؛ آدرس را دستی وارد کن.',true); }
+    });
+  });
+  /* silently restore a previous connection so deposit is one tap */
+  tcReady(function(){ try{ var ui=tcInit(); if(ui.onStatusChange)ui.onStatusChange(tcLabel); setTimeout(tcLabel,1500); }catch(e){} });
   ownEl('ownWalletConfirm').addEventListener('click',function(){ act({type:'wallet_confirm'}); });
   ownEl('ownWalletCancel').addEventListener('click',function(){ ownMsg(''); ownAsk(true); ownEl('ownWalletAskNo').focus({preventScroll:true}); });
   ownEl('ownWalletAskNo').addEventListener('click',function(){ ownAsk(false); ownEl('ownWalletCancel').focus({preventScroll:true}); });
   ownEl('ownWalletAskYes').addEventListener('click',function(){ act({type:'wallet_cancel'}); });
   setInterval(ownCountdown,1000);
   document.getElementById('payDeposit').addEventListener('click',function(){ var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'deposit_create',amountNano:n}); });
-  document.getElementById('payWithdraw').addEventListener('click',function(){ var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'withdrawal_request',amountNano:n}); });
+  document.getElementById('payWithdraw').addEventListener('click',function(){ if(!(window.tcUI&&window.tcUI.connected)){ ownMsg('اول ولت را با دکمهٔ «اتصال ولت و ثبت آن» وصل کن.',true); ownEl('ownWalletBox').scrollIntoView({block:'start',behavior:'smooth'}); return; } var n=payAmountNano(); if(!n){document.getElementById('payResult').textContent='مبلغ باید از 0.01 تا 100 GRAM باشد.';return;} ownWalletSend({type:'withdrawal_request',amountNano:n}); });
 })();
 
 shellRenderFeed([]);
@@ -18678,7 +18715,7 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
     }
     btn.disabled=true; btn.textContent="در حال باز کردن ولت…";
     try{
-      if(!tcUI) tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
+      tcUI=window.tcUI||tcUI; if(!tcUI){ tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"}); window.tcUI=tcUI; }
       var ready=tcUI.connected?Promise.resolve():tcUI.connectWallet();
       ready.then(function(){
         if(!tcUI.connected) throw new Error("not connected");
