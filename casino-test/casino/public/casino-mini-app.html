@@ -7,7 +7,7 @@
     <link rel="icon" href="data:," />
     <title>کازینو — بازی‌های آنلاین</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <script src="https://unpkg.com/@tonconnect/ui@2/dist/tonconnect-ui.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@tonconnect/ui@2/dist/tonconnect-ui.min.js';document.head.appendChild(s)"></script>
+    <script src="/vendor/tonconnect-ui.min.js?v=__APP_VERSION__"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@500;700;800&family=Noto+Sans+Arabic:wght@400;500;700&family=Chakra+Petch:wght@500;600;700&family=Markazi+Text:wght@600;700&display=swap" rel="stylesheet" />
@@ -18669,7 +18669,13 @@ body.net-wait .balance b::after,body.net-wait .ledger .amt b::after,body.net-wai
   }
   function payWithWallet(btn){
     if(!dep||!dep.tx){ payError(btn,"درخواست واریز را دوباره بساز."); return; }
-    if(!window.TON_CONNECT_UI){ payError(btn,"اتصال ولت بارگذاری نشد؛ با دکمهٔ Tonkeeper پایین پرداخت کن."); return; }
+    if(!window.TON_CONNECT_UI){
+      btn.disabled=true; btn.textContent="در حال بارگذاری ولت…";
+      var s=document.createElement("script"); s.src="/vendor/tonconnect-ui.min.js?v="+Date.now();
+      s.onload=function(){ btn.disabled=false; payWithWallet(btn); };
+      s.onerror=function(){ payError(btn,"اتصال ولت بارگذاری نشد؛ با دکمهٔ Tonkeeper پایین پرداخت کن."); };
+      document.head.appendChild(s); return;
+    }
     btn.disabled=true; btn.textContent="در حال باز کردن ولت…";
     try{
       if(!tcUI) tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"});
