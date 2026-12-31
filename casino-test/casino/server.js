@@ -190,14 +190,14 @@ app.get(['/', '/index.html'], (req, res, next) => {
 app.get('/tonconnect-manifest.json', (req, res) => {
   const configured = (process.env.CASINO_PUBLIC_BASE_URL
     || process.env.TELEGRAM_MINI_APP_URL || '').trim().replace(/\/+$/, '');
-  const base = configured || `${req.protocol}://${req.get('host')}`;
+  const base = `${req.protocol}://${req.get('host')}` || configured;
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-cache');
   res.json({
     url: base,
     name: process.env.TONCONNECT_APP_NAME || 'Casino Test',
     iconUrl: process.env.TONCONNECT_ICON_URL
-      || `${base}/art-omerta-v1/hero-penthouse.webp`,
+      || `${base}/tonconnect-icon.png`,
   });
 });
 app.use(express.static(PUBLIC_DIR, { dotfiles: 'ignore', index: false }));
