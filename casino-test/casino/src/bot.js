@@ -65,9 +65,9 @@ function buildStartMessage(miniAppUrl, isAdmin) {
 }
 
 // Premium (custom) emoji IDs found by Daniel (Team Core msg 1633).
-// Rich-message text uses <tg-emoji> with the standard emoji as exact
-// fallback; buttons use icon_custom_emoji_id. Display depends on the
-// bot owner's Premium status / Telegram rich-edit behaviour.
+// Rich-message text does NOT parse tg-emoji HTML (it shows literal
+// tags on the phone), so text uses the standard emoji only; buttons
+// use icon_custom_emoji_id for the premium symbol.
 const PREMIUM = {
   title: ['5438480588845652367', '🎰'],
   balance: ['5199594121295047860', '💰'],
@@ -84,10 +84,7 @@ const PREMIUM = {
   nardi: ['5375543125932550466', '🎲'],
   trade: ['5305732671668790148', '📈'],
 };
-function tg(key) {
-  const [id, fallback] = PREMIUM[key];
-  return `<tg-emoji emoji-id="${id}">${fallback}</tg-emoji>`;
-}
+function tg(key) { return PREMIUM[key][1]; }
 function icon(key) { return PREMIUM[key][0]; }
 
 function cell(text, align, isHeader) {
