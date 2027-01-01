@@ -3585,7 +3585,6 @@ body{background:var(--om-bg)!important}
               <li data-k="held_for_game" hidden><span>قفل‌شده برای بازی</span><bdi id="balGame" dir="ltr"></bdi></li>
               <li data-k="held_for_withdrawal" hidden><span>قفل‌شده برای برداشت</span><bdi id="balWd" dir="ltr"></bdi></li>
             </ul>
-            <div class="lbl">برداشت جایزه از همین بخش انجام می‌شود</div>
           </div>
           <div class="method" id="ownWalletBox" style="padding:14px">
             <div class="ow-head"><span class="ow-ic"><svg class="mi" aria-hidden="true"><use href="#mi-wallet"/></svg></span>ولت خودت</div>
@@ -3611,11 +3610,12 @@ body{background:var(--om-bg)!important}
                 </div>
               </div>
             </div>
-            <div id="ownWalletManual" style="margin-top:10px;border:1px solid rgba(201,187,166,.35);border-radius:12px;padding:10px">
-              <div style="color:#c9bba6;font-size:13px;line-height:1.8">ثبت دستی آدرس (فقط اگر اتصال ولت کار نکرد)</div>
+            <details id="ownWalletManual">
+              <summary><svg class="mi" aria-hidden="true"><use href="#mi-tool"/></svg>اتصال ولت کار نکرد؟ ثبت دستی</summary>
               <input id="ownWalletInput" dir="ltr" inputmode="text" autocomplete="off" placeholder="آدرس عمومی ولت GRAM" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;margin:6px 0;background:#111;color:#fff;border:1px solid rgba(201,187,166,.4)">
               <button type="button" class="btn" id="ownWalletSet" style="width:100%;min-height:48px">ثبت دستی ولت من</button>
-            </div>
+              <small>فقط آدرس عمومی؛ سید یا کلید خصوصی را هرگز وارد نکن.</small>
+            </details>
             <div style="display:flex;gap:8px;margin-top:8px">
               <button type="button" class="btn" id="ownWalletConfirm" style="flex:1;display:none">تأیید تغییر ولت</button>
               <button type="button" class="btn" id="ownWalletCancel" style="flex:1;display:none">لغو تغییر</button>
@@ -3625,12 +3625,12 @@ body{background:var(--om-bg)!important}
               <div><button type="button" id="ownWalletAskYes">بله، لغو کن</button><button type="button" id="ownWalletAskNo">نه، بماند</button></div>
             </div>
             <p id="ownWalletMsg" role="status"></p>
-            <small style="display:block;margin-top:8px;line-height:1.8">فقط آدرس عمومی؛ سید یا کلید خصوصی را هرگز وارد نکن. واریز فقط از همین ولت و برداشت فقط به همین ولت است.</small>
+            <small class="ow-rule">واریز و برداشت فقط با ولت ثبت‌شدهٔ خودت.</small>
           </div>
           <div class="method dep-pick" data-mode="dep">
             <div class="pay-tabs" role="group" aria-label="واریز یا برداشت">
-              <button type="button" data-pay="dep" aria-pressed="true">واریز</button>
-              <button type="button" data-pay="wd" aria-pressed="false">برداشت<i id="wdDot" hidden></i></button>
+              <button type="button" data-pay="dep" aria-pressed="true"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>واریز</button>
+              <button type="button" data-pay="wd" aria-pressed="false"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>برداشت<i id="wdDot" hidden></i></button>
             </div>
             <div class="wd-only">
               <div class="wd-bal"><span>قابل برداشت</span><bdi id="wdAvail" dir="ltr">—</bdi></div>
@@ -3643,8 +3643,8 @@ body{background:var(--om-bg)!important}
               </div>
             </div>
             <div class="dep-chips" role="group" aria-label="مبلغ‌های سریع">
-              <button type="button" data-amt="0.1">0.1</button><button type="button" data-amt="0.5">0.5</button><button type="button" data-amt="1">1</button>
-              <button type="button" data-amt="2">2</button><button type="button" data-amt="5">5</button><button type="button" data-amt="10">10</button>
+              <button type="button" data-amt="0.1">0.1<small> GRAM</small></button><button type="button" data-amt="0.5">0.5<small> GRAM</small></button><button type="button" data-amt="1">1<small> GRAM</small></button>
+              <button type="button" data-amt="2">2<small> GRAM</small></button><button type="button" data-amt="5">5<small> GRAM</small></button><button type="button" data-amt="10">10<small> GRAM</small></button>
             </div>
             <label class="dep-field"><span>GRAM</span><input id="payAmount" dir="ltr" inputmode="decimal" autocomplete="off" placeholder="0.05" aria-label="مبلغ به GRAM"></label>
             <div class="dep-preview"><bdi id="depPreview" dir="ltr"></bdi><span id="depHint">مبلغ را انتخاب یا وارد کن</span></div>
@@ -14590,7 +14590,7 @@ function payAmountNano(){
     window.__tcLoading=[cb];
     var sc=document.createElement('script'); sc.src='/vendor/tonconnect-ui.min.js';
     sc.onload=function(){ var q=window.__tcLoading; window.__tcLoading=null; q.forEach(function(f){f();}); };
-    sc.onerror=function(){ window.__tcLoading=null; var b=ownEl('ownWalletConnect'); if(b)b.disabled=false; ownConnectLabel(); ownMsg('اتصال ولت بارگذاری نشد؛ از ثبت دستی پایین استفاده کن.',true); };
+    sc.onerror=function(){ window.__tcLoading=null; var b=ownEl('ownWalletConnect'); if(b)b.disabled=false; ownConnectLabel(); ownEl('ownWalletManual').open=true; ownMsg('اتصال ولت بارگذاری نشد؛ از ثبت دستی پایین استفاده کن.',true); };
     document.head.appendChild(sc);
   }
   function tcInit(){
@@ -14600,10 +14600,10 @@ function payAmountNano(){
   function ownConnectLabel(){
     var b=ownEl('ownWalletConnect'); if(!b||OWN.op)return;
     var hint=ownEl('ownWalletConnectHint');
-    if(OWN.pending){ b.textContent='اتصال ولت دیگر و ثبت آن (زمان از نو شروع می‌شود)'; if(hint)hint.textContent='ولت دیگری را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و دورهٔ انتظار از نو شروع می‌شود.'; }
-    else if(OWN.current&&!(window.tcUI&&window.tcUI.connected)){ b.textContent='اتصال ولت'; if(hint)hint.textContent='همان ولت ثبت‌شده را از فهرست انتخاب کن تا وصل شود؛ اگر ولت دیگری انتخاب کنی درخواست تغییر ثبت می‌شود.'; }
-    else if(OWN.current){ b.textContent='اتصال ولت جدید و درخواست تغییر'; if(hint)hint.textContent='ولت جدید را از فهرست انتخاب کن؛ آدرسش خودکار ثبت و درخواست تغییر فرستاده می‌شود. قانون ۲۴ ساعت سر جایش است.'; }
-    else { var c=window.tcUI&&window.tcUI.connected; b.textContent=c?'ولت وصل است — ثبت آن':'اتصال ولت و ثبت آن'; if(hint)hint.textContent='ولت را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و لازم نیست چیزی تایپ کنی.'; }
+    if(OWN.pending){ b.textContent='ثبت ولتِ دیگر'; if(hint)hint.textContent='دورهٔ ۲۴ ساعتهٔ انتظار از نو شروع می‌شود.'; }
+    else if(OWN.current&&!(window.tcUI&&window.tcUI.connected)){ b.textContent='اتصال ولت'; if(hint)hint.textContent='همان ولت ثبت‌شده را انتخاب کن؛ ولت دیگر یعنی درخواست تغییر.'; }
+    else if(OWN.current){ b.textContent='درخواست تغییر ولت'; if(hint)hint.textContent='ولت جدید ۲۴ ساعت بعد از تأیید فعال می‌شود.'; }
+    else { var c=window.tcUI&&window.tcUI.connected; b.textContent=c?'ولت وصل است — ثبت آن':'اتصال ولت و ثبت آن'; if(hint)hint.textContent='آدرس ولتِ انتخابی خودکار ثبت می‌شود.'; }
     if(typeof ownLinkRender==='function') ownLinkRender();
   }
   window.ownConnectLabel=ownConnectLabel;
@@ -14630,7 +14630,8 @@ function payAmountNano(){
     var el=ownEl('ownWalletStatus'); if(!el) return;
     var l=linkInfo();
     var d=ownEl('ownWalletDisconnect'); if(d) d.hidden=!l.on;
-    if(!l.on){ el.innerHTML='<span class="ow-off"><svg class="mi" aria-hidden="true"><use href="#mi-plug"/></svg></span>ولت فعلی: ولت متصل نشده است'; return; }
+    ownEl('ownWalletBox').setAttribute('data-conn',!l.on?'off':l.other?'other':OWN.current?'on':'new');
+    if(!l.on){ el.innerHTML='<span class="ow-off"><svg class="mi" aria-hidden="true"><use href="#mi-plug"/></svg></span>ولت متصل نشده'; return; }
     if(l.other){ el.innerHTML='<span class="ow-live"></span>ولت فعلی: <span class="ow-addr" dir="ltr">'+maskOwnWallet(l.address)+'</span><br><span class="ow-warn">این ولت با ولت ثبت‌شده یکی نیست؛ قطع اتصال کن و همان ولت ثبت‌شده را وصل کن.</span>'; return; }
     el.innerHTML='<span class="ow-live"></span>ولت فعلی: <span class="ow-addr" dir="ltr">'+maskOwnWallet(OWN.current||l.address)+'</span> متصل است'+(OWN.current?'':'<br>هنوز ثبتش نکرده‌ای؛ با دکمهٔ زیر ثبتش کن.');
   }
@@ -14655,7 +14656,7 @@ function payAmountNano(){
       /* immediate: connected display removed right away */
       ownEl('ownWalletDisconnect').hidden=true; ownEl('ownWalletPicked').hidden=true;
       ownConnectLabel();
-      ownLinkRender(); ownMsg('اتصال ولت قطع شد؛ ولت ثبت‌شده و موجودی‌ات سر جایش است.');
+      ownLinkRender(); ownMsg(''); /* the status box alone says it */
     });
   });
   ownEl('ownWalletConnect').addEventListener('click',function(){
@@ -14678,14 +14679,14 @@ function payAmountNano(){
           if(!addr){ ownMsg('ولت وصل نشد؛ دوباره تلاش کن.',true); return; }
           if(ui.wallet&&ui.wallet.account&&ui.wallet.account.chain&&String(ui.wallet.account.chain)!=='-239'){ ownMsg('ولت روی شبکهٔ اصلی نیست.',true); return; }
           /* auto-fill: the picked address goes in by itself, no typing */
-          addr=friendlyWallet(addr); if(change&&tonCanon(addr)===OWN.canon){ ownEl('ownWalletPicked').hidden=true; ownLinkRender(); ownConnectLabel(); ownMsg('ولت وصل شد.'); return; } ownEl('ownWalletInput').value=addr;
+          addr=friendlyWallet(addr); if(change&&tonCanon(addr)===OWN.canon){ ownEl('ownWalletPicked').hidden=true; ownLinkRender(); ownConnectLabel(); ownMsg(''); return; } ownEl('ownWalletInput').value=addr;
           ownEl('ownWalletPickedAddr').textContent=maskOwnWallet(addr);
           ownEl('ownWalletPicked').hidden=false;
           var ws=null; try{ ws=PKO.ws&&PKO.ws.readyState===1?PKO.ws:null; }catch(e){}
-          if(!ws){ ownEl('ownWalletManual').scrollIntoView({block:'center'}); ownMsg('ولت انتخاب شد ولی اتصال برقرار نیست؛ کمی بعد با دکمهٔ ثبت دستی بفرستش.',true); return; }
+          if(!ws){ ownEl('ownWalletManual').open=true; ownEl('ownWalletManual').scrollIntoView({block:'center'}); ownMsg('ولت انتخاب شد ولی اتصال برقرار نیست؛ کمی بعد با دکمهٔ ثبت دستی بفرستش.',true); return; }
           act({type:'wallet_set',wallet:addr});
         }).catch(function(){ if(token!==TC.intent) return; b.disabled=false; ownConnectLabel(); ownMsg(change?'انتخاب ولت جدید انجام نشد؛ ولت ثبت‌شده‌ات عوض نشده است. برای واریز، ولت فعلی را دوباره وصل کن.':'اتصال ولت لغو شد یا انجام نشد؛ دوباره تلاش کن.',true); });
-      }catch(e){ b.disabled=false; ownConnectLabel(); ownMsg('فهرست ولت‌ها باز نشد؛ از ثبت دستی پایین استفاده کن.',true); }
+      }catch(e){ b.disabled=false; ownConnectLabel(); ownEl('ownWalletManual').open=true; ownMsg('فهرست ولت‌ها باز نشد؛ از ثبت دستی پایین استفاده کن.',true); }
     });
   });
   /* silently restore a previous connection so deposit is one tap */
@@ -18179,6 +18180,24 @@ shellRenderFeed([]);
 <style>
 
 /* own wallet glass (history style) */
+.phone #view-wallet .wallet-hero,.phone #ownWalletBox,.phone #view-wallet .dep-pick{background:linear-gradient(160deg,rgba(38,10,16,.72),rgba(8,5,6,.9))!important;border:1px solid rgba(255,42,71,.38)!important;border-radius:18px;outline:0;box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)!important}
+.phone #view-wallet .wallet-hero::before,.phone #view-wallet .wallet-hero::after,.phone #ownWalletBox::before,.phone #ownWalletBox::after,.phone #view-wallet .dep-pick::before,.phone #view-wallet .dep-pick::after{display:none}
+.phone #view-wallet .bal-split:has([data-k="held_for_game"][hidden]):has([data-k="held_for_withdrawal"][hidden]){display:none}
+.phone #view-wallet>.sec-title,.phone #view-wallet>.method[data-method],.phone #view-wallet>.empty-note{display:none}
+.phone #view-wallet .pay-tabs button{display:flex;align-items:center;justify-content:center;gap:7px}
+.phone #view-wallet .pay-tabs .mi{width:18px;height:18px;flex:none}
+.phone .dep-chips button{display:block}
+#ownWalletBox[data-conn="on"] #ownWalletStatus{border-color:rgba(46,230,107,.5);background:rgba(46,230,107,.08)}
+#ownWalletBox[data-conn="other"] #ownWalletStatus{border-color:#ff2b4a;background:rgba(255,42,71,.1)}
+.phone #ownWalletBox[data-conn="on"] #ownWalletConnect{background:rgba(255,255,255,.05);color:#e8c476;border:1px solid rgba(232,196,118,.45);box-shadow:none;min-height:50px!important;font-size:15px!important}
+#ownWalletManual{margin-top:12px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:rgba(255,255,255,.035);padding:0 12px}
+#ownWalletManual summary{display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;color:#c9bba6;font-size:13px;list-style:none}
+#ownWalletManual summary::-webkit-details-marker{display:none}
+#ownWalletManual summary .mi{width:18px;height:18px;flex:none}
+#ownWalletManual[open]{padding-bottom:12px}
+.ow-modal .ow-btns button{gap:6px;padding:0 4px;font-size:15px!important;white-space:nowrap}
+.ow-modal .ow-btns button .mi{flex:none;width:17px!important}
+#ownWalletManual small,.ow-rule{display:block;margin-top:8px;line-height:1.8;color:#b9ab98}
 #ownWalletBox{background:linear-gradient(160deg,rgba(38,10,16,.72),rgba(8,5,6,.88));border:1px solid rgba(255,42,71,.38);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 #ownWalletBox .ow-head{display:flex;align-items:center;gap:10px;font:800 17px var(--font-d,inherit);color:#fcf8ef}
 #ownWalletBox .ow-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;color:#e8c476;background:rgba(255,42,71,.12);border:1px solid rgba(232,196,118,.45);box-shadow:0 0 16px rgba(255,42,71,.35)}
@@ -18512,9 +18531,11 @@ shellRenderFeed([]);
       frag.appendChild(el('div','d-sub','مهلت این واریز تمام شده؛ برای واریز تازه، درخواست جدید بساز.'));
     frag.appendChild(field('تاریخ و ساعت',fullDate(it.ts),{}));
     if(x.ref) frag.appendChild(field('شناسه',x.ref,{ltr:true,copy:true}));
-    if(x.comment) frag.appendChild(field('کامنت تراکنش',x.comment,{ltr:true,copy:true}));
-    if(x.from_wallet) frag.appendChild(field('ولت مبدأ',x.from_wallet,{ltr:true,short:true,copy:true}));
-    if(x.to_wallet) frag.appendChild(field('ولت مقصد',x.to_wallet,{ltr:true,short:true,copy:true}));
+    /* an unfinished or expired deposit must not be payable by hand from here */
+    var noPay=it.category==='deposit'&&it.status!=='done';
+    if(x.comment&&!noPay) frag.appendChild(field('کامنت تراکنش',x.comment,{ltr:true,copy:true}));
+    if(x.from_wallet) frag.appendChild(field('ولت مبدأ',friendlyWallet(x.from_wallet),{ltr:true,short:true,copy:true}));
+    if(x.to_wallet&&!noPay) frag.appendChild(field('ولت مقصد',friendlyWallet(x.to_wallet),{ltr:true,short:true,copy:true}));
     dBody.textContent=''; dBody.appendChild(frag);
   }
   function signature(it){ return JSON.stringify([it,st.price,st.stale]); }
@@ -18659,9 +18680,9 @@ span.gx[data-usd]::after{margin-left:4px}
   /* [selector, "inline"?] — real-money amounts only. Virtual trade equity,
      admin screens, history feeds and rule texts are deliberately excluded. */
   var TARGETS = [
-    ["#balanceVal"], ["#homeBalance"], ["#walletBalance"], ["#balTotal"], ["#balAvail"], ["#balGame"], ["#balWd"], ["#depPreview"], ["#depBox .dep-amt"], ["#wdAvail", "inline"], ["#wdBox .dep-amt"],
+    ["#balanceVal"], ["#homeBalance"], ["#walletBalance"], ["#balTotal"], ["#balAvail"], ["#balGame"], ["#balWd"], ["#depPreview"], [".dep-chips button"], ["#depBox .dep-amt"], ["#wdAvail", "inline"], ["#wdBox .dep-amt"],
     ["#tilesGrid .tile .stake"],
-    ["#hkLobbyBalance", "inline"], ["#hkTable1Bet", "inline"], ["#hkPot"],
+    ["#hkLobbyBalance", "inline"], [".lb-bal b"], [".lb-pill", "inline"], ["#crashBots .cb span:not(.in)", "inline"], ["#hkTable1Bet", "inline"], ["#hkPot"],
     ["#view-hokm [data-hk-bet]"], ["#view-hokm [data-hko-stake]"], ["#view-hokm [data-hko-fr]"],
     ["#view-crash [data-crash-bet]"], ["#crashBetBtn"],
     ["#pokerHeroBalance", "inline"], ["#pokerBalanceShow", "inline"], ["#pokerPot"],
@@ -18874,6 +18895,18 @@ span.gx[data-usd]::after{margin-left:4px}
 #depBox .dep-cancel-ask button{margin-top:8px}
 #depBox .dep-from{margin:12px 0 0;font-size:12px;color:#a99c8b;line-height:1.9}
 #depBox .dep-net{margin:8px 0 0;font-size:11.5px;color:#ff9aa6}
+/* deposit ux: USD on quick amounts, readable countdown, always-visible cancel */
+.phone .dep-chips button{min-height:58px;padding:6px 2px;line-height:1.3}
+.phone .dep-chips button small{display:inline;font-size:11px;font-weight:700;color:#e9bd45}
+.phone .dep-chips button[data-usd]::after{font-size:11.5px;font-weight:600;color:#c9bba6}
+.phone .dep-steps li{font-size:12px}
+.phone #depBox [hidden]{display:none!important}
+.phone #depBox .dep-timer{flex-direction:column;gap:2px}
+.phone #depBox .dep-timer b{direction:rtl;font-size:22px}
+.phone #depBox .dep-foot{position:sticky;bottom:var(--dep-tab,0px);z-index:5;margin:12px -14px -16px;padding:8px 14px 10px;background:#0a0606;border-top:1px solid #3a2326;border-radius:0 0 18px 18px}
+.phone #depBox .dep-foot>button{margin-top:0;border-color:#ff2b4a}
+.phone #depBox .dep-foot .dep-cancel-ask{margin:0 0 8px}
+.phone #depBox button.dep-new{min-height:56px;font-size:17px;color:#fff;border-color:#ff2b4a;background:linear-gradient(180deg,#e81f3f,#a80f29)}
 @media (prefers-reduced-motion:reduce){.dep-steps li.now::before,#depBox .dep-check{animation:none}}
 </style>
 <script>
@@ -18929,7 +18962,7 @@ span.gx[data-usd]::after{margin-left:4px}
 
   var STEPS=["در انتظار پرداخت","بررسی شبکه","واریز شد"];
   var TITLE={waiting:"در انتظار پرداخت",review:"در حال بررسی شبکه",done:"واریز شد",expired:"مهلت تمام شد",rejected:"واریز تأیید نشد"};
-  var NOTE={waiting:"پرداخت کن؛ وضعیت خودش به‌روز می‌شود.",review:"پرداخت دیده شد. دوباره ارسال نکن.",done:"به موجودی‌ات اضافه شد.",expired:"دیگر ارسال نکن. اگر قبلاً فرستاده‌ای، صبر کن یا به پشتیبانی پیام بده.",rejected:"دوباره ارسال نکن؛ به پشتیبانی پیام بده."};
+  var NOTE={waiting:"پرداخت کن؛ وضعیت خودش به‌روز می‌شود.",review:"پرداخت دیده شد. دوباره ارسال نکن.",done:"به موجودی‌ات اضافه شد.",expired:"مهلت این درخواست تمام شد؛ دیگر به آن چیزی نفرست. اگر قبلاً فرستاده‌ای، صبر کن یا به پشتیبانی پیام بده.",rejected:"دوباره ارسال نکن؛ به پشتیبانی پیام بده."};
 
   function copyText(t){
     function old(){ var a=el("textarea"); a.value=t; a.setAttribute("readonly",""); a.style.cssText="position:fixed;top:0;opacity:0"; document.body.appendChild(a); a.select(); var ok=false; try{ ok=document.execCommand("copy"); }catch(e){} a.remove(); return ok?Promise.resolve():Promise.reject(); }
@@ -18962,19 +18995,23 @@ span.gx[data-usd]::after{margin-left:4px}
       document.head.appendChild(s); return;
     }
     btn.disabled=true; btn.textContent="در حال باز کردن ولت…";
+    var mine=dep;
+    function gone(){ return dep!==mine||state!=="waiting"||!left(); }
     try{
       tcUI=window.tcUI||tcUI; if(!tcUI){ tcUI=new window.TON_CONNECT_UI.TonConnectUI({manifestUrl:location.origin+"/tonconnect-manifest.json"}); window.tcUI=tcUI; }
       if(window.tcNewIntent) tcNewIntent();
       var ready=tcUI.connected?Promise.resolve():tcUI.connectWallet();
       ready.then(function(){
+        if(gone()) return false;
         if(!tcUI.connected) throw new Error("not connected");
         var blk=window.walletBlock?walletBlock("pay"):"";
         if(blk){ payError(btn,""); Array.prototype.forEach.call(box.querySelectorAll(".dep-mismatch,.dep-mismatch-go"),function(e){ e.hidden=false; }); return false; }
-        return Promise.resolve(tcUI.sendTransaction(dep.tx)).then(function(){ return true; });
+        return Promise.resolve(tcUI.sendTransaction(mine.tx)).then(function(){ return true; });
       }).then(function(sent){
         if(!sent) return;
         btn.textContent="ارسال شد؛ در حال بررسی شبکه…"; poll();
       }).catch(function(){
+        if(gone()) return;
         payError(btn,"پرداخت لغو شد یا ولت وصل نشد؛ دوباره تلاش کن یا با Tonkeeper پایین پرداخت کن.");
       });
     }catch(e){ payError(btn,"ولت باز نشد؛ با دکمهٔ Tonkeeper پایین پرداخت کن."); }
@@ -18992,7 +19029,7 @@ span.gx[data-usd]::after{margin-left:4px}
     frag.appendChild(el("p","dep-note",NOTE[state]));
     frag.appendChild(el("bdi","dep-amt",gram(dep.nano)+" GRAM"));
     if(state==="waiting"){
-      var tm=el("div","dep-timer"); tm.appendChild(el("span",null,"مهلت پرداخت")); tm.appendChild(el("b")); frag.appendChild(tm);
+      var tm=el("div","dep-timer"); tm.appendChild(el("span",null,"زمان باقی‌مانده برای پرداخت")); tm.appendChild(el("b")); frag.appendChild(tm);
       frag.appendChild(el("p","dep-warn","بعد از مهلت ارسال نکن."));
       var pay=el("button","dep-pay","پرداخت با ولت"); pay.type="button";
       pay.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;min-height:62px;border:0;border-radius:14px;font-size:18px;font-weight:900;color:#fff;background:linear-gradient(180deg,#ff2b4a,#b70f2c);box-shadow:0 0 20px rgba(255,43,74,.5);cursor:pointer";
@@ -19029,28 +19066,38 @@ span.gx[data-usd]::after{margin-left:4px}
         ask.appendChild(yes); ask.appendChild(no);
         var cx=el("button","dep-cancel","لغو این درخواست و برگشت به کیف پول"); cx.type="button";
         cx.addEventListener("click",function(){ ask.hidden=!ask.hidden; if(!ask.hidden) yes.focus({preventScroll:true}); });
-        frag.appendChild(cx); frag.appendChild(ask);
+        var foot=el("div","dep-foot"); foot.appendChild(ask); foot.appendChild(cx); frag.appendChild(foot);
       } else {
         var cl=el("button","dep-close","بستن این صفحه و برگشت به کیف پول"); cl.type="button";
         cl.addEventListener("click",function(){ clear(); out.textContent="صفحه بسته شد؛ پرداختت دیده شده و بعد از بررسی شبکه به موجودی اضافه می‌شود. دوباره ارسال نکن."; input.closest(".dep-pick").scrollIntoView({block:"start",behavior:"smooth"}); });
-        frag.appendChild(cl);
+        var foot2=el("div","dep-foot"); foot2.appendChild(cl); frag.appendChild(foot2);
       }
     }
-    else { var n=el("button","dep-new",state==="done"?"باشه":"درخواست جدید"); n.type="button";
-      n.addEventListener("click",function(){ clear(); input.value=""; syncAmount(); input.closest(".dep-pick").scrollIntoView({block:"start",behavior:"smooth"}); });
+    else { var n=el("button","dep-new",state==="expired"?"درخواست تازه":"باشه"); n.type="button";
+      n.addEventListener("click",function(){
+        var again=state==="expired"?gram(dep.nano):"";
+        clear(); out.textContent="";
+        input.value=again; input.dispatchEvent(new Event("input"));
+        input.closest(".dep-pick").scrollIntoView({block:"start",behavior:"smooth"});
+        /* same flow as the main button: all its guards and the server decide */
+        if(again) main.click(); });
       frag.appendChild(n); }
     box.textContent=""; box.appendChild(frag); box.setAttribute("data-state",state); box.hidden=false;
     tick();
   }
   function clear(){ dep=null; state=""; confirmed=false; save(); render(); }
   function setState(s){ if(s===state)return; state=s; render(); if(s==="done"&&typeof requestBalanceRefresh==="function") requestBalanceRefresh(); }
+  function fa(n){ return n.toLocaleString("fa-IR"); }
+  /* height taken by the bottom bar, so the cancel row sits just above it */
+  function tabGap(){ var t=document.querySelector(".tabbar"); if(!t) return 0; var r=t.getBoundingClientRect(); return r.height?Math.max(0,Math.round(innerHeight-r.top)):0; }
   function left(){ return Math.max(0,Math.floor((dep.deadline-Date.now())/1000)); }
   function tick(){
     if(!dep||box.hidden) return;
     if(state==="waiting"){
-      var s=left(); if(!s){ setState("expired"); return; }
+      var s=left(); if(!s){ out.textContent=""; setState("expired"); return; }
       var t=box.querySelector(".dep-timer"), m=Math.floor(s/60), x=s%60;
-      t.querySelector("b").textContent=m+":"+(x<10?"0":"")+x; t.classList.toggle("low",s<120);
+      t.querySelector("b").textContent=(m?fa(m)+" دقیقه و ":"")+fa(x)+" ثانیه"; t.classList.toggle("low",s<120);
+      box.style.setProperty("--dep-tab",tabGap()+"px");
     }
     var net=box.querySelector(".dep-net");
     if(net) net.textContent=Date.now()-lastOk>15000?"وضعیت به‌روز نشده؛ در حال تلاش دوباره…":"";
@@ -19518,6 +19565,152 @@ span.gx[data-usd]::after{margin-left:4px}
     }
     pump();
   },500);
+})();
+</script>
+<style>
+/* chunk 7b: one lobby frame for crash / penalty / race / hokm / nardi (display only) */
+.lb{display:none}
+.phone .lb-top{margin:6px 0 10px;flex-wrap:nowrap;min-height:58px}
+.phone .lb-top .lb-back{flex:none;min-width:42px!important;width:42px;height:42px;display:flex;align-items:center;justify-content:center;margin:0;padding:0}
+.phone .lb-top h2{font-family:var(--font-d);font-weight:800;margin:0;flex:1;min-width:0;white-space:nowrap;font-size:18px!important;line-height:1.8;text-align:right}
+.phone .lb-top .lb-bal{flex:none;direction:ltr;text-align:center;min-width:92px;padding:3px 8px;line-height:1.25}
+.phone .lb-top .lb-bal b{display:block;font-size:12px;white-space:nowrap}
+.phone .lb-art{display:block;width:100%;aspect-ratio:720/806;max-height:52vh;margin:0 0 10px;border-radius:18px;border:1px solid var(--ring);background:#070605 center/cover no-repeat}
+.phone .lb-art.a-penalty{background-image:url("art-omerta-v1/cover-penalty.webp");background-position:center 68%}
+.phone .lb-art.a-race{background-image:url("art-omerta-v1/cover-race.webp");background-position:center 82%}
+.phone .lb-art.a-hokm{background-image:url("art-omerta-v1/cover-hokm.webp");background-position:center 78%}
+.phone .lb-art.a-nardi{background-image:url("art-omerta-v1/cover-nardi.webp");background-position:center 85%}
+.phone .lb-info{margin:0 0 10px;padding:10px 14px;border-radius:18px;border:1px solid var(--ring);background:#100a09;text-align:right;direction:rtl}
+.phone .lb-info{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.phone .lb-info p{flex:1 0 100%;margin:0;font-size:12.5px;line-height:1.8;color:#f3e0b8}
+.phone .lb-pill{display:inline-block;max-width:100%;padding:3px 10px;border-radius:999px;border:1px solid rgba(201,163,92,.45);font-size:11.5px;line-height:1.7;color:#f2dfb5}
+.phone .lb-tools{display:flex;gap:8px;margin:0;margin-inline-start:auto}
+.phone .lb-tools button{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--ring);background:#150c0b;color:#f3e0b8}
+.phone .lb-tools svg{width:20px;height:20px}
+.phone .lb-tools .bgi svg{fill:none;stroke:currentColor;stroke-width:1.8}
+.phone .lb-rules{margin:10px 0 0}
+.phone .lb-rules summary{min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12.5px;color:#d6c9b6;border:1px solid rgba(201,163,92,.3);border-radius:12px}
+.phone .lb-go{min-height:48px!important;border-radius:12px!important;font-size:15px!important;font-weight:900}
+/* which state shows the lobby frame */
+.phone #view-crash .lb,.phone #penLobby .lb,.phone #raceLobby .lb,.phone #hkLobby .lb,.phone #view-nardi:has(#bgSetup:not([hidden])) .lb{display:block}
+.phone #view-crash .game-head,.phone #view-hokm:has(#hkLobby:not(.hidden)) .game-head,.phone #view-nardi:has(#bgSetup:not([hidden])) .game-head,
+.phone .pen-wrap:has(#penLobby:not(.hidden)) .pen-top,.phone .race-wrap:has(#raceLobby:not(.hidden)) .race-top,
+.phone #penLobby .pen-lobby-hero,.phone #penLobby>h2,.phone #raceLobby .race-hero,.phone #hkLobby .hk-lobby-hero{display:none!important}
+/* no dimmed second copy of the art behind these lobbies */
+.phone[data-scene=crash]::before,.phone[data-scene=penalty]:has(#penLobby:not(.hidden))::before,.phone[data-scene=race]:has(#raceLobby:not(.hidden))::before,
+.phone[data-scene=hokm]:has(#hkLobby:not(.hidden))::before,.phone[data-scene=nardi]:has(#bgSetup:not([hidden]))::before{background-image:none!important}
+/* penalty / race: same width and edges as the others */
+.phone .pen-wrap:has(#penLobby:not(.hidden)),.phone .race-wrap:has(#raceLobby:not(.hidden)){background:transparent;min-height:0;padding:0;max-width:none}
+.phone #view-penalty #penLobby,.phone #view-race #raceLobby{margin:0!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+.phone #penStakes,.phone #raceStakes{display:flex;gap:8px;align-items:stretch;margin:0 0 10px}
+.phone #penStakes .pen-stake,.phone #raceStakes .race-stake{flex:1;min-width:0;max-width:none;padding:10px 4px;border-radius:18px}
+.phone #penStakes .pen-stake b,.phone #raceStakes .rs-amt{font-size:16px!important;white-space:nowrap}
+.phone .pen-stake::after,.phone .race-stake::after{content:"شروع";align-self:stretch;margin-top:auto;min-height:48px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:9px 0;border-radius:12px;font-size:14px;font-weight:900;text-align:center;color:#1f1406;background:linear-gradient(180deg,#f6e3ae,#cfa55a 46%,#a67d38 52%,#d3ac62)}
+.phone .race-stake .rs-live{margin-bottom:4px}
+@media (max-width:340px){.phone #penStakes .pen-stake b,.phone #raceStakes .rs-amt{font-size:13.5px!important}.phone #raceStakes .rs-win,.phone #penStakes .pen-stake span{font-size:10px}.phone .lb-top h2{font-size:15px!important}.phone .lb-top .lb-bal{min-width:78px;padding:3px 5px}}
+.phone #raceLobbyInfo{margin:0 0 10px;font-size:12px}
+/* crash: the live stage is the art frame */
+.phone #view-crash.on{display:flex;flex-direction:column}
+.phone #view-crash>*{order:9;flex:none}
+.phone #view-crash>.lb-head{order:1}
+.phone #view-crash>.crash-stage{order:2;height:auto!important;aspect-ratio:720/806;max-height:52vh;border-radius:18px;margin:0 0 10px;background:#070605 url("art-omerta-v1/cover-crash.webp") center 42%/cover no-repeat!important}
+.phone #view-crash .crash-stage canvas{top:auto;bottom:0;height:auto}
+.phone #view-crash>.lb-mid{order:6}
+.phone #view-crash>#crashBetRow{order:3}
+.phone #view-crash>.action-row{order:4;margin:0 0 10px}
+.phone #view-crash>.auto-row{order:5}
+.phone #view-crash>.status-line{order:7}
+.phone #view-crash .crash-mult{text-shadow:0 1px 8px #000,0 0 3px #000}
+.phone #view-crash .crash-mult .s{color:#f3e0b8}
+/* hokm: info, start, then tables */
+.phone #hkLobby:not(.hidden){display:flex;flex-direction:column}
+.phone #hkLobby>*{order:3}
+.phone #hkLobby>.lb{order:0}
+.phone #hkLobby>.hk-lobby-actions{order:1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+.phone #hkLobby>.hk-lobby-actions>*{margin:0;min-width:0}
+.phone #hkLobby>.hk-lobby-actions #hkQuickJoin{grid-column:1/-1}
+.phone #hkLobby>.lb-after{order:2}
+.phone #hkLobby>#hkRulesLink{align-self:center}
+/* nardi: plain card, start right under the stake */
+.phone #view-nardi #bgSetup{padding:14px!important;background-image:none!important;background:#100a09!important;min-height:0;border-radius:18px;border:1px solid var(--ring)!important}
+.phone #view-nardi #bgSetup:not([hidden]){display:flex;flex-direction:column}
+.phone #view-nardi #bgSetup>*{order:5}
+.phone #view-nardi #bgSetup label.bg-check{height:auto;padding:8px 0;align-items:center;line-height:1.7}
+.phone #view-nardi #bgSetup>#bgSub{order:7;margin:10px 0 0}
+.phone #view-nardi #bgSetup>h3,.phone #view-nardi #bgSetup>.bg-balance{display:none}
+.phone #view-nardi #bgSetup>#bgMode{order:1}
+.phone #view-nardi #bgSetup>.bg-row:not(.bg-local):not(.bg-pub){order:2}
+.phone #view-nardi #bgSetup>#bgOnlInfo,.phone #view-nardi #bgSetup>#bgFriend{order:3}
+.phone #view-nardi #bgSetup>.bg-pub{order:4;margin-top:8px!important}
+.phone #view-nardi:has(#bgSetup:not([hidden])) :is(#bgOppStrip,#bgBoard,#bgMeStrip,#bgBanner){display:none!important}
+</style>
+<script>
+/* chunk 7b: builds the shared lobby frame; existing buttons keep their own handlers */
+(function(){
+  "use strict";
+  var phone=document.querySelector('.phone'); if(!phone) return;
+  function el(html){ var t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstChild; }
+  var BACK='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  function head(title, view, orig){
+    var h=el('<div class="pk-top lb-top"><button class="back-btn lb-back" type="button" aria-label="بازگشت">'+BACK+'</button><h2>'+title+'</h2><span class="tag dim lb-bal"><b></b></span></div>');
+    h.firstChild.addEventListener('click', function(){ var o=document.querySelector(orig); if(o) o.click(); });
+    return h;
+  }
+  function info(text, pill){ return el('<div class="lb-info"><p>'+text+'</p><span class="lb-pill">'+pill+'</span></div>'); }
+  function tools(ids){
+    var box=el('<div class="lb-tools"></div>');
+    ids.forEach(function(id){
+      var o=document.getElementById(id); if(!o) return;
+      var b=el('<button type="button"></button>'); if(id.indexOf('bg')===0) b.className='bgi';
+      function copy(){ b.innerHTML=o.innerHTML; b.setAttribute('aria-label', o.getAttribute('aria-label')||''); b.style.opacity=o.classList.contains('muted')||o.getAttribute('aria-pressed')==='false'?'.45':''; }
+      copy(); new MutationObserver(copy).observe(o,{childList:true,subtree:true,attributes:true});
+      b.addEventListener('click', function(){ o.click(); });
+      box.appendChild(b);
+    });
+    return box;
+  }
+  function rules(title, node){ if(!node) return; var d=el('<details class="lb-rules"><summary>'+title+'</summary></details>'); node.parentNode.insertBefore(d,node); d.appendChild(node); }
+  function frame(host, cls, title, orig, text, pill){
+    var box=el('<div class="lb"></div>'); box.appendChild(head(title,cls,orig)); box.appendChild(el('<div class="lb-art a-'+cls+'" role="img" aria-label="'+title+'"></div>')); host.insertBefore(box, host.firstChild);
+  }
+  /* info card sits after stake/start, with the sound/settings buttons inside it */
+  function below(after, text, pill, ids){
+    var w=el('<div class="lb"></div>'), i=info(text,pill); if(ids) i.appendChild(tools(ids)); w.appendChild(i);
+    after.parentNode.insertBefore(w, after.nextSibling); return w;
+  }
+  var R='0.10 GRAM تا 0.50 GRAM';
+
+  var c=document.getElementById('view-crash');
+  var ch=el('<div class="lb lb-head"></div>'); ch.appendChild(head('کرش','crash','#view-crash .game-head [data-back]')); c.insertBefore(ch,c.firstChild);
+  var cm=el('<div class="lb lb-mid"></div>'); cm.appendChild(info('ضریب بالا می‌رود؛ قبل از انفجار برداشت کن.','شرط '+R)); c.appendChild(cm);
+
+  var pl=document.getElementById('penLobby');
+  frame(pl,'penalty','پنالتی','#penBackBtn','دوئل ۱ به ۱، هر نفر ۵ ضربه. برنده کل پات را می‌برد.','ورودی '+R);
+  var pr=pl.querySelector(':scope > p');
+  below(document.getElementById('penQueue'),'دوئل ۱ به ۱، هر نفر ۵ ضربه. برنده کل پات را می‌برد.','ورودی '+R,['penSoundBtn']);
+  pl.appendChild(pr); rules('قوانین پنالتی', pr);
+
+  var rl=document.getElementById('raceLobby');
+  frame(rl,'race','مسابقه ماشین','#raceBackBtn','۳ دور، هم‌زمان با یک حریف. برنده کل پات را می‌برد.','ورودی '+R);
+  below(document.getElementById('raceQueueBox'),'۳ دور، هم‌زمان با یک حریف. برنده کل پات را می‌برد.','ورودی '+R,['raceSoundBtn']);
+  var how=rl.querySelector('.race-how');
+  if(how){ how.innerHTML=how.innerHTML.replace('<b>◀ ▶</b>','<b>دکمه‌های چپ و راست</b>'); rules('چطور بازی کنم؟', how); }
+
+  var hl=document.getElementById('hkLobby');
+  frame(hl,'hokm','حکم','#hkBackBtn','مسابقه ۷ دستی، تیمی ۲ به ۲.','شرط 0.25 GRAM تا 1.00 GRAM');
+  var ha=hl.querySelector(':scope > .hk-lobby-actions'); below(ha,'مسابقه ۷ دستی، تیمی ۲ به ۲.','شرط 0.25 GRAM تا 1.00 GRAM',['hkFxBtn','hkSndBtn']).classList.add('lb-after');
+  var hr=document.getElementById('hkRulesLink'); if(hr) hr.textContent=hr.textContent.replace(/[◀▶]/g,'').trim();
+
+  var n=document.getElementById('view-nardi');
+  frame(n,'nardi','تخته نرد','#view-nardi .game-head [data-back]','تخته نرد کلاسیک با مکعب دوبل.','شرط '+R);
+  var bs=document.getElementById('bgSetup'); below(bs,'تخته نرد کلاسیک با مکعب دوبل.','شرط '+R,['bgSndBtn','bgSetBtn','bgHelpBtn']);
+
+  ['crashBetBtn','hkQuickJoin','bgStartBtn'].forEach(function(id){ var b=document.getElementById(id); if(b) b.classList.add('lb-go'); });
+
+  var src=document.getElementById('balanceVal');
+  function mirror(){ var t=src?src.textContent.trim():''; if(t && t.indexOf('GRAM')<0) t+=' GRAM';
+    document.querySelectorAll('.lb-bal b').forEach(function(b){ if(b.textContent!==t) b.textContent=t; }); }
+  if(src){ new MutationObserver(mirror).observe(src,{childList:true,characterData:true,subtree:true}); mirror(); }
 })();
 </script>
 </body>
