@@ -315,7 +315,7 @@ async function startPenaltyMatch(stake, a, b) {
         return null;
       }
       const c = clients.get(p.userId);
-      if (c) { send(c.ws, { type: 'error', error: 'موجودی GRAM کافی نیست' }); send(c.ws, { type: 'penalty_lobby', lobbies: penaltyLobbyInfo() }); }
+      if (c) { send(c.ws, { type: 'error', error: 'موجودی GRAM کافی نیست' }); send(c.ws, { type: 'penalty_dequeued' }); send(c.ws, { type: 'penalty_lobby', lobbies: penaltyLobbyInfo() }); }
       const other = [a, b].find((x) => x !== p && !x.isBot);
       if (other) penaltyQueues.get(stake).unshift({ userId: other.userId, name: other.name, joinedAt: Date.now() });
       return null;
@@ -414,7 +414,12 @@ function nardiInQueue(userId) {
 }
 async function sendNardiState(match, userId) {
   const c = clients.get(userId);
-  if (c) send(c.ws, { type: 'nardi_state', match: match.stateFor(userId), coins: await coinsOf(userId) });
+  if (!c) return;
+  // Refresh the ledger balance cache BEFORE stateFor: cube canDouble /
+  // canAccept read cachedCoins, and a stale/empty cache falsely hid the
+  // double button for a player who could afford it.
+  const coins = await coinsOf(userId, true);
+  send(c.ws, { type: 'nardi_state', match: match.stateFor(userId), coins });
 }
 function broadcastNardi(match) {
   for (const p of match.players) sendNardiState(match, p.userId);
@@ -464,7 +469,7 @@ async function startNardiMatch(stake, a, b, priv, cube) {
   m.onState = () => broadcastNardi(m);
   m.onEnd = (mm) => {
     mm._settlePromise = (async () => {
-      await settleMatch('nardi', 'تخته نرد', mm);
+      await settleMatch('nardi', 'تخته‌نرد', mm);
       broadcastNardi(mm);
       broadcastNardiLobby();
     })().catch((e) => console.error('[ledger-test] nardi settle failed:', e.message));
@@ -659,6 +664,8 @@ async function startHokmMatch(stake, entries, priv) {
 // their stake back. Free matches change no coins and record nothing.
 async function settleHokmMatch(mm) {
   if (ledger.enabled) return settleHokmLedger(mm);
+  if (mm._recorded) return; // double onEnd must never double-pay
+  mm._recorded = true;
   const st = mm.settlement();
   const record = !mm.priv && mm.stake > 0;
   const nameOf = (uid) => { const i = mm.seatOf(uid); return i >= 0 ? String(mm.seats[i].name).split(' ')[0] : ''; };
@@ -893,7 +900,7 @@ async function startTradeMatch(stake, a, b, priv, kind) {
   m.onState = () => broadcastTrade(m);
   m.onEnd = (mm) => {
     mm._settlePromise = (async () => {
-      await settleMatch('trade', 'مسابقه ترید', mm);
+      await settleMatch('trade', 'مسابقهٔ ترید', mm);
       broadcastTrade(mm);
       broadcastTradeLobby();
     })().catch((e) => console.error('[ledger-test] trade settle failed:', e.message));
@@ -940,7 +947,7 @@ async function startTradeBotMatch(user, stake, difficulty, kind) {
   m.onEnd = (mm) => {
     bot.stop();
     mm._settlePromise = (async () => {
-      await settleMatch('trade', 'مسابقه ترید', mm);
+      await settleMatch('trade', 'مسابقهٔ ترید', mm);
       broadcastTrade(mm);
       broadcastTradeLobby();
     })().catch((e) => console.error('[ledger-test] trade settle failed:', e.message));
@@ -1006,6 +1013,8 @@ function dropBrokeFromQueue(q, stake, dequeuedType) {
 // and the public results feed. A draw (-2) refunds both entries.
 async function settleMatch(game, gameFa, mm) {
   if (ledger.enabled) return settleLedgerMatch(game, gameFa, mm);
+  if (mm._settledOnce) return;
+  mm._settledOnce = true;
   const humans = mm.players.filter((p) => !p.isBot);
   const vsBot = mm.players.some((p) => p.isBot);
   // Trading Race friend rooms are priv (hidden from lobby counts) but paid,
@@ -1156,7 +1165,7 @@ async function startRaceMatch(stake, a, b) {
   m.onTrack = () => sendRaceTrack(m);
   m.onEnd = (mm) => {
     mm._settlePromise = (async () => {
-      await settleMatch('race', 'مسابقه ماشین', mm);
+      await settleMatch('race', 'مسابقهٔ ماشین', mm);
       await broadcastRace(mm);
       broadcastRaceLobby();
     })().catch((e) => console.error('[ledger-test] race settle failed:', e.message));
@@ -1252,7 +1261,9 @@ app.post('/api/wheel/spin', async (req, res) => {
     } catch (e) { return res.status(503).json({ error: 'سرویس پرداخت موقتاً در دسترس نیست' }); }
   }
   const r = wheel.spin(u.userId);
-  if (ledger.enabled && !r.alreadySpun && r.prize > 0) {
+  // Idempotent re-credit: if the first credit failed after the spin was
+  // recorded, a retry (alreadySpun) must still pay the prize, never lose it.
+  if (ledger.enabled && r.prize > 0) {
     try {
       await ledger.creditPrize(u.userId, r.prize, `wheel:${u.userId}:${r.date}`);
     } catch (e) { console.error('[ledger-test] wheel prize failed:', e.message); }
@@ -1353,8 +1364,15 @@ if (ledger.enabled) {
     refund: (betId) => ledger.refundBet(betId),
     onState: broadcastCrash,
     onSettled: (userId, stake, payout) => {
-      if (payout > stake) store.recordMatch(userId, 'win', payout - stake);
-      else if (payout < stake) store.recordMatch(userId, 'loss', payout - stake);
+      if (payout > stake) {
+        store.recordMatch(userId, 'win', payout - stake);
+        const c = clients.get(userId);
+        store.pushFeed({ game: 'کرش', name: String((c && c.name) || '').split(' ')[0], stake, payout, vsBot: false });
+        broadcastFeed();
+      } else if (payout < stake) store.recordMatch(userId, 'loss', payout - stake);
+      else store.recordMatch(userId, 'draw', 0);
+      const c = clients.get(userId);
+      if (c) send(c.ws, { type: 'stats', stats: store.getStats(userId) });
       sendCoinsOf(userId);
     },
   }, {
@@ -1695,7 +1713,7 @@ wss.on('connection', (ws, req) => {
         for (const q of penaltyQueues.values()) {
           if (q.some((e) => e.userId === me.userId)) return send(ws, { type: 'error', error: 'الان تو صف پنالتی هستی' });
         }
-        if (!(await canAffordStake(me.userId, stake))) return send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' });
+        if (!(await canAffordStake(me.userId, stake))) { send(ws, { type: 'error', error: 'موجودی GRAM کافی نیست' }); return send(ws, { type: 'penalty_dequeued' }); }
         penaltyQueues.get(stake).push({ userId: me.userId, name: me.name, joinedAt: Date.now() });
         broadcastPenaltyLobby();
         return send(ws, { type: 'penalty_queued', stake });
