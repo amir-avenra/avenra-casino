@@ -14,7 +14,7 @@ assert.strictEqual(rich.is_rtl, true);
 const types = rich.blocks.map((b) => b.type);
 assert.deepStrictEqual(types.slice(0, 3), ['heading', 'divider', 'paragraph']);
 assert.ok(types.includes('table'), 'balance table present');
-assert.strictEqual(types.filter((t) => t === 'details').length, 2, 'rules + winners details');
+assert.strictEqual(types.filter((t) => t === 'details').length, 1, 'only rules details');
 
 const table = rich.blocks.find((b) => b.type === 'table');
 for (const row of table.cells) {
@@ -42,12 +42,14 @@ for (const b of buttons) {
 
 // No invented personal balance or winners.
 const allText = JSON.stringify(rich);
-assert.ok(allText.includes('موجودی شروع'), 'table labels starting balance, not personal');
-assert.ok(allText.includes('ثبت نشده'), 'winners section admits none registered');
+assert.ok(allText.includes('0 GRAM'), 'starting balance is zero');
+assert.ok(allText.includes('پول واقعی'), 'real money stated');
+assert.ok(!allText.includes('برندگان'), 'no winners section');
+assert.ok(!allText.includes('$2.00'), 'no invented starting dollars');
+for (const g of ['پوکر','حکم','تخته‌نرد','کرش','پنالتی','مسابقهٔ ماشین','گردونه','ترید']) assert.ok(allText.includes(g), `rules cover ${g}`);
 
 // Admin note only for admins.
-assert.ok(!allText.includes('ادمین هستید'), 'no admin note for normal users');
-assert.ok(JSON.stringify(bot.buildRichStartMessage(URL, true)).includes('ادمین هستید'));
+assert.ok(!JSON.stringify(bot.buildRichStartMessage(URL, true)).includes('ادمین هستید'), 'no admin filler');
 
 // Submenus: each view renders, has green entry + back-home callback;
 // unknown view returns null.
@@ -64,5 +66,15 @@ assert.strictEqual(bot.buildRichSubmenu('nope', URL), null);
 const plain = bot.buildStartMessage(URL, false);
 assert.ok(plain.text.includes('خوش اومدی'));
 assert.strictEqual(plain.reply_markup.inline_keyboard[0][0].web_app.url, URL);
+
+// Premium emoji: Daniel's IDs, tg-emoji in text, icon on buttons.
+for (const id of ['5438480588845652367','5199594121295047860','5321270428826606374','5199516987977378988','5375099241062506431','5199634219109723816','5368603575473708147','5303391304607115756','5375543125932550466','5305732671668790148']) {
+  assert.ok(allText.includes('tg-emoji') && allText.includes(id), `tg-emoji ${id} in text`);
+}
+assert.strictEqual(enter.icon_custom_emoji_id, '5199800485883685380');
+assert.strictEqual(buttons.find((b) => b.callback_data === 'menu:wheel').icon_custom_emoji_id, '5206334617199581879');
+assert.strictEqual(buttons.find((b) => b.callback_data === 'menu:history').icon_custom_emoji_id, '5303265904446971491');
+assert.strictEqual(buttons.find((b) => b.callback_data === 'menu:topup').icon_custom_emoji_id, '5364263511021104021');
+for (const [k, v] of Object.entries(bot.PREMIUM)) assert.ok(/^[0-9]+$/.test(v[0]) && v[1], `premium ${k} id+fallback`);
 
 console.log('rich-menu.test.js: all assertions passed');
