@@ -24,6 +24,14 @@ wait_url() { # url name
 
 # Optional test-bot settings (token stays on this server only).
 if [ -f .env.test ]; then set -a; . ./.env.test; set +a; fi
+# Mini App address: keep bot menu buttons on the SAME public URL as the
+# BotFather menu button. If .env.test has no TELEGRAM_MINI_APP_URL, take
+# the current tunnel address from its log instead of a stale/placeholder.
+if [ -z "${TELEGRAM_MINI_APP_URL:-}" ] && [ -f runtime/logs/tunnel.log ]; then
+  TELEGRAM_MINI_APP_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' runtime/logs/tunnel.log | tail -1)"
+fi
+if [ -z "${CASINO_PUBLIC_BASE_URL:-}" ]; then CASINO_PUBLIC_BASE_URL="${TELEGRAM_MINI_APP_URL:-}"; fi
+export TELEGRAM_MINI_APP_URL CASINO_PUBLIC_BASE_URL
 
 if alive ledger && alive casino; then
   echo "Already running (ledger pid $(cat runtime/ledger.pid), casino pid $(cat runtime/casino.pid))."
