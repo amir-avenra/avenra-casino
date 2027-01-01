@@ -38,6 +38,7 @@ SELECT ts, key FROM (
     FROM ledger_tx t JOIN ledger_entries e ON e.tx_id=t.tx_id
     WHERE e.user_id=:u AND t.kind IN
       ('game_hold','game_release','game_settle','game_prize')
+      AND t.correlation_id NOT GLOB 'bet:nardi:*:cube[0-9]*'
     GROUP BY t.correlation_id
   UNION ALL
   SELECT t.created_at, 'r:'||t.tx_id,
@@ -169,10 +170,15 @@ def _withdrawal(conn, user_id, key, ref, ts):
 
 
 def _game(conn, user_id, key, ref, ts):
+    # Nardi cube extras are separate bet ids (…:cube2) of the SAME match:
+    # fold them into the base row so history shows one net match row.
     rows = conn.execute(
         "SELECT t.kind, e.account, e.delta FROM ledger_tx t "
         "JOIN ledger_entries e ON e.tx_id=t.tx_id "
-        "WHERE t.correlation_id=? AND e.user_id=?", (ref, user_id)).fetchall()
+        "WHERE (t.correlation_id=? OR t.correlation_id GLOB ?) "
+        "AND e.user_id=?",
+        (ref, ref + ":cube[0-9]*" if ref.startswith("bet:nardi:")
+         else ref + "\x00nomatch", user_id)).fetchall()
     # Net result = change across all of the user's buckets (hold/release move
     # money between buckets and so net to zero). Reversals are separate rows.
     net = sum(r["delta"] for r in rows
