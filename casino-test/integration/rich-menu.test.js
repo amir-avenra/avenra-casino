@@ -9,7 +9,7 @@ const URL = 'https://example.com/casino';
 
 // Main menu: rtl, heading first, balance table, green web_app entry,
 // callback buttons for wheel/history/topup, collapsible details.
-const rich = bot.buildRichStartMessage(URL, false);
+const rich = bot.buildRichStartMessage(URL, false, { state: 'ok', gram: 0, usd: 0 });
 assert.strictEqual(rich.is_rtl, true);
 const types = rich.blocks.map((b) => b.type);
 assert.deepStrictEqual(types.slice(0, 3), ['heading', 'divider', 'paragraph']);
@@ -42,7 +42,7 @@ for (const b of buttons) {
 
 // No invented personal balance or winners.
 const allText = JSON.stringify(rich);
-assert.ok(allText.includes('0 GRAM'), 'starting balance is zero');
+assert.ok(allText.includes('0.00 GRAM'), 'new user balance is zero');
 assert.ok(allText.includes('پول واقعی'), 'real money stated');
 assert.ok(!allText.includes('برندگان'), 'no winners section');
 assert.ok(!allText.includes('$2.00'), 'no invented starting dollars');
@@ -95,3 +95,34 @@ assert.strictEqual(Object.keys(bot.PREMIUM).length, 15, 'all 15 Daniel ids recor
 for (const [k, v] of Object.entries(bot.PREMIUM)) assert.ok(/^[0-9]+$/.test(v[0]) && v[1], `premium ${k} id+fallback`);
 
 console.log('rich-menu.test.js: all assertions passed');
+
+// Ledger balance wiring: existing user, new user, ledger down.
+(async () => {
+  const env = { CASINO_LEDGER_TEST: '1', CASINO_LEDGER_TEST_URL: 'http://127.0.0.1:8791' };
+  const mock = (bal, price) => async (url) => ({
+    ok: true,
+    json: async () => (url.includes('/price') ? price : bal),
+  });
+  // Existing user: 2.42 GRAM total (available + held), USD equivalent.
+  let info = await bot.fetchMenuBalance(704758220,
+    mock({ balances_nano: { available: 2420000000, held_for_game: 0, held_for_withdrawal: 0 } }, { usd: 0.69 }), env);
+  assert.strictEqual(info.state, 'ok');
+  assert.strictEqual(bot.formatBalance(info), '2.42 GRAM ≈ $1.67');
+  assert.ok(JSON.stringify(bot.buildRichStartMessage(URL, false, info)).includes('2.42 GRAM'));
+  // New user: ledger creates zero balance.
+  info = await bot.fetchMenuBalance(999,
+    mock({ balances_nano: { available: 0, held_for_game: 0, held_for_withdrawal: 0 } }, { usd: 0.69 }), env);
+  assert.strictEqual(bot.formatBalance(info), '0.00 GRAM ≈ $0.00');
+  // Ledger unreachable: honest unavailable, never fake zero.
+  info = await bot.fetchMenuBalance(704758220, async () => { throw new Error('down'); }, env);
+  assert.strictEqual(info.state, 'unavailable');
+  assert.strictEqual(bot.formatBalance(info), 'موجودی در دسترس نیست');
+  assert.ok(JSON.stringify(bot.buildRichStartMessage(URL, false, info)).includes('موجودی در دسترس نیست'));
+  // Price down: GRAM still shows without USD.
+  info = await bot.fetchMenuBalance(1, async (url) => {
+    if (url.includes('/price')) throw new Error('no price');
+    return { ok: true, json: async () => ({ balances_nano: { available: 1000000000 } }) };
+  }, env);
+  assert.strictEqual(bot.formatBalance(info), '1.00 GRAM');
+  console.log('rich-menu balance tests: passed');
+})().catch((e) => { console.error(e); process.exit(1); });
