@@ -25,7 +25,7 @@
 'use strict';
 const crypto = require('crypto');
 
-const CRASH_STAKES = [10, 25, 50, 100, 250]; // cents, mirrors client chips + room
+const CRASH_STAKES = [10, 25, 50]; // cents, mirrors client chips exactly
 
 function crashPointFromSeed(seed) {
   const h = crypto.createHash('sha256').update(seed + ':crash').digest('hex');
