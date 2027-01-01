@@ -65,9 +65,12 @@ function buildStartMessage(miniAppUrl, isAdmin) {
 }
 
 // Premium (custom) emoji IDs found by Daniel (Team Core msg 1633).
-// Rich-message text does NOT parse tg-emoji HTML (it shows literal
-// tags on the phone), so text uses the standard emoji only; buttons
-// use icon_custom_emoji_id for the premium symbol.
+// This menu sends blocks, not HTML: tg-emoji tags would show literally
+// and InputRichMessageButton has no icon field (that field belongs to
+// inline-keyboard buttons). The blocks form is a RichTextCustomEmoji
+// object inside the text array, with the standard emoji as
+// alternative_text so the menu never breaks if premium display is
+// unavailable for this bot.
 const PREMIUM = {
   title: ['5438480588845652367', '🎰'],
   balance: ['5199594121295047860', '💰'],
@@ -83,9 +86,16 @@ const PREMIUM = {
   crash: ['5303391304607115756', '🚀'],
   nardi: ['5375543125932550466', '🎲'],
   trade: ['5305732671668790148', '📈'],
+  gift: ['5215440433198413312', '🎁'],
 };
-function tg(key) { return PREMIUM[key][1]; }
-function icon(key) { return PREMIUM[key][0]; }
+// InputRichText: [custom-emoji object, ' rest of the label']
+function tg(key, rest) {
+  const [id, fallback] = PREMIUM[key];
+  return [
+    { type: 'custom_emoji', custom_emoji_id: id, alternative_text: fallback },
+    rest,
+  ];
+}
 
 function cell(text, align, isHeader) {
   const c = { text, align, valign: 'middle' };
@@ -103,7 +113,7 @@ function para(text) {
 function buildRichStartMessage(miniAppUrl, isAdmin) {
   const url = resolveMiniAppUrl({ TELEGRAM_MINI_APP_URL: miniAppUrl || '' });
   const blocks = [
-    { type: 'heading', size: 1, text: `${tg('title')} منوی اصلی کازینو` },
+    { type: 'heading', size: 1, text: tg('title', ' منوی اصلی کازینو') },
     { type: 'divider' },
     para('به کازینو خوش آمدی!\nبازی با پول واقعی است و موجودی با GRAM حساب می‌شود.'),
     {
@@ -111,7 +121,7 @@ function buildRichStartMessage(miniAppUrl, isAdmin) {
       is_bordered: true,
       is_compact: true,
       cells: [
-        [cell(`${tg('balance')} موجودی شروع`, 'right', true), cell('0 GRAM', 'left')],
+        [cell(tg('balance', ' موجودی شروع'), 'right', true), cell('0 GRAM', 'left')],
         [cell('نوع بازی', 'right', true), cell('پول واقعی', 'left')],
       ],
     },
@@ -119,37 +129,37 @@ function buildRichStartMessage(miniAppUrl, isAdmin) {
       type: 'buttons',
       align: 'center',
       buttons: [
-        { text: 'ورود به میزها', icon_custom_emoji_id: icon('entry'), web_app: { url }, style: 'success' },
+        { text: tg('entry', ' ورود به میزها'), web_app: { url }, style: 'success' },
       ],
     }] : []),
     {
       type: 'buttons',
       align: 'center',
       buttons: [
-        { text: 'چرخ شانس روزانه', icon_custom_emoji_id: icon('wheel'), callback_data: 'menu:wheel', style: 'primary' },
-        { text: 'تاریخچه بازی‌ها', icon_custom_emoji_id: icon('history'), callback_data: 'menu:history', style: 'primary' },
+        { text: tg('wheel', ' چرخ شانس روزانه'), callback_data: 'menu:wheel', style: 'primary' },
+        { text: tg('history', ' تاریخچه بازی‌ها'), callback_data: 'menu:history', style: 'primary' },
       ],
     },
     {
       type: 'buttons',
       align: 'center',
       buttons: [
-        { text: 'افزایش موجودی', icon_custom_emoji_id: icon('topup'), callback_data: 'menu:topup', style: 'primary' },
+        { text: tg('topup', ' افزایش موجودی'), callback_data: 'menu:topup', style: 'primary' },
       ],
     },
     {
       type: 'details',
-      summary: `${tg('rules')} قوانین و راهنما`,
+      summary: tg('rules', ' قوانین و راهنما'),
       blocks: [
         para('موجودی شروع صفر است.\nبرای بازی اول واریز کن.\nبرداشت با تأیید دستی انجام می‌شود.'),
-        para(`${tg('poker')} پوکر هولدم\nبا مبلغ ورود دلخواه سر میز بنشین.\nبهترین دست پنج‌کارتی پات را می‌برد.`),
-        para(`${tg('hokm')} حکم\nچهار نفره و تیمی است.\nتیمی که زودتر دست‌های لازم را بگیرد، برنده است.`),
-        para(`${tg('nardi')} تخته‌نرد\nمهره‌ها را زودتر از حریف جمع کن.\nمکعب دوبل شرط را بیشتر می‌کند.`),
-        para(`${tg('crash')} کرش\nقبل از سقوط ضریب برداشت کن.\nاگر دیر برداشت کنی، شرط می‌سوزد.`),
-        para(`${tg('penalty')} پنالتی\nپنج ضربه به حریف بزن.\nگل بیشتر، برد مسابقه است.`),
-        para(`${tg('race')} مسابقهٔ ماشین\nزودتر از حریف به خط پایان برس.`),
-        para(`${tg('wheel')} گردونه\nروزی یک بار بچرخان.\nشانس برد و جایزه داخل بازی نوشته شده است.`),
-        para(`${tg('trade')} ترید\nجهت حرکت قیمت را درست حدس بزن.\nنتیجه در پایان زمان معامله مشخص می‌شود.`),
+        para(tg('poker', ' پوکر هولدم\nبا مبلغ ورود دلخواه سر میز بنشین.\nبهترین دست پنج‌کارتی پات را می‌برد.')),
+        para(tg('hokm', ' حکم\nچهار نفره و تیمی است.\nتیمی که زودتر دست‌های لازم را بگیرد، برنده است.')),
+        para(tg('nardi', ' تخته‌نرد\nمهره‌ها را زودتر از حریف جمع کن.\nمکعب دوبل شرط را بیشتر می‌کند.')),
+        para(tg('crash', ' کرش\nقبل از سقوط ضریب برداشت کن.\nاگر دیر برداشت کنی، شرط می‌سوزد.')),
+        para(tg('penalty', ' پنالتی\nپنج ضربه به حریف بزن.\nگل بیشتر، برد مسابقه است.')),
+        para(tg('race', ' مسابقهٔ ماشین\nزودتر از حریف به خط پایان برس.')),
+        para(tg('wheel', ' گردونه\nروزی یک بار بچرخان.\nشانس برد و جایزه داخل بازی نوشته شده است.')),
+        para(tg('trade', ' ترید\nجهت حرکت قیمت را درست حدس بزن.\nنتیجه در پایان زمان معامله مشخص می‌شود.')),
       ],
     },
   ];
@@ -158,15 +168,15 @@ function buildRichStartMessage(miniAppUrl, isAdmin) {
 
 const SUBMENUS = {
   wheel: {
-    title: `${tg('wheel')} چرخ شانس روزانه`,
+    title: tg('wheel', ' چرخ شانس روزانه'),
     body: 'چرخ شانس روزی یک بار داخل مینی‌اپ می‌چرخد و جایزه همان‌جا به موجودی اضافه می‌شود.',
   },
   history: {
-    title: `${tg('history')} تاریخچه بازی‌ها`,
+    title: tg('history', ' تاریخچه بازی‌ها'),
     body: 'نتیجه همه بازی‌ها و تغییر موجودی داخل مینی‌اپ، در بخش تاریخچه، دیده می‌شود.',
   },
   topup: {
-    title: `${tg('topup')} افزایش موجودی`,
+    title: tg('topup', ' افزایش موجودی'),
     body: 'افزایش موجودی داخل مینی‌اپ، در بخش کیف پول، انجام می‌شود؛ از همین‌جا وارد شو.',
   },
 };
@@ -189,7 +199,7 @@ function buildRichSubmenu(view, miniAppUrl) {
         type: 'buttons',
         align: 'center',
         buttons: [
-          { text: 'باز کردن کازینو', icon_custom_emoji_id: icon('entry'), web_app: { url }, style: 'success' },
+          { text: tg('entry', ' باز کردن کازینو'), web_app: { url }, style: 'success' },
         ],
       }] : []),
       {
