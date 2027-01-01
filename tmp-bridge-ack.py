@@ -22,6 +22,7 @@ import hmac
 import json
 import os
 import random
+import re
 import sys
 import time as _time
 from datetime import datetime, timezone
@@ -422,15 +423,97 @@ async def _team_maybe_ack(m, entity):
 
 
 def _team_addressed(text, reply_sender_id):
+    """Who is this Amir message addressed to?
+
+    Explicit addressee in the text outranks reply-to: Amir may reply to
+    Daniel's message while telling Kian «کیان این موردی که به دنیل گفتم
+    رو اعمال کن» — that is Kian's, and the «به دنیل گفتم» mention must
+    not make Daniel the addressee. Reply-to decides only when the text
+    names no explicit addressee.
+    """
+    lowered = (text or "").lower()
+    # Collect every alias mention with its position.
+    mentions = []  # (start, end, role)
+    for role, aliases in TEAM_ALIASES.items():
+        for alias in aliases:
+            for m in re.finditer(re.escape(alias), lowered):
+                mentions.append((m.start(), m.end(), role))
+    mentions.sort()
+    # Drop overlaps (e.g. username containing a name alias).
+    deduped = []
+    for start, end, role in mentions:
+        if deduped and start < deduped[-1][1]:
+            if end - start > deduped[-1][1] - deduped[-1][0]:
+                deduped[-1] = (start, end, role)
+            continue
+        deduped.append((start, end, role))
+    mentions = deduped
+
+    def roles_in(items):
+        seen = []
+        for _, _, role in items:
+            if role not in seen:
+                seen.append(role)
+        return seen
+
+    # 1) Structured recipient line: «گیرنده: کیان» / "گیرنده: دنیل و ترسا".
+    for line in lowered.splitlines():
+        if "گیرنده" in line and (":" in line or "：" in line):
+            part = re.split(r"[:：]", line, maxsplit=1)[-1]
+            hits = [role for role, aliases in TEAM_ALIASES.items()
+                    if any(alias in part for alias in aliases)]
+            if len(hits) == 1:
+                return hits[0]
+            if len(hits) > 1:
+                return "multiple"
+
+    # 2) Vocative mentions: name opening the message/a line/a sentence,
+    #    or name set off by a comma/colon («کیان، ...», «... دنیل: ...»).
+    vocative = []
+    for start, end, role in mentions:
+        before = lowered[:start].rstrip(" \t\r\n،,.:؛;!?؟-–—«»()[]")
+        after = lowered[end:end + 1]
+        opens = (not before or lowered[:start].rstrip().endswith(("\n", ".", "!", "؟", "?"))
+                 or before.endswith(("سلام", "هی", "لطفا", "لطفاً")))
+        if opens or after in ("،", ",", ":", "："):
+            vocative.append((start, end, role))
+    # «کیان و دنیل و ترسا» — a leading name joined by «و» to others is
+    # a multiple address, not a single vocative.
+    if vocative and mentions:
+        first = mentions[0]
+        joined = [first]
+        pos = first[1]
+        for start, end, role in mentions[1:]:
+            between = lowered[pos:start].strip(" \t\r\n،,")
+            if between in ("و", "and", "&"):
+                joined.append((start, end, role))
+                pos = end
+            else:
+                break
+        if len(roles_in(joined)) > 1:
+            return "multiple"
+    if vocative:
+        hits = roles_in(vocative)
+        return hits[0] if len(hits) == 1 else "multiple"
+
+    # 3) Plain mentions, excluding references («به دنیل گفتم», «از ترسا
+    #    پرسیدم», «دنیل گفت») which talk ABOUT a member, not TO them.
+    plain = []
+    for start, end, role in mentions:
+        before = lowered[max(0, start - 12):start]
+        after = lowered[end:end + 14]
+        if re.search(r"(به|از|با|برای|درباره|راجع به)\s*$", before):
+            continue
+        if re.match(r"\s*(گفت|گفته|می‌گه|میگه|پرسید|فرستاد|نوشت)", after):
+            continue
+        plain.append((start, end, role))
+    if plain:
+        hits = roles_in(plain)
+        return hits[0] if len(hits) == 1 else "multiple"
+
+    # 4) No explicit addressee in text: reply-to owner decides.
     if reply_sender_id in TEAM_MEMBERS and TEAM_MEMBERS[reply_sender_id] != "amir":
         return TEAM_MEMBERS[reply_sender_id]
-    lowered = (text or "").lower()
-    hits = [name for name, aliases in TEAM_ALIASES.items()
-            if any(alias in lowered for alias in aliases)]
-    if len(hits) == 1:
-        return hits[0]
-    if len(hits) > 1:
-        return "multiple"
     return "general"
 
 
