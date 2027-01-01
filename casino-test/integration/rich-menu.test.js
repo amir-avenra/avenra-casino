@@ -67,20 +67,31 @@ const plain = bot.buildStartMessage(URL, false);
 assert.ok(plain.text.includes('خوش اومدی'));
 assert.strictEqual(plain.reply_markup.inline_keyboard[0][0].web_app.url, URL);
 
-// Premium emoji: rich text must NOT contain raw tg-emoji tags (they
-// show literally on the phone); standard emoji in text, premium IDs
-// only as icon_custom_emoji_id strings on buttons.
+// Premium emoji (Daniel's IDs, Team Core 1633): blocks form is a
+// RichTextCustomEmoji object in the text array. No raw tg-emoji tags
+// (literal on the phone) and no icon_custom_emoji_id on rich buttons
+// (that field is inline-keyboard only; rich buttons carry the custom
+// emoji inside their text).
 assert.ok(!allText.includes('<tg-emoji'), 'no raw tg-emoji tags in rich payload');
+assert.ok(!allText.includes('icon_custom_emoji_id'), 'no icon field on rich buttons');
 for (const view of ['wheel', 'history', 'topup']) {
-  assert.ok(!JSON.stringify(bot.buildRichSubmenu(view, URL)).includes('<tg-emoji'), `no raw tg-emoji in submenu ${view}`);
+  const sub = JSON.stringify(bot.buildRichSubmenu(view, URL));
+  assert.ok(!sub.includes('<tg-emoji') && !sub.includes('icon_custom_emoji_id'), `submenu ${view} clean`);
+  assert.ok(sub.includes('"type":"custom_emoji"'), `submenu ${view} premium title`);
 }
 assert.ok(!JSON.stringify(plain).includes('<tg-emoji'), 'no raw tg-emoji in fallback');
-for (const e of ['🎰','💰','📔','🃏','♠️','⚽️','🏎','🚀','🎲','📈']) assert.ok(allText.includes(e), `standard emoji ${e} in text`);
-assert.strictEqual(enter.icon_custom_emoji_id, '5199800485883685380');
-assert.strictEqual(buttons.find((b) => b.callback_data === 'menu:wheel').icon_custom_emoji_id, '5206334617199581879');
-assert.strictEqual(buttons.find((b) => b.callback_data === 'menu:history').icon_custom_emoji_id, '5303265904446971491');
-assert.strictEqual(buttons.find((b) => b.callback_data === 'menu:topup').icon_custom_emoji_id, '5364263511021104021');
-for (const b of buttons) if (b.icon_custom_emoji_id !== undefined) assert.strictEqual(typeof b.icon_custom_emoji_id, 'string', 'icon id is string');
+// Every premium id used in the menu is a string custom_emoji object
+// with its exact standard-emoji alternative_text.
+const used = [...allText.matchAll(/"type":"custom_emoji","custom_emoji_id":"([0-9]+)","alternative_text":"([^"]+)"/g)];
+assert.ok(used.length >= 14, `premium objects in menu: ${used.length}`);
+const byId = Object.fromEntries(Object.values(bot.PREMIUM).map(([id, fb]) => [id, fb]));
+for (const [, id, alt] of used) assert.strictEqual(byId[id], alt, `alternative_text exact for ${id}`);
+for (const id of ['5438480588845652367','5199594121295047860','5199800485883685380','5206334617199581879','5303265904446971491','5364263511021104021','5321270428826606374','5199516987977378988','5375099241062506431','5199634219109723816','5368603575473708147','5303391304607115756','5375543125932550466','5305732671668790148']) {
+  assert.ok(allText.includes(id), `premium id ${id} in menu`);
+}
+// Gift id is recorded for a future bonus section, not invented here.
+assert.deepStrictEqual(bot.PREMIUM.gift, ['5215440433198413312', '🎁']);
+assert.strictEqual(Object.keys(bot.PREMIUM).length, 15, 'all 15 Daniel ids recorded');
 for (const [k, v] of Object.entries(bot.PREMIUM)) assert.ok(/^[0-9]+$/.test(v[0]) && v[1], `premium ${k} id+fallback`);
 
 console.log('rich-menu.test.js: all assertions passed');
