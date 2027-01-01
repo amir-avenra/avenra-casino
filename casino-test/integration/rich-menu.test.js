@@ -67,14 +67,20 @@ const plain = bot.buildStartMessage(URL, false);
 assert.ok(plain.text.includes('خوش اومدی'));
 assert.strictEqual(plain.reply_markup.inline_keyboard[0][0].web_app.url, URL);
 
-// Premium emoji: Daniel's IDs, tg-emoji in text, icon on buttons.
-for (const id of ['5438480588845652367','5199594121295047860','5321270428826606374','5199516987977378988','5375099241062506431','5199634219109723816','5368603575473708147','5303391304607115756','5375543125932550466','5305732671668790148']) {
-  assert.ok(allText.includes('tg-emoji') && allText.includes(id), `tg-emoji ${id} in text`);
+// Premium emoji: rich text must NOT contain raw tg-emoji tags (they
+// show literally on the phone); standard emoji in text, premium IDs
+// only as icon_custom_emoji_id strings on buttons.
+assert.ok(!allText.includes('<tg-emoji'), 'no raw tg-emoji tags in rich payload');
+for (const view of ['wheel', 'history', 'topup']) {
+  assert.ok(!JSON.stringify(bot.buildRichSubmenu(view, URL)).includes('<tg-emoji'), `no raw tg-emoji in submenu ${view}`);
 }
+assert.ok(!JSON.stringify(plain).includes('<tg-emoji'), 'no raw tg-emoji in fallback');
+for (const e of ['🎰','💰','📔','🃏','♠️','⚽️','🏎','🚀','🎲','📈']) assert.ok(allText.includes(e), `standard emoji ${e} in text`);
 assert.strictEqual(enter.icon_custom_emoji_id, '5199800485883685380');
 assert.strictEqual(buttons.find((b) => b.callback_data === 'menu:wheel').icon_custom_emoji_id, '5206334617199581879');
 assert.strictEqual(buttons.find((b) => b.callback_data === 'menu:history').icon_custom_emoji_id, '5303265904446971491');
 assert.strictEqual(buttons.find((b) => b.callback_data === 'menu:topup').icon_custom_emoji_id, '5364263511021104021');
+for (const b of buttons) if (b.icon_custom_emoji_id !== undefined) assert.strictEqual(typeof b.icon_custom_emoji_id, 'string', 'icon id is string');
 for (const [k, v] of Object.entries(bot.PREMIUM)) assert.ok(/^[0-9]+$/.test(v[0]) && v[1], `premium ${k} id+fallback`);
 
 console.log('rich-menu.test.js: all assertions passed');
