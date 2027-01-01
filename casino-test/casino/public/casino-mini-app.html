@@ -3587,7 +3587,6 @@ body{background:var(--om-bg)!important}
             </ul>
           </div>
           <div class="method" id="ownWalletBox" style="padding:14px">
-            <div class="ow-head"><span class="ow-ic"><svg class="mi" aria-hidden="true"><use href="#mi-wallet"/></svg></span>ولت خودت</div>
             <div id="ownWalletStatus">در حال دریافت…</div>
             <div id="ownWalletPending" hidden>
               <b>تغییر ولت در انتظار</b>
@@ -3599,14 +3598,14 @@ body{background:var(--om-bg)!important}
             <small id="ownWalletConnectHint" style="display:block;margin:6px 0;line-height:1.8">ولت را از فهرست انتخاب کن؛ آدرسش خودکار ثبت می‌شود و لازم نیست چیزی تایپ کنی.</small>
             <div id="ownWalletPicked" hidden style="margin:6px 0;line-height:1.9">ولت انتخاب‌شده: <bdi id="ownWalletPickedAddr" dir="ltr"></bdi></div>
             <button type="button" class="btn" id="ownWalletDisconnect" hidden><svg class="mi" aria-hidden="true"><use href="#mi-plug"/></svg>قطع اتصال ولت</button>
-            <div id="ownWalletDiscAsk" hidden role="dialog" aria-modal="true">
+            <div id="ownWalletDiscAsk" hidden role="dialog" aria-modal="true" aria-labelledby="ownDiscTitle">
               <div class="ow-modal">
-                <span class="ow-ic"><svg class="mi" aria-hidden="true"><use href="#mi-plug"/></svg></span>
-                <h3>اتصال ولت قطع شود؟</h3>
-                <p>ولت ثبت‌شده و موجودی‌ات پاک نمی‌شود؛ فقط اتصال قطع می‌شود.</p>
+                <span class="ow-medal"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18.8 12.25 1.7-1.7a5 5 0 0 0-7.07-7.07l-1.7 1.7"/><path d="m5.17 11.75-1.7 1.7a5 5 0 0 0 7.07 7.07l1.7-1.7"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg></span>
+                <h3 id="ownDiscTitle">اتصال ولت قطع شود؟</h3>
+                <div class="ow-safe"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.500c0 4.6-3 7.9-7 9.5-4-1.6-7-4.9-7-9.5V6z"/><path d="M9 12l2.2 2.2L15.500 10"/></svg><p>ولت ثبت‌شده و موجودی‌ات پاک نمی‌شود؛ فقط اتصال قطع می‌شود.</p></div>
                 <div class="ow-btns">
-                  <button type="button" id="ownWalletDiscYes"><svg class="mi" aria-hidden="true"><use href="#mi-check"/></svg>بله، قطع کن</button>
-                  <button type="button" id="ownWalletDiscNo"><svg class="mi" aria-hidden="true"><use href="#mi-x"/></svg>نه، وصل بماند</button>
+                  <button type="button" id="ownWalletDiscYes"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>بله، قطع کن</button>
+                  <button type="button" id="ownWalletDiscNo"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>نه، وصل بماند</button>
                 </div>
               </div>
             </div>
@@ -3632,6 +3631,7 @@ body{background:var(--om-bg)!important}
               <button type="button" data-pay="dep" aria-pressed="true"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>واریز</button>
               <button type="button" data-pay="wd" aria-pressed="false"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>برداشت<i id="wdDot" hidden></i></button>
             </div>
+            <div id="payGate" role="status" hidden><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.500" width="14" height="10" rx="2.5"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/><path d="M12 14.500v2"/></svg><span><b></b><small></small></span><button type="button" id="payGateGo">اتصال ولت</button></div>
             <div class="wd-only">
               <div class="wd-bal"><span>قابل برداشت</span><bdi id="wdAvail" dir="ltr">—</bdi></div>
               <ul class="wd-caps" aria-label="سقف برداشت">
@@ -3827,7 +3827,7 @@ body{background:var(--om-bg)!important}
             </div>
             <!-- bottom actions, like the poker lobby -->
             <div class="hk-lobby-actions">
-              <button class="btn gold block" id="hkQuickJoin" type="button"><svg class="mi" aria-hidden="true"><use href="#mi-bolt"/></svg> نشستن سر میز ۱</button>
+              <button class="btn gold block" id="hkQuickJoin" type="button"><svg class="mi" aria-hidden="true"><use href="#mi-play"/></svg> نشستن سر میز ۱</button>
               <button class="btn block" id="hkRefreshList" type="button">تازه‌کردن لیست</button>
               <button class="btn block" id="hkLobbySettings" type="button"><svg class="mi" aria-hidden="true"><use href="#mi-gear"/></svg> تنظیمات صدا</button>
             </div>
@@ -4041,7 +4041,7 @@ body{background:var(--om-bg)!important}
             </div>
             <div class="plo-lobby" id="pokerTableList"></div>
             <div class="bet-row">
-              <button class="btn gold" type="button" id="pokerQuickBtn"><svg class="mi" aria-hidden="true"><use href="#mi-bolt"/></svg> نشستن سر شلوغ‌ترین میز</button>
+              <button class="btn gold" type="button" id="pokerQuickBtn"><svg class="mi" aria-hidden="true"><use href="#mi-play"/></svg> نشستن سر شلوغ‌ترین میز</button>
               <button class="btn" type="button" id="pokerRefreshBtn">تازه‌کردن لیست</button>
               <button class="btn" type="button" id="pokerLobbySettingsBtn"><svg class="mi" aria-hidden="true"><use href="#mi-gear"/></svg> تنظیمات صدا و ظاهر</button>
             </div>
@@ -14176,6 +14176,7 @@ function raceSoundLabel() { var b = raceEl('raceSoundBtn'); if (b) b.innerHTML =
         var cv = $("crashCanvas"), ctx = cv.getContext("2d");
         var W = cv.width, H = cv.height;
         ctx.clearRect(0, 0, W, H);
+        cv.parentNode.setAttribute("data-phase", CR.phase); /* display only */
         /* grid */
         ctx.strokeStyle = "rgba(215,172,94,.10)"; ctx.lineWidth = 1;
         for (var gx = 0; gx <= W; gx += 44){ ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
@@ -14620,20 +14621,31 @@ function payAmountNano(){
   function walletBlock(kind){
     var l=linkInfo(), re='در بخش «ولت خودت» همان ولت ثبت‌شده را وصل کن.';
     if(l.on&&l.other) return 'ولت وصل‌شده با ولت ثبت‌شده‌ات یکی نیست. '+re;
-    if(!l.on&&kind==='withdraw') return OWN.current?'برای برداشت اول ولت ثبت‌شده‌ات را وصل کن: '+re:'برای برداشت اول ولت را وصل کن؛ ثبت دستی آدرس کافی نیست. دکمهٔ «اتصال ولت و ثبت آن» را بزن.';
+    if(!l.on) return OWN.current?'اول ولت ثبت‌شده‌ات را وصل کن: '+re:'اول ولت را وصل کن؛ ثبت دستی آدرس کافی نیست. دکمهٔ «اتصال ولت و ثبت آن» را بزن.';
     return '';
   }
   function linkGuide(){ var b=ownEl('ownWalletBox'); if(b) b.scrollIntoView({block:'start',behavior:'smooth'}); }
   window.walletBlock=walletBlock; window.walletGuide=linkGuide;
   window.walletMismatch=function(){ var l=linkInfo(); return !!(l.on&&l.other); };
+  window.walletLinkState=function(){ var l=linkInfo(); return !l.on?'off':l.other?'other':OWN.current?'on':'new'; };
+  var shownCard='';
+  function card(title,sub){
+    return '<span class="ow-em"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17v3"/><rect x="4" y="8" width="16" height="11.5" rx="2.6"/><path d="M20 11.6h-4.2a2.15 2.15 0 0 0 0 4.3H20"/><circle cx="16.1" cy="13.75" r=".5" fill="currentColor"/></svg><i></i></span><span class="ow-tx"><small>ولت خودت</small><b>'+title+'</b>'+sub+'</span>';
+  }
   function ownLinkRender(){
     var el=ownEl('ownWalletStatus'); if(!el) return;
     var l=linkInfo();
     var d=ownEl('ownWalletDisconnect'); if(d) d.hidden=!l.on;
     ownEl('ownWalletBox').setAttribute('data-conn',!l.on?'off':l.other?'other':OWN.current?'on':'new');
-    if(!l.on){ el.innerHTML='<span class="ow-off"><svg class="mi" aria-hidden="true"><use href="#mi-plug"/></svg></span>ولت متصل نشده'; return; }
-    if(l.other){ el.innerHTML='<span class="ow-live"></span>ولت فعلی: <span class="ow-addr" dir="ltr">'+maskOwnWallet(l.address)+'</span><br><span class="ow-warn">این ولت با ولت ثبت‌شده یکی نیست؛ قطع اتصال کن و همان ولت ثبت‌شده را وصل کن.</span>'; return; }
-    el.innerHTML='<span class="ow-live"></span>ولت فعلی: <span class="ow-addr" dir="ltr">'+maskOwnWallet(OWN.current||l.address)+'</span> متصل است'+(OWN.current?'':'<br>هنوز ثبتش نکرده‌ای؛ با دکمهٔ زیر ثبتش کن.');
+    if(!l.on&&!ownEl('ownWalletPicked').hidden){ ownEl('ownWalletPicked').hidden=true; ownEl('ownWalletInput').value=''; }
+    var addr=function(a){ return '<bdi class="ow-addr" dir="ltr">'+maskOwnWallet(a)+'</bdi>'; };
+    var h=!l.on?card('ولت متصل نشده','<span class="ow-sub">برای واریز و برداشت، ولت را وصل کن.</span>')
+      :l.other?card('ولت اشتباه وصل است',addr(l.address)+'<span class="ow-warn">با ولت ثبت‌شده‌ات یکی نیست؛ قطع اتصال کن و همان را وصل کن.</span>')
+      :OWN.current?card('ولت متصل است',addr(OWN.current))
+      :card('ولت متصل است',addr(l.address)+'<span class="ow-sub">هنوز ثبتش نکرده‌ای؛ دکمهٔ زیر را بزن.</span>');
+    var changed=h!==shownCard;
+    if(changed){ shownCard=h; el.innerHTML=h; ownConnectLabel(); } /* button text follows the same state */
+    if(window.payConnSync) payConnSync();
   }
   window.ownLinkRender=ownLinkRender;
   setInterval(function(){
@@ -14654,7 +14666,7 @@ function payAmountNano(){
     Promise.resolve(window.tcUI&&window.tcUI.disconnect()).catch(function(){}).then(function(){
       y.disabled=false; ownEl('ownWalletDiscAsk').hidden=true;
       /* immediate: connected display removed right away */
-      ownEl('ownWalletDisconnect').hidden=true; ownEl('ownWalletPicked').hidden=true;
+      ownEl('ownWalletDisconnect').hidden=true; ownEl('ownWalletPicked').hidden=true; ownEl('ownWalletInput').value='';
       ownConnectLabel();
       ownLinkRender(); ownMsg(''); /* the status box alone says it */
     });
@@ -18187,43 +18199,64 @@ shellRenderFeed([]);
 .phone #view-wallet .pay-tabs button{display:flex;align-items:center;justify-content:center;gap:7px}
 .phone #view-wallet .pay-tabs .mi{width:18px;height:18px;flex:none}
 .phone .dep-chips button{display:block}
-#ownWalletBox[data-conn="on"] #ownWalletStatus{border-color:rgba(46,230,107,.5);background:rgba(46,230,107,.08)}
-#ownWalletBox[data-conn="other"] #ownWalletStatus{border-color:#ff2b4a;background:rgba(255,42,71,.1)}
-.phone #ownWalletBox[data-conn="on"] #ownWalletConnect{background:rgba(255,255,255,.05);color:#e8c476;border:1px solid rgba(232,196,118,.45);box-shadow:none;min-height:50px!important;font-size:15px!important}
+#ownWalletBox{background:linear-gradient(160deg,rgba(38,10,16,.72),rgba(8,5,6,.88));border:1px solid rgba(255,42,71,.38);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#ownWalletStatus{position:relative;display:flex;align-items:center;gap:13px;margin:0 0 12px;padding:16px 14px;border-radius:16px;overflow:hidden;direction:rtl;text-align:right;color:#f3ead9;border:1px solid rgba(255,42,71,.4);background:radial-gradient(120% 140% at 100% 0,rgba(255,42,71,.2),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 24px rgba(0,0,0,.4)}
+.ow-em{position:relative;flex:none;display:grid;place-items:center;width:58px;height:58px;border-radius:18px;color:#f1cf7d;background:linear-gradient(150deg,rgba(122,18,35,.9),rgba(20,8,11,.95));border:1px solid rgba(232,196,118,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 0 4px rgba(255,42,71,.12),0 8px 20px rgba(255,42,71,.3)}
+.ow-em svg{width:31px;height:31px}
+.ow-em i{position:absolute;top:-3px;left:-3px;width:13px;height:13px;border-radius:50%;background:#ff3355;border:2px solid #14080b}
+.ow-tx{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1}
+.ow-tx small{font-size:11.5px;color:#b9ab98}
+.ow-tx b{font:800 17px/1.6 var(--font-d,inherit);color:#fcf8ef}
+.ow-sub,.ow-warn{font-size:12px;line-height:1.8}
+.ow-sub{color:#c9bba6}
+.ow-warn{color:#ff9aa6;font-weight:700}
+.ow-addr{margin:3px 0;padding:2px 10px;border-radius:999px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.12);font:800 13.5px/1.9 var(--font-n,system-ui,sans-serif);letter-spacing:.3px;color:#fff;white-space:nowrap}
+#ownWalletBox[data-conn="on"] #ownWalletStatus,#ownWalletBox[data-conn="new"] #ownWalletStatus{border-color:rgba(46,230,107,.5);background:radial-gradient(120% 140% at 100% 0,rgba(46,230,107,.2),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015))}
+#ownWalletBox[data-conn="on"] .ow-em,#ownWalletBox[data-conn="new"] .ow-em{background:linear-gradient(150deg,rgba(18,90,52,.9),rgba(6,18,12,.95));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 0 4px rgba(46,230,107,.13),0 8px 20px rgba(46,230,107,.25)}
+#ownWalletBox[data-conn="on"] .ow-em i,#ownWalletBox[data-conn="new"] .ow-em i{background:#2ee66b;animation:owPulse 1.6s infinite}
+#ownWalletBox[data-conn="other"] #ownWalletStatus{border-color:#ff2b4a;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 22px rgba(255,42,71,.3)}
+@keyframes owPulse{0%{box-shadow:0 0 0 0 rgba(46,230,107,.7)}70%{box-shadow:0 0 0 10px rgba(46,230,107,0)}100%{box-shadow:0 0 0 0 rgba(46,230,107,0)}}
+.phone #ownWalletBox #ownWalletConnect{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px!important;border-radius:15px!important;font:800 16px var(--font-d,inherit)!important;color:#fff!important;border:1px solid rgba(255,110,130,.75)!important;background:linear-gradient(180deg,rgba(236,35,68,.95),rgba(146,11,38,.95))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 22px rgba(255,42,71,.35)!important;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.phone #ownWalletBox #ownWalletConnect::before{content:"";flex:none;width:21px;height:21px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20class%3D%22x%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M10%2014a4%204%200%200%200%205.700%200l3-3A4%204%200%200%200%2013%205.300l-1.200%201.200%22/%3E%3Cpath%20d%3D%22M14%2010a4%204%200%200%200-5.700%200l-3%203A4%204%200%200%200%2011%2018.700l1.200-1.200%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20class%3D%22x%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M10%2014a4%204%200%200%200%205.700%200l3-3A4%204%200%200%200%2013%205.300l-1.200%201.200%22/%3E%3Cpath%20d%3D%22M14%2010a4%204%200%200%200-5.700%200l-3%203A4%204%200%200%200%2011%2018.700l1.200-1.200%22/%3E%3C/svg%3E") center/contain no-repeat}
+.phone #ownWalletBox:is([data-conn="on"],[data-conn="other"]) #ownWalletConnect{min-height:50px!important;font-size:14.5px!important;color:#f1d08a!important;border-color:rgba(232,196,118,.4)!important;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.025))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)!important;text-shadow:none}
+#ownWalletConnectHint{color:#b9ab98;text-align:center}
+#ownWalletDisconnect{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:50px;margin-top:10px;border-radius:15px;background:linear-gradient(180deg,rgba(122,18,35,.4),rgba(40,9,14,.7));color:#ffb3bc;border:1px solid rgba(255,51,85,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);font:800 14.5px var(--font-d,inherit)}
+#ownWalletDisconnect .mi{width:19px;height:19px}
+#ownWalletBox:not([data-conn="on"]) #ownWalletPending .ow-row,#ownWalletBox:is([data-conn="off"],[data-conn="other"],:not([data-conn])) #ownWalletPicked{display:none}
+.phone #view-wallet:has(#ownWalletBox:not([data-conn="on"])) .wd-copyid{display:none}
+#payGate{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;padding:13px;border-radius:15px;direction:rtl;text-align:right;border:1px solid rgba(232,196,118,.4);background:linear-gradient(180deg,rgba(232,196,118,.1),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+#payGate[hidden],.phone .wd-dest[hidden]{display:none!important}
+#payGate>svg{flex:none;width:26px;height:26px;color:#f1cf7d}
+#payGate>span{display:flex;flex-direction:column;flex:1;min-width:150px}
+#payGate b{font:800 14px/1.8 var(--font-d,inherit);color:#fcf8ef}
+#payGate small{font-size:11.5px;line-height:1.8;color:#c9bba6}
+#payGate button{flex:1 0 100%;min-height:46px;border-radius:12px;border:1px solid rgba(255,51,85,.7);background:rgba(255,42,71,.16);color:#fff;font:800 14px var(--font-d,inherit)}
+#payGate.bad{border-color:#ff2b4a;background:rgba(255,42,71,.12)}
+#payGate.bad>svg{color:#ff8f9d}
+.phone #view-wallet #payDeposit:disabled,.phone #view-wallet #payWithdraw:disabled{opacity:.4;filter:grayscale(.5);box-shadow:none;cursor:not-allowed}
+.phone #depBox:not([data-conn="on"]) .dep-pay,.phone #depBox:not([data-conn="on"]) .dep-pay-fallback{display:none!important}
+.phone #depBox:not([data-conn="on"]) .dep-timer::after{content:"برای پرداخت، اول ولت درست را وصل کن.";margin-top:8px;font-size:13px;color:#f1cf7d}
+#ownWalletDiscAsk{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 40%,rgba(80,8,24,.55),rgba(4,2,3,.86));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#ownWalletDiscAsk[hidden]{display:none}
+.ow-modal{position:relative;width:100%;max-width:350px;max-height:100%;overflow:auto;padding:26px 18px 18px;border-radius:24px;text-align:center;direction:rtl;border:1px solid rgba(255,70,100,.55);background:radial-gradient(130% 70% at 50% 0,rgba(255,42,71,.3),transparent 65%),linear-gradient(170deg,rgba(52,14,22,.92),rgba(10,6,8,.97));box-shadow:0 30px 80px rgba(0,0,0,.75),0 0 40px rgba(255,42,71,.22),inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 5px rgba(255,255,255,.025)}
+.ow-medal{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 16px;border-radius:50%;color:#ffb3bc;background:linear-gradient(160deg,rgba(150,20,45,.9),rgba(32,8,14,.95));border:1px solid rgba(255,120,140,.6);box-shadow:0 0 0 7px rgba(255,42,71,.13),0 0 0 14px rgba(255,42,71,.06),inset 0 1px 0 rgba(255,255,255,.3),0 10px 30px rgba(255,42,71,.4)}
+.ow-medal svg{width:36px;height:36px}
+.ow-modal h3{margin:0 0 12px;font:800 19px/1.7 var(--font-d,inherit);color:#fcf8ef}
+.ow-safe{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding:11px 12px;border-radius:14px;text-align:right;background:rgba(46,230,107,.07);border:1px solid rgba(46,230,107,.28)}
+.ow-safe svg{flex:none;width:26px;height:26px;color:#5ee6a0}
+.ow-safe p{margin:0;font-size:12.5px;line-height:1.9;color:#e4d8c4}
+.ow-modal .ow-btns{display:flex;flex-direction:column;gap:10px}
+.ow-modal button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:15px;font:800 16px var(--font-d,inherit);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.ow-modal button svg{flex:none;width:18px;height:18px;padding:4px;border-radius:50%;background:rgba(255,255,255,.18);box-sizing:content-box}
+#ownWalletDiscYes{border:1px solid rgba(120,245,180,.75);background:linear-gradient(180deg,#27c465,#11773a);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 22px rgba(46,230,107,.28)}
+#ownWalletDiscNo{border:1px solid rgba(255,130,148,.75);background:linear-gradient(180deg,#e72c49,#940f2c);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 22px rgba(255,42,71,.28)}
 #ownWalletManual{margin-top:12px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:rgba(255,255,255,.035);padding:0 12px}
 #ownWalletManual summary{display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;color:#c9bba6;font-size:13px;list-style:none}
 #ownWalletManual summary::-webkit-details-marker{display:none}
 #ownWalletManual summary .mi{width:18px;height:18px;flex:none}
 #ownWalletManual[open]{padding-bottom:12px}
-.ow-modal .ow-btns button{gap:6px;padding:0 4px;font-size:15px!important;white-space:nowrap}
-.ow-modal .ow-btns button .mi{flex:none;width:17px!important}
-#ownWalletManual small,.ow-rule{display:block;margin-top:8px;line-height:1.8;color:#b9ab98}
-#ownWalletBox{background:linear-gradient(160deg,rgba(38,10,16,.72),rgba(8,5,6,.88));border:1px solid rgba(255,42,71,.38);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-#ownWalletBox .ow-head{display:flex;align-items:center;gap:10px;font:800 17px var(--font-d,inherit);color:#fcf8ef}
-#ownWalletBox .ow-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;color:#e8c476;background:rgba(255,42,71,.12);border:1px solid rgba(232,196,118,.45);box-shadow:0 0 16px rgba(255,42,71,.35)}
-#ownWalletBox .ow-ic .mi{width:22px;height:22px}
-#ownWalletStatus{margin:12px 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);line-height:1.9;overflow-wrap:anywhere;color:#f3ead9}
-.ow-live{display:inline-block;width:10px;height:10px;border-radius:50%;background:#2ee66b;box-shadow:0 0 0 0 rgba(46,230,107,.55);animation:owPulse 1.6s infinite;vertical-align:middle;margin-inline-end:7px}
-@keyframes owPulse{70%{box-shadow:0 0 0 9px rgba(46,230,107,0)}100%{box-shadow:0 0 0 0 rgba(46,230,107,0)}}
-.ow-off{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:9px;color:#ff8f9d;background:rgba(255,42,71,.13);border:1px solid rgba(255,42,71,.45);vertical-align:middle;margin-inline-end:7px}
-.ow-off .mi{width:16px;height:16px}
-.ow-addr{font-family:var(--font-n,system-ui,sans-serif);font-weight:800;color:#fff}
-.ow-warn{color:#ff8593;font-weight:700}
-#ownWalletDisconnect{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;margin-top:10px;border-radius:14px;background:linear-gradient(180deg,rgba(122,18,35,.55),rgba(58,13,18,.75));color:#ffb3bc;border:1px solid rgba(255,51,85,.75);box-shadow:0 0 18px rgba(255,42,71,.28),inset 0 1px 0 rgba(255,255,255,.14);font:800 16px var(--font-d,inherit)}
-#ownWalletDisconnect .mi{width:20px;height:20px}
-#ownWalletDiscAsk{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,2,4,.66);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-#ownWalletDiscAsk[hidden]{display:none}
-.ow-modal{width:100%;max-width:360px;padding:24px 20px;border-radius:22px;border:1px solid rgba(255,51,85,.5);background:linear-gradient(160deg,rgba(58,13,18,.78),rgba(12,8,10,.86));box-shadow:0 28px 70px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.18);text-align:center;backdrop-filter:blur(18px)}
-.ow-modal .ow-ic{margin:0 auto 12px;width:54px;height:54px;border-radius:17px;color:#ff8f9d}
-.ow-modal .ow-ic .mi{width:30px;height:30px}
-.ow-modal h3{margin:0 0 6px;font:800 19px var(--font-d,inherit);color:#fcf8ef}
-.ow-modal p{margin:0 0 18px;line-height:1.9;color:#d8c9b4}
-.ow-modal .ow-btns{display:flex;gap:10px}
-.ow-modal button{flex:1;min-height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;font:800 16px var(--font-d,inherit);color:#fff}
-.ow-modal button .mi{width:19px;height:19px}
-#ownWalletDiscYes{border:1px solid rgba(94,230,160,.7);background:linear-gradient(180deg,rgba(34,197,94,.9),rgba(21,128,61,.9));box-shadow:0 0 20px rgba(46,230,107,.35)}
-#ownWalletDiscNo{border:1px solid rgba(255,90,111,.7);background:linear-gradient(180deg,rgba(230,57,70,.92),rgba(159,18,57,.92));box-shadow:0 0 20px rgba(255,42,71,.35)}
-@media (prefers-reduced-motion:reduce){.ow-live{animation:none}}
+#ownWalletManual small,.ow-rule{display:block;margin-top:8px;line-height:1.8;color:#b9ab98;text-align:center}
+@media (prefers-reduced-motion:reduce){.ow-em i{animation:none!important}}
 /* ===== history list (OMERTÀ: black / neon red / a little gold) ===== */
 #histBox{ margin:18px 0; min-width:0; --h-red:#ff2a47; --h-gold:#d9ae55; }
 #histBox *{ box-sizing:border-box; }
@@ -18534,8 +18567,9 @@ shellRenderFeed([]);
     /* an unfinished or expired deposit must not be payable by hand from here */
     var noPay=it.category==='deposit'&&it.status!=='done';
     if(x.comment&&!noPay) frag.appendChild(field('کامنت تراکنش',x.comment,{ltr:true,copy:true}));
-    if(x.from_wallet) frag.appendChild(field('ولت مبدأ',friendlyWallet(x.from_wallet),{ltr:true,short:true,copy:true}));
-    if(x.to_wallet&&!noPay) frag.appendChild(field('ولت مقصد',friendlyWallet(x.to_wallet),{ltr:true,short:true,copy:true}));
+    var seeAddr=!!window.walletLinkState&&walletLinkState()==='on';
+    if(x.from_wallet&&seeAddr) frag.appendChild(field('ولت مبدأ',friendlyWallet(x.from_wallet),{ltr:true,short:true,copy:true}));
+    if(x.to_wallet&&!noPay&&seeAddr) frag.appendChild(field('ولت مقصد',friendlyWallet(x.to_wallet),{ltr:true,short:true,copy:true}));
     dBody.textContent=''; dBody.appendChild(frag);
   }
   function signature(it){ return JSON.stringify([it,st.price,st.stale]); }
@@ -19049,7 +19083,7 @@ span.gx[data-usd]::after{margin-left:4px}
       mg.addEventListener("click",function(){ if(window.walletGuide)walletGuide(); });
       frag.appendChild(mg);
       frag.appendChild(el("p","dep-note","ولت را انتخاب کن و فقط تأیید بزن؛ بعدش خودکار برمی‌گردی اینجا."));
-      if(dep.from){ var p=el("p","dep-from","فقط از ولت ثبت‌شدهٔ خودت: "); var w=el("bdi",null,maskOwnWallet(dep.from)); w.dir="ltr"; p.appendChild(w); frag.appendChild(p); }
+      if(dep.from) frag.appendChild(el("p","dep-from","فقط از ولت ثبت‌شدهٔ خودت پرداخت کن."));
     }
     if(state==="waiting"||state==="review"){
       frag.appendChild(el("p","dep-net"));
@@ -19307,18 +19341,45 @@ span.gx[data-usd]::after{margin-left:4px}
   /* ---------- destination: the registered wallet only ---------- */
   var wallet=null, capTx=10e9;
   function showCaps(c){ if(!c) return; capTx=c.per_tx_nano||capTx; var s=function(id,v){ var e=$(id); if(e&&v) e.textContent=gram(v)+" GRAM"; }; s("wdCapTx",c.per_tx_nano); s("wdCapUser",c.user_daily_nano); s("wdCapGlobal",c.global_daily_nano); }
+  var pendingDest=false;
   function showWallet(w){
     wallet=(w&&w.wallet_address)||"";
-    dest.textContent=wallet?maskOwnWallet(wallet):"ولت ثبت نشده";
-    copyBtn.hidden=!wallet; dest.style.fontFamily=wallet?"":"inherit";
-    var go=$("wdDestGo");
-    if(!wallet&&!go){ go=el("button",null,"ثبت ولت"); go.type="button"; go.id="wdDestGo";
-      go.addEventListener("click",function(){ $("ownWalletBox").scrollIntoView({block:"center",behavior:"smooth"}); $("ownWalletInput").focus({preventScroll:true}); });
-      dest.parentNode.appendChild(go); }
-    else if(wallet&&go) go.remove();
-    destNote.hidden=!(w&&w.pending_wallet_address);
-    destNote.textContent="برداشت تا فعال شدن ولت جدید به ولت فعلی می‌رود.";
+    pendingDest=!!(w&&w.pending_wallet_address);
+    syncConn();
   }
+  /* One connection truth everywhere: the registered address and its copy
+     button appear only while that same wallet is connected. Disconnected
+     or mismatched: no address anywhere here, deposit/withdrawal disabled
+     with a clear prompt to connect first. Server still decides. */
+  function syncConn(){
+    var conn=window.walletLinkState?walletLinkState():"off";
+    var ok=conn==="on"&&!!wallet;
+    var depBtn=$("payDeposit");
+    dest.textContent=ok?maskOwnWallet(wallet):""; copyBtn.hidden=!ok;
+    destNote.hidden=!(ok&&pendingDest);
+    destNote.textContent="برداشت تا فعال شدن ولت جدید به ولت فعلی می‌رود.";
+    dest.closest(".wd-dest").hidden=!ok;
+    var gate=$("payGate");
+    if(gate){
+      gate.hidden=ok;
+      var t=conn==="other"?"ولت وصل‌شده با ولت ثبت‌شده یکی نیست":conn==="new"?"اول ولت را ثبت کن":"اول ولت را وصل کن";
+      var d=conn==="other"?"واریز و برداشت تا وصل شدن ولت درست بسته است.":"واریز و برداشت تا آن موقع بسته است.";
+      if(gate.querySelector("b").textContent!==t){ gate.querySelector("b").textContent=t; gate.querySelector("small").textContent=d; }
+      gate.classList.toggle("bad",conn==="other");
+      var gb=$("payGateGo"), gt=conn==="off"?"اتصال ولت":"رفتن به بخش ولت"; if(gb.textContent!==gt) gb.textContent=gt;
+    }
+    var db=$("depBox"); if(db) db.setAttribute("data-conn",ok?"on":conn);
+    [[btn,"ثبت درخواست برداشت"],[depBtn,"واریز"]].forEach(function(pair){
+      var b=pair[0]; if(!b) return;
+      if(!ok){ b.disabled=true; b.setAttribute("aria-disabled","true"); }
+      else if(b.textContent===pair[1]){ b.disabled=false; b.removeAttribute("aria-disabled"); }
+    });
+    card.setAttribute("data-conn",conn);
+    return ok;
+  }
+  window.payConnSync=syncConn;
+  $("payGateGo").addEventListener("click",function(){ $("ownWalletBox").scrollIntoView({block:"start",behavior:"smooth"}); });
+  setInterval(syncConn,500);
   var prevRender=window.renderOwnWallet;
   window.renderOwnWallet=function(w){ prevRender(w); showWallet(w); showCaps(w&&w.withdrawal_caps); takeSplit(w); check(); };
   copyBtn.addEventListener("click",function(){ if(wallet) copy(wallet,copyBtn,"کپی"); });
@@ -19326,7 +19387,7 @@ span.gx[data-usd]::after{margin-left:4px}
   /* ---------- submit feedback ---------- */
   var creating=0;
   var ERR={per_tx_cap:"بیشتر از سقف هر برداشت است.",user_daily_cap:"سقف برداشت امروزت پر شده.",global_daily_cap:"سقف امروز سیستم پر شده؛ بعداً تلاش کن.",insufficient_available:"موجودی کافی نیست.",insufficient_balance:"موجودی کافی نیست.",wallet_not_connected:"اول ولت خودت را ثبت کن.",wallet_mismatch:"مقصد با ولت ثبت‌شده یکی نیست.",below_minimum_withdrawal:"حداقل برداشت 0.01 GRAM است.",withdrawals_stopped:"برداشت فعلاً متوقف است."};
-  function idle(){ clearTimeout(creating); creating=0; btn.disabled=false; btn.textContent="ثبت درخواست برداشت"; }
+  function idle(){ clearTimeout(creating); creating=0; btn.textContent="ثبت درخواست برداشت"; syncConn(); }
   /* runs after the existing handler on the same button */
   btn.addEventListener("click",function(){
     var blk=window.walletBlock?walletBlock("withdraw"):""; if(blk){ idle(); out.textContent=blk; if(window.walletGuide)walletGuide(); return; }
@@ -19350,7 +19411,7 @@ span.gx[data-usd]::after{margin-left:4px}
   function render(){
     dot.hidden=!(cur&&open(cur.status));
     if(!cur){ box.hidden=true; box.textContent=""; shown=""; return; }
-    var sig=JSON.stringify([cur,others]); if(sig===shown) return; shown=sig;
+    var sig=JSON.stringify([cur,others,window.walletLinkState?walletLinkState():"off"]); if(sig===shown) return; shown=sig;
     var f=document.createDocumentFragment(), s=cur.status;
     var h=el("h3",null,TITLE[s]); h.id="wdState"; h.setAttribute("role","status"); f.appendChild(h);
     f.appendChild(el("p","dep-note",NOTE[s]));
@@ -19366,8 +19427,8 @@ span.gx[data-usd]::after{margin-left:4px}
     });
     f.appendChild(ol);
     var meta=el("div","wd-meta"); meta.appendChild(el("span",null,"شناسهٔ درخواست")); meta.appendChild(el("span","wd-id",cur.id));
-    if(cur.to){ var p=el("div",null,"مقصد: "), a=el("bdi",null,maskOwnWallet(cur.to)); a.dir="ltr"; p.appendChild(a); meta.appendChild(p); }
-    var c=el("button",null,"کپی شناسه"); c.type="button"; var id=cur.id; c.addEventListener("click",function(){ copy(id,c,"کپی شناسه"); }); meta.appendChild(c);
+    if(cur.to&&(window.walletLinkState?walletLinkState():"off")==="on"){ var p=el("div",null,"مقصد: "), a=el("bdi",null,maskOwnWallet(cur.to)); a.dir="ltr"; p.appendChild(a); meta.appendChild(p); }
+    var c=el("button","wd-copyid","کپی شناسه"); c.type="button"; var id=cur.id; c.addEventListener("click",function(){ copy(id,c,"کپی شناسه"); }); meta.appendChild(c);
     f.appendChild(meta);
     if(others) f.appendChild(el("p","wd-more",others+" درخواست باز دیگر در تاریخچه است."));
     f.appendChild(el("p","wd-stale"));
@@ -19424,7 +19485,7 @@ span.gx[data-usd]::after{margin-left:4px}
     var every=split&&Date.now()-splitAt<30000?5000:30000;
     if(ws&&on&&!creating&&(moved||Date.now()-askedAt>=every)){ seenBal=balance; askSplit(); }
     else if(ws&&wallet===null&&ticks%3===0) askSplit();
-    showSplit(); syncAvail();
+    showSplit(); syncAvail(); syncConn(); if(cur) render();
     var stale=box.querySelector(".wd-stale");
     if(stale) stale.textContent=cur&&open(cur.status)&&Date.now()-lastOk>25000?"وضعیت به‌روز نشده؛ در حال تلاش دوباره…":"";
     if(!document.hidden&&view.classList.contains("on")&&ticks%(cur&&open(cur.status)?5:15)===2) poll();
@@ -19643,6 +19704,39 @@ span.gx[data-usd]::after{margin-left:4px}
 .phone #view-nardi #bgSetup>#bgOnlInfo,.phone #view-nardi #bgSetup>#bgFriend{order:3}
 .phone #view-nardi #bgSetup>.bg-pub{order:4;margin-top:8px!important}
 .phone #view-nardi:has(#bgSetup:not([hidden])) :is(#bgOppStrip,#bgBoard,#bgMeStrip,#bgBanner){display:none!important}
+
+/* chunk 8: Hold'em in the shared lobby frame */
+.phone #pokerLobby .lb{display:block}
+.phone .lb-art.a-poker{background-image:url("art-omerta-v1/cover-poker.webp");background-position:center 86%}
+.phone #view-poker:has(#pokerLobby:not(.hidden))>.pk-top,.phone #pokerLobby>.plo-hero{display:none!important}
+.phone[data-scene=poker]:has(#pokerLobby:not(.hidden))::before{background-image:none!important}
+.phone #pokerLobby:not(.hidden){display:flex;flex-direction:column}
+.phone #pokerLobby>*{order:4}
+.phone #pokerLobby>.lb{order:0}
+.phone #pokerLobby>.bet-row{order:1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+.phone #pokerLobby>.bet-row>*{margin:0;min-width:0;width:100%}
+.phone #pokerLobby>.bet-row #pokerQuickBtn{grid-column:1/-1}
+.phone #pokerLobby>.bet-row .btn{min-height:44px;white-space:nowrap}
+.phone #pokerLobby>.lb-after{order:2}
+.phone #pokerLobby>#pokerTableList{order:3;margin-top:0}
+.phone #pokerLobby .lb-info .lb-count:empty{display:none}
+/* chunk 8: crash stage. Art is a separate layer; it fades away while a round is drawn.
+   The multiplier has the top of the stage, the live line has the bottom. */
+.phone #view-crash>.crash-stage{background:#070605!important}
+.cr-art{display:none}
+.phone .cr-art{display:block;position:absolute;inset:0;background:url("art-omerta-v1/cover-crash.webp") center 42%/cover no-repeat;transition:opacity .45s ease;pointer-events:none}
+.phone .crash-stage[data-phase=running] .cr-art,.phone .crash-stage[data-phase=crashed] .cr-art{opacity:.07}
+.phone #view-crash .crash-stage canvas{filter:drop-shadow(0 0 4px rgba(0,0,0,.9))}
+.phone #view-crash .crash-mult{justify-content:flex-start;padding:26px 12px 0}
+.phone #view-crash .crash-mult .s{max-width:100%}
+.phone #view-crash .crash-stage[data-phase=waiting] .crash-mult>*{background:rgba(7,6,5,.82);border-radius:12px;padding-inline:12px}
+@media (prefers-reduced-motion:reduce){.phone .cr-art{transition:none}}
+@media (max-width:340px){.phone #view-crash .crash-mult{padding-top:12px}.phone #view-crash .crash-mult .m{font-size:38px}}
+/* chunk 8: no symbol glyph on start buttons, SVG icons only */
+.phone #view-hokm .btn.pri::before,.phone #hkQuickJoin::before,.phone #view-poker .btn.pri::before,.phone .plo-buyin .pri::before{display:none!important}
+.phone #view-nardi .bg-btn.pri::before{content:""!important;display:inline-block!important;width:17px;height:17px;margin-inline-end:7px;vertical-align:-3px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M7 4l13 8-13 8z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M7 4l13 8-13 8z'/%3E%3C/svg%3E") center/contain no-repeat}
 </style>
 <script>
 /* chunk 7b: builds the shared lobby frame; existing buttons keep their own handlers */
@@ -19706,6 +19800,15 @@ span.gx[data-usd]::after{margin-left:4px}
   var bs=document.getElementById('bgSetup'); below(bs,'تخته نرد کلاسیک با مکعب دوبل.','شرط '+R,['bgSndBtn','bgSetBtn','bgHelpBtn']);
 
   ['crashBetBtn','hkQuickJoin','bgStartBtn'].forEach(function(id){ var b=document.getElementById(id); if(b) b.classList.add('lb-go'); });
+
+  /* chunk 8: Hold'em uses the same frame */
+  var pk=document.getElementById('pokerLobby');
+  frame(pk,'poker','پوکر هولدم','#view-poker>.pk-top [data-back]');
+  var pi=below(pk.querySelector(':scope > .bet-row'),'پوکر تگزاس هولدم؛ آنلاین با بازیکن‌های واقعی.','ورود 0.10 GRAM تا 2.00 GRAM'); pi.classList.add('lb-after');
+  var cnt=document.getElementById('pokerOnlineCount'); if(cnt){ cnt.className='lb-pill lb-count'; pi.firstChild.appendChild(cnt); }
+  document.getElementById('pokerQuickBtn').classList.add('lb-go','pri');
+  var ps=document.getElementById('pokerLobbySettingsBtn'); if(ps && ps.lastChild) ps.lastChild.textContent=' تنظیمات';
+  var cs=document.querySelector('#view-crash .crash-stage'); cs.insertBefore(el('<div class="cr-art" aria-hidden="true"></div>'), cs.firstChild);
 
   var src=document.getElementById('balanceVal');
   function mirror(){ var t=src?src.textContent.trim():''; if(t && t.indexOf('GRAM')<0) t+=' GRAM';
