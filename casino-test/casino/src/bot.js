@@ -13,9 +13,9 @@
 // welcome only. The bot never decides admin rights for the Mini App —
 // the server re-verifies initData + admin id on every admin request.
 //
-// Balance honesty: this bot has no access to the ledger/store, so the
-// menu table shows the starting balance every player begins with, never
-// a made-up personal balance. Personal balance lives inside the Mini App.
+// Balance: fetched per Telegram user from the unified ledger service
+// (same balance as the Mini App). A new user is 0 GRAM; if the ledger
+// is unreachable the menu says so instead of showing a fake zero.
 const DEFAULT_MINI_APP_URL = 'https://example.invalid/casino';
 
 // Single source for the Mini App address: same configured URL the
@@ -45,15 +45,55 @@ function isAdminId(tgId) {
   return adminIds().includes(String(tgId));
 }
 
+
+// --- Ledger balance for the menu -------------------------------------
+// Same service the Mini App balance comes from (127.0.0.1 only).
+// Returns {state:'ok', gram, usd} or {state:'unavailable'}.
+async function fetchMenuBalance(tgId, fetchFn = fetch, env = process.env) {
+  if (!tgId || env.CASINO_LEDGER_TEST !== '1') return { state: 'unavailable' };
+  const base = (env.CASINO_LEDGER_TEST_URL || 'http://127.0.0.1:8791').replace(/\/+$/, '');
+  const get = async (path) => {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), 4000);
+    try {
+      const r = await fetchFn(base + path, { signal: c.signal });
+      if (!r.ok) throw new Error('http_' + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  };
+  try {
+    const bal = await get(`/balance?user_id=${encodeURIComponent(tgId)}`);
+    const n = bal.balances_nano || {};
+    const totalNano = (n.available || 0) + (n.held_for_game || 0) + (n.held_for_withdrawal || 0);
+    const gram = totalNano / 1e9;
+    let usd = null;
+    try {
+      const price = await get('/price');
+      if (price && typeof price.usd === 'number' && price.usd > 0) usd = gram * price.usd;
+    } catch { /* USD equivalent is display-only; GRAM still shows */ }
+    return { state: 'ok', gram, usd };
+  } catch {
+    return { state: 'unavailable' };
+  }
+}
+
+function formatBalance(info) {
+  if (!info || info.state !== 'ok') return 'موجودی در دسترس نیست';
+  const g = info.gram >= 0.01 || info.gram === 0
+    ? info.gram.toFixed(2)
+    : info.gram.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+  return `${g} GRAM` + (info.usd != null ? ` ≈ $${info.usd.toFixed(2)}` : '');
+}
+
 // Pure function (no network) so tests can check the message text.
 // Plain fallback welcome, used only if the rich message is rejected.
-function buildStartMessage(miniAppUrl, isAdmin) {
+function buildStartMessage(miniAppUrl, isAdmin, balanceInfo) {
   const url = resolveMiniAppUrl({ TELEGRAM_MINI_APP_URL: miniAppUrl || '' });
   const text =
     '👋 به کازینو خوش اومدی!\n\n' +
     'پوکر، حکم، تخته‌نرد، کرش، پنالتی، مسابقهٔ ماشین، گردونه و ترید؛\n' +
     'با پول واقعی و موجودی GRAM.\n\n' +
-    'موجودی شروع هر کاربر صفر است؛ برای بازی اول واریز کن.\n\n' +
+    '💰 موجودی تو: ' + formatBalance(balanceInfo) + '\n\n' +
     '👇 برای ورود به کازینو، دکمه‌ی زیر رو بزن:' +
     (isAdmin
       ? '\n\n🛠 شما ادمین هستید؛ پنل مدیریت (افزودن/کم‌کردن دلار، بن و رفع بن، مشاهده کاربر) داخل مینی‌اپ، در بخش پروفایل، در دسترس است.'
@@ -110,7 +150,7 @@ function para(text) {
 // Rich /start menu. Pure function (no network) so tests can check the
 // block structure. Returns an InputRichMessage for sendRichMessage /
 // editMessageText.
-function buildRichStartMessage(miniAppUrl, isAdmin) {
+function buildRichStartMessage(miniAppUrl, isAdmin, balanceInfo) {
   const url = resolveMiniAppUrl({ TELEGRAM_MINI_APP_URL: miniAppUrl || '' });
   const blocks = [
     { type: 'heading', size: 1, text: tg('title', ' منوی اصلی کازینو') },
@@ -121,7 +161,7 @@ function buildRichStartMessage(miniAppUrl, isAdmin) {
       is_bordered: true,
       is_compact: true,
       cells: [
-        [cell(tg('balance', ' موجودی شروع'), 'right', true), cell('0 GRAM', 'left')],
+        [cell(tg('balance', ' موجودی تو'), 'right', true), cell(formatBalance(balanceInfo), 'left')],
         [cell('نوع بازی', 'right', true), cell('پول واقعی', 'left')],
       ],
     },
@@ -151,7 +191,7 @@ function buildRichStartMessage(miniAppUrl, isAdmin) {
       type: 'details',
       summary: tg('rules', ' قوانین و راهنما'),
       blocks: [
-        para('موجودی شروع صفر است.\nبرای بازی اول واریز کن.\nبرداشت با تأیید دستی انجام می‌شود.'),
+        para('موجودی کاربر جدید صفر است.\nبرای بازی اول واریز کن.\nبرداشت با تأیید دستی انجام می‌شود.'),
         para(tg('poker', ' پوکر هولدم\nبا مبلغ ورود دلخواه سر میز بنشین.\nبهترین دست پنج‌کارتی پات را می‌برد.')),
         para(tg('hokm', ' حکم\nچهار نفره و تیمی است.\nتیمی که زودتر دست‌های لازم را بگیرد، برنده است.')),
         para(tg('nardi', ' تخته‌نرد\nمهره‌ها را زودتر از حریف جمع کن.\nمکعب دوبل شرط را بیشتر می‌کند.')),
@@ -233,16 +273,17 @@ async function callApi(token, method, body, timeoutMs = 40000) {
 
 // Send the rich menu; on any rejection fall back to the plain welcome
 // so /start always answers. Returns 'rich' or 'plain' for logging/tests.
-async function sendStartMenu(token, chatId, miniAppUrl, isAdmin) {
+async function sendStartMenu(token, chatId, miniAppUrl, isAdmin, tgId, deps = {}) {
+  const balanceInfo = await (deps.fetchBalance || fetchMenuBalance)(tgId);
   try {
     await callApi(token, 'sendRichMessage', {
       chat_id: chatId,
-      rich_message: buildRichStartMessage(miniAppUrl, isAdmin),
+      rich_message: buildRichStartMessage(miniAppUrl, isAdmin, balanceInfo),
     });
     return 'rich';
   } catch (err) {
     console.error(`[bot] rich menu rejected (${err.message}); sending plain welcome`);
-    const { text, reply_markup } = buildStartMessage(miniAppUrl, isAdmin);
+    const { text, reply_markup } = buildStartMessage(miniAppUrl, isAdmin, balanceInfo);
     await callApi(token, 'sendMessage', { chat_id: chatId, text, reply_markup });
     return 'plain';
   }
@@ -251,7 +292,7 @@ async function sendStartMenu(token, chatId, miniAppUrl, isAdmin) {
 // Handle a menu callback tap: answer it, then edit the same message
 // into the submenu (or back home). Editing keeps one menu message in
 // the chat instead of stacking new ones.
-async function handleMenuCallback(token, callbackQuery, miniAppUrl) {
+async function handleMenuCallback(token, callbackQuery, miniAppUrl, deps = {}) {
   const data = String((callbackQuery && callbackQuery.data) || '');
   if (!data.startsWith('menu:')) return false;
   const view = data.slice('menu:'.length);
@@ -260,7 +301,8 @@ async function handleMenuCallback(token, callbackQuery, miniAppUrl) {
   if (!msg || !msg.chat) return true;
   const isAdmin = callbackQuery.from && isAdminId(callbackQuery.from.id);
   const rich = view === 'home'
-    ? buildRichStartMessage(miniAppUrl, isAdmin)
+    ? buildRichStartMessage(miniAppUrl, isAdmin,
+        await (deps.fetchBalance || fetchMenuBalance)(callbackQuery.from && callbackQuery.from.id))
     : buildRichSubmenu(view, miniAppUrl);
   if (!rich) return true;
   try {
@@ -295,7 +337,7 @@ async function runBotLoop(token, miniAppUrl) {
         if (!msg || typeof msg.text !== 'string') continue;
         if (!msg.text.trim().startsWith('/start')) continue;
         const isAdmin = msg.from && isAdminId(msg.from.id);
-        const kind = await sendStartMenu(token, msg.chat.id, miniAppUrl, isAdmin);
+        const kind = await sendStartMenu(token, msg.chat.id, miniAppUrl, isAdmin, msg.from && msg.from.id);
         console.log(`[bot] welcomed chat ${msg.chat.id} (${kind} menu)${isAdmin ? ' (admin)' : ''}`);
       }
     } catch (err) {
@@ -335,5 +377,7 @@ module.exports = {
   callApi,
   DEFAULT_MINI_APP_URL,
   resolveMiniAppUrl,
+  fetchMenuBalance,
+  formatBalance,
   PREMIUM,
 };
