@@ -51,9 +51,9 @@ function buildStartMessage(miniAppUrl, isAdmin) {
   const url = resolveMiniAppUrl({ TELEGRAM_MINI_APP_URL: miniAppUrl || '' });
   const text =
     '👋 به کازینو خوش اومدی!\n\n' +
-    'اینجا می‌تونی حکم، کرش، تخته نرد و پوکر آنلاین هولدم بازی کنی؛ ' +
-    'با بازیکن‌های واقعی، با دلار بازی — بدون پول واقعی.\n\n' +
-    'هر بازیکن با ۲٫۰۰ $ شروع می‌کند.\n\n' +
+    'پوکر، حکم، تخته‌نرد، کرش، پنالتی، مسابقهٔ ماشین، گردونه و ترید؛\n' +
+    'با پول واقعی و موجودی GRAM.\n\n' +
+    'موجودی شروع هر کاربر صفر است؛ برای بازی اول واریز کن.\n\n' +
     '👇 برای ورود به کازینو، دکمه‌ی زیر رو بزن:' +
     (isAdmin
       ? '\n\n🛠 شما ادمین هستید؛ پنل مدیریت (افزودن/کم‌کردن دلار، بن و رفع بن، مشاهده کاربر) داخل مینی‌اپ، در بخش پروفایل، در دسترس است.'
@@ -63,6 +63,32 @@ function buildStartMessage(miniAppUrl, isAdmin) {
     : { inline_keyboard: [] };
   return { text, reply_markup };
 }
+
+// Premium (custom) emoji IDs found by Daniel (Team Core msg 1633).
+// Rich-message text uses <tg-emoji> with the standard emoji as exact
+// fallback; buttons use icon_custom_emoji_id. Display depends on the
+// bot owner's Premium status / Telegram rich-edit behaviour.
+const PREMIUM = {
+  title: ['5438480588845652367', '🎰'],
+  balance: ['5199594121295047860', '💰'],
+  entry: ['5199800485883685380', '🎮'],
+  wheel: ['5206334617199581879', '🎡'],
+  history: ['5303265904446971491', '🕒'],
+  topup: ['5364263511021104021', '💵'],
+  rules: ['5321270428826606374', '📔'],
+  poker: ['5199516987977378988', '🃏'],
+  hokm: ['5375099241062506431', '♠️'],
+  penalty: ['5199634219109723816', '⚽️'],
+  race: ['5368603575473708147', '🏎'],
+  crash: ['5303391304607115756', '🚀'],
+  nardi: ['5375543125932550466', '🎲'],
+  trade: ['5305732671668790148', '📈'],
+};
+function tg(key) {
+  const [id, fallback] = PREMIUM[key];
+  return `<tg-emoji emoji-id="${id}">${fallback}</tg-emoji>`;
+}
+function icon(key) { return PREMIUM[key][0]; }
 
 function cell(text, align, isHeader) {
   const c = { text, align, valign: 'middle' };
@@ -80,75 +106,70 @@ function para(text) {
 function buildRichStartMessage(miniAppUrl, isAdmin) {
   const url = resolveMiniAppUrl({ TELEGRAM_MINI_APP_URL: miniAppUrl || '' });
   const blocks = [
-    { type: 'heading', size: 1, text: 'منوی اصلی کازینو' },
+    { type: 'heading', size: 1, text: `${tg('title')} منوی اصلی کازینو` },
     { type: 'divider' },
-    para('به کازینو خوش آمدی! موجودی و دکمه‌های ورود اینجاست، همه داخل همین یک پیام.'),
+    para('به کازینو خوش آمدی!\nبازی با پول واقعی است و موجودی با GRAM حساب می‌شود.'),
     {
       type: 'table',
       is_bordered: true,
       is_compact: true,
       cells: [
-        [cell('موجودی شروع هر بازیکن', 'right', true), cell('$2.00', 'left')],
-        [cell('نوع بازی', 'right', true), cell('دلار بازی، بدون پول واقعی', 'left')],
+        [cell(`${tg('balance')} موجودی شروع`, 'right', true), cell('0 GRAM', 'left')],
+        [cell('نوع بازی', 'right', true), cell('پول واقعی', 'left')],
       ],
     },
     ...(url ? [{
       type: 'buttons',
       align: 'center',
       buttons: [
-        { text: 'ورود به میزها', web_app: { url }, style: 'success' },
+        { text: 'ورود به میزها', icon_custom_emoji_id: icon('entry'), web_app: { url }, style: 'success' },
       ],
     }] : []),
     {
       type: 'buttons',
       align: 'center',
       buttons: [
-        { text: 'چرخ شانس روزانه', callback_data: 'menu:wheel', style: 'primary' },
-        { text: 'تاریخچه بازی‌ها', callback_data: 'menu:history', style: 'primary' },
+        { text: 'چرخ شانس روزانه', icon_custom_emoji_id: icon('wheel'), callback_data: 'menu:wheel', style: 'primary' },
+        { text: 'تاریخچه بازی‌ها', icon_custom_emoji_id: icon('history'), callback_data: 'menu:history', style: 'primary' },
       ],
     },
     {
       type: 'buttons',
       align: 'center',
       buttons: [
-        { text: 'افزایش موجودی', callback_data: 'menu:topup', style: 'primary' },
+        { text: 'افزایش موجودی', icon_custom_emoji_id: icon('topup'), callback_data: 'menu:topup', style: 'primary' },
       ],
     },
     {
       type: 'details',
-      summary: 'قوانین و راهنمای بازی',
+      summary: `${tg('rules')} قوانین و راهنما`,
       blocks: [
-        para('حکم، کرش، تخته نرد و پوکر آنلاین هولدم؛ با بازیکن‌های واقعی و دلار بازی.'),
-        para('هر بازیکن با ۲٫۰۰ $ شروع می‌کند. موجودی شخصی و نتیجه هر بازی داخل مینی‌اپ دیده می‌شود.'),
-        para('چرخ شانس روزی یک بار است و جایزه‌اش داخل مینی‌اپ مشخص می‌شود.'),
-      ],
-    },
-    {
-      type: 'details',
-      summary: 'برندگان امروز',
-      blocks: [
-        para('برنده‌ای برای نمایش در منو ثبت نشده است؛ نتیجه‌ها داخل مینی‌اپ در تاریخچه دیده می‌شود.'),
+        para('موجودی شروع صفر است.\nبرای بازی اول واریز کن.\nبرداشت با تأیید دستی انجام می‌شود.'),
+        para(`${tg('poker')} پوکر هولدم\nبا مبلغ ورود دلخواه سر میز بنشین.\nبهترین دست پنج‌کارتی پات را می‌برد.`),
+        para(`${tg('hokm')} حکم\nچهار نفره و تیمی است.\nتیمی که زودتر دست‌های لازم را بگیرد، برنده است.`),
+        para(`${tg('nardi')} تخته‌نرد\nمهره‌ها را زودتر از حریف جمع کن.\nمکعب دوبل شرط را بیشتر می‌کند.`),
+        para(`${tg('crash')} کرش\nقبل از سقوط ضریب برداشت کن.\nاگر دیر برداشت کنی، شرط می‌سوزد.`),
+        para(`${tg('penalty')} پنالتی\nپنج ضربه به حریف بزن.\nگل بیشتر، برد مسابقه است.`),
+        para(`${tg('race')} مسابقهٔ ماشین\nزودتر از حریف به خط پایان برس.`),
+        para(`${tg('wheel')} گردونه\nروزی یک بار بچرخان.\nشانس برد و جایزه داخل بازی نوشته شده است.`),
+        para(`${tg('trade')} ترید\nجهت حرکت قیمت را درست حدس بزن.\nنتیجه در پایان زمان معامله مشخص می‌شود.`),
       ],
     },
   ];
-  if (isAdmin) {
-    blocks.push(para('شما ادمین هستید؛ پنل مدیریت داخل مینی‌اپ، در بخش پروفایل، در دسترس است.'));
-  }
-  blocks.push({ type: 'footer', text: 'با زدن دکمه‌ها همین پیام به‌روز می‌شود؛ پیام تازه‌ای نمی‌آید.' });
   return { is_rtl: true, skip_entity_detection: true, blocks };
 }
 
 const SUBMENUS = {
   wheel: {
-    title: 'چرخ شانس روزانه',
+    title: `${tg('wheel')} چرخ شانس روزانه`,
     body: 'چرخ شانس روزی یک بار داخل مینی‌اپ می‌چرخد و جایزه همان‌جا به موجودی اضافه می‌شود.',
   },
   history: {
-    title: 'تاریخچه بازی‌ها',
+    title: `${tg('history')} تاریخچه بازی‌ها`,
     body: 'نتیجه همه بازی‌ها و تغییر موجودی داخل مینی‌اپ، در بخش تاریخچه، دیده می‌شود.',
   },
   topup: {
-    title: 'افزایش موجودی',
+    title: `${tg('topup')} افزایش موجودی`,
     body: 'افزایش موجودی داخل مینی‌اپ، در بخش کیف پول، انجام می‌شود؛ از همین‌جا وارد شو.',
   },
 };
@@ -171,7 +192,7 @@ function buildRichSubmenu(view, miniAppUrl) {
         type: 'buttons',
         align: 'center',
         buttons: [
-          { text: 'باز کردن کازینو', web_app: { url }, style: 'success' },
+          { text: 'باز کردن کازینو', icon_custom_emoji_id: icon('entry'), web_app: { url }, style: 'success' },
         ],
       }] : []),
       {
@@ -307,4 +328,5 @@ module.exports = {
   callApi,
   DEFAULT_MINI_APP_URL,
   resolveMiniAppUrl,
+  PREMIUM,
 };
