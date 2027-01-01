@@ -18,6 +18,22 @@
 // a made-up personal balance. Personal balance lives inside the Mini App.
 const DEFAULT_MINI_APP_URL = 'https://example.invalid/casino';
 
+// Single source for the Mini App address: same configured URL the
+// BotFather menu button uses. CASINO_PUBLIC_BASE_URL is the fallback
+// (same public tunnel). Never fall back to a placeholder host: a
+// web_app button pointing at example.invalid gives the user
+// ERR_NAME_NOT_RESOLVED, so invalid/missing config yields '' and
+// builders omit the button instead of shipping a broken link.
+function resolveMiniAppUrl(env = process.env) {
+  const raw = (env.TELEGRAM_MINI_APP_URL || env.CASINO_PUBLIC_BASE_URL || '').trim();
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' || !u.hostname || u.hostname.endsWith('.invalid')) return '';
+    return raw.replace(/\/+$/, '');
+  } catch { return ''; }
+}
+
 function adminIds() {
   return (process.env.TELEGRAM_ADMIN_IDS || '')
     .split(',')
@@ -32,7 +48,7 @@ function isAdminId(tgId) {
 // Pure function (no network) so tests can check the message text.
 // Plain fallback welcome, used only if the rich message is rejected.
 function buildStartMessage(miniAppUrl, isAdmin) {
-  const url = (miniAppUrl || DEFAULT_MINI_APP_URL).trim();
+  const url = resolveMiniAppUrl({ TELEGRAM_MINI_APP_URL: miniAppUrl || '' });
   const text =
     '👋 به کازینو خوش اومدی!\n\n' +
     'اینجا می‌تونی حکم، کرش، تخته نرد و پوکر آنلاین هولدم بازی کنی؛ ' +
@@ -42,11 +58,9 @@ function buildStartMessage(miniAppUrl, isAdmin) {
     (isAdmin
       ? '\n\n🛠 شما ادمین هستید؛ پنل مدیریت (افزودن/کم‌کردن دلار، بن و رفع بن، مشاهده کاربر) داخل مینی‌اپ، در بخش پروفایل، در دسترس است.'
       : '');
-  const reply_markup = {
-    inline_keyboard: [
-      [{ text: '🎰 ورود به کازینو', web_app: { url } }],
-    ],
-  };
+  const reply_markup = url
+    ? { inline_keyboard: [[{ text: '🎰 ورود به کازینو', web_app: { url } }]] }
+    : { inline_keyboard: [] };
   return { text, reply_markup };
 }
 
@@ -64,7 +78,7 @@ function para(text) {
 // block structure. Returns an InputRichMessage for sendRichMessage /
 // editMessageText.
 function buildRichStartMessage(miniAppUrl, isAdmin) {
-  const url = (miniAppUrl || DEFAULT_MINI_APP_URL).trim();
+  const url = resolveMiniAppUrl({ TELEGRAM_MINI_APP_URL: miniAppUrl || '' });
   const blocks = [
     { type: 'heading', size: 1, text: 'منوی اصلی کازینو' },
     { type: 'divider' },
@@ -78,13 +92,13 @@ function buildRichStartMessage(miniAppUrl, isAdmin) {
         [cell('نوع بازی', 'right', true), cell('دلار بازی، بدون پول واقعی', 'left')],
       ],
     },
-    {
+    ...(url ? [{
       type: 'buttons',
       align: 'center',
       buttons: [
         { text: 'ورود به میزها', web_app: { url }, style: 'success' },
       ],
-    },
+    }] : []),
     {
       type: 'buttons',
       align: 'center',
@@ -145,7 +159,7 @@ const SUBMENUS = {
 function buildRichSubmenu(view, miniAppUrl) {
   const sub = SUBMENUS[view];
   if (!sub) return null;
-  const url = (miniAppUrl || DEFAULT_MINI_APP_URL).trim();
+  const url = resolveMiniAppUrl({ TELEGRAM_MINI_APP_URL: miniAppUrl || '' });
   return {
     is_rtl: true,
     skip_entity_detection: true,
@@ -153,13 +167,13 @@ function buildRichSubmenu(view, miniAppUrl) {
       { type: 'heading', size: 1, text: sub.title },
       { type: 'divider' },
       para(sub.body),
-      {
+      ...(url ? [{
         type: 'buttons',
         align: 'center',
         buttons: [
           { text: 'باز کردن کازینو', web_app: { url }, style: 'success' },
         ],
-      },
+      }] : []),
       {
         type: 'buttons',
         align: 'center',
@@ -273,7 +287,8 @@ function startBot() {
     console.log('[bot] TELEGRAM_BOT_TOKEN not set — /start welcome disabled');
     return;
   }
-  const miniAppUrl = process.env.TELEGRAM_MINI_APP_URL || DEFAULT_MINI_APP_URL;
+  const miniAppUrl = resolveMiniAppUrl();
+  if (!miniAppUrl) console.error('[bot] TELEGRAM_MINI_APP_URL/CASINO_PUBLIC_BASE_URL missing or invalid — menu shown without web_app button');
   console.log(`[bot] starting /start rich menu (mini app: ${miniAppUrl})`);
   runBotLoop(token, miniAppUrl).catch((err) => {
     console.error('[bot] loop crashed (will not restart automatically):', err.message);
@@ -291,4 +306,5 @@ module.exports = {
   adminIds,
   callApi,
   DEFAULT_MINI_APP_URL,
+  resolveMiniAppUrl,
 };
